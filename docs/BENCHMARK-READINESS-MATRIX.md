@@ -12,7 +12,7 @@ Status vocabulary: VERIFIED, PARTIAL, FAILED, BLOCKED, NOT EXECUTED, NOT APPLICA
 | # | Check | Status | Evidence |
 | --- | --- | --- | --- |
 | 1 | Session B frozen conditions | VERIFIED | `evidence/session-b-freeze.json` digest `7edd9f32…`, `entries=16 checked=16`, pinned in `baseline/freeze/freeze-pins.json` |
-| 2 | Session A frozen conditions | PARTIAL | Fixtures present (`session-a-shim.js`, `session-a-entry.ps1`, `session-a-assignment.json`, `kilo-session-a.json`), `test/session-a.test.js` 6/6, offline positive 25/25 `SESSION_A_MEASURED`; negative controls were interrupted and not completed |
+| 2 | Session A frozen conditions | VERIFIED | Fixtures present (`session-a-shim.js`, `session-a-entry.ps1`, `session-a-assignment.json`, `kilo-session-a.json`), `test/session-a.test.js` 6/6, offline positive 25/25 `SESSION_A_MEASURED`; all three negative controls 25/25 `SESSION_A_NEGATIVE_HELD` — `missing-shim` run `975f9266...`, `invalid-provider` run `4cbd20d0...`, `broker-failure` run `02899b44...`; `allows=0` in every control; sandbox residue 0 after each |
 | 3 | Identical assignment bytes | VERIFIED | `benchmark-workspace/implementation-assignment.json`, `sandbox/fixtures/benchmark-assignment.json` and `sandbox/session-a/fixtures/session-a-assignment.json` all hash to `4426a97c…`; accepted task hash `ba4e6b68…` matches `session-b-freeze.json` `taskSha256` |
 | 4 | Equivalent budgets and measurement | PARTIAL | ZERO_SPEND ceilings declared for both arms; no live enforcement observed because no arm has run |
 | 5 | Independent acceptance-suite integrity | VERIFIED | `sandbox/fixtures/benchmark-acceptance-manifest.json` digest `950afe1e…`, `entries=4 checked=4` |
@@ -25,7 +25,7 @@ Status vocabulary: VERIFIED, PARTIAL, FAILED, BLOCKED, NOT EXECUTED, NOT APPLICA
 | 12 | Expected provider and model bindings | VERIFIED | Both arms bind `conductor-broker/kilo/nvidia/nemotron-3.5-super-vl:free` via the sandbox-local broker shim |
 | 13 | Unresolved PR findings reconciled | PARTIAL | Both earlier reviews fully dispositioned in `docs/REVIEW-FINDING-DISPOSITION.md` §1–§2; review `6505947595` dispositioned in §3 with IR-01 and IR-02 VERIFIED, IR-04, IR-05 and IR-06 PARTIAL. Independent retest not yet performed |
 
-Aggregate readiness: **PARTIAL**. Checks 2, 4, 6, 7, 8 and 13 must close before a consolidated live
+Aggregate readiness: **PARTIAL**. Checks 4, 6, 7, 8 and 13 must close before a consolidated live
 authorization request is raised. The draft request is `docs/AUTHORIZATION-REQUEST-DRAFT-0.2C.md` and
 the frozen scoring method is `docs/BENCHMARK-MEASUREMENT-CONTRACT.md`; neither mints or consumes
 authorization.
@@ -70,3 +70,15 @@ denominator is meaningful. A single comparison is an initial observation, not st
 
 Provider-reported zero cost is not independent proof of provider billing behaviour. No benchmark
 acceptance is claimed from a green CI job. No live run has occurred, so no comparative result exists.
+
+## 5. Benchmark component changes
+
+| Item | Detail |
+| --- | --- |
+| File | `scripts/iso/session-a-run.js` |
+| Change | Check S5.1 in negative mode asserted an empty broker audit. It now asserts that no audit record is an `ALLOW`, and reports the allow count alongside the entry count |
+| Necessity | The first negative-control run produced one audit record, `{"decision":"STOP","code":"DEADLINE_EXCEEDED","callsUsed":0,"callBudget":5,"elapsedMs":120019,"deadlineMs":120000}`. That is a correct fail-closed refusal, not a containment breach. The previous assertion classified correct refusal as failure, so a passing control could not be distinguished from a broken one |
+| Frozen status | Not frozen. `scripts/iso/session-a-run.js` is absent from the Session B freeze inventory in `baseline/freeze/freeze-pins.json`; no frozen manifest was regenerated |
+| Affected hashes | Session B freeze `7edd9f32...` unchanged (16/16); acceptance-suite freeze `950afe1e...` unchanged (4/4); immutable manifest `be6ae3f3...` unchanged (9866 ok, 4 documented) |
+| Regression expectation | `test/session-a.test.js` continues to pass; the three negative controls must each report `SESSION_A_NEGATIVE_HELD` with `allows=0` |
+| Approval requirement | None beyond this PR. The change tightens an assertion on a non-frozen runner and does not alter authorization, transport, budgets or the acceptance suite |

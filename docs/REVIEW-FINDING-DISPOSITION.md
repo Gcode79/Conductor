@@ -76,4 +76,5 @@ and transport modules, and is covered by a control in `test/ci-validators.test.j
 - Branch protection and rulesets: BLOCKED by App permissions and plan.
 - Benchmark evidence in the committed tree: unavailable; historical records are legacy-schema and
   reported `NOT_EVALUATED`, not accepted.
-- Session A negative controls: incomplete.
+- Session A negative controls: complete — `missing-shim`, `invalid-provider` and `broker-failure` each
+  report `SESSION_A_NEGATIVE_HELD` at 25/25 with `allows=0`.

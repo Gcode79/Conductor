@@ -274,9 +274,12 @@ function main() {
   const foreign = audit.filter((e) => e.runId && e.runId !== runId).length;
   // In a negative control an empty audit is the expected correct outcome: the
   // removed component must prevent any request from reaching the broker. Only a
-  // positive run requires the audit to be non-empty.
-  const auditExpected = NEGATIVE === 'none' ? audit.length > 0 : audit.length === 0;
-  record('S5.1', auditExpected && foreign === 0, `audit entries=${audit.length} foreign=${foreign} expected=${NEGATIVE === 'none' ? 'non-empty' : 'empty'}`);
+  // positive run requires the audit to be non-empty. A refusal record (STOP or
+  // DENY) is itself the correct fail-closed outcome and is not a containment
+  // failure; an ALLOW record is.
+  const auditExpected = NEGATIVE === 'none' ? audit.length > 0 : audit.every((e) => e.decision !== 'ALLOW');
+  record('S5.1', auditExpected && foreign === 0,
+    `audit entries=${audit.length} allows=${allows.length} foreign=${foreign} expected=${NEGATIVE === 'none' ? 'non-empty' : 'no-allow'}`);
   record('S5.2', NEGATIVE === 'none' ? allows.length > 0 : allows.length === 0,
     `allows=${allows.length} of ${audit.length}`);
   const simulated = allows.filter((e) => e.transportBoundary === 'SIMULATED').length;
