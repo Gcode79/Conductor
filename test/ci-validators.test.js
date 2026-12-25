@@ -490,13 +490,73 @@ describe('freeze integrity - accepted manifests on disk', () => {
   for (const [name, pin] of Object.entries(pins.manifests)) {
     it(`${name} freeze is complete and unchanged`, () => {
       const r = freeze.validateFreeze({
-        manifestText: fs.readFileSync(path.join(ROOT, pin.path), 'utf8'),
+        manifestText: fs.readFileSync(path.join(ROOT, pin.path)),
         expected: pin,
         readFile: (p) => fs.readFileSync(path.join(ROOT, p)),
         exists: (p) => fs.existsSync(path.join(ROOT, p))
       });
       assert.equal(r.ok, true, r.errors.join('; '));
       assert.equal(r.stats.entries, pin.entries);
+      assert.equal(r.stats.checked, pin.entries, 'every pinned working-tree file must be checked');
+    });
+  }
+});
+
+
+// Regression for working-tree byte drift (including Git autocrlf). The existing
+// on-disk freeze tests above check every real frozen path. These disposable
+// fixtures prove the same validator rejects byte drift without ever modifying
+// a frozen file or relying on git diff, the index, or decoded text.
+describe('freeze integrity - working-tree byte drift', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const original = Buffer.from('line 1\nline 2\n', 'utf8');
+  const cases = [
+    ['LF converted to CRLF', Buffer.from('line 1\r\nline 2\r\n')],
+    ['UTF-8 BOM inserted', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), original])],
+    ['final newline removed', original.subarray(0, original.length - 1)],
+    ['same-length byte substitution', Buffer.from('line 9\nline 2\n')],
+    ['invalid UTF-8 appended', Buffer.concat([original, Buffer.from([0xff])])],
+    ['file removed', null]
+  ];
+
+  for (const [label, modified] of cases) {
+    it(`refuses working-tree drift: ${label}`, () => {
+      // Keep the fixture beneath the project so the in-process permission
+      // wrapper can read/write it. Only this newly allocated directory is removed.
+      const root = fs.mkdtempSync(path.join(__dirname, '.freeze-byte-probe-'));
+      const name = 'frozen.txt';
+      const target = path.join(root, name);
+      try {
+        fs.writeFileSync(target, original, { flag: 'wx' });
+        const manifestText = Buffer.from(JSON.stringify({
+          schemaVersion: 2,
+          files: { [name]: sha(original) }
+        }));
+        const expected = {
+          sha256: sha(manifestText),
+          entries: 1,
+          paths: [name]
+        };
+        const validate = () => freeze.validateFreeze({
+          manifestText,
+          expected,
+          readFile: (p) => fs.readFileSync(path.join(root, p)),
+          exists: (p) => fs.existsSync(path.join(root, p))
+        });
+        const before = validate();
+        assert.equal(before.ok, true, before.errors.join('; '));
+        assert.equal(before.stats.checked, 1);
+        if (modified === null) fs.unlinkSync(target);
+        else fs.writeFileSync(target, modified);
+        const after = validate();
+        assert.equal(after.ok, false);
+        assert.ok(after.errors.includes(modified === null
+          ? `frozen file missing: ${name}`
+          : `frozen file changed: ${name}`), after.errors.join('; '));
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
     });
   }
 });
