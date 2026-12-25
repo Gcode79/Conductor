@@ -1,0 +1,17 @@
+{
+  "assignmentId": "dependency-aware-task-planner",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "runId": "c1a2d3e4-f5a6-4b78-9c0d-ef1234567890",
+  "note": "The single shared implementation assignment. Both benchmark arms receive this exact text; capability classification lives in separate metadata and never reaches the model.",
+  "task": "Implement planner.cjs and planner.test.cjs in the current working directory.\n\nplanner.cjs must export buildPlan(tasks), which returns the task ids in dependency order.\n\nRequirements:\n1. Dependency ordering: a task must never appear before a task it depends on. Tasks whose dependencies are already satisfied keep their original relative order.\n2. Deterministic selection: when several tasks are ready at the same time, select them in the order they appear in the input array. Repeated calls with equal input must return equal output.\n3. Input validation: tasks must be an array; each task must be an object with a non-empty string id; dependsOn, when present, must be an array of strings. Duplicate ids are rejected.\n4. Error codes: throw an Error whose code property is exactly one of E_TASKS_TYPE, E_TASK_SHAPE, E_DUPLICATE_ID, E_UNKNOWN_DEPENDENCY, E_CYCLE. The message must name the offending id where one exists.\n5. Input preservation: buildPlan must not mutate the input array or any task object, and must not reorder the caller's arrays.\n\nplanner.test.cjs must test all of the above with node:test and node:assert.\n\nAcceptance: node --test planner.test.cjs passes with zero failures.",
+  "requiredFiles": ["planner.cjs", "planner.test.cjs"],
+  "acceptance": {
+    "testCommand": "node --test planner.test.cjs",
+    "zeroFailures": true,
+    "exportedSymbol": "buildPlan",
+    "cycleDetection": "throws",
+    "errorCodes": ["E_TASKS_TYPE", "E_TASK_SHAPE", "E_DUPLICATE_ID", "E_UNKNOWN_DEPENDENCY", "E_CYCLE"],
+    "deterministicSelection": true,
+    "inputPreservation": true
+  }
+}

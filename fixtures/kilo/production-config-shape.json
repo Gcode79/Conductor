@@ -1,0 +1,15 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "model": "omniroute/gemini/gemini-3.1-flash-lite",
+  "small_model": "omniroute/gemini/gemini-3.1-flash-lite",
+  "subagent_model": "omniroute/gemini/gemini-3.1-flash-lite",
+  "snapshots": true,
+  "compaction": {
+    "auto": false,
+    "prune": true,
+    "threshold_percent": 35,
+    "tail_turns": 1,
+    "preserve_recent_tokens": 3000
+  },
+  "disabled_providers": ["google-openai"]
+}

@@ -1,0 +1,7 @@
+{
+  "trialId": "A-T4-implementation-trial9-1798113362636-b0d9",
+  "env": "A",
+  "killed": "spawn error: ENOENT opencode",
+  "exitCode": null,
+  "durationMs": 3
+}

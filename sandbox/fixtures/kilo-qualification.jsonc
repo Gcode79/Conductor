@@ -1,0 +1,42 @@
+{
+  "$schema": "https://kilo.ai/schema/kilo.json",
+  "//": "ISOLATED Conductor qualification config. Not production. Never loaded by the host Kilo extension: it lives under the Conductor tree and is passed explicitly via --config during sandbox qualification only. Every route points at the sandbox-local HTTP shim, which forwards to the host file broker. No provider credential is present and no remote endpoint is referenced.",
+  "model": "conductor-broker/kilo/nvidia/nemotron-3.5-super-vl:free",
+  "small_model": "conductor-broker/kilo/nvidia/nemotron-3.5-super-vl:free",
+  "subagent_model": "conductor-broker/kilo/nvidia/nemotron-3.5-super-vl:free",
+  "provider": {
+    "conductor-broker": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Conductor Broker (sandbox-local shim)",
+      "options": {
+        "baseURL": "http://127.0.0.1:18081/v1",
+        "apiKey": "broker-mediated-no-credential"
+      },
+      "models": {
+        "kilo/nvidia/nemotron-3.5-super-vl:free": {
+          "name": "Nemotron 3.5 Super VL (free) via broker",
+          "tool_call": true,
+          "reasoning": true,
+          "attachment": true,
+          "limit": {
+            "context": 32768,
+            "output": 512
+          }
+        }
+      }
+    }
+  },
+  "disabled_providers": [
+    "openrouter",
+    "groq",
+    "gemini",
+    "cloudflare-ai",
+    "nvidia",
+    "omniroute"
+  ],
+  "compaction": {
+    "auto": false,
+    "prune": false
+  },
+  "snapshots": false
+}

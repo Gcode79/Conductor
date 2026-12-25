@@ -1,0 +1,43 @@
+{
+  "manifestId": "kilo-benchmark-verification-20261225-001",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "independentVerification": {
+    "verifier": {
+      "enabled": true,
+      "module": "src/core/verifier.js",
+      "description": "Independent verifier identity binding and protected evidence validation. Self-verification rejected without weakening the completion gate."
+    },
+    "bindingRequirements": {
+      "verifierIdentityPresentAndWellFormed": true,
+      "verifierNotProducer": true,
+      "verifierNotSelfAlias": true,
+      "verifierRegisteredInTrustedRegistry": true,
+      "registryAnchoredToProtectedTrustDigest": true,
+      "boundEvidenceHashEqualsRecomputedHash": true,
+      "manifestPinsSameHash": true
+    },
+    "selfAliasesRejected": ["self", "self-review", "self review", "agent-self", "agent self", "none", "n/a", "na", "tbd", "-", "unknown"],
+    "stepAccountability": {
+      "required": true,
+      "requireManifest": true,
+      "everyArtifactIndependentlyVerified": true,
+      "noArtifactsNoAcceptance": true
+    },
+    "protectedEvidence": {
+      "manifestRequired": true,
+      "emptyManifestFailsClosed": true,
+      "hashRecomputedFromEvidenceBytes": true,
+      "manifestMismatchRejected": true
+    },
+    "verifierRegistry": {
+      "anchored": false,
+      "anchorSource": "not-supplied",
+      "trustedVerifiers": [],
+      "note": "Verifier registry must be populated and anchored by the operator before live dispatch"
+    }
+  },
+  "frozenBaseline": {
+    "preserved": true,
+    "noModification": true
+  }
+}

@@ -1,0 +1,67 @@
+[
+  {
+    "path": "scripts/iso/run-environment.ps1",
+    "sha256": "75D4BD97A219E09BBC61B564CBE51FF060FB659CEA8D68132B988F7BACD395F8",
+    "bytes": 2811
+  },
+  {
+    "path": "docs/THREE-CONFIG-BENCHMARK.md",
+    "sha256": "5BDC570301DD19996733730344345E8D1F58961DB3A859D427CDEF1600651F63",
+    "bytes": 5408
+  },
+  {
+    "path": "docs/CONDUCTOR-THREAD-BOOTSTRAP.md",
+    "sha256": "FDDA0DE1203AA1664308993A40F7898A51AAF3BE30E1E4F2B7D50D5BB2CA4524",
+    "bytes": 1292
+  },
+  {
+    "path": "evidence/isolation-3config/A-debug-config.txt",
+    "sha256": "790FF9E0ADC5C9CF2748F01B51B9E69E789964FDDD66B4425DD02F13C7919970",
+    "bytes": 1253
+  },
+  {
+    "path": "evidence/isolation-3config/B-debug-config.txt",
+    "sha256": "774FD283052C5ACC484AC2515229ABDA1B56D2A5EFBDD04AFA302145562DAF20",
+    "bytes": 26480
+  },
+  {
+    "path": "evidence/isolation-3config/C-debug-config.txt",
+    "sha256": "35BAB3671DF3AF7251CB40658FE588DCC2C52EC5824AF1DC18B5DF9B3D879644",
+    "bytes": 2043
+  },
+  {
+    "path": "evidence/isolation-3config/A-inventory.json",
+    "sha256": "9ED88F25CF9BBAFE0F0217E8E8BC27B1A252330485C6E1B9D6BDD0F15CBC2B95",
+    "bytes": 1153
+  },
+  {
+    "path": "evidence/isolation-3config/B-inventory.json",
+    "sha256": "EA471C221F321A09FFD49CF8E650930EDC6CB5199A4731ABE62B2CEF61F1BDF2",
+    "bytes": 92
+  },
+  {
+    "path": "evidence/isolation-3config/C-inventory.json",
+    "sha256": "D21E156B5FFF9F82AA3CECA878DCAD793CA35CC29ACA05F979B3292D05848F1A",
+    "bytes": 1152
+  },
+  {
+    "path": "evidence/isolation-3config/ponytail-investigation.md",
+    "sha256": "CF3433FE9483D44462B89E6A8AE9408A82D801E26BEFD2FA0AC03E6B99FC11C2",
+    "bytes": 2344
+  },
+  {
+    "path": "evidence/conductor-runtime/cli-demo.txt",
+    "sha256": "72AAAC8D89A1B999CACD255F86512C1AEF5D5DA83BFE19B202254A830D38B5D8",
+    "bytes": 728
+  },
+  {
+    "path": "evidence/traces/candidate-fingerprint.txt",
+    "sha256": "EF18823316EBF2C849F31FE5F5F1562C1B68FBFCA865D1800FB66B1F9D5E2FD0",
+    "bytes": 66
+  },
+  {
+    "path": "evidence/traces/source-hashes-final.json",
+    "sha256": "A406B04244F04E7567DABD9627F64A0298AD2DB000978447FE0A079207974214",
+    "bytes": 5064
+  }
+]

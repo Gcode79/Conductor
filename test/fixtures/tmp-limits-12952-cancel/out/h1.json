@@ -1,0 +1,10 @@
+{
+  "id": "h1",
+  "ok": false,
+  "code": "CANCELLED",
+  "model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "purpose": "primary",
+  "detail": "in-flight request cancelled at deadline: 106ms >= 100ms",
+  "callConsumed": true,
+  "providerContacted": false
+}

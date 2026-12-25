@@ -1,0 +1,857 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "lsp": {
+    "css": {
+      "command": [
+        "vscode-css-language-server",
+        "--stdio"
+      ],
+      "extensions": [
+        ".css",
+        ".scss",
+        ".less"
+      ]
+    },
+    "html": {
+      "command": [
+        "vscode-html-language-server",
+        "--stdio"
+      ],
+      "extensions": [
+        ".html",
+        ".htm"
+      ]
+    },
+    "python": {
+      "command": [
+        "pyright-langserver",
+        "--stdio"
+      ],
+      "extensions": [
+        ".py",
+        ".pyw"
+      ]
+    },
+    "typescript": {
+      "command": [
+        "typescript-language-server",
+        "--stdio"
+      ],
+      "extensions": [
+        ".ts",
+        ".tsx",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs"
+      ]
+    }
+  },
+  "model": "omniroute/gemini/gemini-3.1-flash-lite",
+  "permission": {
+    "bash": {
+      "git push *": "ask",
+      "git reset --hard *": "ask",
+      "rm -rf *": "ask",
+      "type *": "allow",
+      "Get-ChildItem *": "allow",
+      "Select-Object *": "allow",
+      "Format-Table *": "allow",
+      "kilo *": "allow",
+      "Sort-Object *": "allow",
+      "Select-String *": "allow",
+      "ForEach-Object *": "allow",
+      "Get-Content *": "allow",
+      "ConvertFrom-Json *": "allow",
+      "pwsh *": "allow",
+      "ConvertTo-Json *": "allow",
+      "Where-Object *": "allow",
+      "Measure-Object *": "allow",
+      "dir *": "allow",
+      "Get-NetTCPConnection *": "allow",
+      "C:\\Users\\josho\\.omniroute\\start-omniroute.ps1 *": "allow",
+      "git status *": "allow",
+      "git remote -v *": "allow",
+      "supabase *": "allow",
+      "npx *": "allow",
+      "git rev-parse *": "allow",
+      "git pull *": "allow",
+      "npm install *": "allow",
+      "opencode *": "allow"
+    },
+    "external_directory": {
+      "C:\\Users\\josho\\Micro-SaaS\\mise\\*": "allow",
+      "C:\\Users\\josho\\*": "allow"
+    }
+  },
+  "provider": {
+    "google-openai": {
+      "models": {},
+      "name": "Google (OpenAI-compatible)",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "apiKey": "{env:GOOGLE_GENERATIVE_AI_API_KEY}",
+        "baseURL": "https://generativelanguage.googleapis.com/v1beta/openai"
+      }
+    },
+    "omniroute": {
+      "models": {
+        "cloudflare-ai/@cf/google/gemma-4-26b-a4b-it": {
+          "name": "Cloudflare Workers AI / Gemma 4 26B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "input": 262144
+          }
+        },
+        "cloudflare-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast": {
+          "name": "Cloudflare Workers AI / Llama 3.3 70B (FP8 Fast  ~150 resp/day) (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 24000,
+            "input": 24000
+          }
+        },
+        "cloudflare-ai/@cf/mistral/mistral-7b-instruct-v0.2-lora": {
+          "name": "Cloudflare Workers AI / Mistral 7B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 15000,
+            "input": 15000
+          }
+        },
+        "cloudflare-ai/@cf/mistralai/mistral-small-3.1-24b-instruct": {
+          "name": "Cloudflare Workers AI / Mistral Small 3.1 24B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 128000,
+            "input": 128000
+          }
+        },
+        "cloudflare-ai/@cf/qwen/qwen2.5-coder-32b-instruct": {
+          "name": "Cloudflare Workers AI / Qwen 2.5 Coder 32B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 32768,
+            "input": 32768
+          }
+        },
+        "cloudflare-ai/@cf/zai-org/glm-4.7-flash": {
+          "name": "Cloudflare Workers AI / GLM 4.7 Flash (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 131072,
+            "input": 131072
+          }
+        },
+        "gemini/gemini-3.1-flash-lite": {
+          "name": "Gemini / Gemini 3.1 Flash Lite (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1048576,
+            "input": 1048576,
+            "output": 65536
+          }
+        },
+        "groq/openai/gpt-oss-120b": {
+          "name": "Groq / GPT-OSS 120B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 400000
+          }
+        },
+        "groq/openai/gpt-oss-20b": {
+          "name": "Groq / GPT-OSS 20B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 400000
+          }
+        },
+        "groq/openai/gpt-oss-safeguard-20b": {
+          "name": "Groq / GPT-OSS Safeguard 20B (free) [moderation]",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 400000
+          }
+        },
+        "groq/qwen/qwen3.8-27b": {
+          "name": "Groq / Qwen3.8 27B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 128000
+          }
+        },
+        "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b": {
+          "name": "NVIDIA NIM / Nemotron 3.5 Super VL 120B A12B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "openrouter/google/gemma-4-26b-a4b-it:free": {
+          "name": "OpenRouter / Google: Gemma 4 26B A4B  (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "input": 262144,
+            "output": 32768
+          }
+        },
+        "openrouter/google/gemma-4-31b-it:free": {
+          "name": "OpenRouter / Google: Gemma 4 31B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "input": 262144,
+            "output": 32768
+          }
+        },
+        "openrouter/liquid/lfm-3-1.7b:free": {
+          "name": "OpenRouter / LiquidAI: LFM3-1.7B (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 262144,
+            "input": 262144,
+            "output": 8192
+          }
+        },
+        "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
+          "name": "OpenRouter / NVIDIA: Nemotron 3 Nano Omni (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 256000,
+            "input": 256000,
+            "output": 65536
+          }
+        },
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free": {
+          "name": "OpenRouter / NVIDIA: Nemotron 3 Ultra (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "input": 1000000,
+            "output": 65536
+          }
+        },
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free-high": {
+          "name": "OpenRouter / NVIDIA: Nemotron 3 Ultra (free) [high effort]",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "input": 1000000,
+            "output": 65536
+          }
+        },
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free-medium": {
+          "name": "OpenRouter / NVIDIA: Nemotron 3 Ultra (free) [medium effort]",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "input": 1000000,
+            "output": 65536
+          }
+        },
+        "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free-none": {
+          "name": "OpenRouter / NVIDIA: Nemotron 3 Ultra (free) [no reasoning]",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "input": 1000000,
+            "output": 65536
+          }
+        },
+        "openrouter/nvidia/nemotron-3.5-lightning:free": {
+          "name": "OpenRouter / NVIDIA: Nemotron 3.5 Lightning (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "input": 1000000,
+            "output": 65536
+          }
+        },
+        "openrouter/nvidia/nemotron-3.5-super-vl:free": {
+          "name": "OpenRouter / NVIDIA: Nemotron 3.5 Super VL (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "input": 1000000,
+            "output": 131072
+          }
+        }
+      },
+      "name": "OmniRoute",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "apiKey": "{env:OMNIROUTE_API_KEY}",
+        "baseURL": "http://localhost:20128/v1"
+      }
+    },
+    "openrouter": {
+      "models": {
+        "nvidia/nemotron-3-ultra-550b-a55b:free": {
+          "name": "NVIDIA Nemotron 3 Ultra (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 65536
+          }
+        },
+        "nvidia/nemotron-3.5-lightning:free": {
+          "name": "NVIDIA Nemotron 3.5 Lightning (free)",
+          "cost": {
+            "input": 0,
+            "output": 0
+          },
+          "tool_call": true,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 65536
+          }
+        }
+      },
+      "options": {
+        "apiKey": "{env:OPENROUTER_API_KEY}",
+        "baseURL": "https://openrouter.ai/api/v1"
+      }
+    },
+    "anthropic": {
+      "models": {
+        "claude-opus-4.5": {
+          "name": "Claude Opus 4.5",
+          "cost": { "input": 15, "output": 75 },
+          "tool_call": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "limit": { "context": 200000, "output": 65536 }
+        },
+        "claude-sonnet-4.5": {
+          "name": "Claude Sonnet 4.5",
+          "cost": { "input": 3, "output": 15 },
+          "tool_call": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "limit": { "context": 200000, "output": 65536 }
+        },
+        "claude-haiku-4.5": {
+          "name": "Claude Haiku 4.5",
+          "cost": { "input": 0.25, "output": 1.25 },
+          "tool_call": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "limit": { "context": 200000, "output": 65536 }
+        }
+      },
+      "name": "Anthropic",
+      "npm": "@ai-sdk/anthropic",
+      "options": {
+        "apiKey": "{env:ANTHROPIC_API_KEY}",
+        "baseURL": "https://api.anthropic.com"
+      }
+    },
+    "openai": {
+      "models": {
+        "gpt-4.1": {
+          "name": "GPT-4.1",
+          "cost": { "input": 2, "output": 8 },
+          "tool_call": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "limit": { "context": 1000000, "output": 128000 }
+        },
+        "gpt-4o": {
+          "name": "GPT-4o",
+          "cost": { "input": 5, "output": 15 },
+          "tool_call": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "limit": { "context": 128000, "output": 16384 }
+        },
+        "gpt-4o-mini": {
+          "name": "GPT-4o mini",
+          "cost": { "input": 0.15, "output": 0.6 },
+          "tool_call": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "limit": { "context": 128000, "output": 16384 }
+        },
+        "gpt-5.1": {
+          "name": "GPT-5.1",
+          "cost": { "input": 1.25, "output": 10 },
+          "tool_call": true,
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "limit": { "context": 400000, "output": 128000 }
+        }
+      },
+      "name": "OpenAI",
+      "npm": "@ai-sdk/openai",
+      "options": {
+        "apiKey": "{env:OPENAI_API_KEY}",
+        "baseURL": "https://api.openai.com/v1"
+      }
+    },
+    "groq": {
+      "models": {
+        "llama-3.3-70b-versatile": {
+          "name": "Llama 3.3 70B (Groq)",
+          "cost": { "input": 0.59, "output": 0.79 },
+          "tool_call": true,
+          "modalities": { "input": ["text"], "output": ["text"] },
+          "limit": { "context": 131072, "output": 8192 }
+        },
+        "mixtral-8x7b-32768": {
+          "name": "Mixtral 8x7B (Groq)",
+          "cost": { "input": 0.27, "output": 0.27 },
+          "tool_call": true,
+          "modalities": { "input": ["text"], "output": ["text"] },
+          "limit": { "context": 32768, "output": 8192 }
+        },
+        "gemma2-9b-it": {
+          "name": "Gemma 2 9B IT (Groq)",
+          "cost": { "input": 0.1, "output": 0.1 },
+          "tool_call": true,
+          "modalities": { "input": ["text"], "output": ["text"] },
+          "limit": { "context": 8192, "output": 8192 }
+        }
+      },
+      "name": "Groq",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "apiKey": "{env:GROQ_API_KEY}",
+        "baseURL": "https://api.groq.com/openai/v1"
+      }
+    },
+    "atomic-chat": {
+      "models": {
+        "local-model": {
+          "name": "Local Model (Atomic Chat)",
+          "cost": { "input": 0, "output": 0 },
+          "tool_call": true,
+          "modalities": { "input": ["text"], "output": ["text"] },
+          "limit": { "context": 32768, "output": 4096 }
+        }
+      },
+      "name": "Atomic Chat",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "apiKey": "",
+        "baseURL": "http://127.0.0.1:1337/v1"
+      }
+    }
+  },
+  "skills": {
+    "paths": [
+      "~/.agents/skills",
+      "C:\\Users\\josho\\.cache\\kilo\\packages\\@dietrichgebert\\ponytail@4.13.0\\node_modules\\@dietrichgebert\\ponytail\\skills",
+      "C:\\Users\\josho\\.config\\kilo\\skills",
+      "C:\\Users\\josho\\agent\\skills",
+      "C:\\Users\\josho\\skills",
+      "C:\\Users\\josho\\my-video\\.agents\\skills",
+      "C:\\Users\\josho\\ECC\\skills"
+    ]
+  },
+  "small_model": "omniroute/gemini/gemini-3.1-flash-lite",
+  "plugin": [],
+  "mcp": {
+    "calendly": {
+      "enabled": true,
+      "oauth": {
+        "redirectUri": "http://localhost:19876/mcp/oauth/callback"
+      },
+      "type": "remote",
+      "url": "https://mcp.calendly.com"
+    },
+    "cloudflare": {
+      "enabled": true,
+      "oauth": {},
+      "type": "remote",
+      "url": "https://mcp.cloudflare.com/mcp"
+    },
+    "cloudflare-bindings": {
+      "enabled": true,
+      "oauth": {},
+      "type": "remote",
+      "url": "https://bindings.mcp.cloudflare.com/mcp"
+    },
+    "cloudflare-builds": {
+      "enabled": true,
+      "oauth": {},
+      "type": "remote",
+      "url": "https://builds.mcp.cloudflare.com/mcp"
+    },
+    "cloudflare-docs": {
+      "enabled": true,
+      "type": "remote",
+      "url": "https://docs.mcp.cloudflare.com/mcp"
+    },
+    "cloudflare-observability": {
+      "enabled": true,
+      "oauth": {},
+      "type": "remote",
+      "url": "https://observability.mcp.cloudflare.com/mcp"
+    },
+    "openrouter": {
+      "enabled": true,
+      "headers": {
+        "Authorization": "Bearer {env:OPENROUTER_API_KEY}"
+      },
+      "type": "remote",
+      "url": "https://mcp.openrouter.ai/mcp"
+    },
+    "resend": {
+      "enabled": true,
+      "type": "remote",
+      "url": "https://mcp.resend.com/mcp"
+    },
+    "stripe": {
+      "enabled": true,
+      "oauth": {},
+      "type": "remote",
+      "url": "https://mcp.stripe.com"
+    },
+    "supabase": {
+      "enabled": true,
+      "type": "remote",
+      "url": "https://mcp.supabase.com/mcp?project_ref=zhfpvkiqumzemknpfitp&features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching"
+    },
+    "zapier": {
+      "enabled": true,
+      "oauth": {},
+      "type": "remote",
+      "url": "https://mcp.zapier.com/api/v1/connect"
+    }
+  },
+  "indexing": {
+    "enabled": false,
+    "model": "mistralai/codestral-embed-2505"
+  },
+  "web_search": true,
+  "retention": {
+    "enabled": true
+  },
+  "subagent_model": "omniroute/gemini/gemini-3.1-flash-lite",
+  "agent": {
+    "compaction": {
+      "model": "omniroute/gemini/gemini-3.1-flash-lite"
+    }
+  },
+  "instructions": [
+    "C:\\Users\\josho\\ECC\\AGENTS.md",
+    "C:\\Users\\josho\\ECC\\instructions\\INSTRUCTIONS.md"
+  ],
+  "experimental": {
+    "speech_to_text_model": "openai/whisper-large-v3",
+    "openTelemetry": true,
+    "batch_tool": true,
+    "image_generation": true,
+    "native_notebook_tools": true,
+    "image_generation_model": "openai/gpt-5.4-image-2",
+    "continue_loop_on_deny": false,
+    "code_mode": true
+  },
+
+  "compaction": {
+    "auto": false,
+    "prune": true,
+    "threshold_percent": 35,
+    "tail_turns": 1,
+    "preserve_recent_tokens": 3000
+  },
+  "command": {
+    "titus-discipline": {
+      "model": "omniroute/gemini/gemini-3.1-flash-lite"
+    },
+    "run-to-completion": {
+      "model": "omniroute/gemini/gemini-3.1-flash-lite"
+    },
+    "graphify": {
+      "model": "omniroute/gemini/gemini-3.1-flash-lite"
+    },
+    "census-v2": {
+      "model": "omniroute/gemini/gemini-3.1-flash-lite"
+    }
+  },
+  "hide_prompt_training_models": false,
+  "reasoning_display": "preview",
+  "terminal_command_display": "collapsed",
+  "code_edit_display": "collapsed",
+  "mcp_tool_display": "collapsed",
+  "remote_control": false,
+  "snapshots": true
+}
+
+# SIMULTANEOUS_TAMPER

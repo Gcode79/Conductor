@@ -1,0 +1,49 @@
+{
+  "manifestId": "kilo-benchmark-evidence-20261225-001",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "evidenceCollection": {
+    "ledger": {
+      "enabled": true,
+      "module": "src/core/ledger.js",
+      "type": "hash-chained persistent task ledger",
+      "atomicWrites": true,
+      "runIdentityBound": true,
+      "cumulativeConsumptionRecorded": true
+    },
+    "artifactHashing": {
+      "enabled": true,
+      "algorithm": "SHA-256",
+      "contentHashRequired": true,
+      "canonicalJSON": true
+    },
+    "claimToEvidence": {
+      "enabled": true,
+      "claimKeyMatchesClaim": true,
+      "claimTypeMatchesClaim": true,
+      "artifactBoundToCandidate": true,
+      "producerIdentityExecutedInRun": true
+    },
+    "consumptionTracking": {
+      "dispatches": true,
+      "modelRequests": true,
+      "toolCalls": true,
+      "tokens": true,
+      "durationMs": true,
+      "bytes": true
+    }
+  },
+  "acceptanceRules": {
+    "artifactContentHashMatchesContent": "REJECT",
+    "artifactBoundToCandidateUnderTest": "REJECT",
+    "claimKeyMatchesClaim": "REJECT",
+    "claimTypeMatchesClaim": "REJECT",
+    "ProducerIdentityActuallyExecutedInThisRun": "REJECT",
+    "ExitCodeAloneNeverSatisfiesClaim": "REJECT",
+    "ContradictoryArtifactsForOneClaimKey": "REJECT",
+    "RequiredClaimTypesCovered": "REJECT"
+  },
+  "frozenBaseline": {
+    "preserved": true,
+    "noModification": true
+  }
+}

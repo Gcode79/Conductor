@@ -1,0 +1,16 @@
+=== configs ===
+881a17aca2516d96893c6fa10bf8e488a958c365cd45f6c5d31c9c948468b7a9  C:/Users/josho/.config/kilo/kilo.jsonc
+aefc1da341c179b6bfb17874d8eaa53173336d9802bf608d56cec906cace2e2c  C:/Users/josho/.kilo/kilo.jsonc
+=== services/procs ===
+16124 node.exe 12/22/2026 7:03:33 PM
+17184 node.exe 12/22/2026 7:03:34 PM
+17236 kilo.exe 12/23/2026 8:35:29 AM
+=== ecc ===
+54
+=== manifests ===
+c9370e069e73261f8eb47e0328ca92b543363b4385c05b4f283039b958bfe84e  baseline/freeze/r10-manifest.original.sha256
+95a3dc57c840411841d36fbaeaa6d3433fa9c26e2ee94022b8fb73784128f6ba  baseline/freeze/r10-manifest.corrected.sha256
+4c3dc4631a323c712fefb9342a43a06bc69eb73febe0529f2ebd7681f0295dd6  baseline/freeze/r10-successor-immutable.sha256
+=== ledgers ===
+813eb085c19b8af6abe94740abb5fc62e8f893b5e5b901e2ddca97e8c26fad21  evidence/accountability/accountability-evidence-ledger.md
+8e22c78bf58cc43db9363c41dabe4cde831f8f072d23e47876d9f25869577809  evidence/qualification-ledger/qualification-evidence-ledger.md

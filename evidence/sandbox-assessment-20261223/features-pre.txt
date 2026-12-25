@@ -1,0 +1,10 @@
+Containers-DisposableClientVM = DISABLED
+Microsoft-Hyper-V-All = DISABLED
+Microsoft-Hyper-V = DISABLED
+Microsoft-Hyper-V-Hypervisor = DISABLED
+Microsoft-Hyper-V-Services = DISABLED
+Microsoft-Hyper-V-Management-Clients = DISABLED
+Containers = DISABLED
+VirtualMachinePlatform = DISABLED
+HypervisorPlatform = DISABLED
+Microsoft-Windows-Subsystem-Linux = ENABLED

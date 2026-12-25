@@ -1,0 +1,111 @@
+name: security
+
+# Credential-exposure detection over the working tree and the commit range.
+# This is a defence-in-depth signal, not a substitute for GitHub secret scanning
+# or push protection, whose availability on this plan is recorded as UNVERIFIED
+# in docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md.
+
+on:
+  # Manual dispatch only. Automatic execution stays disabled until preventive
+  # zero-spend containment is established and verified (see
+  # docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md). Re-enabling push/pull_request
+  # triggers is a separate, reviewed change.
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-patterns:
+    name: credential-exposure scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Scan tracked files for high-confidence secret patterns
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          patterns=(
+            'BEGIN [A-Z ]*PRIVATE KEY'
+            'ghp_[A-Za-z0-9]{20,}'
+            'gho_[A-Za-z0-9]{20,}'
+            'github_pat_[A-Za-z0-9_]{20,}'
+            'sk-[A-Za-z0-9]{20,}'
+            'AKIA[0-9A-Z]{16}'
+            'xox[baprs]-[A-Za-z0-9-]{10,}'
+            'AIza[0-9A-Za-z_-]{35}'
+            'nvapi-[A-Za-z0-9_-]{20,}'
+          )
+          for p in "${patterns[@]}"; do
+            hits=$(git grep -lIE "$p" -- . ':!*.md' ':!.github/*' 2>/dev/null || true)
+            if [ -n "$hits" ]; then
+              echo "::error::pattern matched: $p"
+              echo "$hits"
+              fail=1
+            fi
+          done
+          exit "$fail"
+
+      - name: Reject tracked key and environment files
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          bad=$(git ls-files | grep -E '(^|/)([^/]*\.(key|pem|pfx|p12|keystore|jks)|\.env(\..*)?|id_rsa.*|id_ed25519.*)$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::key or environment file is tracked"
+            echo "$bad"
+            fail=1
+          fi
+          exit "$fail"
+
+      - name: Reject authorization artifacts
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          bad=$(git ls-files | grep -E '(^|/)(benchmark-authorization|qualification-consumption)/' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::authorization artifact is tracked"
+            echo "$bad"
+            fail=1
+          fi
+          exit "$fail"
+
+  dependency-surface:
+    name: dependency surface
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Assert zero runtime dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const p=require("./package.json");
+            const d=Object.keys(p.dependencies||{});
+            const dd=Object.keys(p.devDependencies||{});
+            console.log("dependencies="+d.length+" devDependencies="+dd.length);
+            if (d.length||dd.length) { console.error("::error::dependency surface changed"); process.exit(1); }
+          '
+          if [ -f package-lock.json ]; then
+            echo "lockfile present"
+            node -e 'const l=require("./package-lock.json"); const n=Object.keys(l.packages||{}).length; console.log("lock packages="+n); if(n>1){console.error("::error::lockfile contains packages");process.exit(1);}'
+          else
+            echo "no lockfile (zero dependencies)"
+          fi

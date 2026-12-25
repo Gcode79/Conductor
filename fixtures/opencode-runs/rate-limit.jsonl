@@ -1,0 +1,4 @@
+{"type":"step_start","timestamp":1000,"sessionID":"ses_fixture","part":{"type":"step-start"}}
+{"type":"retry","timestamp":1100,"sessionID":"ses_fixture","attempt":2,"error":{"type":"provider.rate-limit","message":"model cooling down","status":429}}
+{"type":"retry","timestamp":1200,"sessionID":"ses_fixture","attempt":3,"error":{"type":"provider.rate-limit","message":"model cooling down","status":200}}
+{"type":"error","timestamp":1300,"sessionID":"ses_fixture","error":{"type":"provider.rate-limit","message":"All credentials for model are cooling down","status":200}}

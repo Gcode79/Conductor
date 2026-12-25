@@ -1,0 +1,205 @@
+'use strict';
+
+// Kilo execution adapter: the same adapter interface as the OpenCode adapter,
+// implemented over the Kilo CLI. The orchestration runtime is unchanged - it
+// still only calls adapterFactory() and adapter.execute(req).
+//
+// Differences from the OpenCode adapter, all fail-closed:
+//   - the backend, provider and model must be named explicitly; there is no
+//     implicit default and no fallback to another backend or provider;
+//   - the financial gate runs BEFORE any process is created;
+//   - synthetic (test-only) route approvals are refused in production mode.
+
+const { sha256 } = require('../core/canonical');
+const { evaluateBudget, canDispatch } = require('../harness/budget-enforcement');
+const { ROLE_INSTRUCTIONS } = require('./opencode-adapter');
+
+const BACKENDS = Object.freeze(['kilo', 'opencode', 'mock']);
+
+// Explicit backend selection. An unset or unknown value is a refusal, never a
+// default: silently choosing a backend would change the execution surface.
+function selectBackend({ env = process.env } = {}) {
+  const raw = env.CONDUCTOR_BACKEND;
+  if (raw === undefined || String(raw).trim() === '') {
+    return { ok: false, reason: 'CONDUCTOR_BACKEND is not set - refusing to choose a backend implicitly' };
+  }
+  const backend = String(raw).trim().toLowerCase();
+  if (!BACKENDS.includes(backend)) {
+    return { ok: false, reason: `unknown CONDUCTOR_BACKEND "${raw}" (supported: ${BACKENDS.join(', ')})` };
+  }
+  return { ok: true, backend };
+}
+
+function isProduction({ env = process.env } = {}) {
+  return env.CONDUCTOR_ENV === 'production' || env.NODE_ENV === 'production';
+}
+
+// A route approval is only usable for real dispatch when its provenance is a
+// live verification. Synthetic/test provenance is confined to offline tests.
+function provenanceUsable({ provenance, production }) {
+  const prov = provenance || {};
+  const verifiedAtMs = Date.parse(prov.verifiedAt);
+  if (!prov.source || !Number.isFinite(verifiedAtMs) || !Number.isFinite(prov.maxAgeMs)) {
+    return { ok: false, reason: 'zero-cost provenance missing or malformed - refusing dispatch' };
+  }
+  if (Date.now() - verifiedAtMs > prov.maxAgeMs) {
+    return { ok: false, reason: 'zero-cost provenance expired - refusing dispatch' };
+  }
+  if (production && /^(synthetic|test|fixture)/i.test(String(prov.source))) {
+    return { ok: false, reason: `synthetic route approval (${prov.source}) is not permitted in production execution` };
+  }
+  return { ok: true };
+}
+
+function identityHash(req) {
+  return `${req.identity.roleId}:${req.identity.stepId}:${req.identity.attempt}`;
+}
+
+function createKiloAdapter({
+  transport, backend, model, provider, agent, zeroCostModels = [], zeroCostProvenance,
+  limits = {}, deadlineAt, env = process.env, allowSynthetic = false
+} = {}) {
+  if (!transport || typeof transport.run !== 'function') throw new Error('kilo adapter requires a transport');
+  const invocations = [];
+
+  // Construction-time validation: a misconfigured adapter never dispatches.
+  const selected = selectBackend({ env });
+  if (!selected.ok) throw new Error(selected.reason);
+  if (backend !== undefined && backend !== selected.backend) {
+    throw new Error(`adapter backend "${backend}" does not match CONDUCTOR_BACKEND "${selected.backend}"`);
+  }
+  if (selected.backend !== 'kilo') throw new Error(`kilo adapter cannot serve backend "${selected.backend}"`);
+  if (!provider) throw new Error('kilo adapter requires an explicit provider');
+  if (!model) throw new Error('kilo adapter requires an explicit model');
+  if (!String(model).startsWith(`${provider}/`)) {
+    throw new Error(`model "${model}" does not belong to provider "${provider}"`);
+  }
+  const production = isProduction({ env }) && !allowSynthetic;
+
+  async function execute(req) {
+    const base = {
+      invocationId: req.invocationId,
+      identityHash: identityHash(req),
+      artifacts: [],
+      claims: [],
+      consumption: { dispatches: 0, modelRequests: 0, toolCalls: 0, tokens: 0, durationMs: 0, bytes: 0 }
+    };
+
+    // 1. Financial gate - before any process exists.
+    if (!zeroCostModels.includes(model)) {
+      return { ...base, status: 'denied', error: `model ${model} is not in the verified zero-cost allowlist` };
+    }
+    const prov = provenanceUsable({ provenance: zeroCostProvenance, production });
+    if (!prov.ok) return { ...base, status: 'denied', error: prov.reason };
+
+    // 2. Deadline and call budget - still before dispatch.
+    if (deadlineAt !== undefined && Date.now() >= deadlineAt) {
+      return { ...base, status: 'budget_exceeded', error: 'trial-wide absolute deadline exceeded before dispatch' };
+    }
+    const pre = canDispatch({ limits, consumed: { calls: invocations.length } });
+    if (!pre.ok) return { ...base, status: 'budget_exceeded', error: pre.reason };
+
+    const roleAgent = agent || req.identity.roleId;
+    invocations.push({ stepId: req.identity.stepId, attempt: req.identity.attempt, role: req.identity.roleId, agent: roleAgent });
+    base.consumption.dispatches = 1;
+
+    const task = `${ROLE_INSTRUCTIONS[req.identity.roleId] || ''}\n\nTASK:\n${req.inputs?.text || ''}`;
+    const raw = await transport.run({
+      model,
+      agent: roleAgent,
+      task,
+      role: req.identity.roleId,
+      workspace: req.inputs?.workspace,
+      deadlineAt,
+      timeoutMs: limits.durationMs
+    });
+    base.consumption.modelRequests = 1;
+
+    const events = Array.isArray(raw?.events) ? raw.events : [];
+    let tokens = 0;
+    let cost = 0;
+    let costKnown = false;
+    let tokensKnown = true;
+    let completed = false;
+    let finalText = '';
+    let error = raw?.killed ? { type: raw.cancelled ? 'cancelled' : 'budget_exceeded', message: raw.killed } : null;
+    let streamError = null;
+    if (!error && raw?.exitCode !== 0) error = { type: 'process_exit', message: `transport exited ${raw.exitCode}` };
+    const toolOutputs = [];
+    let firstTs; let lastTs;
+
+    for (const e of events) {
+      if (typeof e.timestamp === 'number') { if (firstTs === undefined) firstTs = e.timestamp; lastTs = e.timestamp; }
+      if (e.type === 'tool_use') {
+        base.consumption.toolCalls += 1;
+        const out = e.part?.state?.output;
+        const command = String(e.part?.state?.input?.command || e.part?.tool || '');
+        if (typeof out === 'string' && out.length > 0) toolOutputs.push({ tool: e.part?.tool || 'tool', command, output: out });
+      }
+      if (e.type === 'text' && typeof e.part?.text === 'string') finalText = e.part.text;
+      if (e.type === 'step_finish') {
+        completed = true;
+        const tk = e.part?.tokens;
+        if (tk && Number.isFinite(tk.input) && Number.isFinite(tk.output)) tokens += tk.input + tk.output;
+        else tokensKnown = false;
+        if (Number.isFinite(e.part?.cost)) { cost += e.part.cost; costKnown = true; }
+      }
+      if (e.type === 'error' && !streamError) streamError = e.error;
+    }
+    if (streamError) error = streamError;
+    base.consumption.tokens = tokens;
+    base.consumption.durationMs = firstTs !== undefined && lastTs !== undefined ? Math.max(0, lastTs - firstTs) : 0;
+    base.consumption.bytes = finalText.length;
+
+    if (error) {
+      const type = String(error.type || 'unknown');
+      if (type === 'budget_exceeded') return { ...base, status: 'budget_exceeded', error: error.message };
+      const status = /interrupt|cancel/.test(type) ? 'interrupted' : 'failed';
+      return { ...base, status, recoverable: /rate-limit|timeout|overload|interrupt|cancel/.test(type), error: `${type}: ${error.message}`, httpStatus: error.status };
+    }
+    if (!completed) return { ...base, status: 'interrupted', error: 'no completion accounting (no step_finish) - failing closed' };
+    if (!costKnown) return { ...base, status: 'failed', error: 'cost accounting unavailable - failing closed' };
+    if (cost > 0) return { ...base, status: 'failed', error: `non-zero cost observed (${cost}) - paid fallback refused` };
+    if (!tokensKnown) return { ...base, status: 'budget_exceeded', error: 'token accounting unavailable - failing closed' };
+    const post = evaluateBudget({ limits, consumed: { calls: invocations.length, tokens, durationMs: base.consumption.durationMs } });
+    if (!post.ok) return { ...base, status: 'budget_exceeded', error: `budget exceeded during execution: ${post.violations.join('; ')}` };
+
+    const artifacts = [];
+    const claims = [];
+    if (finalText.trim().length > 0) {
+      const a = { id: `art-${req.identity.stepId}-text`, claimType: 'artifact_produced', claimKey: 'kilo-output-' + req.identity.roleId, kind: 'content', content: finalText, contentHash: sha256(finalText), producedByIdentityHash: identityHash(req), candidateHash: req.inputs?.candidateHash };
+      artifacts.push(a);
+      claims.push({ id: `claim-${req.identity.stepId}-text`, claimType: a.claimType, claimKey: a.claimKey, evidenceIds: [a.id] });
+    }
+    for (const [i, t] of toolOutputs.entries()) {
+      const isTest = /\btest\b/i.test(t.command);
+      const a = { id: `art-${req.identity.stepId}-tool${i}`, claimType: isTest ? 'test_executed' : 'tool_executed', claimKey: isTest ? 'key-test' : `key-${t.tool}`, kind: 'content', content: t.output, contentHash: sha256(t.output), producedByIdentityHash: identityHash(req), candidateHash: req.inputs?.candidateHash };
+      artifacts.push(a);
+      claims.push({ id: `claim-${req.identity.stepId}-tool${i}`, claimType: a.claimType, claimKey: a.claimKey, evidenceIds: [a.id] });
+    }
+    let reviewVerdict;
+    if (req.identity.roleId === 'Reviewer') {
+      const m = finalText.match(/REVIEW:\s*(ACCEPT|REJECT)/i);
+      reviewVerdict = m ? m[1].toLowerCase() : undefined;
+    }
+
+    return {
+      ...base,
+      status: 'completed',
+      artifacts,
+      claims,
+      ...(req.identity.roleId === 'Reviewer' ? { reviewVerdict, reviewReason: reviewVerdict === 'accept' ? 'explicit reviewer approval in output' : 'no explicit approval in reviewer output' } : {})
+    };
+  }
+
+  return {
+    id: 'kilo',
+    backend: 'kilo',
+    capabilities: () => ['artifact_produced', 'test_executed', 'tool_executed'],
+    execute,
+    invocations: () => [...invocations],
+    cancel: () => transport.cancel?.()
+  };
+}
+
+module.exports = { createKiloAdapter, selectBackend, isProduction, provenanceUsable, BACKENDS };

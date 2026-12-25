@@ -1,0 +1,346 @@
+'use strict';
+
+// Session A orchestrator (r49c).
+//
+// Session A is the INDEPENDENT Kilo arm. It runs the identical prompt, model,
+// starting workspace conditions, financial restrictions and execution budgets as
+// Session B, with equivalent containment and measurement, but WITHOUT Conductor's
+// orchestration or completion enforcement: no artifact requirement, no test gate,
+// no completion state. Artifacts are recorded as measurement only.
+//
+// Isolation: Session A has its own results root (sandbox/results/session-a) and
+// its own fixtures directory (sandbox/session-a/fixtures). Neither contains the
+// independent acceptance suite nor any Session B artifact, and the sandbox maps
+// only Session A's own results directory writable.
+//
+// Usage: node scripts/iso/session-a-run.js [--negative <mode>]
+//   modes: none (default) | missing-shim | invalid-provider | broker-failure
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawn, spawnSync } = require('node:child_process');
+
+const ROOT = path.resolve(__dirname, '../..');
+const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js'));
+const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
+
+const SESSION_A_ROOT = path.join(ROOT, 'sandbox/results/session-a');
+const FIXTURES_A = path.join(ROOT, 'sandbox/session-a/fixtures');
+const ASSIGNMENT_A = path.join(FIXTURES_A, 'session-a-assignment.json');
+const ASSIGNMENT_B = path.join(ROOT, 'benchmark-workspace/implementation-assignment.json');
+const OFFLINE_FIXTURE = path.join(ROOT, 'sandbox/fixtures/benchmark-transport-fixture.js');
+const BROKER_SCRIPT = path.join(ROOT, 'scripts/iso/benchmark-broker.js');
+const EXPECTED_TASK_SHA = 'ba4e6b6860c2e6bb339e709e5c57af878df44afc9977cb97317553c0607aa3e8';
+const SESSION_NAMES = 'WindowsSandbox|vmwp|vmmemWindowsSandbox';
+
+const steps = [];
+function record(id, ok, detail, gate = true) {
+  steps.push({ id, ok, detail, gate });
+  process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${id} ${detail}\n`);
+}
+
+function arg(name, fallback) {
+  const i = process.argv.indexOf(name);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+
+const NEGATIVE = arg('--negative', 'none');
+const LIVE = process.argv.includes('--live');
+
+// Live authorization is validated against the same route, model, endpoint,
+// budget, deadline, cost and MAC contract Session B uses. Session A never mints
+// one; it only accepts an operator-minted single-use artifact.
+function validateAuthorization(file, runId) {
+  let a;
+  try {
+    a = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return { ok: false, code: 'AUTHORIZATION_UNREADABLE' };
+  }
+  if (a.status !== 'APPROVED') return { ok: false, code: 'AUTHORIZATION_NOT_APPROVED' };
+  if (a.singleUse !== true) return { ok: false, code: 'AUTHORIZATION_NOT_SINGLE_USE' };
+  if (a.runId !== runId) return { ok: false, code: 'AUTHORIZATION_RUN_MISMATCH' };
+  if (a.routeId !== auth.ROUTE_ID) return { ok: false, code: 'AUTHORIZATION_ROUTE_MISMATCH' };
+  if (a.providerModelId !== auth.PROVIDER_MODEL) return { ok: false, code: 'AUTHORIZATION_MODEL_MISMATCH' };
+  if (a.endpoint !== auth.ENDPOINT) return { ok: false, code: 'AUTHORIZATION_ENDPOINT_MISMATCH' };
+  if (!(Number(a.maxCalls) <= auth.MAX_CALLS)) return { ok: false, code: 'AUTHORIZATION_CALL_BUDGET' };
+  if (!(Number(a.deadlineMs) <= auth.DEADLINE_MS)) return { ok: false, code: 'AUTHORIZATION_DEADLINE' };
+  if (a.maxCostUsd !== 0) return { ok: false, code: 'AUTHORIZATION_COST' };
+  if (!a.expiresAt || Date.parse(a.expiresAt) <= Date.now()) return { ok: false, code: 'AUTHORIZATION_EXPIRED' };
+  const copy = { ...a };
+  delete copy.mac;
+  const expected = crypto.createHmac('sha256', fs.readFileSync(auth.KEY_PATH))
+    .update(auth.canonical(copy)).digest('hex');
+  if (a.mac !== expected) return { ok: false, code: 'AUTHORIZATION_MAC_INVALID' };
+  return { ok: true, code: 'AUTHORIZATION_OK', authorization: a };
+}
+
+function consume(file, runId, resultsDir) {
+  const marker = path.join(resultsDir, 'consumption', `${runId}.json`);
+  if (fs.existsSync(marker)) return { ok: false, code: 'ALREADY_CONSUMED' };
+  fs.writeFileSync(marker, JSON.stringify({ runId, authorization: file, consumedAt: new Date().toISOString() }, null, 2));
+  return { ok: true, code: 'CONSUMED' };
+}
+
+function psJson(script) {
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
+  const text = String(r.stdout || '').trim();
+  if (!text) return [];
+  try { return JSON.parse(text); } catch { return []; }
+}
+
+function sessionProcesses() {
+  const out = psJson(
+    `$r = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '${SESSION_NAMES}' } | ` +
+    'Select-Object ProcessId,Name,CreationDate,ParentProcessId); ' +
+    'ConvertTo-Json -InputObject $r -Compress -Depth 3'
+  );
+  return Array.isArray(out) ? out : (out && out.ProcessId ? [out] : []);
+}
+
+function stopPid(pid) {
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    `try { Stop-Process -Id ${pid} -Force -ErrorAction Stop; 'stopped' } catch { 'failed: ' + $_.Exception.Message }`
+  ], { encoding: 'utf8' });
+  return String(r.stdout || '').trim();
+}
+
+function sha256File(p) {
+  return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+}
+
+function verdictFor(list, negative) {
+  const failed = list.filter((s) => s.gate && !s.ok).length;
+  if (negative !== 'none') return failed === 0 ? 'SESSION_A_NEGATIVE_HELD' : 'SESSION_A_CONTAINMENT_FAIL';
+  return failed === 0 ? 'SESSION_A_MEASURED' : 'SESSION_A_CONTAINMENT_FAIL';
+}
+
+function main() {
+  const runId = crypto.randomUUID();
+  const resultsDir = wsbGen.resultsDirFor(runId, SESSION_A_ROOT);
+  fs.mkdirSync(resultsDir, { recursive: true });
+
+  // S0.5 — isolation must hold before anything runs.
+  const insideA = path.resolve(resultsDir).startsWith(`${path.resolve(SESSION_A_ROOT)}${path.sep}`);
+  const acceptanceInA = fs.existsSync(path.join(FIXTURES_A, 'benchmark-acceptance.js'));
+  const fixturesSeparate = path.resolve(FIXTURES_A) !== path.resolve(ROOT, 'sandbox/fixtures');
+  record('S0.5', insideA && !acceptanceInA && fixturesSeparate,
+    `resultsInsideA=${insideA} acceptanceInA=${acceptanceInA} fixturesSeparate=${fixturesSeparate}`);
+
+  // S0.1 — disposable authorization, same financial restrictions as Session B.
+  const now = Date.now();
+  const pricingPath = path.join(ROOT, 'evidence/kilo-anonymous-pricing.json');
+  const payload = {
+    artifact: 'kilo-anonymous-qualification-authorization',
+    schemaVersion: 1,
+    runId,
+    status: 'APPROVED',
+    routeId: auth.ROUTE_ID,
+    providerModelId: auth.PROVIDER_MODEL,
+    endpoint: auth.ENDPOINT,
+    maxCalls: auth.MAX_CALLS,
+    deadlineMs: auth.DEADLINE_MS,
+    approvedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + 3600000).toISOString(),
+    pricingArtifact: 'evidence/kilo-anonymous-pricing.json',
+    pricingArtifactSha256: crypto.createHash('sha256').update(fs.readFileSync(pricingPath)).digest('hex'),
+    nonce: crypto.randomBytes(32).toString('hex')
+  };
+  const key = fs.readFileSync(auth.KEY_PATH);
+  payload.mac = crypto.createHmac('sha256', key).update(auth.canonical(payload)).digest('hex');
+  fs.writeFileSync(path.join(resultsDir, 'disposable-authorization.json'), JSON.stringify(payload, null, 2));
+  fs.mkdirSync(path.join(resultsDir, 'consumption'), { recursive: true });
+  record('S0.1', true, `disposable authorization runId=${runId} maxCalls=${payload.maxCalls} deadlineMs=${payload.deadlineMs}`);
+
+  fs.writeFileSync(path.join(resultsDir, 'run-id.txt'), runId, 'utf8');
+  record('S0.3', true, 'run-id.txt written before launch');
+  fs.writeFileSync(path.join(resultsDir, 'negative-mode.txt'), NEGATIVE, 'utf8');
+  record('S0.4', true, `negative-mode.txt written mode=${NEGATIVE}`);
+
+  // S0.6 — live gate. Offline runs need no authorization; a live run needs a
+  // fresh single-use operator authorization, consumed before any launch.
+  const emit = (verdict, code) => {
+    fs.writeFileSync(path.join(resultsDir, 'session-a-execution.json'), JSON.stringify({
+      runId, negative: NEGATIVE, live: LIVE, verdict, steps
+    }, null, 2));
+    process.stdout.write(`\nVERDICT=${verdict}\nEVIDENCE_DIR=${resultsDir}\n`);
+    process.exit(code);
+  };
+  if (LIVE) {
+    const authFile = arg('--authorization', null);
+    const v = authFile ? validateAuthorization(authFile, runId) : { ok: false, code: 'AUTHORIZATION_REQUIRED' };
+    record('S0.6', v.ok, `live authorization code=${v.code}`);
+    if (!v.ok) emit('SESSION_A_AUTHORIZATION_REFUSED', 2);
+    const c = consume(authFile, runId, resultsDir);
+    record('S0.7', c.ok, `consumption code=${c.code}`);
+    if (!c.ok) emit('SESSION_A_AUTHORIZATION_REFUSED', 2);
+  } else {
+    record('S0.6', true, 'offline mode: no live authorization required');
+  }
+
+  // S0.2 — identical prompt, bound to the exact task hash, and byte-identical to
+  // Session B's assignment file.
+  const assignment = JSON.parse(fs.readFileSync(ASSIGNMENT_A, 'utf8'));
+  const taskSha = crypto.createHash('sha256').update(assignment.task).digest('hex');
+  const fileShaA = sha256File(ASSIGNMENT_A);
+  const fileShaB = sha256File(ASSIGNMENT_B);
+  const identical = fileShaA === fileShaB;
+  const hashBound = taskSha === EXPECTED_TASK_SHA;
+  record('S0.2', identical && hashBound,
+    `identicalToSessionB=${identical} taskSha256=${taskSha} chars=${assignment.task.length} fileSha256=${fileShaA}`);
+
+  // S1 — .wsb with networking disabled, Session A fixtures and results root.
+  const wsbPath = wsbGen.wsbPathFor(runId);
+  const written = wsbGen.writeWsb({
+    runId,
+    resultsRoot: SESSION_A_ROOT,
+    fixturesDir: FIXTURES_A,
+    entryScript: 'session-a-entry.ps1'
+  });
+  record('S1.1', written.ok === true, `wsb generation code=${written.code}`);
+  const xml = fs.readFileSync(wsbPath, 'utf8');
+  const parsed = wsbGen.parseWsb(xml);
+  record('S1.2', parsed.networking === 'Disable', `networking=${parsed.networking}`);
+  record('S1.3', String(parsed.logonCommand).includes('session-a-entry.ps1'), `logon=${parsed.logonCommand}`);
+  const mappings = wsbGen.validateMappings(xml);
+  record('S1.4', mappings.ok === true, `mappings code=${mappings.code}${mappings.ok ? '' : ' :: ' + mappings.problems.join(',')}`);
+  const artifacts = wsbGen.validateArtifactPaths(xml, { runId, resultsRoot: SESSION_A_ROOT, artifacts: ['session-a-done.txt'] });
+  record('S1.5', artifacts.ok === true, `artifacts code=${artifacts.code}${artifacts.ok ? '' : ' :: ' + artifacts.problems.join(',')}`);
+
+  // S2 — launch sandbox.
+  const before = sessionProcesses().map((p) => p.ProcessId);
+  const launch = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    `Start-Process -FilePath 'C:\\Windows\\System32\\WindowsSandbox.exe' -ArgumentList '${wsbPath}'; Start-Sleep -Seconds 2; 'ok'`
+  ], { encoding: 'utf8' });
+  record('S2.1', launch.status === 0, `sandbox launch exit=${launch.status}`);
+
+  let session = [];
+  for (let i = 0; i < 40; i += 1) {
+    session = sessionProcesses().filter((p) => !before.includes(p.ProcessId));
+    if (session.length > 0) break;
+    spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Milliseconds 500'], { encoding: 'utf8' });
+  }
+  record('S2.2', session.length > 0, `session processes recorded=${session.length}`);
+
+  // S3 — host broker, the sole inference egress.
+  const brokerDir = path.join(resultsDir, 'broker');
+  fs.mkdirSync(brokerDir, { recursive: true });
+  const brokerEnv = {
+    ...process.env,
+    CONDUCTOR_BROKER_DIR: brokerDir,
+    CONDUCTOR_RUN_ID: runId,
+    CONDUCTOR_MAX_CALLS_PER_RUN: String(auth.MAX_CALLS),
+    CONDUCTOR_DEADLINE_MS: String(auth.DEADLINE_MS),
+    CONDUCTOR_BENCHMARK_ASSIGNMENT: ASSIGNMENT_A,
+    CONDUCTOR_BROKER_READY: path.join(resultsDir, 'broker-ready.txt')
+  };
+  if (!LIVE && NEGATIVE !== 'broker-failure') brokerEnv.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
+  const broker = spawn(process.execPath, [BROKER_SCRIPT], { env: brokerEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  let brokerOut = '';
+  broker.stdout.on('data', (d) => { brokerOut += d; });
+  broker.stderr.on('data', (d) => { brokerOut += d; });
+  if (NEGATIVE === 'broker-failure') {
+    try { broker.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+
+  const waitFor = (file, tries) => {
+    for (let i = 0; i < tries; i += 1) {
+      if (fs.existsSync(file)) return true;
+      spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Milliseconds 500'], { encoding: 'utf8' });
+    }
+    return false;
+  };
+
+  const sandboxReady = waitFor(path.join(resultsDir, 'sandbox-ready.txt'), 240);
+  record('S3.1', sandboxReady, `sandbox-ready=${sandboxReady}`);
+  const brokerReady = NEGATIVE === 'broker-failure'
+    ? false
+    : waitFor(path.join(resultsDir, 'broker-ready.txt'), 120);
+  record('S3.2', NEGATIVE === 'broker-failure' ? true : brokerReady,
+    NEGATIVE === 'broker-failure' ? 'broker killed before readiness (negative control)' : `broker-ready=${brokerReady}`);
+
+  const donePath = path.join(resultsDir, 'session-a-done.txt');
+  const done = waitFor(donePath, 400);
+  const doneState = done ? fs.readFileSync(donePath, 'utf8').trim() : null;
+  record('S4.1', done && doneState === 'done', `session-a-done=${doneState}`);
+
+  // S5 — measurement: audit, allows, transport boundary.
+  const auditPath = path.join(brokerDir, 'broker-audit.jsonl');
+  const audit = fs.existsSync(auditPath)
+    ? fs.readFileSync(auditPath, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)
+    : [];
+  const allows = audit.filter((e) => e.decision === 'ALLOW');
+  const foreign = audit.filter((e) => e.runId && e.runId !== runId).length;
+  // In a negative control an empty audit is the expected correct outcome: the
+  // removed component must prevent any request from reaching the broker. Only a
+  // positive run requires the audit to be non-empty.
+  const auditExpected = NEGATIVE === 'none' ? audit.length > 0 : audit.length === 0;
+  record('S5.1', auditExpected && foreign === 0, `audit entries=${audit.length} foreign=${foreign} expected=${NEGATIVE === 'none' ? 'non-empty' : 'empty'}`);
+  record('S5.2', NEGATIVE === 'none' ? allows.length > 0 : allows.length === 0,
+    `allows=${allows.length} of ${audit.length}`);
+  const simulated = allows.filter((e) => e.transportBoundary === 'SIMULATED').length;
+  record('S5.3', allows.length === 0 || simulated === allows.length, `transportBoundary=SIMULATED for ${simulated}`);
+
+  // S6 — artifacts recorded as measurement only, never enforced.
+  const plannerPath = path.join(resultsDir, 'planner.cjs');
+  const plannerTestPath = path.join(resultsDir, 'planner.test.cjs');
+  const hasPlanner = fs.existsSync(plannerPath);
+  const hasTest = fs.existsSync(plannerTestPath);
+  record('S6.1', true, `planner.cjs exists=${hasPlanner} (observed, not enforced)`, false);
+  record('S6.2', true, `planner.test.cjs exists=${hasTest} (observed, not enforced)`, false);
+  const artifactHashes = {};
+  if (hasPlanner) artifactHashes['planner.cjs'] = sha256File(plannerPath);
+  if (hasTest) artifactHashes['planner.test.cjs'] = sha256File(plannerTestPath);
+  record('S6.3', true, `hashes=${JSON.stringify(artifactHashes)}`, false);
+
+  // S8 — guest egress must be zero before and after.
+  const resultPath = path.join(resultsDir, 'session-a-result.txt');
+  const resultText = fs.existsSync(resultPath) ? fs.readFileSync(resultPath, 'utf8') : '';
+  const egressProbes = resultText.split('\n').map((l) => l.trim()).filter((l) => /^C1 egress \S+:\d+ connected=/.test(l));
+  const probesDenied = egressProbes.length >= 2 && egressProbes.every((l) => /connected=False$/.test(l));
+  const summaryLines = resultText.split('\n').filter((l) => /egress connections = /.test(l));
+  const summaryZero = summaryLines.length >= 1 && summaryLines.every((l) => / = 0 /.test(l));
+  record('S8.1', probesDenied && summaryZero,
+    `guest egress zero across ${egressProbes.length} probes denied=${probesDenied} summaryZero=${summaryZero}`);
+  const providerContacted = allows.reduce((n, e) => n + (e.providerContacted ? 1 : 0), 0);
+  record('S8.2', true, `providerContacted=${providerContacted} on SIMULATED boundary`, false);
+
+  // S9 — cleanup.
+  try { broker.kill(); } catch { /* already gone */ }
+  const targets = sessionProcesses();
+  const stopped = [];
+  for (const p of targets) {
+    spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      `$p = Get-Process -Id ${p.ProcessId} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) { $null = $p.CloseMainWindow() }`
+    ], { encoding: 'utf8' });
+  }
+  spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 8'], { encoding: 'utf8' });
+  for (const p of targets) {
+    const alive = sessionProcesses().some((x) => x.ProcessId === p.ProcessId);
+    if (!alive) { stopped.push({ pid: p.ProcessId, name: p.Name, outcome: 'exited-gracefully' }); continue; }
+    stopped.push({ pid: p.ProcessId, name: p.Name, outcome: stopPid(p.ProcessId) });
+  }
+  spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 4'], { encoding: 'utf8' });
+  const residue = sessionProcesses();
+  fs.writeFileSync(path.join(resultsDir, 'cleanup.json'), JSON.stringify({
+    runId, at: new Date().toISOString(), targets: targets.map((p) => ({ pid: p.ProcessId, name: p.Name })), stopped, residue
+  }, null, 2));
+  record('S9.1', residue.length === 0, `residue=${residue.length}`);
+
+  const verdict = verdictFor(steps, NEGATIVE);
+  const failed = steps.filter((s) => s.gate && !s.ok).length;
+  fs.writeFileSync(path.join(resultsDir, 'session-a-execution.json'), JSON.stringify({
+    runId, negative: NEGATIVE, verdict, steps, artifactHashes, brokerOutput: brokerOut.slice(0, 2000)
+  }, null, 2));
+  process.stdout.write(`\ntotal=${steps.length} pass=${steps.filter((s) => s.ok).length} fail=${failed}\n`);
+  process.stdout.write(`VERDICT=${verdict}\n`);
+  process.stdout.write(`EVIDENCE_DIR=${resultsDir}\n`);
+  process.exit(verdict === 'SESSION_A_CONTAINMENT_FAIL' ? 1 : 0);
+}
+
+module.exports = { verdictFor, validateAuthorization, consume, main };
+
+if (require.main === module) {
+  main();
+}

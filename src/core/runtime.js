@@ -1,0 +1,545 @@
+'use strict';
+
+// Orchestration runtime: the coordinator. Owns intent classification, team
+// composition, planning, scheduling, authorization, bounded correction,
+// recovery, evidence gating and independent acceptance. All enforcement is
+// application-level over the adapter boundary - the adapter is the only
+// component that "executes" anything, and in Beta 0.2A it is the deterministic
+// mock adapter.
+
+const intent = require('./intent');
+const capability = require('./capability');
+const policyEngine = require('./policy');
+const scheduler = require('./scheduler');
+const evidence = require('./evidence');
+const verifier = require('./verifier');
+const roles = require('./roles');
+const { canonical } = require('./canonical');
+const { createLedger } = require('./ledger');
+const { resolveContainment, wrapAdapter } = require('./containment-gate');
+
+const ROLE_ACTION = Object.freeze({
+  Conductor: 'delegate',
+  Scout: 'discover',
+  Architect: 'plan',
+  Builder: 'implement_synthetic',
+  Verifier: 'verify',
+  Reviewer: 'review',
+  Security: 'evaluate_policy'
+});
+
+function emptyMetrics() {
+  return {
+    roleAssignments: 0,
+    simulatedExecutionCalls: 0,
+    workflowSteps: 0,
+    recoveryAttempts: 0,
+    correctionAttempts: 0,
+    duplicateExecutionsPrevented: 0,
+    unnecessaryDelegations: 0,
+    durationMs: 0,
+    simulatedResourceConsumption: { calls: 0, tokens: 0, bytes: 0 },
+    acceptanceOutcomes: { accepted: 0, rejected: 0, blocked: 0, failed: 0 }
+  };
+}
+
+const ROLE_ORDER = ['Scout', 'Architect', 'Security', 'Builder', 'Verifier', 'Reviewer'];
+const ROLE_STEP_ID = { Scout: 'sc1', Architect: 'ar1', Security: 'sec1', Builder: 's1', Verifier: 'v1', Reviewer: 'r1' };
+
+function planSteps({ classification, capabilities }) {
+  const caps = (capabilities || []).filter(Boolean);
+  const anyOps = (op) => caps.some((c) => (c.permittedOperations || []).includes(op));
+  const cat = classification.category;
+  const wanted = new Set();
+
+  // Translate intent requirements into roles.
+  if ((cat === 'design' || cat === 'research') && anyOps('discover')) wanted.add('Scout');
+  if (cat === 'design' && anyOps('plan')) wanted.add('Architect');
+  if (cat === 'security' || ['high', 'critical'].includes(classification.riskLevel)) wanted.add('Security');
+  // Classification-required roles must participate (NEW-2).
+  for (const role of classification.requiredRoles || []) if (ROLE_STEP_ID[role]) wanted.add(role);
+  // Every role required by EVERY selected capability must participate (NEW-1).
+  for (const cap of caps) for (const role of cap.requiredRoles || []) if (ROLE_STEP_ID[role]) wanted.add(role);
+
+  if (classification.verificationDepth === 'none' && wanted.size === 0) {
+    return [{ id: 's1', role: 'Conductor', direct: true, dependsOn: [] }];
+  }
+  wanted.add('Builder');
+  if (classification.verificationDepth !== 'none') { wanted.add('Verifier'); wanted.add('Reviewer'); }
+
+  const steps = [];
+  let prev = [];
+  const bound = new Set();
+  for (const role of ROLE_ORDER.filter((r) => wanted.has(r))) {
+    const step = { id: ROLE_STEP_ID[role], role, dependsOn: prev };
+    // Each selected capability is bound to the first not-yet-bound step whose
+    // action it authorizes (NEW-1: every capability gets its carrier).
+    const cap = caps.find((c) => !bound.has(c.id) && (c.permittedOperations || []).includes(ROLE_ACTION[role]));
+    if (cap) { step.capabilityId = cap.id; bound.add(cap.id); }
+    steps.push(step);
+    prev = [step.id];
+  }
+  return steps;
+}
+
+const SUPPORTED_BUDGETS = ['maxAttempts', 'maxCorrections', 'deadlineMs', 'calls', 'steps', 'tokens'];
+
+// Validate caller-supplied budgets explicitly: unsupported or malformed
+// parameters are rejected, never silently ignored.
+function validateBudgets(b) {
+  if (b === undefined) return null;
+  if (b === null || typeof b !== 'object' || Array.isArray(b)) return 'budgets must be an object';
+  for (const [k, v] of Object.entries(b)) {
+    if (!SUPPORTED_BUDGETS.includes(k)) return `unsupported budget parameter "${k}" (supported: ${SUPPORTED_BUDGETS.join(', ')})`;
+    if (!Number.isInteger(v) || v < 0) return `budget "${k}" must be a non-negative integer, got ${JSON.stringify(v)}`;
+  }
+  if (b.deadlineMs !== undefined && b.deadlineMs === 0) return 'budget "deadlineMs" must be positive when provided';
+  return null;
+}
+
+async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment }) {
+  const budgetError = validateBudgets(budgets);
+  if (budgetError) {
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`] };
+  }
+  // Execution mode is resolved once, fail-closed. Test mode requires the
+  // environment opt-in AND the absence of an explicit opt-out, so a caller
+  // cannot drop into test mode by passing a flag alone.
+  const testModeActive = process.env.CONDUCTOR_TEST_MODE === '1' && testMode !== false;
+
+  // Budgets are caller-owned but clamped against the role contract limits.
+  const maxAttempts = Math.min(budgets.maxAttempts ?? 2, 3);
+  const maxCorrections = Math.min(budgets.maxCorrections ?? 2, roles.ROLES.Conductor.resourceLimits.maxCorrections);
+
+  const metrics = emptyMetrics();
+  const reasons = [];
+  const executed = [];
+  let plannedWaves = [];
+  const ledger = createLedger({ dir: ledgerDir, runId });
+  // L7: never persist raw task text - only its hash (privacy by construction).
+  // N8: on replay the run already exists - do not re-create it, and fail closed
+  // only on a genuine ledger error.
+  const preState = ledger.load().state;
+  const preEvents = ledger.load().events;
+  // NEW-4: an unreadable/invalid ledger, or one with events but no run_created,
+  // was not written by the runtime - refuse to adopt it (its identity could
+  // belong to another run).
+  if (!preState) {
+    reasons.push('orphan ledger: existing events do not form a valid runtime-written ledger - refusing to adopt or replay');
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+  }
+  if (!preState.runCreated && preEvents.length > 0) {
+    reasons.push('orphan ledger: events exist without run_created - refusing to adopt or replay');
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+  }
+  const runMeta = {
+    runId,
+    intentHash: evidence.sha256(String(text)),
+    candidateHash,
+    policyHash: policyEngine.hashPolicy(policy),
+    budgetsHash: evidence.sha256(canonical(budgets))
+  };
+  if (preState && preState.runCreated) {
+    // Finding A: a resumed run is bound to its original execution identity.
+    // Incompatible reuse (different candidate, intent, policy, budgets or a
+    // copied ledger for another runId) is rejected BEFORE dispatch or acceptance.
+    const recorded = preState.runMeta || {};
+    const mismatched = Object.keys(runMeta).filter((k) => recorded[k] !== runMeta[k]);
+    if (mismatched.length > 0) {
+      reasons.push(`run identity mismatch: ${mismatched.join(', ')} differ(s) from the recorded run - refusing to resume or accept`);
+      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+    }
+  } else {
+    const created = ledger.append({ type: 'run_created', ...runMeta });
+    if (!created.ok) {
+      reasons.push(`ledger refused run_created: ${created.reason}`);
+      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+    }
+  }
+  const ap = (ev) => {
+    const r = ledger.append(ev);
+    if (!r.ok) reasons.push(`ledger refused ${ev.type}: ${r.reason}`);
+    return r.ok;
+  };
+  // Containment is resolved once, before any dispatch, and fails closed. A
+  // caller that requires containment but supplies no launcher, or an unverified
+  // launcher, or no broker, is blocked here rather than silently running
+  // uncontained.
+  const containmentGate = resolveContainment(containment, testModeActive);
+  if (!containmentGate.ok) {
+    reasons.push(`containment refused: ${containmentGate.code}${containmentGate.detail ? ` (${containmentGate.detail})` : ''}`);
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+  }
+  const adapter = wrapAdapter(adapterFactory(), containmentGate);
+  const inputHash = evidence.sha256(`${text}|${candidateHash}`);
+
+  const finish = (outcome) => {
+    ledger.append({ type: 'run_finished', outcome });
+    metrics.acceptanceOutcomes[outcome] += 1;
+    return { runId, outcome, steps: executed, waves: plannedWaves, metrics, reasons };
+  };
+
+  // Policy identity must be immutable: an agent must never be able to widen its
+  // own authorization boundary or weaken acceptance criteria.
+  if (!policy || policy.immutable !== true) {
+    reasons.push('policy is not immutable (immutable: true required); refusing to execute');
+    return finish('blocked');
+  }
+
+  // 1. Intent and risk classification (reject-before-execute).
+  const classification = intent.classifyIntent({ text });
+  if (classification.rejectReason) {
+    reasons.push(classification.rejectReason);
+    return finish('blocked');
+  }
+
+  // 2. Capability discovery.
+  const match = capability.matchCapabilities({ text });
+  const direct = classification.verificationDepth === 'none';
+  if (match.selected.length === 0 && !direct) {
+    reasons.push(match.rejectReason || 'no capability satisfies intent');
+    return finish('blocked');
+  }
+
+  // 3. Team composition: union of intent roles + capability roles, deduplicated.
+  const team = [...new Set([...classification.requiredRoles, ...match.selected.flatMap((c) => c.requiredRoles)])].sort();
+
+  // 4. Plan and schedule.
+  const steps = planSteps({ classification, capabilities: match.selected });
+  metrics.workflowSteps = steps.length;
+  const dag = scheduler.buildDag(steps);
+  if (!dag.ok) {
+    reasons.push(dag.reason);
+    return finish('blocked');
+  }
+  plannedWaves = dag.waves;
+  const assignedRoles = new Set(steps.map((s) => s.role));
+  for (const role of team) if (!assignedRoles.has(role)) metrics.unnecessaryDelegations += 1;
+
+  // NEW-2: a recorded terminal outcome ends the run - never dispatch past it.
+  // Duplicate-prevention is still counted from the ledger for reporting.
+  if (preState && preState.runOutcome !== undefined) {
+    const plannedIds = dag.waves.flat();
+    metrics.duplicateExecutionsPrevented = plannedIds.filter((id) =>
+      ledger.hasCompleted(scheduler.idempotencyKey({ runId, stepId: id, inputHash, attempt: 1 })) || ledger.stepStatus(id) !== null
+    ).length;
+    reasons.push(`replay: run already finished (${preState.runOutcome}); returning recorded outcome without dispatch`);
+    return finish(preState.runOutcome);
+  }
+
+  // NEW-6: crash recovery - a step left running by a dead process is requeued
+  // (dependency-checked) before execution resumes.
+  const rec = ledger.recover();
+  if (!rec.ok) {
+    reasons.push(rec.reason);
+    return finish('blocked');
+  }
+
+  // Finding F: cumulative role usage across retries, corrections and RESUME.
+  // Declared role limits are enforced, not informational metadata.
+  const roleUsage = {};
+  // Cumulative workflow accounting, separate from session-local reporting:
+  // prior consumption recorded in the ledger counts against every budget.
+  const cumulative = { calls: 0, steps: 0, durationMs: 0, durationUnknown: false, tokens: 0, tokensUnknown: false };
+  const CONSUMING = new Set(['succeeded', 'rejected', 'blocked', 'failed', 'budget_exceeded', 'interrupted']);
+  const perStepMs = new Map();
+  const perStepTokens = new Map();
+  const perStepTerminals = new Map();
+  const openSteps = new Set();
+  for (const prior of preEvents) {
+    const ev = prior.ev;
+    if (ev.type === 'step_started') {
+      if (ev.role) roleUsage[ev.role] = (roleUsage[ev.role] || 0) + 1;
+      cumulative.calls += 1;
+      openSteps.add(ev.stepId);
+    }
+    if (ev.type === 'step_succeeded') cumulative.steps += 1;
+    if (ev.type.startsWith('step_') && CONSUMING.has(ev.type.slice(5))) {
+      openSteps.delete(ev.stepId);
+      // Multiple terminal events for one step across sessions cannot be
+      // distinguished from in-session retries: fail closed rather than
+      // silently dropping an earlier segment (NEW-F).
+      const terminals = (perStepTerminals.get(ev.stepId) || 0) + 1;
+      perStepTerminals.set(ev.stepId, terminals);
+      if (terminals > 1) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; }
+      // Per-step latest value, but never credit a LOWER later value (cross-session
+      // resume): that would silently drop a prior segment - fail closed instead.
+      if (typeof ev.consumptionMs === 'number' && Number.isFinite(ev.consumptionMs) && ev.consumptionMs >= 0) {
+        const prev = perStepMs.get(ev.stepId);
+        if (prev !== undefined && ev.consumptionMs < prev) cumulative.durationUnknown = true;
+        else perStepMs.set(ev.stepId, ev.consumptionMs);
+      } else cumulative.durationUnknown = true;
+      if (typeof ev.consumptionTokens === 'number' && Number.isFinite(ev.consumptionTokens) && ev.consumptionTokens >= 0) {
+        const prevT = perStepTokens.get(ev.stepId);
+        if (prevT !== undefined && ev.consumptionTokens < prevT) cumulative.tokensUnknown = true;
+        else perStepTokens.set(ev.stepId, ev.consumptionTokens);
+      } else cumulative.tokensUnknown = true;
+    }
+  }
+  // A started-but-never-terminal step (crash) has unrecorded duration.
+  if (openSteps.size > 0) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; }
+  for (const ms of perStepMs.values()) cumulative.durationMs += ms;
+  for (const tk of perStepTokens.values()) cumulative.tokens += tk;
+  const roleBudgetExhausted = (role) => {
+    const limit = roles.ROLES[role]?.resourceLimits?.maxCalls;
+    return limit !== undefined && (roleUsage[role] || 0) >= limit;
+  };
+  if (maxAttempts < 1) {
+    reasons.push('attempt budget is zero: no dispatch permitted');
+    return finish('blocked');
+  }
+
+  // Every selected capability's contract applies (NEW-1), not only the first.
+  const contracts = match.selected.map((c) => c.evidenceContract).filter(Boolean);
+  const stepById = new Map(steps.map((s) => [s.id, s]));
+  const trustedIdentities = new Set();
+  let finalOutcome = null;
+  let lastProducerIdentity = null;
+
+  for (let attempt = 1; attempt <= maxCorrections + 1 && !finalOutcome; attempt++) {
+    // Per-attempt step ids follow the numeric convention s1,v1,r1 -> s2,v2,r2 -> ...
+    const stepIdFor = (base) => {
+      if (attempt === 1) return base;
+      const m = String(base).match(/^([a-z]+)(\d+)$/);
+      return m ? `${m[1]}${Number(m[2]) + attempt - 1}` : `${base}.${attempt}`;
+    };
+    let attemptRejected = false;
+    let skipped = 0;
+    const attemptArtifacts = [];
+    const attemptClaims = [];
+    const plannedCount = dag.waves.flat().length;
+
+    for (const wave of dag.waves) {
+      for (const plannedId of wave) {
+        const planned = stepById.get(plannedId);
+        const stepId = stepIdFor(planned.id);
+        const role = planned.role;
+        const action = ROLE_ACTION[role];
+        const resource = `beta-0.2a/synthetic/${stepId}`;
+
+        // 5. Authorization: deny-by-default policy evaluation before dispatch.
+        // Role contracts are enforced, not just declared (L4).
+        if (!roles.canPerform(role, action)) {
+          reasons.push(`role contract violation: ${role} may not perform ${action}`);
+          return finish('blocked');
+        }
+        // Capability contracts are enforced too, not merely declared (M8).
+        const capDescriptor = planned.capabilityId ? capability.DESCRIPTORS.find((c) => c.id === planned.capabilityId) : null;
+        if (capDescriptor && !capDescriptor.permittedOperations.includes(action)) {
+          reasons.push(`capability contract violation: ${capDescriptor.id} does not permit ${action}`);
+          return finish('blocked');
+        }
+        const decision = policyEngine.evaluatePolicy({ action, role, task: runId, resource, policy });
+        if (!ap({ type: 'step_authorized', stepId, role, granted: decision.allowed, rule: decision.rule })) return finish('blocked');
+        if (!decision.allowed) {
+          reasons.push(`policy denied ${role}:${action} - ${decision.reason}`);
+          return finish('blocked');
+        }
+
+        const key = scheduler.idempotencyKey({ runId, stepId, inputHash, attempt });
+        const prior = ledger.stepStatus(stepId);
+        if (ledger.hasCompleted(key) || (prior && ['succeeded', 'rejected', 'blocked', 'failed', 'budget_exceeded'].includes(prior))) {
+          metrics.duplicateExecutionsPrevented += 1;
+          skipped += 1;
+          if (prior === 'rejected') attemptRejected = true;
+          if (['failed', 'blocked', 'budget_exceeded'].includes(prior)) {
+            // A previously failed attempt is not silently resumed into acceptance.
+            return finish(ledger.load().state.runOutcome || 'failed');
+          }
+          // Rehydrate evidence from the ledger marker (M1): a resumed run must
+          // validate against the complete evidence, not a partial attempt.
+          const marker = ledger.load().state.completed[key];
+          if (marker?.artifacts) attemptArtifacts.push(...marker.artifacts);
+          if (marker?.claims) attemptClaims.push(...marker.claims);
+          // N3: the dispatch attempt that actually produced the artifacts is
+          // persisted in the marker; replay must not assume attempt 1.
+          trustedIdentities.add(`${role}:${stepId}:${marker?.dispatchAttempt || 1}`);
+          continue;
+        }
+
+        let result = null;
+        let dispatchAttempt = 1;
+        let stepConsumptionMs = 0;
+        let stepConsumptionTokens = 0;
+        for (let tryNo = 0; tryNo < maxAttempts; tryNo++) {
+          // Enforce declared role and workflow budgets BEFORE dispatch.
+          if (roleBudgetExhausted(role)) {
+            reasons.push(`role call budget exhausted: ${role} used ${roleUsage[role]}/${roles.ROLES[role].resourceLimits.maxCalls} calls`);
+            return finish('blocked');
+          }
+          if (budgets.tokens !== undefined) {
+            if (cumulative.tokensUnknown && cumulative.calls > 0) {
+              reasons.push('cannot establish remaining token budget: prior consumption is not recorded in the ledger - failing closed');
+              return finish('blocked');
+            }
+            if (cumulative.tokens + metrics.simulatedResourceConsumption.tokens >= budgets.tokens) {
+              reasons.push(`token budget exhausted: ${cumulative.tokens + metrics.simulatedResourceConsumption.tokens} of ${budgets.tokens} tokens used (cumulative)`);
+              return finish('blocked');
+            }
+          }
+          if (budgets.calls !== undefined && cumulative.calls + metrics.simulatedExecutionCalls >= budgets.calls) {
+            reasons.push(`workflow call budget exhausted: ${cumulative.calls + metrics.simulatedExecutionCalls} of ${budgets.calls} calls used (cumulative)`);
+            return finish('blocked');
+          }
+          if (budgets.steps !== undefined && cumulative.steps + executed.length >= budgets.steps) {
+            reasons.push(`workflow step budget exhausted: ${cumulative.steps + executed.length} of ${budgets.steps} steps used (cumulative)`);
+            return finish('blocked');
+          }
+          if (budgets.deadlineMs !== undefined) {
+            if (cumulative.durationUnknown && cumulative.calls > 0) {
+              reasons.push('cannot establish remaining deadline budget: prior consumption is not recorded in the ledger - failing closed');
+              return finish('blocked');
+            }
+            if (cumulative.durationMs + metrics.durationMs >= budgets.deadlineMs) {
+              reasons.push(`absolute deadline exhausted: ${cumulative.durationMs + metrics.durationMs}ms of ${budgets.deadlineMs}ms used (cumulative) - no further dispatch`);
+              return finish('blocked');
+            }
+          }
+          roleUsage[role] = (roleUsage[role] || 0) + 1;
+          dispatchAttempt = tryNo + 1;
+          if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor) })) return finish('blocked');
+          metrics.roleAssignments += 1;
+          result = await adapter.execute({
+            invocationId: `${stepId}-try${dispatchAttempt}`,
+            identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
+            capabilityId: planned.capabilityId || 'direct',
+            inputs: { candidateHash, text, workspace }
+          });
+          metrics.simulatedExecutionCalls += 1;
+          metrics.simulatedResourceConsumption.calls += result.consumption?.calls ?? 0;
+          metrics.simulatedResourceConsumption.tokens += result.consumption?.tokens ?? 0;
+          metrics.simulatedResourceConsumption.bytes += result.consumption?.bytes ?? 0;
+          metrics.durationMs += result.consumption?.durationMs ?? 0;
+          stepConsumptionMs += result.consumption?.durationMs ?? 0;
+          stepConsumptionTokens += result.consumption?.tokens ?? 0;
+
+          // Absolute execution deadline: bounds the WHOLE lifecycle, including
+          // retries and backoff - distinct from any per-request timeout.
+          if (budgets.deadlineMs !== undefined && cumulative.durationMs + metrics.durationMs > budgets.deadlineMs) {
+            ap({ type: 'step_blocked', stepId, error: 'deadline exceeded', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+            reasons.push(`absolute deadline exceeded: simulated duration ${cumulative.durationMs + metrics.durationMs}ms > ${budgets.deadlineMs}ms - execution stopped`);
+            return finish('blocked');
+          }
+
+          if (result.status === 'completed') break;
+          if (result.status === 'interrupted' || (result.status === 'failed' && result.recoverable)) {
+            if (tryNo + 1 < maxAttempts) metrics.recoveryAttempts += 1;
+            ap({ type: 'step_interrupted', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+            continue;
+          }
+          break;
+        }
+
+        if (!result || result.status !== 'completed') {
+          const status = result?.status || 'failed';
+          const terminal = status === 'denied' || status === 'budget_exceeded' ? 'blocked' : 'failed';
+          ap({ type: `step_${terminal}`, stepId, error: result?.error, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          reasons.push(`step ${stepId} (${role}) ended ${status}: ${result?.error || 'unknown'}`);
+          return finish(terminal);
+        }
+
+        // Runtime-owned dispatch identity (L5): the identity that actually ran,
+        // not one merely reported by the adapter.
+        const dispatchIdentity = `${role}:${stepId}:${dispatchAttempt}`;
+
+        // Accountability gate (Phase 3): a completed step is only accepted if
+        // every artifact is independently verified by a registered, non-self
+        // verifier bound to the exact evidence bytes. Omitting the context is
+        // NOT a bypass: in production the context is mandatory and its absence
+        // blocks the step. Only an explicit test-mode opt-in may omit it.
+        if (!accountability) {
+          if (!testModeActive) {
+            ap({ type: 'step_blocked', stepId, error: 'accountability: ACCOUNTABILITY_CONTEXT_REQUIRED', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+            reasons.push(`step ${stepId} (${role}) failed accountability (ACCOUNTABILITY_CONTEXT_REQUIRED): production execution requires an accountability context`);
+            return finish('blocked');
+          }
+        } else {
+          const verdict = verifier.validateStepAccountability({
+            stepId,
+            role,
+            producerIdentity: dispatchIdentity,
+            result,
+            registry: accountability.verifierRegistry,
+            manifest: accountability.manifest,
+            requireManifest: !testModeActive
+          });
+          if (!verdict.ok) {
+            ap({ type: 'step_blocked', stepId, error: `accountability: ${verdict.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+            reasons.push(`step ${stepId} (${role}) failed accountability (${verdict.code}): ${verdict.reason}`);
+            return finish('blocked');
+          }
+        }
+
+        // 6. Reviewer gate BEFORE success is recorded (H1): rejection is
+        // authoritative, is persisted as step_rejected, and drives bounded
+        // correction. A missing verdict defaults to reject (M1).
+        if (role === 'Reviewer') {
+          const disposition = evidence.reviewDisposition({
+            producerIdentityHash: lastProducerIdentity || 'unknown-producer',
+            reviewerIdentityHash: dispatchIdentity,
+            reviewerRole: 'Reviewer',
+            verdict: result.reviewVerdict || 'reject'
+          });
+          if (!disposition.accepted) {
+            if (!ap({ type: 'step_rejected', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) return finish('blocked');
+            attemptRejected = true;
+            reasons.push(`reviewer rejected attempt ${attempt}: ${result.reviewReason || disposition.reason}`);
+            continue;
+          }
+        }
+
+        if (!ap({ type: 'step_succeeded', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) return finish('blocked');
+        const marked = ledger.markCompleted(key, { stepId, dispatchAttempt, artifacts: result.artifacts, claims: result.claims });
+        if (!marked.ok) {
+          reasons.push(`ledger refused completion marker: ${marked.reason}`);
+          return finish('blocked');
+        }
+        trustedIdentities.add(dispatchIdentity);
+        if (role === 'Builder') lastProducerIdentity = dispatchIdentity;
+        attemptArtifacts.push(...result.artifacts);
+        attemptClaims.push(...result.claims);
+        executed.push({
+          ...planned,
+          id: stepId,
+          dependsOn: planned.dependsOn.map(stepIdFor),
+          artifacts: result.artifacts.length,
+          claims: result.claims.length
+        });
+      }
+    }
+
+    // Full replay from the ledger: nothing executed again, and the outcome is
+    // the recorded one - never an automatic acceptance (H2).
+    if (skipped === plannedCount) {
+      const recorded = ledger.load().state?.runOutcome;
+      if (recorded) finalOutcome = recorded;
+      else { reasons.push('replay without recorded outcome: failing closed'); finalOutcome = 'blocked'; }
+      break;
+    }
+
+    if (attemptRejected) {
+      if (attempt < maxCorrections + 1) metrics.correctionAttempts += 1;
+      else finalOutcome = 'rejected';
+      continue;
+    }
+
+    // 7. Evidence gate: aggregate artifacts across the attempt, claim-to-evidence.
+    if (contracts.length > 0) {
+      const combined = { accepted: true, reasons: [] };
+      for (const contract of contracts) {
+        const validation = evidence.validateEvidence({ candidateHash, contract, claims: attemptClaims, artifacts: attemptArtifacts, trustedIdentities: [...trustedIdentities] });
+        if (!validation.accepted) { combined.accepted = false; combined.reasons.push(...validation.reasons); }
+      }
+      if (!combined.accepted) {
+        reasons.push(...combined.reasons.map((x) => x.reason));
+        finalOutcome = 'rejected';
+        continue;
+      }
+    }
+    finalOutcome = 'accepted';
+  }
+
+  return finish(finalOutcome || 'failed');
+}
+
+module.exports = { runWorkflow, ROLE_ACTION, planSteps };

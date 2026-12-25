@@ -1,0 +1,2 @@
+{"seq":1,"ev":{"type":"run_created","intent":"implement a small parser function","candidateHash":"candidate-A"},"prevHash":"GENESIS","eventHash":"0b31202a85c09e37b21147a2911fad1213506ce0a450b1fd11fc08f419908dc9"}
+{"seq":2,"ev":{"type":"step_authorized","stepId":"undefined","granted":false,"rule":null},"prevHash":"0b31202a85c09e37b21147a2911fad1213506ce0a450b1fd11fc08f419908dc9","eventHash":"d06150a10134cabf1128b8def3e9f61b4f4b762b92c2f1a1611393ba9f7a80dd"}

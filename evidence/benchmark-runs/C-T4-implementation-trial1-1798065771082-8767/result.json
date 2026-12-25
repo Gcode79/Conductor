@@ -1,0 +1,30 @@
+{
+  "trialId": "C-T4-implementation-trial1-1798065771082-8767",
+  "env": "C",
+  "outcome": "blocked",
+  "metrics": {
+    "roleAssignments": 1,
+    "simulatedExecutionCalls": 1,
+    "workflowSteps": 3,
+    "recoveryAttempts": 0,
+    "correctionAttempts": 0,
+    "duplicateExecutionsPrevented": 0,
+    "unnecessaryDelegations": 1,
+    "durationMs": 1100,
+    "simulatedResourceConsumption": {
+      "calls": 0,
+      "tokens": 150,
+      "bytes": 17
+    },
+    "acceptanceOutcomes": {
+      "accepted": 0,
+      "rejected": 0,
+      "blocked": 1,
+      "failed": 0
+    }
+  },
+  "reasons": [
+    "step s1 (Builder) failed accountability (ACCOUNTABILITY_CONTEXT_REQUIRED): production execution requires an accountability context"
+  ],
+  "roles": []
+}

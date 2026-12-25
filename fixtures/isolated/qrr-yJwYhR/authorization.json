@@ -1,0 +1,17 @@
+{
+  "artifact": "kilo-anonymous-qualification-authorization",
+  "schemaVersion": 1,
+  "runId": "7cce4e08-97ac-47f5-b5f6-0489e44f1c6a",
+  "status": "APPROVED",
+  "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+  "endpoint": "https://ai-gateway.kilo.ai/api/v1",
+  "maxCalls": 5,
+  "deadlineMs": 120000,
+  "approvedAt": "2026-12-24T14:25:56.899Z",
+  "expiresAt": "2026-12-24T15:25:56.899Z",
+  "pricingArtifact": "evidence/kilo-anonymous-pricing.json",
+  "pricingArtifactSha256": "7243211c6abd54dcecfda0e61dcae4542265cbf52164f514d2bad0e5f350a7b5",
+  "nonce": "4091b7d6026daf67a0cfd7b5fde41e67416379d95507507b53a3d24f41febc7d",
+  "mac": "92782da8698f8b4989cada61c6493d3b68386c7300334054e4c25201a20ffbd5"
+}

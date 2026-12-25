@@ -1,0 +1,8 @@
+{
+  "id": "c1",
+  "ok": false,
+  "code": "SCOPE_EXCEEDED",
+  "detail": "caller-supplied authorization claim refused: budget",
+  "model": null,
+  "content": null
+}

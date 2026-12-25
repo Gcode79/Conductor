@@ -1,0 +1,87 @@
+# Conductor Core — Beta 0.2A
+
+Independent, platform-agnostic orchestration core with a deterministic mock execution adapter.
+Offline R&D prototype: **no live agents, no external inference, no network, no credentials.**
+
+## Requirements
+
+- Node.js >= 26 (uses the built-in `node:test` runner and the `--permission` model)
+- Zero npm dependencies
+
+## Single demonstration command
+
+```
+npm run demo
+```
+
+Runs six deterministic scenarios under the Node permission containment (fs restricted to this
+directory, no network, no child processes): accepted, rejected (invalid evidence), recovered
+(interrupted execution), blocked (policy denial), rejected (reviewer authority), blocked
+(absolute deadline).
+
+## Tests
+
+```
+npm test
+```
+
+The full suite runs in-process under containment (`scripts/run-tests.js`), because the built-in
+`node --test` runner spawns child processes, which containment correctly denies.
+645 tests across 56 suites: 644 pass, 0 fail, 1 skipped. Unit, integration, contract matrices,
+qualification envelope and transport fixtures, benchmark acceptance, and Session A isolation.
+
+## Benchmarks
+
+```
+npm run benchmark
+```
+
+Runs ORC-001…014 and ORC-020…024 against the Conductor engine and a naive baseline on identical
+fixtures; writes `evidence/benchmark-results.json`. **Simulated results only** — they are not
+evidence of real-model-token savings, live-agent superiority or commercial effectiveness.
+
+## Architecture (summary)
+
+```
+src/core/
+  canonical.js    recursive canonical JSON + SHA-256 (single hashing source)
+  intent.js       intent classification, risk assessment, dynamic role selection
+  capability.js   capability registry and deterministic relevance routing
+  roles.js        seven immutable role contracts (Conductor, Scout, Architect,
+                  Builder, Verifier, Reviewer, Security)
+  policy.js       deny-by-default policy engine (role authority, scope, prohibited ops)
+  scheduler.js    DAG construction, cycle detection, topological waves, idempotency keys
+  evidence.js     claim-to-evidence validation, candidate binding, independent acceptance
+  ledger.js       hash-chained persistent task ledger with atomic writes
+  runtime.js      orchestrator: plan → authorize → execute → verify → review → accept
+src/adapters/
+  mock-adapter.js deterministic simulated agent (12 required scenarios + extras)
+src/harness/
+  benchmark.js    ORC benchmark runner vs naive baseline
+  orc-cases.js    ORC case definitions
+  external-metadata.js synthetic external asset metadata (no network)
+```
+
+The core depends only on the adapter interface. Future OpenCode / KiloCode adapters implement the
+same interface without the core adopting their configuration syntax.
+
+## State model
+
+Run: `accepted | rejected | blocked | failed`.
+Step: `pending → running → succeeded | rejected | blocked | failed | interrupted | budget_exceeded`
+(authorization is recorded as an event, not a state; `requeued` returns a running step to pending).
+Corrections are bounded (`maxCorrections`, clamped to the Conductor contract); retries are bounded
+(`maxAttempts`); an absolute `deadlineMs` bounds the whole lifecycle including retries.
+
+## Limitations (explicit)
+
+- Application-level policy enforcement is **not** OS security against real agents or arbitrary
+  processes. The Node permission model provides the runtime boundary for offline experimentation.
+- The mock adapter demonstrates orchestration behavior, not real model behavior.
+- Benchmarks are synthetic and deterministic; no real-agent performance claim is made.
+- Independent review status: see `evidence/review/`.
+
+## Licensing
+
+Original Conductor code: MIT. No third-party runtime dependencies.
+See `docs/licensing-and-provenance.md`.

@@ -1,0 +1,76 @@
+{
+  "contractId": "kilo-benchmark-contract-20261225-001",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "runId": "c1a2d3e4-f5a6-4b78-9c0d-ef1234567890",
+  "assignment": "dependency-aware-task-planner",
+  "type": "controlled-implementation-benchmark",
+  "planner": {
+    "dependencyAware": true,
+    "roleOrder": ["Scout", "Architect", "Security", "Builder", "Verifier", "Reviewer"],
+    "capabilityBinding": "every-capability-to-carrier-step",
+    "contractEnforcement": "all-selected-capabilities"
+  },
+  "budgets": {
+    "maxAttempts": 2,
+    "maxCorrections": 2,
+    "calls": 5,
+    "steps": null,
+    "deadlineMs": 120000,
+    "tokens": null,
+    "cumulativeAccounting": true,
+    "clamp": {
+      "maxAttempts": 3,
+      "maxCorrections": 3
+    }
+  },
+  "authorization": {
+    "policyImmutable": true,
+    "denyByDefault": true,
+    "roleContractsEnforced": true,
+    "capabilityContractsEnforced": true,
+    "financialGatePreDispatch": true,
+    "deadlineEnforced": true,
+    "accountabilityContextRequired": true,
+    "selfVerificationRejected": true
+  },
+  "brokerAuthorization": {
+    "allowedModels": ["kilo/nvidia/nemotron-3.5-super-vl:free"],
+    "allowedPurposes": ["primary"],
+    "denyUnknownPurpose": true,
+    "denyModelNotAllowed": true,
+    "denyMissingPurpose": true,
+    "denyMissingModel": true,
+    "noAuxiliaryPurposes": true,
+    "titleRefused": true,
+    "summarizeRefused": true,
+    "subagentRefused": true,
+    "compactionRefused": true,
+    "memoryRefused": true
+  },
+  "containment": {
+    "required": true,
+    "launcherVerified": true,
+    "brokerRequired": true,
+    "brokerDenyBlocksDispatch": true,
+    "noFallbackPath": true
+  },
+  "evidenceContract": {
+    "artifactContentHashRequired": true,
+    "artifactBoundToCandidate": true,
+    "claimKeyMatchesClaim": true,
+    "claimTypeMatchesClaim": true,
+    "producerIdentityExecutedInRun": true,
+    "exitCodeAloneInsufficient": true,
+    "contradictoryArtifactsRejected": true,
+    "requiredClaimTypesCovered": true
+  },
+  "acceptedOutcomes": ["accepted", "rejected", "blocked", "failed"],
+  "terminalStepStates": ["succeeded", "rejected", "blocked", "failed", "budget_exceeded"],
+  "recoverableStepState": "interrupted",
+  "frozenBaseline": {
+    "preserved": true,
+    "baseline": "Beta-0.2B-r46",
+    "noImplementationChanges": true,
+    "noMutationTesting": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "model": "qwen3:4b",
+  "agent": "builder",
+  "codemode": false,
+  "exitCode": 0,
+  "killed": null,
+  "toolCalls": 0,
+  "tools": [],
+  "nativeExecution": false,
+  "codeModeUsed": false,
+  "jsonAsText": false,
+  "tokens": 2511,
+  "textTail": "se specify what you'd like help with—such as creating a new session, analyzing files, running commands, or anything else. For example:  \n- \"Create a session using the GPT-4 model\"  \n- \"Read the contents of file 'example.txt'\"  \n- \"Run a shell command to list directories\"  \n\nLet me know your request!",
+  "workspace": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\native\\run-1798022887423\\qwen3_4b-builder\\workspace",
+  "rawTail": "rt\":1798023036019,\"end\":1798023037528}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798023037533,\"sessionID\":\"ses_d5d7c05a9ffeyuZ70Qf4qOSrk8\",\"part\":{\"id\":\"prt_2a286425c001TZK3FBbYbfl5wZ\",\"sessionID\":\"ses_d5d7c05a9ffeyuZ70Qf4qOSrk8\",\"messageID\":\"msg_2a2861d72001o4tINYpvXyjucW\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":2046,\"output\":465,\"reasoning\":0,\"cache\":{\"read\":4,\"write\":0}}}}\r\n"
+}

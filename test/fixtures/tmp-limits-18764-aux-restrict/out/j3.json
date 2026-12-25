@@ -1,0 +1,8 @@
+{
+  "id": "j3",
+  "ok": false,
+  "code": "PURPOSE_NOT_AUTHORIZED",
+  "detail": "purpose not in allowlist: summary",
+  "model": null,
+  "content": null
+}

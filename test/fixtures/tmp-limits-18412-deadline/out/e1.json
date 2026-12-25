@@ -1,0 +1,8 @@
+{
+  "id": "e1",
+  "ok": false,
+  "code": "DEADLINE_EXCEEDED",
+  "detail": "wall-clock deadline expired: 19ms >= 1ms",
+  "model": null,
+  "content": null
+}

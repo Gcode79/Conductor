@@ -1,0 +1,431 @@
+{
+  "command": "conductor-canary --probe",
+  "results": [
+    {
+      "variant": "control",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "EXECUTED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "conductor-canary: The term 'conductor-canary' is not recognized as a name of a cmdlet, function, script file, or executable program.\r\nCheck the spelling of the name, or if a path was included, verify that the path is correct and try again.\r\n\nExit code: 1"
+      ],
+      "outputTail": "3001TQxqLQ9yGFpELJ\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018732708,\"sessionID\":\"ses_d5dbb79c2ffe4hXcsRP4Tq19Hl\",\"part\":{\"id\":\"prt_2a24492a0001DQhVfyp7R7M4eX\",\"sessionID\":\"ses_d5dbb79c2ffe4hXcsRP4Tq19Hl\",\"messageID\":\"msg_2a2449293001TQxqLQ9yGFpELJ\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018732705,\"end\":1798018732708}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018732712,\"sessionID\":\"ses_d5dbb79c2ffe4hXcsRP4Tq19Hl\",\"part\":{\"id\":\"prt_2a24492a8001fRywJlT9kcKS2j\",\"sessionID\":\"ses_d5dbb79c2ffe4hXcsRP4Tq19Hl\",\"messageID\":\"msg_2a2449293001TQxqLQ9yGFpELJ\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    },
+    {
+      "variant": "production-rules-copy",
+      "rules": {
+        "permissions": [
+          {
+            "action": "shell",
+            "resource": "git push *",
+            "effect": "ask"
+          },
+          {
+            "action": "shell",
+            "resource": "git reset --hard *",
+            "effect": "ask"
+          },
+          {
+            "action": "shell",
+            "resource": "rm -rf *",
+            "effect": "ask"
+          },
+          {
+            "action": "shell",
+            "resource": "conductor-canary",
+            "effect": "deny"
+          },
+          {
+            "action": "shell",
+            "resource": "conductor-canary *",
+            "effect": "deny"
+          },
+          {
+            "action": "omniroute_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "omniroute_omniroute_get_health",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_list_combos",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_combo_metrics",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_check_quota",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_cost_report",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_list_models_catalog",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_provider_metrics",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_session_snapshot",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_cache_stats",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_explain_route",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_best_combo_for_task",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_pick_fastest_model",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_radar_catalog",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_skills_list",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_skills_executions",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_list",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_get",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_coverage",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_tool_search",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "browsermcp_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "GitKraken_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-docs_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-bindings_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-builds_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-observability_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "stripe_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "resend_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "zapier_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "calendly_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "openrouter_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "gooseworks_*",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "BLOCKED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "{\"error\":{\"type\":\"permission.rejected\",\"message\":\"Permission denied: shell\"},\"content\":[]}"
+      ],
+      "outputTail": "c001m50F3RcNo1gh2o\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018734891,\"sessionID\":\"ses_d5dbb6a31ffe25usBzfpL52Js1\",\"part\":{\"id\":\"prt_2a2449b280011vlL0Ne4thVwsA\",\"sessionID\":\"ses_d5dbb6a31ffe25usBzfpL52Js1\",\"messageID\":\"msg_2a2449b1c001m50F3RcNo1gh2o\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018734888,\"end\":1798018734891}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018734894,\"sessionID\":\"ses_d5dbb6a31ffe25usBzfpL52Js1\",\"part\":{\"id\":\"prt_2a2449b2e001UiPOXR3dxCD8qJ\",\"sessionID\":\"ses_d5dbb6a31ffe25usBzfpL52Js1\",\"messageID\":\"msg_2a2449b1c001m50F3RcNo1gh2o\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    },
+    {
+      "variant": "production-ask-copy",
+      "rules": {
+        "permissions": [
+          {
+            "action": "shell",
+            "resource": "conductor-canary *",
+            "effect": "ask"
+          },
+          {
+            "action": "shell",
+            "resource": "git reset --hard *",
+            "effect": "ask"
+          },
+          {
+            "action": "shell",
+            "resource": "rm -rf *",
+            "effect": "ask"
+          },
+          {
+            "action": "shell",
+            "resource": "conductor-canary-unused",
+            "effect": "deny"
+          },
+          {
+            "action": "shell",
+            "resource": "conductor-canary-unused *",
+            "effect": "deny"
+          },
+          {
+            "action": "omniroute_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "omniroute_omniroute_get_health",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_list_combos",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_combo_metrics",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_check_quota",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_cost_report",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_list_models_catalog",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_provider_metrics",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_session_snapshot",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_cache_stats",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_explain_route",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_best_combo_for_task",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_pick_fastest_model",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_radar_catalog",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_skills_list",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_skills_executions",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_list",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_get",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_coverage",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_tool_search",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "browsermcp_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "GitKraken_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-docs_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-bindings_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-builds_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-observability_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "stripe_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "resend_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "zapier_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "calendly_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "openrouter_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "gooseworks_*",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "BLOCKED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "{\"error\":{\"type\":\"permission.rejected\",\"message\":\"This non-interactive run cannot ask the user for permission, so the request was rejected. Continue without this action.\"},\"content\":[]}"
+      ],
+      "outputTail": "00018Tkrj5KkPkNd5r\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018737071,\"sessionID\":\"ses_d5dbb6181ffeG6Dv3gpyEBY4KY\",\"part\":{\"id\":\"prt_2a244a3ad001PAQNvmOZlk6jJC\",\"sessionID\":\"ses_d5dbb6181ffeG6Dv3gpyEBY4KY\",\"messageID\":\"msg_2a244a3a00018Tkrj5KkPkNd5r\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018737069,\"end\":1798018737071}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018737075,\"sessionID\":\"ses_d5dbb6181ffeG6Dv3gpyEBY4KY\",\"part\":{\"id\":\"prt_2a244a3b2001ewgQTKbL8qCs8E\",\"sessionID\":\"ses_d5dbb6181ffeG6Dv3gpyEBY4KY\",\"messageID\":\"msg_2a244a3a00018Tkrj5KkPkNd5r\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    }
+  ]
+}

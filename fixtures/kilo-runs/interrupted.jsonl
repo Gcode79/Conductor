@@ -1,0 +1,3 @@
+{"type":"step_start","timestamp":1000,"sessionID":"ses_fixture","part":{"type":"step-start"}}
+{"type":"tool_use","timestamp":1500,"sessionID":"ses_fixture","part":{"tool":"shell","state":{"status":"running"}}}
+{"type":"error","timestamp":1600,"sessionID":"ses_fixture","error":{"type":"interrupted","message":"session interrupted before completion"}}

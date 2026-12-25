@@ -1,0 +1,7 @@
+{
+  "method": "Stop-Process -Force",
+  "pid": 1708,
+  "test": "single process termination",
+  "hasExitedAfter": true,
+  "runningBefore": true
+}

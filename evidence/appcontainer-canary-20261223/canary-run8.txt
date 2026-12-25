@@ -1,0 +1,27 @@
+canary profile: conductor.exec.20261223135036
+isAdmin: False
+create hr=0x00000000
+profile sid: S-1-15-2-2946409951-199349261-509826818-4221461030-3404637986-151938536-3716992071
+T1 launch: exit=7 win32=0 pid=10956
+T1 VERDICT: EXECUTION CONFIRMED
+T2 token: launch=0 pid=20124 win32=0 isAppContainer=True userSid=S-1-5-21-1217730253-1453791920-2689643377-1001 userSidMatches=False restrictedMatch=False sidInGroups=False queryErr=0 groupCount=17 restrictedCount=0
+T2 trace: open=True e=0; opentok=true; isac=True/True e=0; sizeq=False need=568 e=122; fetch=true got=568 count=17; 
+T2 VERDICT: TOKEN MISMATCH (isAppContainer=True userSid=S-1-5-21-1217730253-1453791920-2689643377-1001 restricted=)
+T3 children of 16064 : conhost.exe/7808,cmd.exe/17824
+T3 descendant: parent=16064 grandchild=7808 name=conhost.exe isAppContainer=True userSid=S-1-5-21-1217730253-1453791920-2689643377-1001 restrictedMatch=False sidInGroups=False queryErr=0
+T3 trace: open=True e=0; opentok=true; isac=True/True e=0; sizeq=False need=568 e=122; fetch=true got=568 count=17; 
+T3 VERDICT: DESCENDANT ESCAPED (isAppContainer=True userSid=S-1-5-21-1217730253-1453791920-2689643377-1001 restricted=)
+T4 icmp: exit=11 win32=0 pid=19188
+T4 VERDICT: ICMP DENIED
+T5 tcp-https: exit=51 win32=0 pid=10860
+T5 VERDICT: TCP/HTTPS DENIED
+T6 control-icmp: exit=0
+T6 control-tcp: exit=0
+T6 ICMP CONTROL: VALID
+T6 TCP CONTROL: VALID
+delete hr=0x00000000
+registryKeyExists=False
+packageFolderExists=False
+canaryPids=10956,20124,16064,7808,19188,10860
+canaryPidsStillAlive=
+CLEANUP: no canary process remains

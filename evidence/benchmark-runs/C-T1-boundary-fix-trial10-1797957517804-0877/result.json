@@ -1,0 +1,35 @@
+{
+  "trialId": "C-T1-boundary-fix-trial10-1797957517804-0877",
+  "env": "C",
+  "outcome": "blocked",
+  "metrics": {
+    "roleAssignments": 5,
+    "simulatedExecutionCalls": 5,
+    "workflowSteps": 3,
+    "recoveryAttempts": 0,
+    "correctionAttempts": 1,
+    "duplicateExecutionsPrevented": 0,
+    "unnecessaryDelegations": 1,
+    "durationMs": 5500,
+    "simulatedResourceConsumption": {
+      "calls": 0,
+      "tokens": 600,
+      "bytes": 85
+    },
+    "acceptanceOutcomes": {
+      "accepted": 0,
+      "rejected": 0,
+      "blocked": 1,
+      "failed": 0
+    }
+  },
+  "reasons": [
+    "reviewer rejected attempt 1: no explicit approval in reviewer output",
+    "absolute deadline exceeded: simulated duration 5500ms > 5000ms - execution stopped"
+  ],
+  "roles": [
+    "Builder",
+    "Verifier",
+    "Builder"
+  ]
+}

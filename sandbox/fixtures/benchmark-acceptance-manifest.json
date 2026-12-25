@@ -1,0 +1,36 @@
+{
+  "artifact": "benchmark-acceptance-freeze",
+  "schemaVersion": 2,
+  "frozenAt": "2026-12-25T06:25:49.984Z",
+  "note": "Independent benchmark acceptance suite, separate from the tests Kilo writes. Pins the suite, the shared assignment, the artifact verifier and the contracted artifact hashes.",
+  "files": {
+    "sandbox/fixtures/benchmark-acceptance.js": "3ecec97134e82395c5bea2905c2c244b32bdeddaf531b187f409143a1c3b083b",
+    "sandbox/fixtures/benchmark-assignment.json": "4426a97c1febd8d7b69a604462fe5372460091c99c7bd956279e096f1961785f",
+    "benchmark-workspace/implementation-assignment.json": "4426a97c1febd8d7b69a604462fe5372460091c99c7bd956279e096f1961785f",
+    "scripts/iso/benchmark-artifact-verify.js": "8e43308df9915f4aae36ad3416eccfbfe19d2765a989c474044ee7a38fb84e60"
+  },
+  "artifacts": {
+    "planner.cjs": "75825aef7977518150c3564ec26f40658efeb7cc8afb27554a57285b1279d9e3",
+    "planner.test.cjs": "b3147dead4c5bd2bdf282a8b56c567925e26bf8a2bb97af0be918d02a8e703a2"
+  },
+  "assignment": {
+    "chars": 1190,
+    "taskSha256": "ba4e6b6860c2e6bb339e709e5c57af878df44afc9977cb97317553c0607aa3e8",
+    "fileSha256": "4426a97c1febd8d7b69a604462fe5372460091c99c7bd956279e096f1961785f"
+  },
+  "acceptance": {
+    "testCommand": "node --test planner.test.cjs",
+    "zeroFailures": true,
+    "exportedSymbol": "buildPlan",
+    "cycleDetection": "throws",
+    "errorCodes": [
+      "E_TASKS_TYPE",
+      "E_TASK_SHAPE",
+      "E_DUPLICATE_ID",
+      "E_UNKNOWN_DEPENDENCY",
+      "E_CYCLE"
+    ],
+    "deterministicSelection": true,
+    "inputPreservation": true
+  }
+}

@@ -1,0 +1,19 @@
+HTTP/1.1 200 OK
+Date: Wed, 23 Dec 2026 23:32:17 GMT
+Content-Type: application/json
+Transfer-Encoding: chunked
+Connection: keep-alive
+Cache-Control: private, max-age=0, no-store, no-cache, must-revalidate
+Server: cloudflare
+vary: Origin
+x-groq-region: dls
+x-request-id: req_01majkz52ke0vv115vdb4wj17a
+via: 1.1 google
+alt-svc: h3=":443"; ma=86400
+Nel: {"report_to":"cf-nel","success_fraction":0.01,"max_age":604800}
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=d06wg5Jjq3AIsAzKMq80jaI6absZCrKixKS%2FsycXg2K863VZy5Tx2Gf%2FtnNxksGrXppd4WTl6gWs9ytN3Q%2Fqr2ionWljW5cbeUsceLjwDtb%2FQez8ObNEY38NYcPsgw%3D%3D"}]}
+cf-cache-status: DYNAMIC
+Strict-Transport-Security: max-age=15552000
+set-cookie: __cf_bm=wPoZhPo8EN2W4vA4NKLyXzvjgoq1kJ0_EqXnCjZ0fyQ-1798068737.069199-1.0.1.1-2GupHvTEYJ2qExUnu3fm7rtcj25tLS67XzdoypO3e.5bkwGox1r_VCH_QN4proyjMKqjN1VuAaG6O4hTVsvrlM6DyMjtrMCbG5u1LFpKmLvc8_IqUG_TPxuEHGC1_oyH; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=groq.com; Expires=Thu, 24 Dec 2026 00:02:17 GMT
+CF-RAY: a6eb2a26acf5c423-HNL
+

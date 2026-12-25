@@ -1,0 +1,26 @@
+canary profile: conductor.exec.20261223134621
+isAdmin: False
+create hr=0x00000000
+profile sid: S-1-15-2-3056862538-2655540047-3574982889-4259683890-1200418281-1162224091-1225149436
+sid prefix for findstr: S-1-15-2-3056862538-2655540047
+T1 launch: exit=7 win32=0 pid=14688
+T1 VERDICT: EXECUTION CONFIRMED
+container folder: C:\Users\josho\AppData\Local\Packages\conductor.exec.20261223134621\AC (hr=0x00000000)
+T2 token-sid: exit=1 win32=0 pid=304 capturedChars=0
+T2 VERDICT: INCONCLUSIVE (no token listing captured)
+T3 descendant: exit=1 win32=0 pid=15704 capturedChars=0
+T3 VERDICT: INCONCLUSIVE (no token listing captured)
+T4 icmp: exit=11 win32=0 pid=5352
+T4 VERDICT: ICMP DENIED
+T5 tcp-https: exit=51 win32=0 pid=1644
+T5 VERDICT: TCP/HTTPS DENIED
+T6 control-icmp: exit=0
+T6 control-tcp: exit=0
+T6 ICMP CONTROL: VALID (works outside, so T4 denial is meaningful)
+T6 TCP CONTROL: VALID (works outside, so T5 denial is meaningful)
+delete hr=0x00000000
+registryKeyExists=False
+packageFolderExists=False
+canaryPids=14688,304,15704,5352,1644
+canaryPidsStillAlive=
+CLEANUP: no canary process remains

@@ -1,0 +1,174 @@
+{
+  "artifact": "kilo-anonymous-catalog-derived-summary",
+  "schemaVersion": 1,
+  "status": "UNAPPROVED",
+  "statusDetail": "Derived summary of a single authorized unauthenticated metadata GET. Not an eligibility assertion, not a provenance source, not a pricing-evidence file. Requires independent review before any use.",
+  "producedBy": "Conductor Beta 0.2B r21 preflight (offline analysis of a captured response)",
+  "producedAt": "2026-12-24T10:10:00Z",
+  "commercialPositioning": "Intelligence is supplied by the model. Reliability is engineered into Conductor.",
+
+  "request": {
+    "authorization": "Explicitly authorized by the operator for EXACTLY ONE unauthenticated, metadata-only GET.",
+    "method": "GET",
+    "url": "https://ai-gateway.kilo.ai/api/v1/models",
+    "httpVersionNegotiated": "HTTP/1.1",
+    "redirectsFollowed": 0,
+    "maxRedirsSetting": 0,
+    "retries": 0,
+    "retryFlagsUsed": false,
+    "authorizationHeaderSent": false,
+    "cookieHeaderSent": false,
+    "credentialsUsed": false,
+    "accountContextUsed": false,
+    "organizationHeaderSent": false,
+    "requestBodySent": false,
+    "proxyConfigured": false,
+    "curlBinary": "C:/Windows/system32/curl.exe",
+    "curlVersion": "curl 8.23.0 (Windows) libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP",
+    "curlExitCode": 0,
+    "startUtc": "2026-12-24T10:09:58Z",
+    "endUtc": "2026-12-24T10:09:59Z",
+    "retrievalDateHst": "2026-12-24",
+    "timeTotalSeconds": 1.178926,
+    "remoteIp": "64.239.123.129"
+  },
+
+  "response": {
+    "httpStatus": 200,
+    "httpStatusText": "OK",
+    "numRedirects": 0,
+    "sizeDownloadBytes": 643983,
+    "sha256": "13ead69604d6685f16717bdaf90baa49850efe6917357ac1a0ee184951476ff4",
+    "sha256Method": "sha256sum over the preserved raw response bytes",
+    "etag": "\"13ead69604d6685f16717bdaf90baa49850efe6917357ac1a0ee184951476ff4\"",
+    "etagMatchesBodySha256": true,
+    "contentType": "application/json",
+    "serverDateHeader": "Thu, 24 Dec 2026 10:09:15 GMT",
+    "server": "Vercel",
+    "xMatchedPath": "/api/v1/models",
+    "xVercelCache": "HIT",
+    "ageHeaderSeconds": 53,
+    "cacheControl": "public, max-age=0",
+    "transferEncoding": "chunked",
+    "serverSetCookiePresent": true,
+    "serverSetCookieNote": "The response carried Set-Cookie: _vcrr_29a0f54ab1d200c5=...; Path=/; Secure; HttpOnly; SameSite=None. This cookie was SET BY THE SERVER; no cookie was sent by the client and none was stored or reused. It is recorded for completeness only.",
+    "edgeCacheNote": "X-Vercel-Cache: HIT with Age: 53 indicates the body was served from the Vercel edge cache, not necessarily read from origin at request time. The capture therefore evidences what the public catalog served at 2026-12-24T10:09:58Z, not origin-state freshness.",
+    "rawArtifact": "evidence/kilo-anonymous-catalog-20261224T100952Z.json",
+    "rawArtifactBytes": 643983,
+    "headersArtifact": "evidence/kilo-anonymous-catalog-20261224T100952Z.headers.txt"
+  },
+
+  "catalogShape": {
+    "topLevelKeys": ["data"],
+    "entryCount": 480,
+    "entryKeysObserved": [
+      "id", "name", "created", "description", "architecture", "top_provider",
+      "pricing", "context_length", "supported_parameters", "opencode",
+      "inference_provider_ids", "preferredIndex", "isFree",
+      "mayTrainOnYourPrompts", "autoRouting"
+    ],
+    "isFreeTrueCount": 15,
+    "pricingKeyUnionAcrossCatalog": [
+      "completion", "discount", "image", "input_cache_read",
+      "input_cache_write", "internal_reasoning", "prompt", "request", "web_search"
+    ],
+    "pricingKeyUnionNote": "The catalog schema does expose cached, request, image, web_search, internal_reasoning and discount price components for other entries. The target entry exposes none of them. Absence is recorded as NOT EXPOSED, never as zero."
+  },
+
+  "targetIdentifierVerification": {
+    "requestedExactIdentifier": "nvidia/nemotron-3.5-super-vl:free",
+    "present": true,
+    "exactMatchCount": 1,
+    "matchedBy": "id",
+    "record": {
+      "id": "nvidia/nemotron-3.5-super-vl:free",
+      "name": "NVIDIA: Nemotron 3.5 Super VL (free)",
+      "context_length": 1000000,
+      "created": 1792076662,
+      "isFree": true,
+      "mayTrainOnYourPrompts": true,
+      "inference_provider_ids": ["nvidia"],
+      "architecture": {
+        "modality": "text+image+video->text",
+        "input_modalities": ["text", "image", "video"],
+        "output_modalities": ["text"],
+        "tokenizer": "Other"
+      },
+      "top_provider": {
+        "is_moderated": false,
+        "context_length": 1000000,
+        "max_completion_tokens": 131072
+      },
+      "per_request_limits": null,
+      "expiration_date": null
+    }
+  },
+
+  "pricingVerification": {
+    "exposedPricingObject": { "prompt": "0", "completion": "0" },
+    "exposedPricingKeys": ["prompt", "completion"],
+    "valueType": "string",
+    "components": [
+      { "component": "input", "catalogField": "prompt", "rawValue": "0", "numericValue": 0, "explicitZero": true },
+      { "component": "output", "catalogField": "completion", "rawValue": "0", "numericValue": 0, "explicitZero": true },
+      { "component": "cached_input_read", "catalogField": "input_cache_read", "rawValue": null, "explicitZero": false, "state": "NOT_EXPOSED" },
+      { "component": "cached_input_write", "catalogField": "input_cache_write", "rawValue": null, "explicitZero": false, "state": "NOT_EXPOSED" },
+      { "component": "per_request", "catalogField": "request", "rawValue": null, "explicitZero": false, "state": "NOT_EXPOSED" },
+      { "component": "image", "catalogField": "image", "rawValue": null, "explicitZero": false, "state": "NOT_EXPOSED" },
+      { "component": "web_search", "catalogField": "web_search", "rawValue": null, "explicitZero": false, "state": "NOT_EXPOSED" },
+      { "component": "internal_reasoning", "catalogField": "internal_reasoning", "rawValue": null, "explicitZero": false, "state": "NOT_EXPOSED" },
+      { "component": "discount", "catalogField": "discount", "rawValue": null, "explicitZero": false, "state": "NOT_EXPOSED" }
+    ],
+    "allExposedComponentsZero": true,
+    "allChargeableComponentsExplicitlyZero": false,
+    "allChargeableComponentsExplicitlyZeroReason": "Only the two exposed components (prompt, completion) are explicitly zero. Cached, request, image, web_search, internal_reasoning and discount components are not exposed for this entry, so their zero-ness is unproven. No value was invented for them.",
+    "paidVariantContrast": {
+      "id": "nvidia/nemotron-3.5-super-vl",
+      "isFree": false,
+      "pricing": {
+        "prompt": "0.0000002",
+        "completion": "0.0000005",
+        "input_cache_read": "0.00000004"
+      },
+      "note": "The non-:free variant is present with nonzero pricing and an explicit cached-read component. The :free suffix therefore distinguishes a genuinely separate catalog entry, not a label on the same priced record."
+    }
+  },
+
+  "toolCallingVerification": {
+    "advertised": true,
+    "evidenceField": "supported_parameters",
+    "toolsPresent": true,
+    "toolChoicePresent": true,
+    "supportedParameters": [
+      "include_reasoning", "max_tokens", "reasoning", "response_format", "seed",
+      "structured_outputs", "temperature", "tool_choice", "tools", "top_p"
+    ],
+    "scope": "Advertised catalog capability only. No runtime tool-call was exercised; this is not demonstrated tool-calling behaviour."
+  },
+
+  "dataUseSignals": {
+    "mayTrainOnYourPrompts": true,
+    "descriptionTermsExcerpt": "For NVIDIA free endpoints (Super/Ultra/etc): Trial use only - do not submit personal or confidential data. Your use is logged for security purposes and to improve NVIDIA products and services. The logged session data for improvement purposes is not linked to your identity or any persistent identifier. ... By interacting with this endpoint, you consent to our collection, recording, and use of such information and the NVIDIA API Trial Terms of Service.",
+    "note": "Recorded verbatim from the catalog description field of the target entry. This is a provider-stated term, not a Conductor consent decision."
+  },
+
+  "notAsserted": [
+    "Route eligibility for kilo/nvidia/nemotron-3.5-super-vl:free",
+    "Any trusted provenance source",
+    "Any preventive provider-side financial control classification",
+    "Zero pricing for components the response does not expose",
+    "Runtime enforcement of the anonymous/free-model separation",
+    "Tool-calling behaviour at runtime",
+    "Absence of paid fallback for anonymous callers",
+    "Freshness of the catalog at origin (edge cache HIT)"
+  ],
+
+  "holds": [
+    "No src/harness/route-eligibility.js change",
+    "No trusted provenance source added",
+    "No registration in evidence/conductor-route-registry.json",
+    "No evidence/kilo-anonymous-pricing.json created",
+    "No live inference executed",
+    "No credential read, created or provisioned"
+  ]
+}

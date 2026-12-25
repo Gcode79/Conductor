@@ -1,0 +1,107 @@
+name: acceptance
+
+# Independent acceptance suite. Re-derives the contracted behaviour itself rather
+# than trusting the implementation's own tests, and validates benchmark evidence
+# structure. Runs offline only: no provider contact, no authorization consumed.
+
+on:
+  # Manual dispatch only. Automatic execution stays disabled until preventive
+  # zero-spend containment is established and verified (see
+  # docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md). Re-enabling push/pull_request
+  # triggers is a separate, reviewed change.
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance-suite:
+    name: frozen acceptance suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "26"
+
+      - name: Verify acceptance suite is frozen
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs=require("fs"),c=require("crypto");
+            const m=JSON.parse(fs.readFileSync("sandbox/fixtures/benchmark-acceptance-manifest.json","utf8"));
+            let bad=0;
+            for (const [p,h] of Object.entries(m.files||{})) {
+              if (!fs.existsSync(p)) { console.log("MISSING "+p); bad++; continue; }
+              const got=c.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+              if (got!==h) { console.log("CHANGED "+p); bad++; }
+            }
+            console.log("acceptance freeze changed="+bad);
+            process.exit(bad?1:0);
+          '
+
+      - name: Run acceptance suite against fixture artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d)
+          node -e '
+            const fs=require("fs"),path=require("path");
+            const {PLANNER,PLANNER_TEST}=require("./sandbox/fixtures/benchmark-transport-fixture.js");
+            const d=process.argv[1];
+            fs.writeFileSync(path.join(d,"planner.cjs"),PLANNER,"utf8");
+            fs.writeFileSync(path.join(d,"planner.test.cjs"),PLANNER_TEST,"utf8");
+          ' "$out"
+          node sandbox/fixtures/benchmark-acceptance.js \
+            --artifacts "$out" \
+            --assignment benchmark-workspace/implementation-assignment.json \
+            | tee /tmp/acceptance.json
+          node -e '
+            const j=require("/tmp/acceptance.json");
+            console.log("verdict="+j.verdict+" failed="+j.failed);
+            if (j.verdict!=="BENCHMARK_ACCEPTANCE_PASS") process.exit(1);
+          '
+
+  benchmark-evidence:
+    name: benchmark evidence structure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Validate recorded benchmark evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs=require("fs"),path=require("path");
+            const root="sandbox/results";
+            if (!fs.existsSync(root)) { console.log("no results directory; nothing to validate"); process.exit(0); }
+            const dirs=fs.readdirSync(root).filter(d=>d.startsWith("run-"));
+            let checked=0, bad=0;
+            for (const d of dirs) {
+              const f=path.join(root,d,"benchmark-execution.json");
+              if (!fs.existsSync(f)) continue;
+              const j=JSON.parse(fs.readFileSync(f,"utf8"));
+              checked++;
+              if (!Array.isArray(j.steps) || typeof j.verdict!=="string") { console.log("MALFORMED "+f); bad++; continue; }
+              const failed=j.steps.filter(s=>s.ok===false).length;
+              console.log(d+" verdict="+j.verdict+" steps="+j.steps.length+" failed="+failed);
+              if (j.verdict==="BENCHMARK_SANDBOX_VERIFIED" && failed>0) { console.log("::error::verdict claims verified with failures: "+d); bad++; }
+            }
+            console.log("checked="+checked+" bad="+bad);
+            process.exit(bad?1:0);
+          '

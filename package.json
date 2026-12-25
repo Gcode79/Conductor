@@ -1,0 +1,13 @@
+{
+  "name": "conductor-core-beta-0.2a",
+  "version": "0.2.0-alpha",
+  "private": true,
+  "description": "Independent platform-independent orchestration core with deterministic mock execution adapter (Beta 0.2A offline R&D)",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --permission --allow-child-process --allow-fs-read=C:/Users/josho/Conductor/Beta-0.2A/* --allow-fs-read=C:/Users/josho/.config/kilo/* --allow-fs-write=C:/Users/josho/Conductor/Beta-0.2A/* scripts/run-tests.js",
+    "demo": "node --permission --allow-fs-read=C:/Users/josho/Conductor/Beta-0.2A/* --allow-fs-write=C:/Users/josho/Conductor/Beta-0.2A/* scripts/demo.js",
+    "benchmark": "node --permission --allow-fs-read=C:/Users/josho/Conductor/Beta-0.2A/* --allow-fs-write=C:/Users/josho/Conductor/Beta-0.2A/* scripts/benchmark.js",
+    "containment": "node --permission --allow-fs-read=C:/Users/josho/Conductor/Beta-0.2A/* --allow-fs-write=C:/Users/josho/Conductor/Beta-0.2A/* scripts/verify-containment.js"
+  }
+}

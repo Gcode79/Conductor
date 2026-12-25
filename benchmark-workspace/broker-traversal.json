@@ -1,0 +1,51 @@
+{
+  "manifestId": "kilo-benchmark-broker-20261225-001",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "brokerTraversal": {
+    "enabled": true,
+    "module": "src/core/containment-gate.js",
+    "description": "All model requests from this session must traverse the Conductor broker. The containment gate wraps the adapter so every execute() passes broker authorization first. No fallback path exists.",
+    "enforcement": {
+      "brokerMissingOrThrowing": "BROKER_FAILURE - request denied",
+      "BrokerDenies": "broker's own denial code - request denied",
+      "LauncherNotReadyAtDispatch": "CONTAINMENT_REQUIRED - request denied",
+      "NoFallbackPath": "denied request never reaches adapter.execute"
+    },
+    "brokerAuthorization": {
+      "module": "src/harness/inference-broker.js",
+      "purposeRequired": true,
+      "purposeInAllowlist": true,
+      "modelRequired": true,
+      "modelInAllowlist": true,
+      "purposes": ["primary", "title", "summarize", "subagent", "compaction", "memory"],
+      "allowedForThisSession": ["primary"],
+      "deniedForThisSession": ["title", "summarize", "subagent", "compaction", "memory"]
+    },
+    "adapterIntegration": {
+      "module": "src/adapters/kilo-adapter.js",
+      "financialGateBeforeProcess": true,
+      "zeroCostAllowlistCheck": true,
+      "deadlineCheck": true,
+      "callBudgetCheck": true
+    },
+    "kiloTransport": {
+      "module": "scripts/iso/kilo-transport.js",
+      "exactlyOneAttempt": true,
+      "noRetry": true,
+      "noModelSubstitution": true,
+      "noFallback": true,
+      "endpointPinned": true,
+      "noCredentialInAnonymousMode": true
+    },
+    "verification": {
+      "allModelRequestsTraverseBroker": true,
+      "brokerDenyBlocksDispatch": true,
+      "noBypassPath": true,
+      "failClosed": true
+    }
+  },
+  "frozenBaseline": {
+    "preserved": true,
+    "noModification": true
+  }
+}

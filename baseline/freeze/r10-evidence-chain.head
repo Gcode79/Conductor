@@ -1,0 +1,12 @@
+# Evidence-chain head anchor
+#
+# Records the chain head for each append-only file so the head cannot be
+# rewritten by editing the chain file alone. Independence from the executing
+# agent requires this file to be ACL-protected (see harden-anchor-acl.ps1).
+
+2e6c49915c7de6ca1978934d56448a11a648b653107695c43dfcc728aea0919a  evidence/accountability/accountability-evidence-ledger.md
+3fddee9bdb68d6e948bee3c27a05fc01633d919c3159ca19daee196d4c42d12a  evidence/qualification-ledger/qualification-evidence-ledger.md
+0ae81da4c184fbfc27e442d7ba2834d3ee3514a6f5d44663b23a16fae24dbad4  evidence/qualification-ledger/verification-records.md
+
+# chain file sha256
+eb39353869720ff5131407a271c0c7407a8d3831cdb05b56a4f77dae88b62593  baseline/freeze/r10-evidence-chain.json

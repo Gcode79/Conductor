@@ -1,0 +1,9 @@
+{
+  "eccRefs": 3,
+  "home": "C:\\Users\\josho",
+  "env": "B",
+  "ownProvider": true,
+  "eccComponents": "present (AGENTS.md, INSTRUCTIONS.md, ecc-visibility plugin)",
+  "sharedPluginRefs": "1 (@dietrichgebert/ponytail - shared across A/B/C, neutralized via PONYTAIL_DEFAULT_MODE=off)",
+  "eccRefsNote": "eccRefs is a raw regex count and includes the shared ponytail plugin; see eccComponents for actual ECC"
+}

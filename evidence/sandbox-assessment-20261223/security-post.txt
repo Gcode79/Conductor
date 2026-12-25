@@ -1,0 +1,7 @@
+RealTimeProtection = True
+AntivirusEnabled   = True
+Firewall Domain = True
+Firewall Private = True
+Firewall Public = True
+VBS_Status = 2
+SecServicesRunning = 1,2

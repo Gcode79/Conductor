@@ -1,0 +1,61 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "session": {
+    "sessionId": "kilo-benchmark-session-20261225-001",
+    "runId": "c1a2d3e4-f5a6-4b78-9c0d-ef1234567890",
+    "purpose": "controlled-implementation-benchmark",
+    "governedBy": "Conductor",
+    "backend": "kilo",
+    "mode": "offline-preflight",
+    "armed": false,
+    "liveInference": false,
+    "dispatchInference": false,
+    "createdAt": "2026-12-25T05:00:00Z",
+    "expiresAt": null,
+    "status": "launch-ready"
+  },
+  "modelBinding": {
+    "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",
+    "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+    "provider": "kilo",
+    "endpoint": "https://ai-gateway.kilo.ai/api/v1",
+    "authMode": "anonymous",
+    "classification": "QUALIFICATION_EXCEPTION",
+    "maxCalls": 5,
+    "deadlineMs": 120000,
+    "purposes": ["primary"],
+    "financialControl": {
+      "controlType": "anonymous-no-billing-identity",
+      "authorizedExpenditure": "0.00",
+      "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",
+      "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+      "endpoint": "https://ai-gateway.kilo.ai/api/v1",
+      "scope": "qualification-only",
+      "productionEligible": false
+    },
+    "assurance": {
+      "providerDocumentedNonbilling": "DOCUMENTED",
+      "runtimeEnforcement": "UNVERIFIED",
+      "quotaHealth": "UNKNOWN",
+      "paidFallbackGuarantee": "UNKNOWN"
+    }
+  },
+  "workspace": {
+    "root": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\benchmark-workspace",
+    "disposable": true,
+    "isolated": true,
+    "frozenBaselinePreserved": true,
+    "baselinePath": "C:\\Users\\josho\\Conductor\\Beta-0.2A",
+    "baselineHash": "CHECKPOINT-0.2B-r46",
+    "credentialAccess": "none",
+    "unrelatedWorkspaceAccess": "denied",
+    "protectedArtifactAccess": "denied"
+  },
+  "entryPoint": {
+    "script": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\scripts\\conductor-cli.js",
+    "adapter": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\src\\adapters\\kilo-adapter.js",
+    "transport": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\scripts\\iso\\kilo-transport.js",
+    "runtime": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\src\\core\\runtime.js",
+    "broker": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\src\\harness\\inference-broker.js"
+  }
+}

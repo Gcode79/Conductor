@@ -1,0 +1,16 @@
+{
+  "model": "llama3.2:3b",
+  "agent": "builder",
+  "codemode": false,
+  "exitCode": 0,
+  "killed": null,
+  "toolCalls": 0,
+  "tools": [],
+  "nativeExecution": false,
+  "codeModeUsed": false,
+  "jsonAsText": false,
+  "tokens": 2152,
+  "textTail": "requirements, decisions, work state, and next move for the conversation. It also lists relevant files and important context.\n\nHowever, I don't see any specific question or task related to the conversation checkpoint. Can you please clarify what you'd like to know or discuss? I'll do my best to help!",
+  "workspace": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\native\\run-1798023339881\\llama3.2_3b-builder\\workspace",
+  "rawTail": "rt\":1798023353716,\"end\":1798023355123}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798023355127,\"sessionID\":\"ses_d5d751e47ffeNCnAnXZaDbyaDl\",\"part\":{\"id\":\"prt_2a28b1af7001joFP70INJ2dyte\",\"sessionID\":\"ses_d5d751e47ffeNCnAnXZaDbyaDl\",\"messageID\":\"msg_2a28b1106001ru2g4VeQJl3cJ8\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":2046,\"output\":106,\"reasoning\":0,\"cache\":{\"read\":4,\"write\":0}}}}\r\n"
+}

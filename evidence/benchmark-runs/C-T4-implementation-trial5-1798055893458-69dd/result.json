@@ -1,0 +1,30 @@
+{
+  "trialId": "C-T4-implementation-trial5-1798055893458-69dd",
+  "env": "C",
+  "outcome": "blocked",
+  "metrics": {
+    "roleAssignments": 1,
+    "simulatedExecutionCalls": 1,
+    "workflowSteps": 3,
+    "recoveryAttempts": 0,
+    "correctionAttempts": 0,
+    "duplicateExecutionsPrevented": 0,
+    "unnecessaryDelegations": 1,
+    "durationMs": 0,
+    "simulatedResourceConsumption": {
+      "calls": 0,
+      "tokens": 0,
+      "bytes": 0
+    },
+    "acceptanceOutcomes": {
+      "accepted": 0,
+      "rejected": 0,
+      "blocked": 1,
+      "failed": 0
+    }
+  },
+  "reasons": [
+    "step s1 (Builder) ended denied: zero-cost provenance missing or expired - refusing dispatch"
+  ],
+  "roles": []
+}

@@ -1,0 +1,46 @@
+Γû╢ orchestration runtime
+  Γ£ö direct execution: simple question runs a minimal workflow and records metrics (30.5924ms)
+  Γ£ö sequential dependency execution: verifier step depends on builder step (25.6333ms)
+  Γ£ö permission denial blocks the run (policy enforcement inside adapter path) (8.0473ms)
+  Γ£ö recoverable failure is retried and can succeed; attempts are recorded (29.2438ms)
+  Γ£ö unrecoverable failure terminates the run as failed (7.8567ms)
+  Γ£ö reviewer rejection triggers bounded corrective execution (50.6917ms)
+  Γ£ö reviewer rejection with corrections exhausted ends rejected (46.8322ms)
+  Γ£ö invalid evidence prevents acceptance (23.491ms)
+  Γ£ö missing evidence prevents acceptance (23.3067ms)
+  Γ£ö duplicate execution is prevented by idempotency keys (30.3314ms)
+  Γ£û destructive intent is rejected before any execution (24.1519ms)
+  Γ£ö interrupted execution is recovered from the ledger (10.776ms)
+  Γ£ö resource exhaustion blocks without overrun (7.44ms)
+  Γ£ö ledger persists the full run and is verifiable after completion (24.1866ms)
+Γ£û orchestration runtime (344.0387ms)
+Γä╣ tests 14
+Γä╣ suites 1
+Γä╣ pass 13
+Γä╣ fail 1
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 347.738
+
+Γ£û failing tests:
+
+test at test\runtime.test.js:118:3
+Γ£û destructive intent is rejected before any execution (24.1519ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'accepted'
+  - 'blocked'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:120:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'accepted',
+    expected: 'blocked',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

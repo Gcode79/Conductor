@@ -1,0 +1,8 @@
+{
+  "id": "g2",
+  "ok": false,
+  "code": "FALLBACK_FORBIDDEN",
+  "detail": "request permits paid fallback",
+  "model": null,
+  "content": null
+}

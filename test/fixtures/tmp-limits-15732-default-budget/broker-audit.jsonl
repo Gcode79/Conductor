@@ -1,0 +1,1 @@
+{"id":"a1","decision":"ALLOW","code":"AUTHORIZED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","callsUsed":1,"callBudget":5,"elapsedMs":2,"deadlineMs":120000,"at":"2026-12-24T10:18:20.654Z"}

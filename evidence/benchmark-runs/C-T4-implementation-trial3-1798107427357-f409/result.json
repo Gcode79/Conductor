@@ -1,0 +1,32 @@
+{
+  "trialId": "C-T4-implementation-trial3-1798107427357-f409",
+  "env": "C",
+  "outcome": "accepted",
+  "metrics": {
+    "roleAssignments": 3,
+    "simulatedExecutionCalls": 3,
+    "workflowSteps": 3,
+    "recoveryAttempts": 0,
+    "correctionAttempts": 0,
+    "duplicateExecutionsPrevented": 0,
+    "unnecessaryDelegations": 1,
+    "durationMs": 3300,
+    "simulatedResourceConsumption": {
+      "calls": 0,
+      "tokens": 400,
+      "bytes": 91
+    },
+    "acceptanceOutcomes": {
+      "accepted": 1,
+      "rejected": 0,
+      "blocked": 0,
+      "failed": 0
+    }
+  },
+  "reasons": [],
+  "roles": [
+    "Builder",
+    "Verifier",
+    "Reviewer"
+  ]
+}

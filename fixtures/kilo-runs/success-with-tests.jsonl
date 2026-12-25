@@ -1,0 +1,4 @@
+{"type":"step_start","timestamp":1000,"sessionID":"ses_fixture","part":{"type":"step-start"}}
+{"type":"tool_use","timestamp":1500,"sessionID":"ses_fixture","part":{"tool":"shell","state":{"status":"completed","input":{"command":"node --test test/"},"output":"pass 3\nfail 0"}}}
+{"type":"text","timestamp":2000,"sessionID":"ses_fixture","part":{"type":"text","text":"All 3 tests pass."}}
+{"type":"step_finish","timestamp":2100,"sessionID":"ses_fixture","part":{"cost":0,"tokens":{"input":120,"output":30}}}

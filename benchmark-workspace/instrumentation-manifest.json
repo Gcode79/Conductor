@@ -1,0 +1,46 @@
+{
+  "manifestId": "kilo-benchmark-instrumentation-20261225-001",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "instrumentation": {
+    "tokenInstrumentation": {
+      "enabled": true,
+      "trackedAt": ["adapter", "transport", "runtime"],
+      "dimensions": ["input", "output", "total"],
+      "accountingRequired": true,
+      "unknownTokensFailClosed": true
+    },
+    "toolCallInstrumentation": {
+      "enabled": true,
+      "trackedAt": ["adapter", "transport"],
+      "countedPerInvocation": true,
+      "outputsCaptured": true
+    },
+    "executionTimeInstrumentation": {
+      "enabled": true,
+      "trackedAt": ["adapter", "transport", "runtime"],
+      "dimensions": ["durationMs", "stepConsumptionMs", "cumulativeDurationMs"],
+      "deadlineBoundsWholeLifecycle": true,
+      "deadlineExceededBlocksDispatch": true
+    },
+    "operatorInterventionInstrumentation": {
+      "enabled": true,
+      "trackedAt": ["transport", "runtime"],
+      "events": ["cancel", "killTree", "deadlineExceeded", "budgetExceeded", "interventionRequested"],
+      "taskkillOrphanPrevention": true,
+      "cancelledFlag": true,
+      "activePidTracking": true
+    },
+    "consumptionTracking": {
+      "dispatches": true,
+      "modelRequests": true,
+      "toolCalls": true,
+      "tokens": true,
+      "durationMs": true,
+      "bytes": true
+    }
+  },
+  "frozenBaseline": {
+    "preserved": true,
+    "noModification": true
+  }
+}

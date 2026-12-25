@@ -1,0 +1,18 @@
+{
+  "as-is": [],
+  "no-tools-map": [],
+  "no-deny-all": [],
+  "no-tools-no-deny": [
+    "edit",
+    "glob",
+    "grep",
+    "question",
+    "read",
+    "skill",
+    "subagent",
+    "webfetch",
+    "websearch",
+    "write",
+    "execute"
+  ]
+}

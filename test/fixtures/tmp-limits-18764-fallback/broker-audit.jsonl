@@ -1,0 +1,2 @@
+{"id":"g1","decision":"DENY","code":"FALLBACK_FORBIDDEN","detail":"request permits paid fallback","runId":null,"at":"2026-12-24T12:33:13.952Z"}
+{"id":"g2","decision":"DENY","code":"FALLBACK_FORBIDDEN","detail":"request permits paid fallback","runId":null,"at":"2026-12-24T12:33:13.958Z"}

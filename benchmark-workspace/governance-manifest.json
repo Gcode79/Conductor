@@ -1,0 +1,67 @@
+{
+  "manifestId": "kilo-benchmark-governance-20261225-001",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "governedBy": "Conductor",
+  "mechanisms": {
+    "inferenceBroker": {
+      "enabled": true,
+      "module": "src/harness/inference-broker.js",
+      "description": "Single authorized egress point for model calls. Authorizes every request individually, keyed on purpose and model. Fails closed on anything it cannot classify.",
+      "allowedModels": ["kilo/nvidia/nemotron-3.5-super-vl:free"],
+      "allowedPurposes": ["primary"],
+      "denyCodes": ["NO_ALLOWLIST", "MISSING_PURPOSE", "UNKNOWN_PURPOSE", "MISSING_MODEL", "MODEL_NOT_ALLOWED"]
+    },
+    "containmentGate": {
+      "enabled": true,
+      "module": "src/core/containment-gate.js",
+      "description": "Enforcement point between orchestration and adapter. Containment.required with no launcher = CONTAINMENT_REQUIRED. Launcher not verified = CONTAINMENT_UNVERIFIED. Broker missing or throwing = BROKER_FAILURE. Broker denies = broker's own code. No fallback path.",
+      "requirements": ["launcher", "broker"],
+      "failClosed": true
+    },
+    "policyEngine": {
+      "enabled": true,
+      "module": "src/core/policy.js",
+      "description": "Deny-by-default policy engine. Role authority, scope, prohibited ops. Immutable policy required.",
+      "immutableRequired": true,
+      "denyByDefault": true
+    },
+    "qualificationException": {
+      "enabled": true,
+      "module": "src/harness/qualification-exception.js",
+      "description": "Exact-route qualification exception. One route ID, one provider model, one endpoint. Bounded call cap and deadline that may only be lowered. Valid authorization bound to fresh pricing evidence.",
+      "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",
+      "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+      "endpoint": "https://ai-gateway.kilo.ai/api/v1",
+      "maxCalls": 5,
+      "deadlineMs": 120000,
+      "quotaState": "UNKNOWN",
+      "paidFallback": "UNKNOWN"
+    },
+    "qualificationRouteRegistry": {
+      "enabled": true,
+      "module": "src/harness/qualification-route-registry.js",
+      "description": "Qualification-scoped route registry. Exactly one route. Separate from production registry. Cannot satisfy production eligibility.",
+      "registryPath": "evidence/qualification-route-registry.json",
+      "routeCount": 1,
+      "productionIneligible": true
+    },
+    "modelRoutePolicy": {
+      "enabled": true,
+      "module": "src/harness/model-route-policy.js",
+      "description": "Validates EVERY effective slot (model, small_model, subagent_model, memory_model, compaction.model), not just primary. Fails closed on anything not explicitly allowed.",
+      "slots": ["model", "small_model", "subagent_model", "memory_model", "compaction.model"],
+      "allowedModels": ["kilo/nvidia/nemotron-3.5-super-vl:free"]
+    },
+    "budgetEnforcement": {
+      "enabled": true,
+      "module": "src/harness/budget-enforcement.js",
+      "description": "Pre-dispatch call budget enforcement. Cumulative accounting across resume. Fails closed on exhaustion.",
+      "dimensions": ["calls", "tokens", "durationMs"],
+      "preDispatchCalls": true,
+      "cumulativeAcrossResume": true
+    }
+  },
+  "frozenBaselinePreserved": true,
+  "noProductionActivation": true,
+  "noSafeguardRelaxation": true
+}

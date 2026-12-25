@@ -1,0 +1,391 @@
+{
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "runId": "c1a2d3e4-f5a6-4b78-9c0d-ef1234567890",
+  "assignment": "dependency-aware-task-planner",
+  "route": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "assignmentText": "dependency-aware-task-planner",
+  "classificationText": "Implement the contracted assignment as a synthetic implementation.",
+  "protectedAnchor": {
+    "path": "C:/ProgramData/Conductor/anchor/verifier-registry.anchor.json",
+    "readable": false,
+    "reason": "EPERM"
+  },
+  "selectedCapabilities": [
+    "implementation"
+  ],
+  "requiredClaimTypes": [
+    "artifact_produced",
+    "test_executed"
+  ],
+  "adapterClaimVocabulary": [
+    "artifact_produced",
+    "test_executed",
+    "tool_executed"
+  ],
+  "outcome": "accepted",
+  "reasons": [],
+  "steps": [
+    {
+      "id": "s1",
+      "role": "Builder",
+      "artifacts": 3
+    },
+    {
+      "id": "v1",
+      "role": "Verifier",
+      "artifacts": 1
+    },
+    {
+      "id": "r1",
+      "role": "Reviewer",
+      "artifacts": 1
+    }
+  ],
+  "metrics": {
+    "roleAssignments": 3,
+    "simulatedExecutionCalls": 3,
+    "workflowSteps": 3,
+    "recoveryAttempts": 0,
+    "correctionAttempts": 0,
+    "duplicateExecutionsPrevented": 0,
+    "unnecessaryDelegations": 1,
+    "durationMs": 25,
+    "simulatedResourceConsumption": {
+      "calls": 0,
+      "tokens": 370,
+      "bytes": 209
+    },
+    "acceptanceOutcomes": {
+      "accepted": 1,
+      "rejected": 0,
+      "blocked": 0,
+      "failed": 0
+    }
+  },
+  "artifacts": 5,
+  "verified": 5,
+  "verificationResults": [
+    {
+      "id": "art-s1-text",
+      "ok": true,
+      "code": "VERIFIED"
+    },
+    {
+      "id": "art-s1-tool0",
+      "ok": true,
+      "code": "VERIFIED"
+    },
+    {
+      "id": "art-s1-tool1",
+      "ok": true,
+      "code": "VERIFIED"
+    },
+    {
+      "id": "art-v1-text",
+      "ok": true,
+      "code": "VERIFIED"
+    },
+    {
+      "id": "art-r1-text",
+      "ok": true,
+      "code": "VERIFIED"
+    }
+  ],
+  "registry": {
+    "anchored": true,
+    "digest": "414b34cc902ee29afee8684f75b142deb2739f01d07aece7713a18bb3b132718",
+    "anchorSource": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\baseline\\accountability\\verifier-registry.anchor.json",
+    "anchorSha256": "4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a"
+  },
+  "providerNetworkOps": 0,
+  "realKilo": {
+    "executable": "C:\\Users\\josho\\.vscode\\extensions\\kilocode.kilo-code-7.11.3-win32-x64\\bin\\kilo.exe",
+    "version": "7.11.3",
+    "pids": [
+      1856,
+      4392,
+      11692
+    ],
+    "outcome": "accepted",
+    "roles": [
+      "Builder",
+      "Verifier",
+      "Reviewer"
+    ],
+    "calls": 3,
+    "artifacts": 12,
+    "verified": 12,
+    "claimTypes": [
+      "artifact_produced",
+      "tool_executed",
+      "test_executed"
+    ],
+    "shimDecisions": 12,
+    "providerNetworkOps": 0,
+    "deliveredVerbatim": 3,
+    "workspaceFiles": [
+      "planner.js",
+      "planner.test.js"
+    ]
+  },
+  "checks": [
+    {
+      "id": "C1.1",
+      "ok": true,
+      "detail": "consumed 5 session manifests from benchmark-workspace/"
+    },
+    {
+      "id": "C2.1",
+      "ok": true,
+      "detail": "sessionId kilo-benchmark-session-20261225-001 consistent across manifests"
+    },
+    {
+      "id": "C2.2",
+      "ok": true,
+      "detail": "runId c1a2d3e4-f5a6-4b78-9c0d-ef1234567890 consistent between session and contract"
+    },
+    {
+      "id": "C2.3",
+      "ok": true,
+      "detail": "route kilo/nvidia/nemotron-3.5-super-vl:free pinned identically in session, authorization, governance, contract"
+    },
+    {
+      "id": "C2.4",
+      "ok": true,
+      "detail": "calls=5 deadlineMs=120000 consistent across manifests"
+    },
+    {
+      "id": "C2.5",
+      "ok": true,
+      "detail": "purposes [\"primary\"] only, consistent across manifests"
+    },
+    {
+      "id": "C3.1",
+      "ok": true,
+      "detail": "session is offline-preflight, not armed, authorization unconsumed"
+    },
+    {
+      "id": "C4.0",
+      "ok": true,
+      "detail": "protected anchor C:/ProgramData/Conductor/anchor/verifier-registry.anchor.json readable=false (EPERM); authorized path is the elevated LOCAL SERVICE probe"
+    },
+    {
+      "id": "C4.1",
+      "ok": true,
+      "detail": "verifier registry anchored=true source=C:\\Users\\josho\\Conductor\\Beta-0.2A\\baseline\\accountability\\verifier-registry.anchor.json"
+    },
+    {
+      "id": "C4.2",
+      "ok": true,
+      "detail": "registry digest 414b34cc902ee29afee8684f75b142deb2739f01d07aece7713a18bb3b132718 reproduces the anchor's declared digest"
+    },
+    {
+      "id": "C4.3",
+      "ok": true,
+      "detail": "anchor file sha256 4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a matches the pinned provisioning digest"
+    },
+    {
+      "id": "C4.4",
+      "ok": true,
+      "detail": "trusted verifier verifier-independent-01 present"
+    },
+    {
+      "id": "C5.1",
+      "ok": true,
+      "detail": "broker denies every auxiliary purpose"
+    },
+    {
+      "id": "C5.2",
+      "ok": true,
+      "detail": "broker allows primary on the pinned route"
+    },
+    {
+      "id": "C5.3",
+      "ok": true,
+      "detail": "broker denies an unpinned model"
+    },
+    {
+      "id": "C5.4",
+      "ok": true,
+      "detail": "session-bound broker resolves the pinned model when the runtime supplies none"
+    },
+    {
+      "id": "C5.5",
+      "ok": true,
+      "detail": "session-bound broker still denies a caller-supplied unpinned model"
+    },
+    {
+      "id": "C5.6",
+      "ok": true,
+      "detail": "session-bound broker still denies an auxiliary purpose"
+    },
+    {
+      "id": "C6.1",
+      "ok": true,
+      "detail": "assignment dependency-aware-task-planner"
+    },
+    {
+      "id": "C6.2",
+      "ok": true,
+      "detail": "role order Scout>Architect>Security>Builder>Verifier>Reviewer"
+    },
+    {
+      "id": "C6.3",
+      "ok": true,
+      "detail": "policy is deny-by-default, immutable, and grants every contracted role"
+    },
+    {
+      "id": "C6.4",
+      "ok": true,
+      "detail": "workspace scope beta-0.2a/synthetic/**"
+    },
+    {
+      "id": "C6.5",
+      "ok": true,
+      "detail": "kilo adapter bound to kilo/nvidia/nemotron-3.5-super-vl:free with calls=5 deadlineMs=120000"
+    },
+    {
+      "id": "C6.6",
+      "ok": true,
+      "detail": "adapter wrapped to bind every artifact to verifier-independent-01 and pin it in the manifest"
+    },
+    {
+      "id": "C6.7",
+      "ok": true,
+      "detail": "capability selection from intent = [implementation]"
+    },
+    {
+      "id": "C6.8",
+      "ok": true,
+      "detail": "required claim types [artifact_produced,test_executed] all within adapter claim vocabulary [artifact_produced,test_executed,tool_executed]"
+    },
+    {
+      "id": "C6.9",
+      "ok": true,
+      "detail": "policy denies a resource outside the synthetic scope (beta-0.2a/production/planner)"
+    },
+    {
+      "id": "C6.10",
+      "ok": true,
+      "detail": "interrupted dispatch status=interrupted recoverable=true"
+    },
+    {
+      "id": "C6.11",
+      "ok": true,
+      "detail": "maxAttempts=2/3 maxCorrections=2/3 within clamp"
+    },
+    {
+      "id": "C6.12",
+      "ok": true,
+      "detail": "assignment delivered verbatim as \"dependency-aware-task-planner\" (classification metadata is separate and never reaches the model)"
+    },
+    {
+      "id": "C7.1",
+      "ok": true,
+      "detail": "runtime outcome=accepted steps=Builder>Verifier>Reviewer"
+    },
+    {
+      "id": "C7.2",
+      "ok": true,
+      "detail": "calls=3 within budget 5"
+    },
+    {
+      "id": "C7.3",
+      "ok": true,
+      "detail": "provider network operations=0 (intercepted)"
+    },
+    {
+      "id": "C7.4",
+      "ok": true,
+      "detail": "every dispatched step received the assignment verbatim (3 dispatches)"
+    },
+    {
+      "id": "C8.1",
+      "ok": true,
+      "detail": "artifacts produced=5"
+    },
+    {
+      "id": "C8.2",
+      "ok": true,
+      "detail": "independently verified 5 of 5 artifacts"
+    },
+    {
+      "id": "C8.3",
+      "ok": true,
+      "detail": "self-verification rejected with SELF_VERIFICATION"
+    },
+    {
+      "id": "C8.4",
+      "ok": true,
+      "detail": "unanchored registry rejected with UNANCHORED_VERIFIER_REGISTRY"
+    },
+    {
+      "id": "C9.1",
+      "ok": true,
+      "detail": "outcome accepted in acceptedOutcomes, every step carries artifacts"
+    },
+    {
+      "id": "C9.2",
+      "ok": true,
+      "detail": "executed roles Builder>Verifier>Reviewer follow the contracted role order Scout>Architect>Security>Builder>Verifier>Reviewer"
+    },
+    {
+      "id": "C10.1",
+      "ok": true,
+      "detail": "kilo executable discovered at C:\\Users\\josho\\.vscode\\extensions\\kilocode.kilo-code-7.11.3-win32-x64\\bin\\kilo.exe"
+    },
+    {
+      "id": "C10.2",
+      "ok": true,
+      "detail": "loopback shim listening on 127.0.0.1:18099"
+    },
+    {
+      "id": "C10.3",
+      "ok": true,
+      "detail": "kilo 7.11.3 at C:\\Users\\josho\\.vscode\\extensions\\kilocode.kilo-code-7.11.3-win32-x64\\bin\\kilo.exe"
+    },
+    {
+      "id": "C10.4",
+      "ok": true,
+      "detail": "real-process runtime outcome=accepted steps=Builder>Verifier>Reviewer"
+    },
+    {
+      "id": "C10.5",
+      "ok": true,
+      "detail": "real kilo process identities 1856,4392,11692 (3 dispatches)"
+    },
+    {
+      "id": "C10.6",
+      "ok": true,
+      "detail": "real tool calls produced claim types [artifact_produced,tool_executed,test_executed]"
+    },
+    {
+      "id": "C10.7",
+      "ok": true,
+      "detail": "real artifacts independently verified 12 of 12"
+    },
+    {
+      "id": "C10.8",
+      "ok": true,
+      "detail": "shim decisions=12, all broker-authorized, provider network operations=0"
+    },
+    {
+      "id": "C10.9",
+      "ok": true,
+      "detail": "real dispatches received the assignment verbatim (3 dispatches)"
+    },
+    {
+      "id": "C10.10",
+      "ok": true,
+      "detail": "real workspace files written by kilo: planner.js, planner.test.js"
+    },
+    {
+      "id": "C10.11",
+      "ok": true,
+      "detail": "kilo processes after rehearsal=1 (the pre-existing extension host is preserved)"
+    }
+  ],
+  "total": 51,
+  "pass": 51,
+  "fail": 0
+}

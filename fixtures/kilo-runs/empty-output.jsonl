@@ -1,0 +1,2 @@
+{"type":"step_start","timestamp":1000,"sessionID":"ses_fixture","part":{"type":"step-start"}}
+{"type":"step_finish","timestamp":1100,"sessionID":"ses_fixture","part":{"cost":0,"tokens":{"input":50,"output":0}}}

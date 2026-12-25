@@ -1,0 +1,3 @@
+{"id":"c1","decision":"DENY","code":"SCOPE_EXCEEDED","detail":"caller-supplied authorization claim refused: budget","at":"2026-12-24T10:32:25.364Z"}
+{"id":"c2","decision":"DENY","code":"SCOPE_EXCEEDED","detail":"caller-supplied authorization claim refused: callBudget","at":"2026-12-24T10:32:25.368Z"}
+{"id":"c3","decision":"DENY","code":"SCOPE_EXCEEDED","detail":"caller-supplied authorization claim refused: remainingCalls","at":"2026-12-24T10:32:25.370Z"}

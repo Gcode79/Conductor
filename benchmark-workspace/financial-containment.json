@@ -1,0 +1,49 @@
+{
+  "manifestId": "kilo-benchmark-financial-20261225-001",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "financialControl": {
+    "controlType": "anonymous-no-billing-identity",
+    "authorizedExpenditure": "0.00",
+    "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",
+    "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+    "endpoint": "https://ai-gateway.kilo.ai/api/v1",
+    "authMode": "anonymous",
+    "scope": "qualification-only",
+    "productionEligible": false
+  },
+  "controls": {
+    "zeroCostModelBinding": true,
+    "noAutoRouting": true,
+    "noPaidFallback": true,
+    "noModelSubstitution": true,
+    "noProviderSubstitution": true,
+    "endpointPinned": true,
+    "credentialNotForwarded": true,
+    "noBillingIdentity": true,
+    "costZeroVerified": true
+  },
+  "determinations": {
+    "modelNonbillable": "ESTABLISHED",
+    "billableCannotProceed": "ESTABLISHED",
+    "noBillingIdentity": "ESTABLISHED",
+    "quotaExhaustionNoCharge": "ESTABLISHED",
+    "noPaidFallbackOrSubstitution": "ESTABLISHED",
+    "noAdditionalBillingComponents": "ESTABLISHED"
+  },
+  "limitations": {
+    "runtimeEnforcement": "UNVERIFIED",
+    "quotaHealth": "UNKNOWN",
+    "paidFallbackRuntimeBehaviour": "UNVERIFIED"
+  },
+  "preservedAuthorization": {
+    "r46RunId": "cb7adea1-4c03-45b7-96db-81b59f06e025",
+    "r46Status": "CONSUMED",
+    "r46MaxCalls": 5,
+    "r46DeadlineMs": 120000,
+    "r46AuthorizedExpenditure": "0.00",
+    "consumed": true,
+    "singleUse": true,
+    "replayRefused": true
+  },
+  "prohibited": ["paidFallback", "modelSubstitution", "providerSubstitution", "autoRouting", "expenditureAbove0"]
+}

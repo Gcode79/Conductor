@@ -1,0 +1,283 @@
+# in-process suite: capability.test.js, evidence.test.js, intent.test.js, ledger.test.js, mock-adapter.test.js, policy.test.js, roles.test.js, runtime.test.js, scheduler.test.js
+Γû╢ capability registry (ORC-001 routing)
+  Γ£ö discovers registered descriptors deterministically (10.6614ms)
+  Γ£ö selects relevant capabilities for a design intent and omits irrelevant ones (0.29ms)
+  Γ£ö selects security capability for a security intent only (0.1069ms)
+  Γ£ö reports omitted capabilities with reasons (0.0935ms)
+  Γ£ö every selected capability declares its required roles and evidence contract (0.106ms)
+  Γ£ö is deterministic for identical input (0.097ms)
+  Γ£ö fails closed on empty intent (0.0768ms)
+Γ£ö capability registry (ORC-001 routing) (12.3231ms)
+Γû╢ evidence validation engine
+  Γ£ö accepts a complete, fresh, candidate-bound evidence set (0.7351ms)
+  Γ£ö rejects a completion claim with no evidence (unsupported claim) (0.161ms)
+  Γ£ö rejects evidence whose content hash does not match its content (invalid evidence) (0.166ms)
+  Γ£ö rejects evidence bound to a different candidate (ORC-003) (0.15ms)
+  Γ£ö a successful exit code alone never satisfies a claim (ORC-002) (0.113ms)
+  Γ£ö detects contradictory artifacts for the same claim key (ORC-007) (0.1189ms)
+  Γ£ö ignores irrelevant artifacts (wrong claim key) - they do not count as evidence (0.0863ms)
+  Γ£ö independent acceptance: producer cannot approve its own deliverable (ORC-005) (0.1669ms)
+Γ£ö evidence validation engine (1.9629ms)
+Γû╢ intent classification and risk assessment
+  Γ£ö classifies a simple question with a minimal team (no hard-coded full team) (0.2633ms)
+  Γ£ö classifies implementation and requires Builder + Verifier (0.0625ms)
+  Γ£ö classifies design with Scout + Architect + Reviewer but not Security (0.0602ms)
+  Γ£ö classifies security work and requires Security + Verifier + Reviewer (0.0534ms)
+  Γ£ö flags high risk on production/credential signals (0.0504ms)
+  Γ£ö rejects destructive intents outright (0.0579ms)
+  Γ£ö is deterministic and always includes Conductor exactly once (0.1101ms)
+  Γ£ö escalates complexity for large-scope language (0.0427ms)
+Γ£ö intent classification and risk assessment (0.8692ms)
+Γû╢ persistent task ledger
+  Γ£ö appends events and reconstructs state (9.5014ms)
+  Γ£ö verifies the hash chain and detects tampering (7.157ms)
+  Γ£ö rejects unauthorized state transitions (6.5387ms)
+  Γ£ö prevents duplicate execution via idempotency keys (2.5727ms)
+  Γ£ö survives interruption: persisted state is recoverable without prior conversation (7.2643ms)
+  Γ£ö detects inconsistent state (running step with missing dependency record) (5.1942ms)
+  Γ£ö atomic write leaves either old or new content, never a partial file (3.6049ms)
+Γ£ö persistent task ledger (42.1865ms)
+Γû╢ deterministic mock execution adapter
+  Γ£ö declares all twelve required scenarios (0.1137ms)
+  Γ£ö success returns a completed structured result with valid artifacts (0.2596ms)
+  Γ£ö permission_denial returns denied status and no artifacts (0.0833ms)
+  Γ£ö interrupted_execution is reported, not silently completed (0.0455ms)
+  Γ£ö recoverable vs unrecoverable failures are distinguishable (0.0626ms)
+  Γ£ö missing_evidence returns claims with no artifacts; invalid_evidence returns wrong hash (0.0993ms)
+  Γ£ö resource_exhaustion reports budget_exceeded (0.0417ms)
+  Γ£ö dependency_failure reports failed with dependency reason (0.0976ms)
+  Γ£ö is fully deterministic: identical requests yield identical results (0.1002ms)
+  Γ£ö records every invocation for evidence integrity (0.1049ms)
+  Γ£ö defaults unknown steps to success deterministically (0.0635ms)
+Γ£ö deterministic mock execution adapter (1.3254ms)
+Γû╢ policy engine (deny-by-default)
+  Γ£ö allows a legitimate authorized operation (0.1997ms)
+  Γ£ö denies undefined action by default (0.0927ms)
+  Γ£ö denies role exceeding its authority (0.0545ms)
+  Γ£ö denies prohibited operation even if action is in role authority (0.0433ms)
+  Γ£ö denies resource outside allowed scope (0.0505ms)
+  Γ£ö rejects attempts to modify authorization boundary or weaken acceptance criteria (0.0963ms)
+  Γ£ö denies when policy version is missing or malformed (0.0583ms)
+Γ£ö policy engine (deny-by-default) (0.7379ms)
+Γû╢ role contracts
+  Γ£ö defines exactly the seven initial logical roles (0.0841ms)
+  Γ£ö every role defines all required contract fields (0.2168ms)
+  Γ£ö contracts are immutable (0.0502ms)
+  Γ£ö Reviewer holds rejection authority; Builder cannot accept (0.0506ms)
+  Γ£ö Security owns policy evaluation; Conductor owns authorization (0.0395ms)
+  Γ£ö no role permits platform-escape operations (0.059ms)
+  Γ£ö canPerform resolves authority from the contract (0.0472ms)
+Γ£ö role contracts (1.4564ms)
+Γû╢ orchestration runtime
+  Γ£û direct execution: simple question runs a minimal workflow and records metrics (6.0098ms)
+  Γ£û sequential dependency execution: verifier step depends on builder step (7.64ms)
+  Γ£ö permission denial blocks the run (policy enforcement inside adapter path) (4.6382ms)
+  Γ£û recoverable failure is retried and can succeed; attempts are recorded (4.3963ms)
+  Γ£û unrecoverable failure terminates the run as failed (4.6758ms)
+  Γ£û reviewer rejection triggers bounded corrective execution (4.7724ms)
+  Γ£û reviewer rejection with corrections exhausted ends rejected (4.7926ms)
+  Γ£ö invalid evidence prevents acceptance (4.326ms)
+  Γ£ö missing evidence prevents acceptance (4.5819ms)
+  Γ£û duplicate execution is prevented by idempotency keys (6.6052ms)
+  Γ£ö destructive intent is rejected before any execution (4.3234ms)
+  Γ£û interrupted execution is recovered from the ledger (4.8845ms)
+  Γ£ö resource exhaustion blocks without overrun (4.2777ms)
+  Γ£û ledger persists the full run and is verifiable after completion (5.5852ms)
+Γ£û orchestration runtime (72.3035ms)
+Γû╢ dependency scheduler
+  Γ£ö produces deterministic topological waves (0.6012ms)
+  Γ£ö groups independent steps into the same wave (0.0907ms)
+  Γ£ö rejects circular dependencies with the concrete cycle path (0.1812ms)
+  Γ£ö rejects unknown dependency ids (0.0552ms)
+  Γ£ö rejects duplicate step ids (0.051ms)
+  Γ£ö self-dependency is a cycle (0.0595ms)
+  Γ£ö idempotency key is stable per identity and changes per attempt (0.1131ms)
+Γ£ö dependency scheduler (1.3041ms)
+Γä╣ tests 76
+Γä╣ suites 9
+Γä╣ pass 67
+Γä╣ fail 9
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 153.1988
+
+Γ£û failing tests:
+
+test at test\runtime.test.js:42:3
+Γ£û direct execution: simple question runs a minimal workflow and records metrics (6.0098ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'blocked'
+  - 'accepted'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:44:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'blocked',
+    expected: 'accepted',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:51:3
+Γ£û sequential dependency execution: verifier step depends on builder step (7.64ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(builder && verifier)
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:55:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:65:3
+Γ£û recoverable failure is retried and can succeed; attempts are recorded (4.3963ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'blocked'
+  - 'accepted'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:79:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'blocked',
+    expected: 'accepted',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:83:3
+Γ£û unrecoverable failure terminates the run as failed (4.6758ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'blocked'
+  - 'failed'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:85:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'blocked',
+    expected: 'failed',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:88:3
+Γ£û reviewer rejection triggers bounded corrective execution (4.7724ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(['rejected', 'accepted'].includes(r.outcome))
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:90:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:95:3
+Γ£û reviewer rejection with corrections exhausted ends rejected (4.7926ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'blocked'
+  - 'rejected'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:97:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'blocked',
+    expected: 'rejected',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:110:3
+Γ£û duplicate execution is prevented by idempotency keys (6.6052ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:115:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:124:3
+Γ£û interrupted execution is recovered from the ledger (4.8845ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(['accepted', 'failed'].includes(r.outcome))
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:126:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:135:3
+Γ£û ledger persists the full run and is verifiable after completion (5.5852ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:142:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,17 @@
+{
+  "source": "kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models",
+  "retrievedAt": "2026-12-24T12:30:36.809Z",
+  "maxAgeMs": 86400000,
+  "catalogArtifact": "evidence/kilo-anonymous-catalog-2026-12-24T123036809Z.json",
+  "catalogSha256": "923a36f41fed7bb543ef6b12bf61530dd0bc20a47e29a02ca08c15f33bc3c686",
+  "models": [
+    {
+      "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",
+      "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+      "inputPricePerMillion": 0,
+      "outputPricePerMillion": 0,
+      "isFree": true,
+      "mayTrainOnYourPrompts": true
+    }
+  ]
+}

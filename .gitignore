@@ -1,0 +1,89 @@
+# Conductor repository ignore rules.
+#
+# Purpose: keep secret material, machine-specific state and generated runtime
+# output out of version control. Filenames alone are not trusted; see
+# docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md for the content-level audit.
+
+# --- Cryptographic key material -------------------------------------------------
+# HMAC signing keys. The qualification authorization key signs every single-use
+# authorization artifact and must never be committed.
+*.key
+*.pem
+*.pfx
+*.p12
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# --- Authorization artifacts ----------------------------------------------------
+# Active and historical single-use authorizations carry a MAC over run-bound
+# parameters. They stay local; only the fact of consumption is recorded.
+evidence/benchmark-authorization/
+evidence/qualification-consumption/
+**/consumption/*.json
+
+# --- Environment and credential stores ------------------------------------------
+.env
+.env.*
+!.env.example
+*.env
+credentials.json
+secrets.json
+auth.json
+.npmrc
+.pypirc
+.netrc
+
+# --- Runtime handoff and sandbox state ------------------------------------------
+session-state/
+sandbox/results/
+**/broker/in/
+**/broker/out/
+*.wsb
+
+# --- Generated execution configuration ------------------------------------------
+# Rendered per-run sandbox configuration embeds absolute host paths.
+sandbox/generated/
+
+# --- Dependency and build output ------------------------------------------------
+node_modules/
+dist/
+build/
+coverage/
+.cache/
+*.tsbuildinfo
+
+# --- Local databases, caches and temporary files --------------------------------
+*.sqlite
+*.sqlite3
+*.db
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# --- ACL captures and provisioning journals -------------------------------------
+# These record machine identity, SIDs and account names.
+*acl*.xml
+*acl*.json
+audit-pre-change-hashes.xml
+provisioning-journal*.json
+provisioning-journal*.md
+
+# --- Editor and tool state ------------------------------------------------------
+.vscode/
+.idea/
+*.code-workspace
+
+# --- Preserved on purpose (do NOT ignore) ---------------------------------------
+# Frozen integrity manifests, accepted checkpoints, freeze records and
+# non-sensitive verification evidence are tracked deliberately:
+#   baseline/freeze/*.sha256
+#   evidence/session-b-freeze.json
+#   evidence/benchmark-anchor/attestation.json
+#   docs/CHECKPOINT-*.md

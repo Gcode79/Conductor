@@ -1,0 +1,7 @@
+{
+  "trialId": "B-T4-implementation-trial3-1798020362981-43ce",
+  "env": "B",
+  "killed": "budget exceeded mid-stream: calls: 41 > 40",
+  "exitCode": 1,
+  "durationMs": 596308
+}

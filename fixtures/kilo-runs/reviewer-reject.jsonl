@@ -1,0 +1,3 @@
+{"type":"step_start","timestamp":1000,"sessionID":"ses_fixture","part":{"type":"step-start"}}
+{"type":"text","timestamp":1500,"sessionID":"ses_fixture","part":{"type":"text","text":"REVIEW: REJECT - the candidate misses the required negative control."}}
+{"type":"step_finish","timestamp":1600,"sessionID":"ses_fixture","part":{"cost":0,"tokens":{"input":70,"output":25}}}

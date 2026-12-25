@@ -1,0 +1,2 @@
+{"type":"step_start","timestamp":1000,"sessionID":"ses_fixture","part":{"type":"step-start"}}
+{"type":"error","timestamp":1100,"sessionID":"ses_fixture","error":{"type":"cancelled","message":"request cancelled by user"}}

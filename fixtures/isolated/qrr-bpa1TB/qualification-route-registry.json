@@ -1,0 +1,28 @@
+{
+  "name": "conductor-qualification-route-registry",
+  "scope": "qualification",
+  "generatedAt": "2026-12-24T00:00:00.000Z",
+  "note": "Qualification-scoped exact-route binding. Separate from evidence/conductor-route-registry.json, which is neither read nor modified by the qualification path. This file may declare exactly one route and must never satisfy production eligibility.",
+  "routes": [
+    {
+      "model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+      "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+      "baseURL": "https://ai-gateway.kilo.ai/api/v1",
+      "authMode": "anonymous",
+      "classification": "QUALIFICATION_EXCEPTION",
+      "providerSidePreventiveControl": "anonymous-free-model-only-gateway",
+      "boundedAnonymous": false,
+      "maxCalls": 5,
+      "deadlineMs": 120000,
+      "purposes": [
+        "primary"
+      ],
+      "assurance": {
+        "providerDocumentedNonbilling": "DOCUMENTED",
+        "runtimeEnforcement": "UNVERIFIED",
+        "quotaHealth": "UNKNOWN",
+        "paidFallbackGuarantee": "UNKNOWN"
+      }
+    }
+  ]
+}

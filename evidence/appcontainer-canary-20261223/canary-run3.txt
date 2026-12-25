@@ -1,0 +1,24 @@
+canary profile: conductor.exec.20261223134733
+isAdmin: False
+create hr=0x00000000
+profile sid: S-1-15-2-4278106724-1558156780-1225843544-311204510-4079322811-4283922890-835549259
+T1 launch: exit=7 win32=0 pid=13680
+T1 VERDICT: EXECUTION CONFIRMED
+T2 token: launch=0 pid=12524 win32=0 isAppContainer=False sidPresent=False queryErr=87 groupCount=0
+T2 VERDICT: INCONCLUSIVE (token query failed err=87)
+T3 descendant: no grandchild observed under pid=8728
+T3 VERDICT: INCONCLUSIVE (grandchild not found)
+T4 icmp: exit=11 win32=0 pid=18524
+T4 VERDICT: ICMP DENIED
+T5 tcp-https: exit=51 win32=0 pid=18580
+T5 VERDICT: TCP/HTTPS DENIED
+T6 control-icmp: exit=0
+T6 control-tcp: exit=0
+T6 ICMP CONTROL: VALID
+T6 TCP CONTROL: VALID
+delete hr=0x00000000
+registryKeyExists=False
+packageFolderExists=False
+canaryPids=13680,12524,8728,18524,18580
+canaryPidsStillAlive=
+CLEANUP: no canary process remains

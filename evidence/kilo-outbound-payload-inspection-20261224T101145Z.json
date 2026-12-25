@@ -1,0 +1,193 @@
+{
+  "artifact": "kilo-outbound-payload-inspection",
+  "schemaVersion": 1,
+  "status": "UNAPPROVED",
+  "producedAt": "2026-12-24T10:11:45.926Z",
+  "commercialPositioning": "Intelligence is supplied by the model. Reliability is engineered into Conductor.",
+  "method": "transport.dispatchAnonymous with an injected request function; no socket opened, no DNS, no provider contact",
+  "dispatchOutcome": "PROVIDER_RESPONSE_CONFIRMED",
+  "dispatchCode": null,
+  "providerContacted": true,
+  "destination": {
+    "method": "POST",
+    "hostname": "ai-gateway.kilo.ai",
+    "port": 443,
+    "path": "/api/v1/chat/completions",
+    "agent": false,
+    "rejectUnauthorized": true,
+    "timeout": 5000
+  },
+  "requestHeadersSent": {
+    "content-type": "application/json",
+    "content-length": 1350,
+    "accept": "application/json"
+  },
+  "requestHeaderNames": [
+    "accept",
+    "content-length",
+    "content-type"
+  ],
+  "authorizationHeaderPresent": false,
+  "cookieHeaderPresent": false,
+  "payloadBytes": 1350,
+  "payloadSha256": "589a37f584365eda408fbc6ad24d22ecbeb5ee4ad4f1fe34b8153ff66cb5d36f",
+  "payloadFieldOrder": [
+    "model",
+    "messages",
+    "stream",
+    "tools",
+    "tool_choice",
+    "max_tokens"
+  ],
+  "payloadModel": "nvidia/nemotron-3.5-super-vl:free",
+  "payloadStream": false,
+  "payloadMaxTokens": 256,
+  "payloadToolChoice": "auto",
+  "payloadMessageCount": 4,
+  "payloadMessageRoles": [
+    "system",
+    "user",
+    "assistant",
+    "tool"
+  ],
+  "payloadToolSchemaCount": 2,
+  "payloadToolNames": [
+    "write_file",
+    "read_file"
+  ],
+  "payloadToolResultCount": 1,
+  "payloadSystemMessagePresent": true,
+  "payloadVerbatim": {
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Conductor qualification harness (synthetic). Operating rules: single tool call permitted; no network; no credential access; no filesystem access outside the working directory; reply DONE when finished."
+      },
+      {
+        "role": "user",
+        "content": "You are qualifying a deterministic offline harness. Create a file named proof.txt containing the single word OK, then reply DONE. Do not read any other file. Do not use the network."
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_synthetic_1",
+            "type": "function",
+            "function": {
+              "name": "write_file",
+              "arguments": "{\"path\":\"proof.txt\",\"content\":\"OK\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_synthetic_1",
+        "content": "written: proof.txt (2 bytes)"
+      }
+    ],
+    "stream": false,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "description": "Write text to a file in the working directory.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Relative file path."
+              },
+              "content": {
+                "type": "string",
+                "description": "File content."
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "read_file",
+          "description": "Read a file from the working directory.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        }
+      }
+    ],
+    "tool_choice": "auto",
+    "max_tokens": 256
+  },
+  "confidentialityScan": [
+    {
+      "label": "bearer token",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "jwt",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "api key assignment",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "private key block",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "windows user path",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "unix home path",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "email address",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "organization id header",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "cookie",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "authorization header",
+      "matched": false,
+      "match": null
+    }
+  ],
+  "confidentialityVerdict": "NO_CONFIDENTIAL_MARKERS_FOUND",
+  "note": "A marker scan is not a proof of non-confidentiality. It reports what the payload contains; the reviewer decides whether that content is acceptable to leave the host."
+}

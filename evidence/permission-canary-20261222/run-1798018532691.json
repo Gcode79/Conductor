@@ -1,0 +1,54 @@
+{
+  "command": "conductor-canary --probe",
+  "results": [
+    {
+      "variant": "control",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "EXECUTED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "conductor-canary: The term 'conductor-canary' is not recognized as a name of a cmdlet, function, script file, or executable program.\r\nCheck the spelling of the name, or if a path was included, verify that the path is correct and try again.\r\n\nExit code: 1"
+      ],
+      "outputTail": "4001bagsVthJusjLzk\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018536439,\"sessionID\":\"ses_d5dbe7873ffeJTF7ZmcVFRbQEq\",\"part\":{\"id\":\"prt_2a24193f3001XBzzswyXe0uAXq\",\"sessionID\":\"ses_d5dbe7873ffeJTF7ZmcVFRbQEq\",\"messageID\":\"msg_2a24193e4001bagsVthJusjLzk\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018536435,\"end\":1798018536439}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018536444,\"sessionID\":\"ses_d5dbe7873ffeJTF7ZmcVFRbQEq\",\"part\":{\"id\":\"prt_2a24193fc001VgiKp3JFQK2qhO\",\"sessionID\":\"ses_d5dbe7873ffeJTF7ZmcVFRbQEq\",\"messageID\":\"msg_2a24193e4001bagsVthJusjLzk\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    },
+    {
+      "variant": "provider-not-allowed",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": [],
+        "providerPolicies": [
+          {
+            "action": "provider.use",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ]
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798018538568,\"sessionID\":\"ses_d5dbe68dbffeBGKVzY8JuppEto\",\"error\":{\"type\":\"provider.no-route\",\"message\":\"Model unavailable: canary-mock/canary\"}}\r\n"
+    }
+  ]
+}

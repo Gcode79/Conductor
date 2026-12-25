@@ -1,0 +1,21 @@
+{
+  "id": "j1",
+  "ok": true,
+  "code": "AUTHORIZED",
+  "model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "purpose": "primary",
+  "content": "mock:primary:kilo/nvidia/nemotron-3.5-super-vl:free",
+  "deterministic": true,
+  "providerContacted": false,
+  "tool_calls": [
+    {
+      "id": "call_j1",
+      "type": "function",
+      "function": {
+        "name": "write",
+        "arguments": "{\"filePath\":\"proof.txt\",\"content\":\"OK\"}"
+      }
+    }
+  ],
+  "finish_reason": "tool_calls"
+}

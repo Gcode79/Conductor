@@ -1,0 +1,93 @@
+﻿{
+    "runId":  "20261224T122733Z",
+    "taskName":  "ConductorOpsProbe-20261224T122733Z",
+    "evidenceDir":  "C:\\Users\\josho\\AppData\\Local\\Temp\\ops-probe-evidence-20261224T122733Z",
+    "failed":  0,
+    "steps":  [
+                  {
+                      "id":  "E1",
+                      "ok":  true,
+                      "detail":  "anchor present, probe dir absent, task name free"
+                  },
+                  {
+                      "id":  "A1",
+                      "ok":  true,
+                      "detail":  "probe dir read-only to LOCAL SERVICE: C:\\ProgramData\\Conductor-probe-20261224T122733Z"
+                  },
+                  {
+                      "id":  "A2",
+                      "ok":  true,
+                      "detail":  "results dir writable to LOCAL SERVICE: C:\\ProgramData\\Conductor-probe-20261224T122733Z\\results"
+                  },
+                  {
+                      "id":  "A3",
+                      "ok":  true,
+                      "detail":  "verifier copy matches reviewed source sha256=67b6f47f53f297ba531efd5fbddd162b312d40551e646ac0071463dd090d2b77"
+                  },
+                  {
+                      "id":  "A3b",
+                      "ok":  true,
+                      "detail":  "canonical copy matches reviewed source sha256=47385d160c0a749a2d08eaa3c02fef46b67896ec685d0c06b21c71a0a3d8310d"
+                  },
+                  {
+                      "id":  "A4",
+                      "ok":  true,
+                      "detail":  "probe config written"
+                  },
+                  {
+                      "id":  "A5",
+                      "ok":  true,
+                      "detail":  "task registered ConductorOpsProbe-20261224T122733Z as NT AUTHORITY\\LOCAL SERVICE"
+                  },
+                  {
+                      "id":  "A6",
+                      "ok":  true,
+                      "detail":  "probe reported"
+                  },
+                  {
+                      "id":  "A7",
+                      "ok":  true,
+                      "detail":  "evidence collected C:\\Users\\josho\\AppData\\Local\\Temp\\ops-probe-evidence-20261224T122733Z"
+                  },
+                  {
+                      "id":  "A8",
+                      "ok":  true,
+                      "detail":  "probe total=56 passed=56 failed=0"
+                  },
+                  {
+                      "id":  "C1",
+                      "ok":  true,
+                      "detail":  "task removed"
+                  },
+                  {
+                      "id":  "C2",
+                      "ok":  true,
+                      "detail":  "probe dir removed"
+                  },
+                  {
+                      "id":  "Z-verifier-registry.anchor.json",
+                      "ok":  true,
+                      "detail":  "post-probe hash=4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a"
+                  },
+                  {
+                      "id":  "Z-r10-evidence-chain.head",
+                      "ok":  true,
+                      "detail":  "post-probe hash=2fba73b6a25c28d6295c76ec39f141724bf1e6ef92cc91625eea0940eaba9525"
+                  },
+                  {
+                      "id":  "Z-r10-evidence-chain.json",
+                      "ok":  true,
+                      "detail":  "post-probe hash=eb39353869720ff5131407a271c0c7407a8d3831cdb05b56a4f77dae88b62593"
+                  },
+                  {
+                      "id":  "Z-r10-successor-immutable.sha256",
+                      "ok":  true,
+                      "detail":  "post-probe hash=be6ae3f3ca2b452391be99730306801ee62eac0cb7a98dc1942108b68ce33301"
+                  },
+                  {
+                      "id":  "Z0",
+                      "ok":  true,
+                      "detail":  "all four protected trust files unchanged after the probe"
+                  }
+              ]
+}

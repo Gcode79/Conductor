@@ -1,0 +1,19 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "small_model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "subagent_model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "memory_model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "compaction": {
+    "auto": false,
+    "prune": true,
+    "threshold_percent": 35,
+    "tail_turns": 1,
+    "preserve_recent_tokens": 3000,
+    "model": "kilo/nvidia/nemotron-3.5-super-vl:free"
+  },
+  "enabled_providers": ["kilo"],
+  "disabled_providers": [],
+  "snapshots": false,
+  "share": "disabled"
+}

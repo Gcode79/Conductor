@@ -1,0 +1,44 @@
+{
+  "manifestId": "kilo-benchmark-auth-20261225-001",
+  "sessionId": "kilo-benchmark-session-20261225-001",
+  "authorization": {
+    "type": "qualification-exception",
+    "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",
+    "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+    "endpoint": "https://ai-gateway.kilo.ai/api/v1",
+    "authMode": "anonymous",
+    "maxCalls": 5,
+    "deadlineMs": 120000,
+    "purposes": ["primary"],
+    "consumed": false,
+    "liveDispatch": false,
+    "offlinePreflight": true
+  },
+  "preDispatchChecks": {
+    "financialGateBeforeProcess": true,
+    "deadlineCheckBeforeDispatch": true,
+    "callBudgetCheckBeforeDispatch": true,
+    "modelInZeroCostAllowlist": true,
+    "provenanceFreshAndTrusted": true,
+    "routeRegistered": true,
+    "authorizationValid": true,
+    "noSyntheticRouteInProduction": true
+  },
+  "dispatchRules": {
+    "exactlyOneAttempt": true,
+    "noRetry": true,
+    "noModelSubstitution": true,
+    "noFallback": true,
+    "endpointPinned": true,
+    "noCredentialInAnonymousMode": true,
+    "noLoopbackFixtureInAnonymousMode": true,
+    "noCallerSuppliedOverrides": true
+  },
+  "postDispatchRules": {
+    "nonZeroCostFails": true,
+    "tokenAccountingRequired": true,
+    "stepFinishRequired": true,
+    "budgetReEvaluateAfterExecution": true,
+    "deadlineBoundsWholeLifecycle": true
+  }
+}

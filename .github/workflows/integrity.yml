@@ -1,0 +1,93 @@
+name: integrity
+
+# Frozen baseline integrity. The manifest records an accepted state and is never
+# regenerated to make this job pass. Three deviations are expected and are
+# reported, not concealed:
+#   scripts/iso/file-broker.js
+#   test/benchmarks.test.js
+#   test/mechanical-limits.test.js
+
+on:
+  # Manual dispatch only. Automatic execution stays disabled until preventive
+  # zero-spend containment is established and verified (see
+  # docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md). Re-enabling push/pull_request
+  # triggers is a separate, reviewed change.
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: integrity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frozen-manifest:
+    name: frozen manifest verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Verify manifest
+        shell: bash
+        run: |
+          set -uo pipefail
+          manifest=baseline/freeze/r10-successor-immutable.sha256
+          if [ ! -f "$manifest" ]; then
+            echo "::error::frozen manifest missing: $manifest"
+            exit 1
+          fi
+          total=$(grep -cE '^[0-9a-f]{64} ' "$manifest" || true)
+          echo "manifest entries: $total"
+          sha256sum -c "$manifest" --quiet > /tmp/verify.txt 2>&1 || true
+          failed=$(grep -c 'FAILED' /tmp/verify.txt || true)
+          echo "failed entries: $failed"
+          grep 'FAILED' /tmp/verify.txt || true
+          expected="scripts/iso/file-broker.js test/benchmarks.test.js test/mechanical-limits.test.js"
+          unexpected=0
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            path=$(echo "$line" | sed -E 's/^([^:]+): FAILED.*/\1/')
+            case " $expected " in
+              *" $path "*) echo "documented deviation: $path" ;;
+              *) echo "::error::undocumented deviation: $path"; unexpected=$((unexpected+1)) ;;
+            esac
+          done < <(grep 'FAILED' /tmp/verify.txt || true)
+          if [ "$unexpected" -ne 0 ]; then
+            echo "::error::$unexpected undocumented manifest deviation(s)"
+            exit 1
+          fi
+          echo "integrity OK: only documented deviations present"
+
+  session-b-freeze:
+    name: Session B freeze intact
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Verify Session B freeze manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=evidence/session-b-freeze.json
+          [ -f "$f" ] || { echo "::error::missing $f"; exit 1; }
+          node -e '
+            const fs=require("fs"),c=require("crypto");
+            const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+            let bad=0,checked=0;
+            for (const [p,h] of Object.entries(m.files||{})) {
+              if (!fs.existsSync(p)) { console.log("MISSING "+p); bad++; continue; }
+              const got=c.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+              checked++;
+              if (got!==h) { console.log("CHANGED "+p); bad++; }
+            }
+            console.log("checked="+checked+" changed="+bad);
+            process.exit(bad?1:0);
+          ' "$f"

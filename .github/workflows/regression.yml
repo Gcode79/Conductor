@@ -1,0 +1,92 @@
+name: regression
+
+# Regression suite. Runs the in-process test runner directly rather than through
+# `npm test`, because package.json pins absolute host paths for the Node
+# --permission containment wrapper, which do not exist on a hosted runner.
+# Consequence, stated plainly: CI exercises the suite WITHOUT that containment
+# wrapper. It is a regression signal, not a containment proof.
+
+on:
+  # Manual dispatch only. Automatic execution stays disabled until preventive
+  # zero-spend containment is established and verified (see
+  # docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md). Re-enabling push/pull_request
+  # triggers is a separate, reviewed change.
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: suite (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ["26"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Report environment
+        shell: bash
+        run: |
+          node --version
+          npm --version
+
+      - name: Run suite
+        shell: bash
+        run: node scripts/run-tests.js
+
+  syntax:
+    name: syntax and configuration validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "26"
+
+      - name: node --check every source file
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail=0
+          while IFS= read -r f; do
+            if ! node --check "$f"; then
+              echo "SYNTAX FAIL: $f"
+              fail=1
+            fi
+          done < <(find src scripts test sandbox -type f -name '*.js' -not -path '*/node_modules/*')
+          exit "$fail"
+
+      - name: Validate JSON artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail=0
+          while IFS= read -r f; do
+            if ! node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$f"; then
+              echo "JSON FAIL: $f"
+              fail=1
+            fi
+          done < <(find evidence baseline sandbox benchmark-workspace -type f -name '*.json' -not -path '*/node_modules/*' | head -2000)
+          exit "$fail"

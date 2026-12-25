@@ -1,0 +1,207 @@
+{
+  "artifact": "kilo-outbound-payload-inspection",
+  "schemaVersion": 1,
+  "status": "UNAPPROVED",
+  "producedAt": "2026-12-24T10:31:05.456Z",
+  "commercialPositioning": "Intelligence is supplied by the model. Reliability is engineered into Conductor.",
+  "method": "transport.dispatchAnonymous with an injected request function; no socket opened, no DNS, no provider contact",
+  "dispatchOutcome": "OFFLINE_CAPTURE_ONLY",
+  "qualified": false,
+  "providerContacted": false,
+  "gate": {
+    "ok": false,
+    "code": "UNVERIFIED",
+    "providerContacted": false
+  },
+  "pricingReview": {
+    "source": "kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models",
+    "route": "kilo/nvidia/nemotron-3.5-super-vl:free",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "status": "UNAPPROVED",
+    "pins": {
+      "evidence/kilo-anonymous-catalog-20261224T100952Z.json": "13ead69604d6685f16717bdaf90baa49850efe6917357ac1a0ee184951476ff4",
+      "evidence/kilo-anonymous-catalog-20261224T100952Z.derived.json": "68379fbe54975cd702022c430b6aa7ae6f31178ede9d37054d640fc3de12391d",
+      "evidence/kilo-cloud-security-20261224.md": "112a6d38acee55a58befc8aca77737c4e6e20fa559fb98a2d80228eceb31c66e",
+      "docs/CHECKPOINT-0.2B-r20.md": "18790bbdea9fb346dba40c4cfa562df8e16dd0b3217f1bb93ec3b42a03ed3bbc"
+    },
+    "pricing": {
+      "prompt": "0",
+      "completion": "0"
+    },
+    "unknown": [
+      "input_cache_read",
+      "input_cache_write",
+      "request",
+      "image",
+      "web_search",
+      "internal_reasoning",
+      "discount"
+    ],
+    "anonymousOnly": true,
+    "nonbilling": true,
+    "retrievedAt": "2026-12-24T10:09:58Z",
+    "completedAt": "2026-12-24T10:09:59Z",
+    "cacheAgeSeconds": 53,
+    "maxAgeMs": 21600000,
+    "expiresAt": "2026-12-24T16:09:05.000Z",
+    "fresh": true,
+    "quotaState": "UNKNOWN",
+    "paidFallback": "UNKNOWN"
+  },
+  "destination": {
+    "method": "POST",
+    "hostname": "ai-gateway.kilo.ai",
+    "port": 443,
+    "path": "/api/v1/chat/completions",
+    "agent": false,
+    "rejectUnauthorized": true,
+    "timeout": 5000
+  },
+  "requestHeadersSent": {
+    "content-type": "application/json",
+    "content-length": 607,
+    "accept": "application/json"
+  },
+  "requestHeaderNames": [
+    "accept",
+    "content-length",
+    "content-type"
+  ],
+  "authorizationHeaderPresent": false,
+  "cookieHeaderPresent": false,
+  "payloadBytes": 607,
+  "payloadSha256": "da7da00beefe864b6571452fcfebdd65c5dcce105c5eb49ea63795c559789e79",
+  "payloadFieldOrder": [
+    "model",
+    "messages",
+    "stream",
+    "tools",
+    "tool_choice",
+    "max_tokens"
+  ],
+  "payloadModel": "nvidia/nemotron-3.5-super-vl:free",
+  "payloadStream": false,
+  "payloadMaxTokens": 256,
+  "payloadToolChoice": {
+    "type": "function",
+    "function": {
+      "name": "write_file"
+    }
+  },
+  "payloadMessageCount": 2,
+  "payloadMessageRoles": [
+    "system",
+    "user"
+  ],
+  "payloadToolSchemaCount": 1,
+  "payloadToolNames": [
+    "write_file"
+  ],
+  "payloadToolResultCount": 0,
+  "payloadSystemMessagePresent": true,
+  "payloadVerbatim": {
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Use write_file exactly once. Wait for the verified result before replying DONE."
+      },
+      {
+        "role": "user",
+        "content": "Create proof.txt containing exactly OK with no newline."
+      }
+    ],
+    "stream": false,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "parameters": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "content"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "enum": [
+                  "proof.txt"
+                ]
+              },
+              "content": {
+                "type": "string",
+                "enum": [
+                  "OK"
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "tool_choice": {
+      "type": "function",
+      "function": {
+        "name": "write_file"
+      }
+    },
+    "max_tokens": 256
+  },
+  "confidentialityScan": [
+    {
+      "label": "bearer token",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "jwt",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "api key assignment",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "private key block",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "windows user path",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "unix home path",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "email address",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "organization id header",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "cookie",
+      "matched": false,
+      "match": null
+    },
+    {
+      "label": "authorization header",
+      "matched": false,
+      "match": null
+    }
+  ],
+  "confidentialityVerdict": "NO_CONFIDENTIAL_MARKERS_FOUND",
+  "note": "A marker scan is not a proof of non-confidentiality. It reports what the payload contains; the reviewer decides whether that content is acceptable to leave the host."
+}

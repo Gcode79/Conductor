@@ -1,0 +1,12 @@
+{
+  "scope": "phase3-qualification",
+  "note": "Independently protected verifier trust anchor. The digest is computed from the trusted list declared here and is re-checked on load; a registry whose trusted list does not reproduce this digest is not anchored.",
+  "trusted": [
+    {
+      "id": "verifier-independent-01",
+      "role": "verifier",
+      "organisation": "conductor-independent-review"
+    }
+  ],
+  "digest": "414b34cc902ee29afee8684f75b142deb2739f01d07aece7713a18bb3b132718"
+}

@@ -1,0 +1,4 @@
+{"type":"step_start","timestamp":1000}
+{"type":"tool_use","timestamp":1500,"part":{"tool":"shell","state":{"status":"completed","input":{"command":"node --test test/"},"output":"pass 3\nfail 0"}}}
+{"type":"text","timestamp":2000,"part":{"type":"text","text":"All 3 tests pass."}}
+{"type":"step_finish","timestamp":2100,"part":{"cost":0,"tokens":{"input":120,"output":30}}}

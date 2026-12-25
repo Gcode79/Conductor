@@ -1,0 +1,64 @@
+'use strict';
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const roles = require('../src/core/roles');
+
+const REQUIRED_ROLES = ['Conductor', 'Scout', 'Architect', 'Builder', 'Verifier', 'Reviewer', 'Security'];
+const REQUIRED_FIELDS = [
+  'responsibilities', 'authority', 'requiredInputs', 'expectedOutputs',
+  'permittedOperations', 'prohibitedOperations', 'acceptanceCriteria',
+  'handoffRequirements', 'resourceLimits', 'failureConditions', 'escalationConditions'
+];
+
+describe('role contracts', () => {
+  it('defines exactly the seven initial logical roles', async () => {
+    assert.deepEqual(Object.keys(roles.ROLES).sort(), [...REQUIRED_ROLES].sort());
+  });
+
+  it('every role defines all required contract fields', async () => {
+    for (const id of REQUIRED_ROLES) {
+      const r = roles.ROLES[id];
+      assert.equal(r.id, id);
+      for (const f of REQUIRED_FIELDS) {
+        assert.ok(r[f] !== undefined, `${id} missing ${f}`);
+      }
+      for (const f of ['responsibilities', 'permittedOperations', 'acceptanceCriteria']) {
+        assert.ok(Array.isArray(r[f]) && r[f].length > 0, `${id}.${f} must be a non-empty array`);
+      }
+      assert.ok(r.resourceLimits && typeof r.resourceLimits === 'object', `${id} missing resourceLimits`);
+    }
+  });
+
+  it('contracts are immutable', async () => {
+    assert.ok(Object.isFrozen(roles.ROLES));
+    for (const id of REQUIRED_ROLES) assert.ok(Object.isFrozen(roles.ROLES[id]), `${id} not frozen`);
+  });
+
+  it('Reviewer holds rejection authority; Builder cannot accept', async () => {
+    assert.ok(roles.ROLES.Reviewer.permittedOperations.includes('reject'));
+    assert.ok(!roles.ROLES.Builder.permittedOperations.includes('accept'));
+    assert.ok(!roles.ROLES.Builder.permittedOperations.includes('reject'));
+    assert.ok(roles.canPerform('Reviewer', 'reject'));
+    assert.equal(roles.canPerform('Builder', 'accept'), false);
+  });
+
+  it('Security owns policy evaluation; Conductor owns authorization', async () => {
+    assert.ok(roles.ROLES.Security.permittedOperations.includes('evaluate_policy'));
+    assert.ok(roles.ROLES.Conductor.permittedOperations.includes('authorize'));
+  });
+
+  it('no role permits platform-escape operations', async () => {
+    const forbidden = ['network', 'child_process', 'live_agent', 'provider_call', 'credential_access'];
+    for (const id of REQUIRED_ROLES) {
+      for (const op of forbidden) {
+        assert.ok(!roles.ROLES[id].permittedOperations.includes(op), `${id} permits ${op}`);
+      }
+    }
+  });
+
+  it('canPerform resolves authority from the contract', async () => {
+    assert.equal(roles.canPerform('Verifier', 'verify'), true);
+    assert.equal(roles.canPerform('Verifier', 'accept'), false);
+    assert.equal(roles.canPerform('Nope', 'verify'), false);
+  });
+});

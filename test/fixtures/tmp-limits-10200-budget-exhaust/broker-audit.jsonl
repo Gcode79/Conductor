@@ -1,0 +1,6 @@
+{"id":"b1","decision":"ALLOW","code":"AUTHORIZED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","callsUsed":1,"callBudget":5,"elapsedMs":4,"deadlineMs":120000,"at":"2026-12-24T17:34:53.364Z"}
+{"id":"b2","decision":"ALLOW","code":"AUTHORIZED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","callsUsed":2,"callBudget":5,"elapsedMs":9,"deadlineMs":120000,"at":"2026-12-24T17:34:53.370Z"}
+{"id":"b3","decision":"ALLOW","code":"AUTHORIZED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","callsUsed":3,"callBudget":5,"elapsedMs":12,"deadlineMs":120000,"at":"2026-12-24T17:34:53.372Z"}
+{"id":"b4","decision":"ALLOW","code":"AUTHORIZED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","callsUsed":4,"callBudget":5,"elapsedMs":15,"deadlineMs":120000,"at":"2026-12-24T17:34:53.376Z"}
+{"id":"b5","decision":"ALLOW","code":"AUTHORIZED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","callsUsed":5,"callBudget":5,"elapsedMs":18,"deadlineMs":120000,"at":"2026-12-24T17:34:53.379Z"}
+{"id":"b6","decision":"DENY","code":"SCOPE_EXCEEDED","detail":"call budget exhausted for run r1: 5/5","runId":null,"at":"2026-12-24T17:34:53.381Z"}

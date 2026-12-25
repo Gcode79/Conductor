@@ -1,0 +1,5 @@
+8912|vmmemCmZygote|parent=gone(2112)|session=0|
+10764|WindowsSandboxRemoteSession.exe|parent=gone(13524)|session=1|"C:\Program Files\WindowsApps\MicrosoftWindows.WindowsSandbox_0.8.114.0_x64__cw5n1h2txyewy\WindowsSandboxRemoteSession.exe" C:\Users\josho\Conductor\Beta-0.2A\sandbox\conductor-qualification.wsb 
+5856|WindowsSandboxServer.exe|parent=WindowsSandboxRemoteSession.exe(10764)|session=1|"C:\Program Files\WindowsApps\MicrosoftWindows.WindowsSandbox_0.8.114.0_x64__cw5n1h2txyewy\WindowsSandboxServer.exe" 
+14744|vmwp.exe|parent=vmcompute.exe(6292)|session=0|
+2592|vmmemWindowsSandbox|parent=vmmemCmZygote(8912)|session=0|

@@ -1,0 +1,8 @@
+--- rollbacks/kilo-jsonc-repair-20261223-123849/kilo.jsonc.bak	2026-12-23 12:38:49.912957600 -1000
++++ C:/Users/josho/.config/kilo/kilo.jsonc	2026-12-23 12:39:09.975499700 -1000
+@@ -853,5 +853,3 @@
+   "remote_control": false,
+   "snapshots": true
+ }
+-
+-# SIMULTANEOUS_TAMPER

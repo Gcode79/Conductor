@@ -1,0 +1,11 @@
+{
+  "id": "b2",
+  "ok": true,
+  "code": "AUTHORIZED",
+  "model": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "purpose": "primary",
+  "content": "DONE",
+  "deterministic": true,
+  "providerContacted": false,
+  "finish_reason": "stop"
+}

@@ -1,0 +1,24 @@
+[
+  {
+    "model": "llama3.2:3b",
+    "elapsed_s": 38.2,
+    "toolCalls": 1,
+    "toolNames": "execute",
+    "error": null,
+    "clampChanged": false,
+    "objectiveTestExit": 1,
+    "testsPass": "2",
+    "testsFail": "1"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "elapsed_s": 33.8,
+    "toolCalls": 0,
+    "toolNames": "",
+    "error": null,
+    "clampChanged": false,
+    "objectiveTestExit": 1,
+    "testsPass": "2",
+    "testsFail": "1"
+  }
+]

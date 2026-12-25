@@ -1,0 +1,9 @@
+{
+  "trusted": [
+    {
+      "id": "verifier-independent-01",
+      "role": "verifier"
+    }
+  ],
+  "digest": "414b34cc902ee29afee8684f75b142deb2739f01d07aece7713a18bb3b132718"
+}

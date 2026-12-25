@@ -1,0 +1,253 @@
+[
+  {
+    "type": "document",
+    "path": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage1-permissions\\.config\\opencode\\opencode.json",
+    "info": {
+      "$schema": "https://opencode.ai/config.json",
+      "model": {
+        "providerID": "omniroute",
+        "model": "openrouter/nvidia/nemotron-3.5-super-vl:free"
+      },
+      "permissions": [
+        {
+          "action": "tool.use",
+          "resource": "bash:git push *",
+          "effect": "ask"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:git reset --hard *",
+          "effect": "ask"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:rm -rf *",
+          "effect": "ask"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:graphify",
+          "effect": "deny"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:graphify *",
+          "effect": "deny"
+        },
+        {
+          "action": "omniroute_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "omniroute_omniroute_get_health",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_list_combos",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_get_combo_metrics",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_check_quota",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_cost_report",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_list_models_catalog",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_get_provider_metrics",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_get_session_snapshot",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_cache_stats",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_explain_route",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_best_combo_for_task",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_pick_fastest_model",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_radar_catalog",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_skills_list",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_skills_executions",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_agent_skills_list",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_agent_skills_get",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_agent_skills_coverage",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_tool_search",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "browsermcp_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "GitKraken_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "cloudflare-docs_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "cloudflare-bindings_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "cloudflare-builds_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "cloudflare-observability_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "stripe_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "resend_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "zapier_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "calendly_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "openrouter_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "gooseworks_*",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ],
+      "providers": {
+        "omniroute": {
+          "name": "OmniRoute",
+          "package": "@ai-sdk/openai-compatible",
+          "settings": {
+            "baseURL": "http://localhost:20128/v1",
+            "apiKey": "***"
+          },
+          "models": {
+            "openrouter/nvidia/nemotron-3.5-super-vl:free": {
+              "name": "NVIDIA: Nemotron 3.5 Super VL (free)"
+            }
+          }
+        },
+        "ollama-local": {
+          "name": "Ollama Local",
+          "package": "@ai-sdk/openai-compatible",
+          "settings": {
+            "baseURL": "http://127.0.0.1:11434/v1",
+            "apiKey": "***"
+          },
+          "models": {
+            "qwen3:4b": {
+              "name": "Qwen3 4B (local)",
+              "limit": {
+                "context": 16384,
+                "input": 12288,
+                "output": 4096
+              }
+            },
+            "llama3.2:3b": {
+              "name": "Llama 3.2 3B (local)",
+              "limit": {
+                "context": 32768,
+                "input": 24576,
+                "output": 4096
+              }
+            },
+            "qwen2.5-coder:7b": {
+              "name": "Qwen2.5 Coder 7B (local)",
+              "limit": {
+                "context": 32768,
+                "input": 24576,
+                "output": 4096
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "directory",
+    "path": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage1-permissions\\.config\\opencode"
+  }
+]

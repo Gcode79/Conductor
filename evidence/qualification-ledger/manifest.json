@@ -1,0 +1,12 @@
+{
+  "scope": "phase3-qualification",
+  "establishedAt": "2026-12-23T22:24:57Z",
+  "ledger": "qualification-evidence-ledger.md",
+  "historicalLedger": {
+    "path": "evidence/accountability/accountability-evidence-ledger.md",
+    "sha256": "813eb085c19b8af6abe94740abb5fc62e8f893b5e5b901e2ddca97e8c26fad21",
+    "lines": 547,
+    "frozen": true,
+    "note": "Preserved verbatim. Qualification tasks never append to this file."
+  }
+}

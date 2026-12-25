@@ -1,0 +1,30 @@
+{
+  "trialId": "C-T4-implementation-trial5-1798027855248-6367",
+  "env": "C",
+  "outcome": "failed",
+  "metrics": {
+    "roleAssignments": 1,
+    "simulatedExecutionCalls": 1,
+    "workflowSteps": 3,
+    "recoveryAttempts": 0,
+    "correctionAttempts": 0,
+    "duplicateExecutionsPrevented": 0,
+    "unnecessaryDelegations": 1,
+    "durationMs": 1100,
+    "simulatedResourceConsumption": {
+      "calls": 0,
+      "tokens": 15,
+      "bytes": 4
+    },
+    "acceptanceOutcomes": {
+      "accepted": 0,
+      "rejected": 0,
+      "blocked": 0,
+      "failed": 1
+    }
+  },
+  "reasons": [
+    "step s1 (Builder) ended failed: cost accounting unavailable - failing closed"
+  ],
+  "roles": []
+}

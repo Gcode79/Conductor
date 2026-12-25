@@ -1,0 +1,3 @@
+{"type":"step_start","timestamp":1000,"sessionID":"ses_fixture","part":{"type":"step-start"}}
+{"type":"text","timestamp":1500,"sessionID":"ses_fixture","part":{"type":"text","text":"Looks fine to me."}}
+{"type":"step_finish","timestamp":1600,"sessionID":"ses_fixture","part":{"tokens":{"input":70,"output":25}}}
