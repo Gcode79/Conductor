@@ -2,7 +2,13 @@ name: acceptance
 
 # Independent acceptance suite. Re-derives the contracted behaviour itself rather
 # than trusting the implementation's own tests, and validates benchmark evidence
-# structure. Runs offline only: no provider contact, no authorization consumed.
+# against a versioned schema. Runs offline only: no provider contact, no
+# authorization consumed.
+#
+# The freeze and evidence validators live in scripts/ci/ so the code that runs
+# here is the code covered by test/ci-validators.test.js. A green job is not
+# evidence of benchmark acceptance: only independently validated imported
+# evidence can produce BENCHMARK_ACCEPTANCE=PASS.
 
 on:
   # Manual dispatch only. Automatic execution stays disabled until preventive
@@ -35,20 +41,7 @@ jobs:
 
       - name: Verify acceptance suite is frozen
         shell: bash
-        run: |
-          set -euo pipefail
-          node -e '
-            const fs=require("fs"),c=require("crypto");
-            const m=JSON.parse(fs.readFileSync("sandbox/fixtures/benchmark-acceptance-manifest.json","utf8"));
-            let bad=0;
-            for (const [p,h] of Object.entries(m.files||{})) {
-              if (!fs.existsSync(p)) { console.log("MISSING "+p); bad++; continue; }
-              const got=c.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
-              if (got!==h) { console.log("CHANGED "+p); bad++; }
-            }
-            console.log("acceptance freeze changed="+bad);
-            process.exit(bad?1:0);
-          '
+        run: node scripts/ci/cli.js freeze acceptance-suite
 
       - name: Run acceptance suite against fixture artifacts
         shell: bash
@@ -84,53 +77,4 @@ jobs:
 
       - name: Validate recorded benchmark evidence
         shell: bash
-        run: |
-          set -uo pipefail
-          node -e '
-            const fs=require("fs"),path=require("path");
-            const root="sandbox/results";
-            const summary=process.env.GITHUB_STEP_SUMMARY;
-            const emit=(s)=>{ console.log(s); if (summary) fs.appendFileSync(summary,s+"\n"); };
-            // Absent evidence is informational only. It is never reported as
-            // verified, and no benchmark acceptance check is performed, so a green
-            // job cannot be read as proof that benchmark evidence exists.
-            const unavailable=(reason)=>{
-              emit("BENCHMARK_EVIDENCE=UNAVAILABLE");
-              emit("BENCHMARK_ACCEPTANCE=NOT_EVALUATED");
-              emit("reason: "+reason);
-              emit("::notice::benchmark evidence unavailable; no benchmark acceptance check was performed");
-              process.exit(0);
-            };
-            if (!fs.existsSync(root)) unavailable(root+" is not present in this checkout (generated output, gitignored)");
-            const dirs=fs.readdirSync(root).filter(d=>d.startsWith("run-"));
-            let checked=0,bad=0,independentlyValidated=0;
-            for (const d of dirs) {
-              const f=path.join(root,d,"benchmark-execution.json");
-              if (!fs.existsSync(f)) continue;
-              const j=JSON.parse(fs.readFileSync(f,"utf8"));
-              checked++;
-              if (!Array.isArray(j.steps)||typeof j.verdict!=="string") { emit("MALFORMED "+f); bad++; continue; }
-              const failed=j.steps.filter(s=>s.ok===false).length;
-              emit(d+" verdict="+j.verdict+" steps="+j.steps.length+" failed="+failed);
-              if (j.verdict==="BENCHMARK_SANDBOX_VERIFIED"&&failed>0) { emit("::error::verdict claims verified with failures: "+d); bad++; }
-              const iv=j.independentValidation;
-              if (iv&&typeof iv.verifier==="string"&&/^[0-9a-f]{64}$/.test(String(iv.digest||""))) independentlyValidated++;
-            }
-            if (checked===0) unavailable(root+" contains no run-*/benchmark-execution.json artifact");
-            if (bad) {
-              emit("BENCHMARK_EVIDENCE=PRESENT checked="+checked+" bad="+bad);
-              emit("BENCHMARK_ACCEPTANCE=FAIL");
-              process.exit(1);
-            }
-            if (independentlyValidated>0) {
-              emit("BENCHMARK_EVIDENCE=PRESENT checked="+checked+" bad=0 independentlyValidated="+independentlyValidated);
-              emit("BENCHMARK_ACCEPTANCE=PASS");
-              process.exit(0);
-            }
-            // Structure validated, but only independently validated imported
-            // evidence may produce a positive benchmark acceptance check.
-            emit("BENCHMARK_EVIDENCE=PRESENT checked="+checked+" bad=0 independentlyValidated=0");
-            emit("BENCHMARK_ACCEPTANCE=STRUCTURE_ONLY");
-            emit("::notice::structure validated only; no independently validated imported evidence, so no benchmark acceptance is claimed");
-            process.exit(0);
-          '
+        run: node scripts/ci/cli.js benchmark

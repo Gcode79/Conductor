@@ -3,10 +3,12 @@
 Traceable backlog for the Conductor Development project. Every item carries measurable acceptance
 criteria, dependencies, risk classification and the evidence required for acceptance.
 
-**Status of this document:** partially materialized on 2026-12-25. All 11 milestones (M1–M11) and the
-three risk labels (`risk:high`, `risk:medium`, `risk:low`) exist on `Gcode79/Conductor`. The 20 issues
-and the GitHub Project could **not** be created: the Abacus GitHub App holds no `issues` permission
-(`403`) and classic Projects are not exposed (`404`). See
+**Status of this document:** partially materialized on 2026-12-25, reconciled 2026-12-24. All 11
+milestones (M1–M11) and the three risk labels (`risk:high`, `risk:medium`, `risk:low`) exist on
+`Gcode79/Conductor`. Repository metadata reports 21 open issues, which is consistent with the 20
+backlog issues plus PR #1; the issue list itself is **not readable** through the Abacus GitHub App
+(`403`, no `issues` permission), so issue content and issue-to-requirement mapping are unverified
+from this side. The classic GitHub Project could not be created (`404`). See
 `docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md` §0.1.
 
 **No roadmap feature is implemented during the infrastructure assignment.** This is a backlog, not
@@ -21,11 +23,19 @@ financial controls, authorization, trust anchors).
 
 ### C-001 Preserve the r46 accepted baseline
 - Risk: H
-- Acceptance: `sha256sum -c baseline/freeze/r10-successor-immutable.sha256` reports only the three
-  documented deviations; `docs/CHECKPOINT-0.2B-r46.md` unchanged at its recorded hash; no ACL or
-  protected trust file modified.
+- Acceptance: `node scripts/ci/cli.js manifest` reports exact path set equality with `ok=9866
+  failed=4 accepted=4 documented=4 errors=0` against the pinned manifest digest `be6ae3f3…` and
+  pinned entry count 9870. The four deviations are `scripts/iso/file-broker.js`,
+  `test/benchmarks.test.js`, `test/mechanical-limits.test.js` (historical, carried from r46) and
+  `README.md` (authorized test-count correction). Each must remain distinguishable by its
+  `rationale` and `authorization` fields in `baseline/freeze/documented-deviations.json`.
+  `docs/CHECKPOINT-0.2B-r46.md` unchanged at its recorded hash; no ACL or protected trust file
+  modified; the manifest is never regenerated or rebaselined.
 - Dependencies: none
 - Evidence: manifest check output, checkpoint hash comparison
+- Note: corrected 2026-12-24. This item previously stated three deviations. The authorized README
+  test-count correction is a fourth deviation and is recorded as such; the frozen manifest is
+  unchanged.
 
 ### C-002 Preserve the Session B freeze
 - Risk: H
@@ -196,3 +206,15 @@ financial controls, authorization, trust anchors).
   code with zero runtime dependencies; no new license is introduced without explicit authorization.
 - Dependencies: operator decision
 - Evidence: recorded decision
+
+### C-082 Content-addressed evidence index
+- Risk: M
+- Acceptance: an additive content-addressed index reconstructs any adopted run byte-for-byte from
+  SHA-256 objects and a versioned run manifest, detects missing or tampered content, binds each run
+  to its source commit, and is verified independently. No historical evidence is deleted, relocated
+  or rewritten. Storage savings are measured after adoption, never projected from the 77.1%
+  repeated-path proportion.
+- Dependencies: C-010 (comparative benchmark), separate implementation authorization
+- Evidence: `docs/adr/0005-content-addressed-evidence-index.md`, round-trip reconstruction test
+- Note: design only. Implementation is gated behind the frozen benchmark and a separate
+  authorization. Tracked as GitHub issue #21.

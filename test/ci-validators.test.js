@@ -1,0 +1,469 @@
+'use strict';
+// CI validator corrections (2026-12-24): the false acceptances demonstrated in
+// the independent follow-up review on PR #1. Each negative control below was an
+// accepted PASS before the correction and must be refused after it.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const verifier = require('../src/core/verifier');
+const integrity = require('../scripts/ci/manifest-integrity');
+const evidence = require('../scripts/ci/benchmark-evidence');
+const freeze = require('../scripts/ci/freeze-integrity');
+
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const ZERO = '0'.repeat(64);
+
+// A registry anchored to a protected on-disk anchor, built the same way the
+// production benchmark path builds it.
+function anchoredRegistry() {
+  const anchorPath = require('node:path').join(__dirname, '..', 'baseline', 'accountability', 'verifier-registry.anchor.json');
+  const anchor = JSON.parse(require('node:fs').readFileSync(anchorPath, 'utf8'));
+  return verifier.createVerifierRegistry({ trusted: anchor.trusted, anchorPath });
+}
+
+const ACCEPTANCE_BYTES = Buffer.from(JSON.stringify({ verdict: 'BENCHMARK_ACCEPTANCE_PASS', passed: 25, total: 25 }), 'utf8');
+const ARTIFACT_BYTES = Buffer.from('module.exports = () => 1;\n', 'utf8');
+
+function validRecord(over = {}) {
+  return {
+    schemaVersion: evidence.SCHEMA_VERSION,
+    runId: 'run-20261224T000000Z',
+    assignmentSha256: 'ba4e6b6860c2e6bb339e709e5c57af878df44afc9977cb97317553c0607aa3e8',
+    sourceCommit: '95f7f4300fe8ad807ec5ed2a9aba3f9c3689d1e1',
+    executionIdentity: 'conductor-benchmark-session-b',
+    verdict: evidence.ACCEPTED_VERDICT,
+    steps: evidence.REQUIRED_CHECKS.map((id) => ({ id, ok: true })),
+    artifacts: [{ path: 'planner.cjs', sha256: sha(ARTIFACT_BYTES) }],
+    independentValidation: {
+      verifierId: 'verifier-independent-01',
+      producerId: 'conductor-benchmark-session-b',
+      acceptancePath: 'acceptance.json',
+      acceptanceSha256: sha(ACCEPTANCE_BYTES)
+    },
+    ...over
+  };
+}
+
+const readArtifact = (p) => {
+  if (p === 'acceptance.json') return ACCEPTANCE_BYTES;
+  if (p === 'planner.cjs') return ARTIFACT_BYTES;
+  throw new Error(`unavailable: ${p}`);
+};
+
+const run = (record, over = {}) => evidence.validateBenchmarkEvidence({
+  record,
+  readArtifact,
+  registry: anchoredRegistry(),
+  manifest: null,
+  ...over
+});
+
+describe('benchmark acceptance - demonstrated false acceptances', () => {
+  it('baseline: a fully bound record is PASS', () => {
+    const r = run(validRecord());
+    assert.equal(r.outcome, evidence.PASS, r.errors.join('; '));
+  });
+
+  it('refuses a FAILED verdict containing a failed step', () => {
+    const steps = evidence.REQUIRED_CHECKS.map((id) => ({ id, ok: id !== 'acceptance-suite' }));
+    const r = run(validRecord({ verdict: 'BENCHMARK_FAILED', steps }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /not the accepted verdict/.test(e)));
+    assert.ok(r.errors.some((e) => /acceptance-suite/.test(e)));
+  });
+
+  it('refuses an arbitrary verifier identity with an invented digest', () => {
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'someone-else',
+        producerId: 'conductor-benchmark-session-b',
+        acceptancePath: 'acceptance.json',
+        acceptanceSha256: ZERO
+      }
+    }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'UNTRUSTED_VERIFIER');
+  });
+
+  it('refuses zero execution steps with an arbitrary marker', () => {
+    const r = run(validRecord({ steps: [] }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /steps missing or empty/.test(e)));
+  });
+
+  it('refuses a producer verifying its own work', () => {
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'conductor-benchmark-session-b',
+        producerId: 'conductor-benchmark-session-b',
+        acceptancePath: 'acceptance.json',
+        acceptanceSha256: sha(ACCEPTANCE_BYTES)
+      }
+    }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'SELF_VERIFICATION');
+  });
+
+  it('refuses a producerId that does not match the execution identity', () => {
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'verifier-independent-01',
+        producerId: 'some-other-producer',
+        acceptancePath: 'acceptance.json',
+        acceptanceSha256: sha(ACCEPTANCE_BYTES)
+      }
+    }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /does not match executionIdentity/.test(e)));
+  });
+
+  it('refuses an unanchored verifier registry', () => {
+    const anchor = JSON.parse(require('node:fs').readFileSync(
+      require('node:path').join(__dirname, '..', 'baseline', 'accountability', 'verifier-registry.anchor.json'), 'utf8'));
+    const r = run(validRecord(), { registry: verifier.createVerifierRegistry({ trusted: anchor.trusted }) });
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'UNANCHORED_VERIFIER_REGISTRY');
+  });
+});
+
+describe('benchmark acceptance - check records and artifacts', () => {
+  it('refuses a duplicate check record', () => {
+    const steps = [...evidence.REQUIRED_CHECKS.map((id) => ({ id, ok: true })), { id: 'artifact-capture', ok: true }];
+    const r = run(validRecord({ steps }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /duplicate check record/.test(e)));
+  });
+
+  it('refuses a missing mandatory check', () => {
+    const steps = evidence.REQUIRED_CHECKS.filter((id) => id !== 'transport-interception').map((id) => ({ id, ok: true }));
+    const r = run(validRecord({ steps }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /mandatory check missing: transport-interception/.test(e)));
+  });
+
+  it('refuses an unexpected check record', () => {
+    const steps = [...evidence.REQUIRED_CHECKS.map((id) => ({ id, ok: true })), { id: 'extra-claim', ok: true }];
+    const r = run(validRecord({ steps }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /unexpected check record: extra-claim/.test(e)));
+  });
+
+  it('refuses a non-boolean check outcome', () => {
+    const steps = evidence.REQUIRED_CHECKS.map((id) => ({ id, ok: id === 'artifact-capture' ? 'yes' : true }));
+    const r = run(validRecord({ steps }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /no boolean outcome/.test(e)));
+  });
+
+  it('refuses an artifact digest that does not match the bytes', () => {
+    const r = run(validRecord({ artifacts: [{ path: 'planner.cjs', sha256: ZERO }] }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /artifact digest mismatch/.test(e)));
+  });
+
+  it('reports NOT_EVALUATED when artifact bytes are unavailable', () => {
+    const r = run(validRecord({ artifacts: [{ path: 'absent.cjs', sha256: ZERO }] }));
+    assert.equal(r.outcome, evidence.NOT_EVALUATED);
+    assert.equal(r.code, 'ARTIFACT_BYTES_UNAVAILABLE');
+  });
+
+  it('reports NOT_EVALUATED when acceptance bytes are unavailable', () => {
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'verifier-independent-01',
+        producerId: 'conductor-benchmark-session-b',
+        acceptancePath: 'missing-acceptance.json',
+        acceptanceSha256: sha(ACCEPTANCE_BYTES)
+      }
+    }));
+    assert.equal(r.outcome, evidence.NOT_EVALUATED);
+    assert.equal(r.code, 'ACCEPTANCE_BYTES_UNAVAILABLE');
+  });
+
+  it('reports STRUCTURE_ONLY when no independent validation is present', () => {
+    const r = run(validRecord({ independentValidation: undefined }));
+    assert.equal(r.outcome, evidence.STRUCTURE_ONLY);
+    assert.equal(r.code, 'NO_INDEPENDENT_VALIDATION');
+  });
+
+  it('refuses an unsupported schema version', () => {
+    const r = run(validRecord({ schemaVersion: 'conductor.benchmark-evidence/v0' }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'UNSUPPORTED_SCHEMA');
+  });
+
+  it('reports historical evidence without a schema version as NOT_EVALUATED', () => {
+    const legacy = validRecord();
+    delete legacy.schemaVersion;
+    const r = run(legacy);
+    assert.equal(r.outcome, evidence.NOT_EVALUATED);
+    assert.equal(r.code, 'LEGACY_SCHEMA');
+  });
+
+  it('refuses a malformed run binding', () => {
+    const r = run(validRecord({ runId: 'bad id!', assignmentSha256: 'abc', sourceCommit: 'xyz' }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /runId missing or malformed/.test(e)));
+    assert.ok(r.errors.some((e) => /assignmentSha256 missing or malformed/.test(e)));
+    assert.ok(r.errors.some((e) => /sourceCommit missing or malformed/.test(e)));
+  });
+});
+
+describe('benchmark acceptance - aggregate', () => {
+  const pass = () => run(validRecord());
+  const fail = () => run(validRecord({ verdict: 'BENCHMARK_FAILED' }));
+
+  it('reports NOT_EVALUATED with no runs', () => {
+    assert.equal(evidence.validateBenchmarkEvidenceSet({ runs: [] }).outcome, evidence.NOT_EVALUATED);
+  });
+
+  it('refuses aggregate acceptance when any run fails', () => {
+    const agg = evidence.validateBenchmarkEvidenceSet({ runs: [pass(), fail()] });
+    assert.equal(agg.outcome, evidence.FAIL);
+    assert.equal(agg.code, 'RUN_FAILED');
+  });
+
+  it('reports PASS only when every run qualifies', () => {
+    assert.equal(evidence.validateBenchmarkEvidenceSet({ runs: [pass(), pass()] }).outcome, evidence.PASS);
+  });
+});
+
+describe('manifest integrity - exact accounting', () => {
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+  function fixture({ files, current = {}, deviations = [], verify = null, rc = 0, allowOver = {} }) {
+    const manifestText = Object.entries(files).map(([p, c]) => `${sha(Buffer.from(c))}  ${p}\n`).join('');
+    const allowlist = {
+      schemaVersion: 2,
+      manifest: 'm.sha256',
+      manifestSha256: sha(Buffer.from(manifestText)),
+      manifestEntries: Object.keys(files).length,
+      deviations,
+      ...allowOver
+    };
+    return integrity.validateManifestIntegrity({
+      manifestPath: 'm.sha256',
+      manifestText,
+      allowlist,
+      verifyOutput: verify !== null ? verify : Object.keys(files).map((p) => `${p}: OK\n`).join(''),
+      scannerExitCode: rc,
+      readFile: (p) => Buffer.from(has(current, p) ? current[p] : files[p]),
+      exists: (p) => has(current, p) || has(files, p)
+    });
+  }
+
+  it('baseline: a matching single-entry manifest passes', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' } });
+    assert.equal(r.ok, true, r.errors.join('; '));
+  });
+
+  it('refuses verifier output naming a different file than the manifest', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' }, verify: 'not-in-manifest.txt: OK\n' });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /manifest path not verified: a.txt/.test(e)));
+    assert.ok(r.errors.some((e) => /verified path not in manifest: not-in-manifest.txt/.test(e)));
+  });
+
+  it('refuses a duplicate verifier record', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' }, verify: 'a.txt: OK\na.txt: OK\n' });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /duplicate verifier record: a.txt/.test(e)));
+  });
+
+  it('refuses the same path reported both OK and FAILED', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' }, verify: 'a.txt: OK\na.txt: FAILED\n' });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /duplicate verifier record: a.txt/.test(e)));
+  });
+
+  it('refuses a manifest path with no verifier record', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha', 'b.txt': 'beta' }, verify: 'a.txt: OK\n' });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /manifest path not verified: b.txt/.test(e)));
+  });
+
+  it('refuses an empty manifest', () => {
+    const r = fixture({ files: {}, allowOver: { manifestEntries: 1 } });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /manifest entry count mismatch/.test(e)));
+  });
+
+  it('refuses a malformed manifest line', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' }, allowOver: { manifestEntries: 2 } });
+    const bad = integrity.validateManifestIntegrity({
+      manifestPath: 'm.sha256',
+      manifestText: 'not-a-hash  a.txt\n',
+      allowlist: { schemaVersion: 2, manifest: 'm.sha256', manifestSha256: sha(Buffer.from('not-a-hash  a.txt\n')), manifestEntries: 1, deviations: [] },
+      verifyOutput: 'a.txt: OK\n',
+      scannerExitCode: 0,
+      readFile: () => Buffer.from('alpha'),
+      exists: () => true
+    });
+    assert.equal(bad.ok, false);
+    assert.ok(bad.errors.some((e) => /malformed manifest line/.test(e)));
+    assert.equal(r.ok, false);
+  });
+
+  it('refuses a path traversal entry', () => {
+    const r = fixture({ files: { '../escape.txt': 'x' } });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /RELATIVE_SEGMENT/.test(e)));
+  });
+
+  it('refuses scanner exit 1 with no parsed failure', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' }, rc: 1 });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /exited 1 but reported no parsed failure/.test(e)));
+  });
+
+  it('refuses scanner exit 0 with a parsed failure', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' }, verify: 'a.txt: FAILED\n', rc: 0 });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /exited 0 but reported 1 failure/.test(e)));
+  });
+
+  it('refuses an unparsed verifier diagnostic', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' }, verify: 'a.txt: OK\nsha256sum: something unexpected\n' });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /unparsed verifier diagnostic/.test(e)));
+  });
+
+  it('refuses an undocumented deviation', () => {
+    const r = fixture({ files: { 'a.txt': 'alpha' }, current: { 'a.txt': 'changed' }, verify: 'a.txt: FAILED\n', rc: 1 });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /undocumented deviation: a.txt/.test(e)));
+  });
+
+  it('refuses a deviation at an unaccepted hash', () => {
+    const r = fixture({
+      files: { 'a.txt': 'alpha' },
+      current: { 'a.txt': 'changed' },
+      verify: 'a.txt: FAILED\n',
+      rc: 1,
+      deviations: [{ path: 'a.txt', recordedSha256: sha(Buffer.from('alpha')), acceptedSha256: sha(Buffer.from('other')) }]
+    });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /deviation hash not accepted/.test(e)));
+  });
+
+  it('refuses a duplicate deviation entry', () => {
+    const d = { path: 'a.txt', recordedSha256: sha(Buffer.from('alpha')), acceptedSha256: sha(Buffer.from('changed')) };
+    const r = fixture({ files: { 'a.txt': 'alpha' }, current: { 'a.txt': 'changed' }, verify: 'a.txt: FAILED\n', rc: 1, deviations: [d, { ...d }] });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /duplicate deviation entry: a.txt/.test(e)));
+  });
+
+  it('refuses a documented deviation that is no longer failing', () => {
+    const r = fixture({
+      files: { 'a.txt': 'alpha' },
+      deviations: [{ path: 'a.txt', recordedSha256: sha(Buffer.from('alpha')), acceptedSha256: sha(Buffer.from('alpha')) }]
+    });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /documented deviation not reported as failed/.test(e)));
+  });
+
+  it('accepts a documented deviation at its accepted hash', () => {
+    const r = fixture({
+      files: { 'a.txt': 'alpha' },
+      current: { 'a.txt': 'changed' },
+      verify: 'a.txt: FAILED\n',
+      rc: 1,
+      deviations: [{ path: 'a.txt', recordedSha256: sha(Buffer.from('alpha')), acceptedSha256: sha(Buffer.from('changed')) }]
+    });
+    assert.equal(r.ok, true, r.errors.join('; '));
+    assert.equal(r.stats.accepted, 1);
+  });
+});
+
+describe('freeze integrity - completeness', () => {
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const PATHS = ['a.js', 'b.js', 'c.js'];
+
+  // `files` holds file contents; the manifest pins their digests. `filesOver`
+  // substitutes the pinned digest map when a test needs a manifest that does not
+  // describe the bytes on disk.
+  function fixture({ files, filesOver = null, expectedOver = {} }) {
+    const pinned = filesOver || Object.fromEntries(Object.entries(files).map(([p, c]) => [p, sha(Buffer.from(c))]));
+    const manifestText = JSON.stringify({ schemaVersion: 2, files: pinned });
+    const expected = {
+      sha256: sha(Buffer.from(manifestText)),
+      entries: Object.keys(pinned).length,
+      paths: PATHS,
+      ...expectedOver
+    };
+    return freeze.validateFreeze({
+      manifestText,
+      expected,
+      readFile: (p) => Buffer.from(files[p]),
+      exists: (p) => has(files, p)
+    });
+  }
+
+  const full = () => ({ 'a.js': 'A', 'b.js': 'B', 'c.js': 'C' });
+
+  it('baseline: a complete matching freeze passes', () => {
+    const r = fixture({ files: full() });
+    assert.equal(r.ok, true, r.errors.join('; '));
+    assert.equal(r.stats.checked, 3);
+  });
+
+  it('refuses an empty files object', () => {
+    const r = fixture({ files: {}, expectedOver: { entries: 3 } });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /files object is empty/.test(e)));
+    assert.ok(r.errors.some((e) => /entry count mismatch/.test(e)));
+  });
+
+  it('refuses a missing entry', () => {
+    const r = fixture({ files: { 'a.js': 'A', 'b.js': 'B' }, expectedOver: { entries: 3 } });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /expected freeze entry missing: c.js/.test(e)));
+  });
+
+  it('refuses a substituted entry', () => {
+    const r = fixture({ files: { 'a.js': 'A', 'b.js': 'B', 'd.js': 'D' }, expectedOver: { entries: 3 } });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /unexpected freeze entry: d.js/.test(e)));
+    assert.ok(r.errors.some((e) => /expected freeze entry missing: c.js/.test(e)));
+  });
+
+  it('refuses an altered file', () => {
+    const pinned = { 'a.js': sha(Buffer.from('A')), 'b.js': sha(Buffer.from('B')), 'c.js': sha(Buffer.from('C')) };
+    const r = fixture({ files: { 'a.js': 'A', 'b.js': 'B', 'c.js': 'tampered' }, filesOver: pinned });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /frozen file changed: c.js/.test(e)));
+  });
+
+  it('refuses a manifest digest mismatch', () => {
+    const r = fixture({ files: full(), expectedOver: { sha256: ZERO } });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /freeze manifest digest mismatch/.test(e)));
+  });
+
+  it('refuses a malformed entry digest', () => {
+    const pinned = { 'a.js': sha(Buffer.from('A')), 'b.js': sha(Buffer.from('B')), 'c.js': 'not-a-digest' };
+    const r = fixture({ files: full(), filesOver: pinned });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => /freeze digest malformed: c.js/.test(e)));
+  });
+});
+
+describe('freeze integrity - accepted manifests on disk', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const ROOT = path.join(__dirname, '..');
+  const pins = JSON.parse(fs.readFileSync(path.join(ROOT, 'baseline', 'freeze', 'freeze-pins.json'), 'utf8'));
+
+  for (const [name, pin] of Object.entries(pins.manifests)) {
+    it(`${name} freeze is complete and unchanged`, () => {
+      const r = freeze.validateFreeze({
+        manifestText: fs.readFileSync(path.join(ROOT, pin.path), 'utf8'),
+        expected: pin,
+        readFile: (p) => fs.readFileSync(path.join(ROOT, p)),
+        exists: (p) => fs.existsSync(path.join(ROOT, p))
+      });
+      assert.equal(r.ok, true, r.errors.join('; '));
+      assert.equal(r.stats.entries, pin.entries);
+    });
+  }
+});
