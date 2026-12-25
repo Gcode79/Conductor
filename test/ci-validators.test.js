@@ -21,8 +21,13 @@ function anchoredRegistry() {
   return verifier.createVerifierRegistry({ trusted: anchor.trusted, anchorPath });
 }
 
-const ACCEPTANCE_BYTES = Buffer.from(JSON.stringify({ verdict: 'BENCHMARK_ACCEPTANCE_PASS', passed: 25, total: 25 }), 'utf8');
 const ARTIFACT_BYTES = Buffer.from('module.exports = () => 1;\n', 'utf8');
+const ACCEPTANCE_BYTES = Buffer.from(JSON.stringify({
+  verdict: 'BENCHMARK_ACCEPTANCE_PASS',
+  passed: 25,
+  total: 25,
+  hashes: { 'planner.cjs': sha(ARTIFACT_BYTES) }
+}), 'utf8');
 
 function validRecord(over = {}) {
   return {
@@ -52,11 +57,22 @@ const readArtifact = (p) => {
   throw new Error(`unavailable: ${p}`);
 };
 
+// The expected run inventory is supplied outside the record. A record that names
+// its own identity proves nothing about which run was required.
+const EXPECTED = Object.freeze({
+  runId: 'run-20261224T000000Z',
+  arm: 'B',
+  assignmentSha256: 'ba4e6b6860c2e6bb339e709e5c57af878df44afc9977cb97317553c0607aa3e8',
+  sourceCommit: '95f7f4300fe8ad807ec5ed2a9aba3f9c3689d1e1',
+  acceptanceSuiteSha256: evidence.ACCEPTANCE_SUITE_SHA256
+});
+
 const run = (record, over = {}) => evidence.validateBenchmarkEvidence({
   record,
   readArtifact,
   registry: anchoredRegistry(),
   manifest: null,
+  expected: EXPECTED,
   ...over
 });
 
@@ -236,15 +252,124 @@ describe('benchmark acceptance - check records and artifacts', () => {
 
   it('accepts either benchmark arm when fully bound', () => {
     for (const arm of evidence.BENCHMARK_ARMS) {
-      const r = run(validRecord({ arm }));
+      const r = run(validRecord({ arm }), { expected: { ...EXPECTED, arm } });
       assert.equal(r.outcome, evidence.PASS, `arm ${arm}: ${JSON.stringify(r.errors)}`);
     }
   });
 });
 
+describe('benchmark acceptance - false acceptances at ef25c30', () => {
+  it('refuses a failed acceptance report whose digest matches', () => {
+    const failedBytes = Buffer.from(JSON.stringify({ verdict: 'BENCHMARK_ACCEPTANCE_FAIL', failed: 99 }), 'utf8');
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'verifier-independent-01',
+        producerId: 'conductor-benchmark-session-b',
+        acceptancePath: 'acceptance.json',
+        acceptanceSha256: sha(failedBytes)
+      }
+    }), { readArtifact: (p) => (p === 'acceptance.json' ? failedBytes : readArtifact(p)) });
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'ACCEPTANCE_NOT_PASSING');
+  });
+
+  it('refuses an acceptance report that is not parseable', () => {
+    const raw = Buffer.from('not json at all', 'utf8');
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'verifier-independent-01',
+        producerId: 'conductor-benchmark-session-b',
+        acceptancePath: 'acceptance.json',
+        acceptanceSha256: sha(raw)
+      }
+    }), { readArtifact: (p) => (p === 'acceptance.json' ? raw : readArtifact(p)) });
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'ACCEPTANCE_UNPARSEABLE');
+  });
+
+  it('refuses an acceptance report that did not pass every check', () => {
+    const partial = Buffer.from(JSON.stringify({
+      verdict: 'BENCHMARK_ACCEPTANCE_PASS', passed: 24, total: 25, hashes: { 'planner.cjs': sha(ARTIFACT_BYTES) }
+    }), 'utf8');
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'verifier-independent-01',
+        producerId: 'conductor-benchmark-session-b',
+        acceptancePath: 'acceptance.json',
+        acceptanceSha256: sha(partial)
+      }
+    }), { readArtifact: (p) => (p === 'acceptance.json' ? partial : readArtifact(p)) });
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'ACCEPTANCE_INCOMPLETE');
+  });
+
+  it('refuses an acceptance inventory that does not match the produced artifacts', () => {
+    const extra = Buffer.from(JSON.stringify({
+      verdict: 'BENCHMARK_ACCEPTANCE_PASS',
+      passed: 25,
+      total: 25,
+      hashes: { 'planner.cjs': sha(ARTIFACT_BYTES), 'other.cjs': ZERO }
+    }), 'utf8');
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'verifier-independent-01',
+        producerId: 'conductor-benchmark-session-b',
+        acceptancePath: 'acceptance.json',
+        acceptanceSha256: sha(extra)
+      }
+    }), { readArtifact: (p) => (p === 'acceptance.json' ? extra : readArtifact(p)) });
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'ACCEPTANCE_INVENTORY_MISMATCH');
+  });
+
+  it('refuses a record replayed under another run, assignment and source commit', () => {
+    const r = run(validRecord({
+      runId: 'run-other',
+      assignmentSha256: 'a'.repeat(64),
+      sourceCommit: 'b'.repeat(40)
+    }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'UNEXPECTED_RUN_BINDING');
+  });
+
+  it('refuses a failed verdict even when the artifact bytes are unavailable', () => {
+    const r = run(validRecord({ verdict: 'BENCHMARK_FAILED', artifacts: [{ path: 'absent.cjs', sha256: ZERO }] }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.notEqual(r.outcome, evidence.NOT_EVALUATED);
+  });
+
+  it('refuses an artifact path that escapes the run directory', () => {
+    for (const p of ['../escape.cjs', 'C:/abs.cjs', '/abs.cjs', 'a\\b.cjs', 'a//b.cjs']) {
+      const r = run(validRecord({ artifacts: [{ path: p, sha256: ZERO }] }));
+      assert.equal(r.outcome, evidence.FAIL, `path ${p}`);
+      assert.ok(r.errors.some((e) => /bounded relative path/.test(e)), `path ${p}`);
+    }
+  });
+
+  it('refuses an acceptance path that escapes the run directory', () => {
+    const r = run(validRecord({
+      independentValidation: {
+        verifierId: 'verifier-independent-01',
+        producerId: 'conductor-benchmark-session-b',
+        acceptancePath: '../acceptance.json',
+        acceptanceSha256: sha(ACCEPTANCE_BYTES)
+      }
+    }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'INVALID_INDEPENDENT_VALIDATION');
+  });
+
+  it('reports STRUCTURE_ONLY when no expected run inventory is supplied', () => {
+    const r = run(validRecord(), { expected: undefined });
+    assert.equal(r.outcome, evidence.STRUCTURE_ONLY);
+    assert.equal(r.code, 'EXPECTED_BINDING_MISSING');
+  });
+});
+
 describe('benchmark acceptance - aggregate', () => {
-  const pass = () => run(validRecord());
-  const fail = () => run(validRecord({ verdict: 'BENCHMARK_FAILED' }));
+  const pass = (runId = 'run-20261224T000000Z') => run(validRecord({ runId }), { expected: { ...EXPECTED, runId } });
+  const fail = (runId = 'run-20261224T000001Z') => run(validRecord({ runId, verdict: 'BENCHMARK_FAILED' }),
+    { expected: { ...EXPECTED, runId } });
 
   it('reports NOT_EVALUATED with no runs', () => {
     assert.equal(evidence.validateBenchmarkEvidenceSet({ runs: [] }).outcome, evidence.NOT_EVALUATED);
@@ -257,7 +382,28 @@ describe('benchmark acceptance - aggregate', () => {
   });
 
   it('reports PASS only when every run qualifies', () => {
-    assert.equal(evidence.validateBenchmarkEvidenceSet({ runs: [pass(), pass()] }).outcome, evidence.PASS);
+    assert.equal(evidence.validateBenchmarkEvidenceSet({ runs: [pass('run-a'), pass('run-b')] }).outcome, evidence.PASS);
+  });
+
+  it('refuses an unknown aggregate outcome', () => {
+    const agg = evidence.validateBenchmarkEvidenceSet({ runs: [{ runId: 'run-a', outcome: 'BOGUS' }] });
+    assert.equal(agg.outcome, evidence.FAIL);
+    assert.equal(agg.code, 'UNKNOWN_RUN_OUTCOME');
+  });
+
+  it('refuses duplicate run identities', () => {
+    const agg = evidence.validateBenchmarkEvidenceSet({ runs: [pass('run-a'), pass('run-a')] });
+    assert.equal(agg.outcome, evidence.FAIL);
+    assert.equal(agg.code, 'DUPLICATE_RUN_ID');
+  });
+
+  it('refuses a run set that does not match the expected inventory', () => {
+    const agg = evidence.validateBenchmarkEvidenceSet({
+      runs: [pass('run-a')],
+      expectedRuns: [{ runId: 'run-a', arm: 'B' }, { runId: 'run-b', arm: 'A' }]
+    });
+    assert.equal(agg.outcome, evidence.FAIL);
+    assert.equal(agg.code, 'RUN_INVENTORY_MISMATCH');
   });
 });
 
@@ -489,8 +635,22 @@ describe('freeze integrity - accepted manifests on disk', () => {
 
   for (const [name, pin] of Object.entries(pins.manifests)) {
     it(`${name} freeze is complete and unchanged`, () => {
+      const manifestPath = path.join(ROOT, pin.path);
+      const manifestText = fs.readFileSync(manifestPath);
+      if (pin.mode === 'historical') {
+        // A historical freeze is an immutable record of what was accepted. It is
+        // checked for byte-identity, entry count and path inventory only; it is
+        // never compared to the working tree, because a successor freeze is what
+        // authorizes a controlled change to those files.
+        assert.equal(sha(manifestText), pin.sha256, 'historical freeze manifest must not be rewritten');
+        const parsed = JSON.parse(manifestText.toString('utf8'));
+        const files = parsed.files || {};
+        assert.equal(Object.keys(files).length, pin.entries);
+        assert.deepEqual(Object.keys(files).sort(), [...pin.paths].sort());
+        return;
+      }
       const r = freeze.validateFreeze({
-        manifestText: fs.readFileSync(path.join(ROOT, pin.path)),
+        manifestText,
         expected: pin,
         readFile: (p) => fs.readFileSync(path.join(ROOT, p)),
         exists: (p) => fs.existsSync(path.join(ROOT, p))
@@ -500,6 +660,18 @@ describe('freeze integrity - accepted manifests on disk', () => {
       assert.equal(r.stats.checked, pin.entries, 'every pinned working-tree file must be checked');
     });
   }
+
+  it('the successor freeze supersedes the historical freeze without replacing it', () => {
+    const historical = pins.manifests['session-b'];
+    const successor = pins.manifests['session-b-successor'];
+    assert.ok(historical && successor);
+    const successorDoc = JSON.parse(fs.readFileSync(path.join(ROOT, successor.path), 'utf8'));
+    assert.equal(successorDoc.successorOf.sha256, historical.sha256);
+    assert.equal(successorDoc.successorOf.entries, historical.entries);
+    for (const p of historical.paths) {
+      assert.ok(successor.paths.includes(p), `successor must still cover ${p}`);
+    }
+  });
 });
 
 

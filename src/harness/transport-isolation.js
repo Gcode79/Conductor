@@ -8,6 +8,11 @@
 // rehearsal seam is present, so a transport fixture, preload hook or rehearsal
 // flag cannot leak into a live dispatch even if a caller sets one. The fixture
 // variable is constructible only in a non-live mode.
+//
+// The boundary check is exact in both directions. A live run requires every
+// allow to carry the LIVE boundary and confirmed provider contact; an offline
+// run requires every allow to carry the SIMULATED boundary. An unrecognised
+// boundary value is never read as either one.
 
 const MODES = Object.freeze({ OFFLINE: 'OFFLINE', SIMULATED: 'SIMULATED', LIVE: 'LIVE' });
 
@@ -34,6 +39,7 @@ const CONDUCTOR_ENV = Object.freeze([
   'CONDUCTOR_MAX_CALLS_PER_RUN',
   'CONDUCTOR_DEADLINE_MS',
   'CONDUCTOR_BENCHMARK_ASSIGNMENT',
+  'CONDUCTOR_BENCHMARK_AUTHORIZATION',
   'CONDUCTOR_BROKER_READY',
   'CONDUCTOR_BENCHMARK_ARM'
 ]);
@@ -74,17 +80,18 @@ function buildChildEnv({ mode, parent = process.env, extra = {} } = {}) {
 
 function boundaryHolds(mode, records) {
   const list = Array.isArray(records) ? records : [];
+  if (!Object.values(MODES).includes(mode)) return { ok: false, code: 'MODE_UNKNOWN' };
   const allows = list.filter((r) => r && r.decision === 'ALLOW');
   if (mode === MODES.LIVE) {
     if (allows.length === 0) return { ok: false, code: 'LIVE_NO_ALLOW' };
-    const simulated = allows.filter((r) => r.transportBoundary === MODES.SIMULATED);
-    if (simulated.length > 0) return { ok: false, code: 'LIVE_SIMULATED_EVIDENCE', count: simulated.length };
-    const unconfirmed = allows.filter((r) => r.providerContacted !== true);
+    const notLive = allows.filter((r) => r.transportBoundary !== MODES.LIVE);
+    if (notLive.length > 0) return { ok: false, code: 'LIVE_BOUNDARY_NOT_LIVE', count: notLive.length };
+    const unconfirmed = allows.filter((r) => r.providerContacted !== true || r.providerConfirmed !== true);
     if (unconfirmed.length > 0) return { ok: false, code: 'LIVE_PROVIDER_EVIDENCE_MISSING', count: unconfirmed.length };
     return { ok: true, code: 'LIVE_BOUNDARY_HOLDS' };
   }
-  const live = allows.filter((r) => r.transportBoundary !== MODES.SIMULATED);
-  if (live.length > 0) return { ok: false, code: 'OFFLINE_LIVE_EVIDENCE', count: live.length };
+  const notSimulated = allows.filter((r) => r.transportBoundary !== MODES.SIMULATED);
+  if (notSimulated.length > 0) return { ok: false, code: 'OFFLINE_LIVE_EVIDENCE', count: notSimulated.length };
   return { ok: true, code: 'OFFLINE_BOUNDARY_HOLDS' };
 }
 

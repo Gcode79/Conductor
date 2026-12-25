@@ -100,15 +100,25 @@ test('transport isolation: allowlisted env carries only permitted keys', () => {
 
 test('transport isolation: offline runs require simulated evidence and live runs require provider evidence', () => {
   const simulated = [{ decision: 'ALLOW', transportBoundary: 'SIMULATED', providerContacted: false }];
-  const live = [{ decision: 'ALLOW', transportBoundary: 'LIVE', providerContacted: true }];
+  const live = [{ decision: 'ALLOW', transportBoundary: 'LIVE', providerContacted: true, providerConfirmed: true }];
   assert.strictEqual(iso.boundaryHolds(iso.MODES.OFFLINE, simulated).code, 'OFFLINE_BOUNDARY_HOLDS');
   assert.strictEqual(iso.boundaryHolds(iso.MODES.OFFLINE, live).code, 'OFFLINE_LIVE_EVIDENCE');
   assert.strictEqual(iso.boundaryHolds(iso.MODES.LIVE, live).code, 'LIVE_BOUNDARY_HOLDS');
-  assert.strictEqual(iso.boundaryHolds(iso.MODES.LIVE, simulated).code, 'LIVE_SIMULATED_EVIDENCE');
+  assert.strictEqual(iso.boundaryHolds(iso.MODES.LIVE, simulated).code, 'LIVE_BOUNDARY_NOT_LIVE');
   assert.strictEqual(iso.boundaryHolds(iso.MODES.LIVE, []).code, 'LIVE_NO_ALLOW');
   assert.strictEqual(iso.boundaryHolds(iso.MODES.LIVE,
-    [{ decision: 'ALLOW', transportBoundary: 'LIVE', providerContacted: false }]).code,
+    [{ decision: 'ALLOW', transportBoundary: 'LIVE', providerContacted: true }]).code,
   'LIVE_PROVIDER_EVIDENCE_MISSING');
+  assert.strictEqual(iso.boundaryHolds(iso.MODES.LIVE,
+    [{ decision: 'ALLOW', transportBoundary: 'LIVE', providerContacted: true, providerConfirmed: false }]).code,
+  'LIVE_PROVIDER_EVIDENCE_MISSING');
+});
+
+test('transport isolation: an unrecognised boundary value never satisfies either mode', () => {
+  const bogus = [{ decision: 'ALLOW', providerContacted: true, providerConfirmed: true, transportBoundary: 'BOGUS' }];
+  assert.strictEqual(iso.boundaryHolds(iso.MODES.LIVE, bogus).code, 'LIVE_BOUNDARY_NOT_LIVE');
+  assert.strictEqual(iso.boundaryHolds(iso.MODES.OFFLINE, bogus).code, 'OFFLINE_LIVE_EVIDENCE');
+  assert.strictEqual(iso.boundaryHolds('SOMETHING_ELSE', bogus).code, 'MODE_UNKNOWN');
 });
 
 test('benchmark authorization: the approved assignment binds by hash and the r46 task is refused', () => {
@@ -174,6 +184,41 @@ test('benchmark authorization: the two arms cannot share a run identity', () => 
   assert.strictEqual(bench.distinctArms(a, { arm: 'A', runId: RUN_B }).code, 'BENCHMARK_ARM_DUPLICATE');
 });
 
+test('benchmark authorization: the artifact MAC is verified against the fixed key', () => {
+  const key = fs.readFileSync(auth.KEY_PATH);
+  const artifact = authorization();
+  const { mac: _ignored, ...rest } = artifact;
+  artifact.mac = crypto.createHmac('sha256', key).update(auth.canonical(rest)).digest('hex');
+  assert.strictEqual(bench.verifyMac(artifact, key), true);
+  assert.strictEqual(bench.verifyMac({ ...artifact, maxCalls: 4 }, key), false);
+  assert.strictEqual(bench.verifyMac({ ...artifact, mac: 'not-a-digest' }, key), false);
+});
+
+test('benchmark authorization: consumption is atomic and shared across both arms', () => {
+  // Beneath the project so the in-process permission wrapper can write it. Only
+  // this newly allocated directory is removed.
+  const dir = fs.mkdtempSync(path.join(__dirname, '.consume-probe-'));
+  try {
+    assert.strictEqual(bench.consumeRun(RUN_A, { consumeDir: dir }).ok, true);
+    const replay = bench.consumeRun(RUN_A, { consumeDir: dir });
+    assert.strictEqual(replay.ok, false);
+    assert.strictEqual(replay.code, 'AUTHORIZATION_REPLAY');
+    assert.strictEqual(bench.consumeRun(RUN_B, { consumeDir: dir }).ok, true);
+    assert.strictEqual(bench.consumeRun('not-a-uuid', { consumeDir: dir }).code, 'AUTHORIZATION_RUN_ID');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('benchmark authorization: a live run identity comes from the artifact, never a fresh id', () => {
+  const offline = bench.resolveRunIdentity({ live: false });
+  assert.strictEqual(offline.ok, true);
+  assert.strictEqual(offline.runId, null);
+  const missing = bench.resolveRunIdentity({ live: true, authorizationPath: null });
+  assert.strictEqual(missing.ok, false);
+  assert.strictEqual(missing.code, 'BENCHMARK_AUTH_MISSING');
+});
+
 test('measurement: absent usage is UNKNOWN, never zero', () => {
   const absent = measure.normalizeUsage(null);
   assert.strictEqual(absent.inputTokens, measure.UNKNOWN);
@@ -205,8 +250,64 @@ test('measurement: a partially known aggregate stays UNKNOWN', () => {
   assert.strictEqual(measure.summarizeRun([]).totalTokens, measure.UNKNOWN);
 });
 
-test('measurement: pricing evidence is checked for freshness and route binding only', () => {
-  const pricing = JSON.parse(fs.readFileSync(path.join(ROOT, 'evidence/kilo-anonymous-pricing.json'), 'utf8'));
+test('benchmark scope: the r46 qualification gate is not bypassed by a benchmark scope', async () => {
+  const transport = require(path.join(ROOT, 'src/harness/kilo-provider-transport.js'));
+  const scope = authorization();
+  const req = {
+    model: auth.PROVIDER_MODEL,
+    purpose: 'benchmark',
+    messages: [{ role: 'user', content: 'benchmark assignment' }]
+  };
+  const out = await transport.dispatchAnonymous({
+    req,
+    runId: RUN_A,
+    qualification: true,
+    benchmarkScope: scope,
+    requestFn: () => {}
+  });
+  assert.strictEqual(out.outcome, transport.OUTCOME.DENIED);
+  assert.strictEqual(out.providerContacted, false);
+});
+
+test('measurement: refusals, unmeasured dispatches and deadline cancellations are counted', () => {
+  const records = [
+    { decision: 'ALLOW', providerContacted: true, usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 }, costUsd: 0 },
+    { decision: 'UNMEASURED', providerContacted: true, usage: null, costUsd: measure.UNKNOWN },
+    { decision: 'FAIL', providerContacted: false, code: 'CALL_BUDGET_EXHAUSTED' },
+    { decision: 'STOP', code: 'DEADLINE_EXCEEDED' }
+  ];
+  const s = measure.summarizeRun(records);
+  assert.strictEqual(s.allows, 1);
+  assert.strictEqual(s.unmeasured, 1);
+  assert.strictEqual(s.refused, 1);
+  assert.strictEqual(s.dispatches, 2);
+  assert.strictEqual(s.permanentReservations, 2);
+  assert.strictEqual(s.deadlineCancelled, 1);
+  assert.strictEqual(s.totalTokens, measure.UNKNOWN);
+  assert.strictEqual(s.costUsd, measure.UNKNOWN);
+  assert.strictEqual(s.usageAvailable, false);
+  assert.strictEqual(s.costAvailable, false);
+});
+
+test('measurement: both arms reconcile to UNKNOWN when either arm is unmeasured', () => {
+  const complete = measure.summarizeRun([
+    { decision: 'ALLOW', providerContacted: true, usage: { inputTokens: 4, outputTokens: 2, totalTokens: 6 }, costUsd: 0 }
+  ]);
+  const partial = measure.summarizeRun([
+    { decision: 'ALLOW', providerContacted: true, usage: null, costUsd: measure.UNKNOWN }
+  ]);
+  const reconciled = measure.reconcileArms([complete, partial]);
+  assert.strictEqual(reconciled.ok, true);
+  assert.strictEqual(reconciled.totalTokens, measure.UNKNOWN);
+  assert.strictEqual(reconciled.totalCostUsd, measure.UNKNOWN);
+  assert.strictEqual(reconciled.usageAvailable, false);
+  const both = measure.reconcileArms([complete, complete]);
+  assert.strictEqual(both.totalTokens, 12);
+  assert.strictEqual(both.totalCostUsd, 0);
+  assert.strictEqual(measure.reconcileArms([]).code, 'NO_ARMS');
+});
+
+test('measurement: pricing evidence is checked for freshness and route binding only', () => {  const pricing = JSON.parse(fs.readFileSync(path.join(ROOT, 'evidence/kilo-anonymous-pricing.json'), 'utf8'));
   const fresh = measure.validatePricingEvidence(pricing, {
     nowMs: Date.parse(pricing.retrievedAt) + 1000,
     routeId: auth.ROUTE_ID,

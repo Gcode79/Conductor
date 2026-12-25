@@ -24,6 +24,8 @@ const { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '../..');
 const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js'));
 const iso = require(path.join(ROOT, 'src/harness/transport-isolation.js'));
+const benchAuth = require(path.join(ROOT, 'src/harness/benchmark-authorization.js'));
+const measure = require(path.join(ROOT, 'src/harness/benchmark-measurement.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
 
 const SESSION_A_ROOT = path.join(ROOT, 'sandbox/results/session-a');
@@ -61,6 +63,10 @@ function validateAuthorization(file, runId) {
   }
   if (a.status !== 'APPROVED') return { ok: false, code: 'AUTHORIZATION_NOT_APPROVED' };
   if (a.singleUse !== true) return { ok: false, code: 'AUTHORIZATION_NOT_SINGLE_USE' };
+  if (a.contract !== undefined && a.contract !== benchAuth.CONTRACT) {
+    return { ok: false, code: 'AUTHORIZATION_CONTRACT_MISMATCH' };
+  }
+  if (a.arm !== undefined && a.arm !== 'A') return { ok: false, code: 'AUTHORIZATION_ARM_MISMATCH' };
   if (a.runId !== runId) return { ok: false, code: 'AUTHORIZATION_RUN_MISMATCH' };
   if (a.routeId !== auth.ROUTE_ID) return { ok: false, code: 'AUTHORIZATION_ROUTE_MISMATCH' };
   if (a.providerModelId !== auth.PROVIDER_MODEL) return { ok: false, code: 'AUTHORIZATION_MODEL_MISMATCH' };
@@ -77,10 +83,12 @@ function validateAuthorization(file, runId) {
   return { ok: true, code: 'AUTHORIZATION_OK', authorization: a };
 }
 
-function consume(file, runId, resultsDir) {
-  const marker = path.join(resultsDir, 'consumption', `${runId}.json`);
-  if (fs.existsSync(marker)) return { ok: false, code: 'ALREADY_CONSUMED' };
-  fs.writeFileSync(marker, JSON.stringify({ runId, authorization: file, consumedAt: new Date().toISOString() }, null, 2));
+// Consumption is the shared atomic O_EXCL marker in the qualification
+// consumption directory, not a per-results-directory check-then-write. A second
+// attempt for the same run identity is a replay and is refused, across both arms.
+function consume(file, runId) {
+  const result = benchAuth.consumeRun(runId);
+  if (!result.ok) return { ok: false, code: result.code };
   return { ok: true, code: 'CONSUMED' };
 }
 
@@ -118,7 +126,19 @@ function verdictFor(list, negative) {
 }
 
 function main() {
-  const runId = crypto.randomUUID();
+  const authFile = arg('--authorization', null);
+  // The live run identity is the authenticated authorization's identity. A live
+  // run never generates its own id, so the gate it is checked against can
+  // actually be satisfied by the advertised command.
+  const identity = LIVE
+    ? benchAuth.resolveRunIdentity({ live: true, authorizationPath: authFile })
+    : { ok: true, code: 'OFFLINE_IDENTITY', runId: null };
+  if (LIVE && !identity.ok) {
+    process.stdout.write(`FAIL S0.6 live authorization code=${identity.code}\n`);
+    process.stdout.write('VERDICT=SESSION_A_AUTHORIZATION_REFUSED\n');
+    process.exit(2);
+  }
+  const runId = identity.runId || crypto.randomUUID();
   const resultsDir = wsbGen.resultsDirFor(runId, SESSION_A_ROOT);
   fs.mkdirSync(resultsDir, { recursive: true });
 
@@ -168,14 +188,12 @@ function main() {
     process.stdout.write(`\nVERDICT=${verdict}\nEVIDENCE_DIR=${resultsDir}\n`);
     process.exit(code);
   };
+  let liveAuthorization = null;
   if (LIVE) {
-    const authFile = arg('--authorization', null);
     const v = authFile ? validateAuthorization(authFile, runId) : { ok: false, code: 'AUTHORIZATION_REQUIRED' };
     record('S0.6', v.ok, `live authorization code=${v.code}`);
     if (!v.ok) emit('SESSION_A_AUTHORIZATION_REFUSED', 2);
-    const c = consume(authFile, runId, resultsDir);
-    record('S0.7', c.ok, `consumption code=${c.code}`);
-    if (!c.ok) emit('SESSION_A_AUTHORIZATION_REFUSED', 2);
+    liveAuthorization = v.authorization;
   } else {
     record('S0.6', true, 'offline mode: no live authorization required');
   }
@@ -190,6 +208,15 @@ function main() {
   const hashBound = taskSha === EXPECTED_TASK_SHA;
   record('S0.2', identical && hashBound,
     `identicalToSessionB=${identical} taskSha256=${taskSha} chars=${assignment.task.length} fileSha256=${fileShaA}`);
+
+  // S0.7 — consumption happens only after every mandatory preflight gate has
+  // passed, and it is the shared atomic O_EXCL marker, so the two arms cannot
+  // replay one authorization or each other's run.
+  if (LIVE) {
+    const c = consume(authFile, runId);
+    record('S0.7', c.ok, `consumption code=${c.code}`);
+    if (!c.ok) emit('SESSION_A_AUTHORIZATION_REFUSED', 2);
+  }
 
   // S1 — .wsb with networking disabled, Session A fixtures and results root.
   const wsbPath = wsbGen.wsbPathFor(runId);
@@ -234,15 +261,19 @@ function main() {
     live: LIVE,
     fixture: !LIVE && NEGATIVE !== 'broker-failure' ? OFFLINE_FIXTURE : null
   });
+  const limits = liveAuthorization
+    ? { maxCalls: liveAuthorization.maxCalls, deadlineMs: liveAuthorization.deadlineMs }
+    : { maxCalls: auth.MAX_CALLS, deadlineMs: auth.DEADLINE_MS };
   const brokerExtra = {
     CONDUCTOR_BROKER_DIR: brokerDir,
     CONDUCTOR_RUN_ID: runId,
-    CONDUCTOR_MAX_CALLS_PER_RUN: String(auth.MAX_CALLS),
-    CONDUCTOR_DEADLINE_MS: String(auth.DEADLINE_MS),
+    CONDUCTOR_MAX_CALLS_PER_RUN: String(limits.maxCalls),
+    CONDUCTOR_DEADLINE_MS: String(limits.deadlineMs),
     CONDUCTOR_BENCHMARK_ASSIGNMENT: ASSIGNMENT_A,
     CONDUCTOR_BROKER_READY: path.join(resultsDir, 'broker-ready.txt'),
     CONDUCTOR_BENCHMARK_ARM: 'A'
   };
+  if (LIVE && authFile) brokerExtra.CONDUCTOR_BENCHMARK_AUTHORIZATION = authFile;
   if (mode !== iso.MODES.LIVE) brokerExtra.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
   const builtEnv = iso.buildChildEnv({ mode, parent: process.env, extra: brokerExtra });
   record('S3.0', builtEnv.ok, `transport isolation mode=${mode} code=${builtEnv.code}`);
@@ -295,7 +326,8 @@ function main() {
   record('S5.2', NEGATIVE === 'none' ? allows.length > 0 : allows.length === 0,
     `allows=${allows.length} of ${audit.length}`);
   const simulated = allows.filter((e) => e.transportBoundary === 'SIMULATED').length;
-  record('S5.3', allows.length === 0 || simulated === allows.length, `transportBoundary=SIMULATED for ${simulated}`);
+  const boundary = iso.boundaryHolds(mode, allows);
+  record('S5.3', boundary.ok, `transport boundary mode=${mode} code=${boundary.code} simulated=${simulated}`);
 
   // S6 — artifacts recorded as measurement only, never enforced.
   const plannerPath = path.join(resultsDir, 'planner.cjs');
@@ -346,7 +378,9 @@ function main() {
   const verdict = verdictFor(steps, NEGATIVE);
   const failed = steps.filter((s) => s.gate && !s.ok).length;
   fs.writeFileSync(path.join(resultsDir, 'session-a-execution.json'), JSON.stringify({
-    runId, negative: NEGATIVE, verdict, steps, artifactHashes, brokerOutput: brokerOut.slice(0, 2000)
+    runId, negative: NEGATIVE, verdict, steps, artifactHashes,
+    measurement: measure.summarizeRun(audit),
+    brokerOutput: brokerOut.slice(0, 2000)
   }, null, 2));
   process.stdout.write(`\ntotal=${steps.length} pass=${steps.filter((s) => s.ok).length} fail=${failed}\n`);
   process.stdout.write(`VERDICT=${verdict}\n`);

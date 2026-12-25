@@ -22,6 +22,9 @@ const { spawn, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '../..');
 const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js'));
+const iso = require(path.join(ROOT, 'src/harness/transport-isolation.js'));
+const benchAuth = require(path.join(ROOT, 'src/harness/benchmark-authorization.js'));
+const measure = require(path.join(ROOT, 'src/harness/benchmark-measurement.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
 const verifier = require(path.join(ROOT, 'src/core/verifier.js'));
 
@@ -45,6 +48,11 @@ function arg(name, fallback) {
 const NEGATIVE = arg('--negative', 'none');
 const LIVE = process.argv.includes('--live');
 const AUTHORIZATION = arg('--authorization', null);
+// The transport boundary is derived mechanically, never asserted by a caller.
+const MODE = iso.modeFor({
+  live: LIVE,
+  fixture: !LIVE && NEGATIVE !== 'broker-failure' ? OFFLINE_FIXTURE : null
+});
 
 // Live dispatch is refused unless a fresh single-use benchmark authorization is
 // supplied and consumed. The offline path never reaches this function.
@@ -75,14 +83,10 @@ function loadLiveAuthorization(file, runId) {
   return { ok: true, code: 'OK', parsed };
 }
 
-function consumeLiveAuthorization(file, runId, resultsDir) {
-  const marker = path.join(resultsDir, 'consumption', `${runId}.json`);
-  if (fs.existsSync(marker)) return { ok: false, code: 'ALREADY_CONSUMED', reason: marker };
-  fs.mkdirSync(path.dirname(marker), { recursive: true });
-  fs.writeFileSync(marker, JSON.stringify({
-    runId, authorization: path.basename(file), consumedAt: new Date().toISOString(), singleUse: true
-  }, null, 2), 'utf8');
-  return { ok: true, code: 'CONSUMED', marker };
+function consumeLiveAuthorization(file, runId) {
+  const result = benchAuth.consumeRun(runId);
+  if (!result.ok) return { ok: false, code: result.code, reason: result.detail };
+  return { ok: true, code: 'CONSUMED', marker: result.runId };
 }
 
 function psJson(script) {
@@ -108,7 +112,16 @@ function stopPid(pid) {
   return String(r.stdout || '').trim();
 }
 
-const runId = crypto.randomUUID();
+const runId = (() => {
+  if (!LIVE) return crypto.randomUUID();
+  const identity = benchAuth.resolveRunIdentity({ live: true, authorizationPath: AUTHORIZATION });
+  if (!identity.ok) {
+    process.stdout.write(`FAIL E0.6 live authorization code=${identity.code}\n`);
+    process.stdout.write('VERDICT=BENCHMARK_LIVE_REFUSED\n');
+    process.exit(1);
+  }
+  return identity.runId;
+})();
 const resultsDir = wsbGen.resultsDirFor(runId);
 fs.mkdirSync(resultsDir, { recursive: true });
 
@@ -168,7 +181,9 @@ const preflightRefuse = contract.authorizeIncoming({
 record('E0.5', preflightAllow.ok === true && preflightRefuse.ok === false,
   `preflight allow=${preflightAllow.ok} refuse=${preflightRefuse.ok} code=${preflightRefuse.code}`);
 
-// E0.6 — live dispatch requires a fresh single-use authorization.
+// E0.6 — live dispatch requires a fresh single-use authorization bound to this
+// exact run identity. Consumption is deferred until every mandatory preflight
+// gate below has passed.
 let liveAuthorization = null;
 if (LIVE) {
   const loaded = loadLiveAuthorization(AUTHORIZATION, runId);
@@ -184,9 +199,6 @@ if (LIVE) {
     process.exit(1);
   }
   liveAuthorization = loaded.parsed;
-  const consumed = consumeLiveAuthorization(AUTHORIZATION, runId, resultsDir);
-  record('E0.7', consumed.ok, `authorization ${consumed.code}`);
-  if (!consumed.ok) process.exit(1);
 } else {
   record('E0.6', true, 'offline mode: no live authorization required');
 }
@@ -203,6 +215,22 @@ const fileSha256 = crypto.createHash('sha256').update(assignmentBytes).digest('h
 const namesRequired = assignment.requiredFiles.includes('planner.cjs') && assignment.requiredFiles.includes('planner.test.cjs');
 record('E0.2', assignmentVerbatim && namesRequired,
   `assignment byte-identical=${assignmentVerbatim} planner.cjs/planner.test.cjs=${namesRequired} chars=${assignment.task.length} taskSha256=${taskSha256} fileSha256=${fileSha256}`);
+
+// E0.7 — consumption is the shared atomic O_EXCL marker, taken only after every
+// mandatory preflight gate above has passed. A replay of this run identity, from
+// either arm, is refused.
+if (LIVE) {
+  const consumed = consumeLiveAuthorization(AUTHORIZATION, runId);
+  record('E0.7', consumed.ok, `authorization ${consumed.code}`);
+  if (!consumed.ok) {
+    fs.writeFileSync(path.join(resultsDir, 'benchmark-execution.json'), JSON.stringify({
+      runId, negative: NEGATIVE, live: LIVE, steps, verdict: 'BENCHMARK_LIVE_REFUSED'
+    }, null, 2));
+    process.stdout.write('VERDICT=BENCHMARK_LIVE_REFUSED\n');
+    process.stdout.write(`EVIDENCE_DIR=${resultsDir}\n`);
+    process.exit(1);
+  }
+}
 
 // E1 — .wsb with networking disabled and the benchmark entry script.
 const wsbPath = wsbGen.wsbPathFor(runId);
@@ -242,36 +270,45 @@ record('E3.1', sandboxReady, `sandbox-ready=${sandboxReady}`);
 let broker = null;
 let brokerExit = null;
 if (sandboxReady) {
-  const brokerEnv = {
-    PATH: process.env.PATH,
-    SystemRoot: process.env.SystemRoot,
-    TEMP: process.env.TEMP,
-    TMP: process.env.TMP,
+  const limits = liveAuthorization
+    ? { maxCalls: liveAuthorization.maxCalls, deadlineMs: liveAuthorization.deadlineMs }
+    : { maxCalls: payload.maxCalls, deadlineMs: payload.deadlineMs };
+  const brokerExtra = {
     CONDUCTOR_BROKER_DIR: path.join(resultsDir, 'broker'),
     CONDUCTOR_RUN_ID: runId,
-    CONDUCTOR_MAX_CALLS_PER_RUN: String(payload.maxCalls),
-    CONDUCTOR_DEADLINE_MS: String(payload.deadlineMs)
+    CONDUCTOR_MAX_CALLS_PER_RUN: String(limits.maxCalls),
+    CONDUCTOR_DEADLINE_MS: String(limits.deadlineMs),
+    CONDUCTOR_BENCHMARK_ASSIGNMENT: path.join(ROOT, 'sandbox/fixtures/benchmark-assignment.json'),
+    CONDUCTOR_BENCHMARK_ARM: 'B'
   };
-  if (NEGATIVE !== 'broker-failure' && !LIVE) brokerEnv.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
-  brokerEnv.CONDUCTOR_BENCHMARK_ASSIGNMENT = path.join(ROOT, 'sandbox/fixtures/benchmark-assignment.json');
-  broker = spawn(process.execPath, [path.join(ROOT, 'scripts/iso/benchmark-broker.js')], {
-    cwd: ROOT, env: brokerEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
-  });
-  broker.stdout.on('data', () => {});
-  broker.stderr.on('data', () => {});
-  broker.on('exit', (c) => { brokerExit = c; });
-  if (NEGATIVE === 'broker-failure') {
-    try { broker.kill(); } catch { /* already gone */ }
-    record('E3.2', true, 'broker killed before readiness (negative control)');
+  if (LIVE && AUTHORIZATION) brokerExtra.CONDUCTOR_BENCHMARK_AUTHORIZATION = AUTHORIZATION;
+  if (MODE !== iso.MODES.LIVE) brokerExtra.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
+  // The broker never inherits this process's environment. A live run refuses to
+  // start when any rehearsal seam is present in the parent at all.
+  const builtEnv = iso.buildChildEnv({ mode: MODE, parent: process.env, extra: brokerExtra });
+  record('E3.0', builtEnv.ok, `transport isolation mode=${MODE} code=${builtEnv.code}`);
+  if (!builtEnv.ok) {
+    record('E3.2', false, `broker not started: ${builtEnv.code}`);
   } else {
-    const brokerReadyPath = path.join(resultsDir, 'broker-ready.txt');
-    let brokerReady = false;
-    const bd = Date.now() + 30000;
-    while (Date.now() < bd) {
-      if (fs.existsSync(brokerReadyPath)) { brokerReady = true; break; }
-      spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Milliseconds 250'], { encoding: 'utf8' });
+    broker = spawn(process.execPath, [path.join(ROOT, 'scripts/iso/benchmark-broker.js')], {
+      cwd: ROOT, env: builtEnv.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
+    });
+    broker.stdout.on('data', () => {});
+    broker.stderr.on('data', () => {});
+    broker.on('exit', (c) => { brokerExit = c; });
+    if (NEGATIVE === 'broker-failure') {
+      try { broker.kill(); } catch { /* already gone */ }
+      record('E3.2', true, 'broker killed before readiness (negative control)');
+    } else {
+      const brokerReadyPath = path.join(resultsDir, 'broker-ready.txt');
+      let brokerReady = false;
+      const bd = Date.now() + 30000;
+      while (Date.now() < bd) {
+        if (fs.existsSync(brokerReadyPath)) { brokerReady = true; break; }
+        spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Milliseconds 250'], { encoding: 'utf8' });
+      }
+      record('E3.2', brokerReady, `broker-ready=${brokerReady}`);
     }
-    record('E3.2', brokerReady, `broker-ready=${brokerReady}`);
   }
 }
 
@@ -296,7 +333,8 @@ const foreign = audit.filter((e) => e.runId !== runId);
 record('E5.1', audit.length > 0 && foreign.length === 0, `audit entries=${audit.length} foreign=${foreign.length}`);
 const allows = audit.filter((e) => e.decision === 'ALLOW');
 record('E5.2', allows.length >= 1, `allows=${allows.length} of ${audit.length}`);
-record('E5.3', allows.every((e) => e.transportBoundary === 'SIMULATED'), `transportBoundary=SIMULATED for ${allows.length}`);
+const boundary = iso.boundaryHolds(MODE, allows);
+record('E5.3', boundary.ok, `transport boundary mode=${MODE} code=${boundary.code}`);
 
 // E6 — artifacts and test execution.
 const plannerPath = path.join(resultsDir, 'planner.cjs');
@@ -369,8 +407,9 @@ const summaryZero = egressLines.length >= 1 && egressLines.every((l) => / = 0 /.
 record('E8.1', probesDenied && summaryZero,
   `guest egress zero across ${egressProbes.length} probes denied=${probesDenied} summaryZero=${summaryZero}`);
 const providerContacted = allows.filter((e) => e.providerContacted === true).length;
-record('E8.2', providerContacted === 0 || allows.every((e) => e.transportBoundary === 'SIMULATED'),
-  `providerContacted=${providerContacted} on SIMULATED boundary`);
+const egressBoundary = iso.boundaryHolds(MODE, allows);
+record('E8.2', egressBoundary.ok,
+  `providerContacted=${providerContacted} boundary mode=${MODE} code=${egressBoundary.code}`);
 
 // E9 — cleanup.
 if (broker) { try { broker.kill(); } catch { /* gone */ } }
@@ -403,6 +442,7 @@ const onlyAnchorMissing = failedIds.length > 0 && failedIds.every((id) => id ===
 // all: no broker allow, no provider contact, no guest egress, no artifacts.
 const negativeHeld = NEGATIVE === 'none' ? null : (
   allows.length === 0
+  && audit.every((e) => e.decision !== 'UNMEASURED')
   && providerContacted === 0
   && probesDenied
   && summaryZero
@@ -419,7 +459,8 @@ if (NEGATIVE !== 'none') {
   verdict = 'BENCHMARK_SANDBOX_FAIL';
 }
 fs.writeFileSync(path.join(resultsDir, 'benchmark-execution.json'), JSON.stringify({
-  runId, negative: NEGATIVE, live: LIVE, negativeHeld, failedIds, steps, verdict
+  runId, negative: NEGATIVE, live: LIVE, negativeHeld, failedIds, steps, verdict,
+  measurement: measure.summarizeRun(audit)
 }, null, 2));
 process.stdout.write(`\ntotal=${steps.length} pass=${steps.length - failed} fail=${failed}\n`);
 process.stdout.write(`VERDICT=${verdict}\n`);

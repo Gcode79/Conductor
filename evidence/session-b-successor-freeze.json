@@ -1,0 +1,44 @@
+{
+  "artifact": "session-b-successor-freeze",
+  "schemaVersion": 1,
+  "frozenAt": "2026-12-25T09:20:46.143Z",
+  "session": "B",
+  "successorOf": {
+    "path": "evidence/session-b-freeze.json",
+    "sha256": "7edd9f32e65a77498253745df86ce85c53424dbcd1fe857b0de85a944da1d352",
+    "entries": 16
+  },
+  "note": "Session B successor freeze. The historical r49c freeze is preserved unchanged as a record of what was accepted; this manifest records the controlled successor change that binds transport isolation, run-bound authorization, atomic replay prevention, benchmark-scoped financial authorization, accurate measurement and independent verification into the execution chain.",
+  "changeScope": [
+    "transport-isolation",
+    "run-bound-authorization",
+    "atomic-replay-prevention",
+    "benchmark-scoped-financial-authorization",
+    "accurate-measurement",
+    "independent-verification"
+  ],
+  "files": {
+    "scripts/iso/benchmark-sandbox-run.js": "5b759f5a90b089e1d3713f2ae2aaf1e261654af82cf0b5844dc8316e90c2cab2",
+    "scripts/iso/benchmark-broker.js": "ebd98b4e5a0a9b65f1807556223378be44987dca9452bbfec9eb3ca292f887af",
+    "scripts/iso/benchmark-artifact-verify.js": "8e43308df9915f4aae36ad3416eccfbfe19d2765a989c474044ee7a38fb84e60",
+    "scripts/iso/benchmark-authorize.js": "b8ab978a5d5a9dedd84877924ed9ebcb34fcf77869ec7bdb2e35e3a9c0ff035a",
+    "sandbox/fixtures/benchmark-shim.js": "7fc9afc60291cc64b7fe783d95faa1911e8c9275cc66e6e3286f934859fc32f1",
+    "sandbox/fixtures/benchmark-entry.ps1": "a0c209deecb2d140a1377c2de4fd30fea310e316a9b44ce71f6be94536702b8b",
+    "sandbox/fixtures/benchmark-assignment.json": "4426a97c1febd8d7b69a604462fe5372460091c99c7bd956279e096f1961785f",
+    "sandbox/fixtures/benchmark-acceptance.js": "3ecec97134e82395c5bea2905c2c244b32bdeddaf531b187f409143a1c3b083b",
+    "sandbox/fixtures/benchmark-acceptance-manifest.json": "950afe1ece1b2e182ac58104d4886e720668283bd3f7a0e8e5029f60280ae4b5",
+    "sandbox/fixtures/benchmark-transport-fixture.js": "244b02da83655b687087bf3016e5804d5b639e3287f01594261c7d97f8a78ddb",
+    "sandbox/fixtures/benchmark-transport-offline.js": "86579a04b04feff2c448aa4bc7f8a5fd12c7393823e5b5bcbe2e981f05555e0e",
+    "sandbox/fixtures/kilo-benchmark.json": "649088f8dd2fea3175dc2e7096295b0fd977f40ad32c46e0bf956953166f3ae1",
+    "test/benchmark-acceptance.test.js": "0bb6a2574309fa2c73cc5f651de849fc03d3f40d6cfece48d122cd235f0e25d4",
+    "evidence/benchmark-anchor/attestation.json": "6bc8e1ec04cff3f6bf981830be034dda02d0fb20d46ba20763901482ee18f350",
+    "scripts/iso/ops-probe-run.ps1": "28cf14a7640cd731be9fa96afd530d1e98dea23896d5e2fe4c1f31b7ed093bea",
+    "benchmark-workspace/implementation-assignment.json": "4426a97c1febd8d7b69a604462fe5372460091c99c7bd956279e096f1961785f",
+    "src/harness/transport-isolation.js": "1e31e1fca6bcac5865abc1c5c222d5602622b1b3a26fdbe7fded478c4836348c",
+    "src/harness/benchmark-authorization.js": "d63d9fcb51856f8aa51fd1397096ffa651008549303305a60797d059dae16186",
+    "src/harness/benchmark-measurement.js": "2e92b0491c9f58018c54c482af2570eb83772bb99caa23b8c19522d82a9885dc",
+    "src/harness/kilo-provider-transport.js": "e8e8cd1d5fbb57e9ee063beade560a1dc8ad48d534070aa574b4785039e74e3c",
+    "src/harness/qualification-authorization.js": "23f80c1c2726ef55312608cdc20533496f135eae4aa811f3c6e461e35e4c014d",
+    "scripts/ci/benchmark-evidence.js": "afd7e1a7ec963130f40e2110b917da3aa0137409c7be383cc02b376d788201db"
+  }
+}

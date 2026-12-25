@@ -22,6 +22,8 @@ const crypto = require('node:crypto');
 const ROOT = path.resolve(__dirname, '../..');
 const transport = require(path.join(ROOT, 'src/harness/kilo-provider-transport.js'));
 const contract = require(path.join(ROOT, 'sandbox/fixtures/benchmark-shim.js'));
+const measure = require(path.join(ROOT, 'src/harness/benchmark-measurement.js'));
+const benchAuth = require(path.join(ROOT, 'src/harness/benchmark-authorization.js'));
 
 const BROKER_DIR = process.env.CONDUCTOR_BROKER_DIR
   ? path.resolve(process.env.CONDUCTOR_BROKER_DIR)
@@ -37,6 +39,16 @@ const RUN_ID = process.env.CONDUCTOR_RUN_ID || '';
 const MAX_CALLS = Number(process.env.CONDUCTOR_MAX_CALLS_PER_RUN || 5);
 const DEADLINE_MS = Number(process.env.CONDUCTOR_DEADLINE_MS || 120000);
 const STARTED = Date.now();
+
+// The benchmark-scoped authorization is loaded once, from the fixed artifact the
+// supervisor supplies. It is passed to the transport so a live dispatch can
+// satisfy the benchmark contract instead of the r46 qualification contract,
+// without either gate being removed.
+const AUTHORIZATION_PATH = process.env.CONDUCTOR_BENCHMARK_AUTHORIZATION || '';
+const scopeLoad = AUTHORIZATION_PATH
+  ? benchAuth.loadBenchmarkAuthorization(AUTHORIZATION_PATH, { nowMs: STARTED })
+  : { ok: false, code: 'BENCHMARK_SCOPE_ABSENT' };
+const BENCHMARK_SCOPE = scopeLoad.ok ? scopeLoad.artifact : null;
 
 let callsUsed = 0;
 
@@ -132,6 +144,7 @@ async function handle(file) {
       remainingMs: Math.max(0, DEADLINE_MS - elapsedMs()),
       runId: RUN_ID,
       qualification: false,
+      benchmarkScope: BENCHMARK_SCOPE,
       requestFn
     });
   } catch (e) {
@@ -139,10 +152,18 @@ async function handle(file) {
     return;
   }
 
-  const ok = out.outcome === transport.OUTCOME.CONFIRMED || out.outcome === transport.OUTCOME.USAGE_UNAVAILABLE;
+  // A dispatch that returned no usage is not a measured allow. It is recorded as
+  // UNMEASURED so the run cannot report a confirmed call whose cost and token
+  // counts are unknown, and the audit carries the numeric usage and cost rather
+  // than a boolean.
+  const confirmed = out.outcome === transport.OUTCOME.CONFIRMED;
+  const unmeasured = out.outcome === transport.OUTCOME.USAGE_UNAVAILABLE;
+  const decision = confirmed ? 'ALLOW' : (unmeasured ? 'UNMEASURED' : 'FAIL');
+  const usage = measure.normalizeUsage(out.usage);
+  const costUsd = typeof out.costUsd === 'number' && Number.isFinite(out.costUsd) ? out.costUsd : measure.UNKNOWN;
   const body = {
     id,
-    ok,
+    ok: confirmed,
     code: out.outcome,
     model: req.model,
     purpose: req.purpose,
@@ -157,7 +178,7 @@ async function handle(file) {
   writeOut(id, body);
   audit({
     id,
-    decision: ok ? 'ALLOW' : 'FAIL',
+    decision,
     code: out.outcome,
     runId: RUN_ID,
     model: req.model,
@@ -166,7 +187,13 @@ async function handle(file) {
     requestSha256: crypto.createHash('sha256').update(JSON.stringify(req)).digest('hex'),
     providerContacted: out.providerContacted === true,
     providerConfirmed: out.providerConfirmed === true,
-    usageAvailable: Boolean(out.usage),
+    usageAvailable: usage.source === 'PROVIDER_REPORTED',
+    usage: {
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      totalTokens: usage.totalTokens
+    },
+    costUsd,
     transportBoundary: requestFn ? 'SIMULATED' : 'LIVE',
     callsUsed,
     callBudget: MAX_CALLS,

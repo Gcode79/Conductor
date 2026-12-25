@@ -375,7 +375,7 @@ function evaluateAnonymousResponse(status, text) {
 }
 
 // One attempt. Resolves with a closed-set outcome; never throws.
-function performDispatch({ req, token, anonymous, endpoint, timeoutMs, remainingMs, allowInsecureLoopback, expectedRunId, qualification, requestFn }) {
+function performDispatch({ req, token, anonymous, endpoint, timeoutMs, remainingMs, allowInsecureLoopback, expectedRunId, qualification, requestFn, benchmarkScope }) {
   return new Promise((resolve) => {
     const budget = Math.max(1, Math.min(timeoutMs || 30000, remainingMs || 30000));
     let settled = false;
@@ -508,9 +508,20 @@ function performDispatch({ req, token, anonymous, endpoint, timeoutMs, remaining
     // component fixture that cannot reach the provider.
     const gateRequired = typeof requestFn !== 'function' || qualification === true;
     if (anonymous && gateRequired) {
-      const gate = require('./anonymous-qualification').preflight(req, { expectedRunId: expectedRunId });
-      if (!gate.ok) {
-        return finish({ outcome: OUTCOME.DENIED, code: gate.code, detail: 'anonymous qualification withheld', providerContacted: false });
+      // The r46 qualification gate is unchanged and remains the default. A
+      // benchmark dispatch may instead satisfy an explicitly supplied
+      // benchmark-scoped authorization, validated here against the same run
+      // identity and the same financial restrictions. It is never honoured for a
+      // dispatch that declares itself part of the qualification path, and an
+      // invalid scope falls through to the r46 gate rather than around it.
+      const scoped = benchmarkScope && qualification !== true
+        ? require('./benchmark-authorization').validateBenchmarkAuthorization(benchmarkScope, { runId: expectedRunId })
+        : { ok: false, code: 'BENCHMARK_SCOPE_ABSENT' };
+      if (scoped.ok !== true) {
+        const gate = require('./anonymous-qualification').preflight(req, { expectedRunId: expectedRunId });
+        if (!gate.ok) {
+          return finish({ outcome: OUTCOME.DENIED, code: gate.code, detail: 'anonymous qualification withheld', providerContacted: false });
+        }
       }
     }
     const makeRequest = typeof requestFn === 'function'
@@ -630,6 +641,7 @@ function dispatchAnonymous(args = {}) {
     remainingMs: args.remainingMs,
     expectedRunId: args.runId,
     qualification: args.qualification === true,
+    benchmarkScope: args.benchmarkScope,
     requestFn: args.requestFn
   });
 }
