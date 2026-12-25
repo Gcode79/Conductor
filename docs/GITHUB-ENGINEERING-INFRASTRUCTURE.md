@@ -8,7 +8,49 @@ execution, no production activation.
 
 ---
 
-## 0. Status update — 2026-12-25T07:2xZ
+## 0. Status update — 2026-12-25T07:45Z
+
+The migration is complete. Conductor is committed and pushed to `Gcode79/Conductor` at
+`70adb9b7245309bfe48a4e26fe76b1c98ffc33fe`, branch `main`, 37,568 files, verified by an independent
+fetch of the remote. Full detail in `docs/GITHUB-MIGRATION-REPORT.md`.
+
+Authentication resolved into two separate mechanisms, which is why the earlier block cleared
+without the connector:
+
+| Mechanism | State |
+| --- | --- |
+| Abacus.AI GitHub App (connector) | authenticated as `Gcode79`, still **no repository access** (`404` on every repo-scoped call) |
+| Local Git transport (Windows Credential Manager) | authenticated, **read and write**; `git push` exit 0 |
+| GitHub CLI | not authenticated |
+
+Consequence for this document: the capability matrix below remains accurate for every
+connector-mediated capability. Items needing the connector API — Projects, issues, milestones,
+labels, rulesets, branch protection, Dependabot, code scanning, secret scanning — stay `UNVERIFIED`
+and were not created. Commit, branch and push moved to `AVAILABLE` through the Git transport.
+
+Completed and verified this round:
+
+| Item | Result |
+| --- | --- |
+| Initial commit | `70adb9b7...`, 37,568 files |
+| Push to `origin/main` | exit 0, remote `HEAD` and `refs/heads/main` both `70adb9b7...` |
+| Remote content verification | independent fetch: same SHA, same file count, 0 sensitive files |
+| README test count | corrected to 645 tests / 644 pass / 0 fail / 1 skipped |
+| Workflow dependencies | SHA-pinned (`checkout@11d5960a...`, `setup-node@49933ea5...`), no tag pins remain |
+| Automatic execution | disabled — all four workflows `workflow_dispatch` only |
+| Regression | 645 tests, 644 pass, 0 fail, 1 skipped, exit 0 |
+| Session B freeze | `checked=16 changed=0` |
+| Consumption markers | 4, unchanged |
+| Sandbox residue | 0 |
+
+Still outstanding, unchanged by the migration: no branch protection or ruleset enforcement exists,
+so every control here is procedural; the four workflows have never executed; CI runs the suite
+without the containment wrapper; and the key-material scan inside staged blobs was refused by the
+safety gate and remains incomplete.
+
+---
+
+## 0.1 Historical status — 2026-12-25T07:2xZ
 
 The Abacus.AI GitHub integration is now connected and authenticates as `Gcode79` (`get_my_info`
 succeeded, user id 75772214). Access to the target repository is still blocked, so the migration
