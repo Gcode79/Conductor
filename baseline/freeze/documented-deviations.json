@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "manifest": "baseline/freeze/r10-successor-immutable.sha256",
+  "note": "Accepted deviations from the frozen manifest. The manifest is never regenerated. A deviation is tolerated only when the path is listed here AND the current file hash equals acceptedSha256. Any other hash, and any unlisted path, is a failure.",
+  "deviations": [
+    {
+      "path": "README.md",
+      "recordedSha256": "8fd4d9d1d0243547f2b4e3828341d796d586bd35e12648d90e7a1925b701aa4c",
+      "acceptedSha256": "6467f49c22a8a683f98365d8a8a81d8c6564bb5c5adf17b475f97b0a3e4347ce",
+      "rationale": "Test count corrected to the measured 645 tests / 644 pass / 0 fail / 1 skipped.",
+      "authorization": "GitHub migration, authorized test-count correction"
+    },
+    {
+      "path": "scripts/iso/file-broker.js",
+      "recordedSha256": "588cb921f6b304ed3b4ca532f582ae3bed8014eab546cfe8c028b7f25d18c74f",
+      "acceptedSha256": "ab3f2899bc083a2f7281951f3336a28753c35d0f3292f93cea06f618e17af6ae",
+      "rationale": "Authorized r37 broker change, preserved from the r46 baseline.",
+      "authorization": "r37 authorized change"
+    },
+    {
+      "path": "test/benchmarks.test.js",
+      "recordedSha256": "6298bfa887ceabd0700addebf7883e15f4440ffe6ca5171bce40d74006567379",
+      "acceptedSha256": "9a8958e00790bdb4a90b78d7cc0702137aed09485861fa952e898bba879e42eb",
+      "rationale": "Pre-existing documented deviation carried from the r46 baseline.",
+      "authorization": "r46 baseline preservation"
+    },
+    {
+      "path": "test/mechanical-limits.test.js",
+      "recordedSha256": "1198f7e01e0646d66a0c0aedc0c4812ec761414ffcbdef25329455c7305541eb",
+      "acceptedSha256": "fef720eb12d2c35cb1d1aa6ac2ca349ba2352946d96f6a5708e78528e349ed2a",
+      "rationale": "Pre-existing documented deviation carried from the r46 baseline.",
+      "authorization": "r46 baseline preservation"
+    }
+  ]
+}

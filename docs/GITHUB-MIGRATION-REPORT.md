@@ -132,6 +132,26 @@ Excluded from the commit, and why:
 | `*.log` | run logs |
 | `node_modules/` | absent; zero dependencies |
 
+### 5.1 Correction: tracked qualification authorizations
+
+The exclusion above covers `evidence/benchmark-authorization/` and
+`evidence/qualification-consumption/`. It does not cover two MAC-signed records that sit directly in
+`evidence/` and are tracked deliberately:
+
+- `evidence/kilo-anonymous-qualification-authorization.json`
+- `evidence/kilo-anonymous-qualification-authorization.PENDING.json`
+
+Both are 763-byte audit records with a 15-field schema. They carry no key material, token or
+credential: the `mac` field is an HMAC-SHA256 over the canonical record and cannot be reversed into the
+signing key, and the `nonce` is an anti-replay value. Both MACs verify against the local signing key,
+both records are expired, and both were consumed, with markers `cb7adea1…` and `4cfd1b57…`
+respectively. They are retained as the audit trail of authorizations that were actually used.
+
+The earlier wording of the §6 row, "Authorization artifacts in remote tree: 0", conflated the excluded
+directory with all authorization artifacts. It has been corrected to name the directory and to state
+these two records explicitly. No file was removed and no history was rewritten. See
+`docs/REVIEW-INDEPENDENT-GITHUB-FINDINGS.md` §1.
+
 ## 6. Post-push independent verification
 
 Verified by fetching the remote into a separate repository (`git init` + `git fetch --depth=1`),
@@ -144,7 +164,8 @@ not by trusting the local working tree:
 | Key material in remote tree | 0 |
 | `session-state/` in remote tree | 0 |
 | `sandbox/results/` in remote tree | 0 |
-| Authorization artifacts in remote tree | 0 |
+| `evidence/benchmark-authorization/` in remote tree | 0 |
+| MAC-signed qualification authorizations in remote tree | 2, tracked by design (see §5.1) |
 | Consumption markers in remote tree | 0 |
 | Governance files present | `.gitignore`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `AGENTS.md`, 4 ADRs, 4 workflows |
 

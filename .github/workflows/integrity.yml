@@ -1,11 +1,11 @@
 name: integrity
 
 # Frozen baseline integrity. The manifest records an accepted state and is never
-# regenerated to make this job pass. Three deviations are expected and are
-# reported, not concealed:
-#   scripts/iso/file-broker.js
-#   test/benchmarks.test.js
-#   test/mechanical-limits.test.js
+# regenerated to make this job pass. Expected deviations are declared in
+# baseline/freeze/documented-deviations.json, which pins both the manifest's
+# recorded hash and the single accepted current hash for each path. A deviation
+# is tolerated only when the path is listed AND its current hash equals the
+# accepted hash, so no arbitrary hash change can pass. Unlisted paths fail.
 
 on:
   # Manual dispatch only. Automatic execution stays disabled until preventive
@@ -36,31 +36,64 @@ jobs:
         run: |
           set -uo pipefail
           manifest=baseline/freeze/r10-successor-immutable.sha256
+          allowlist=baseline/freeze/documented-deviations.json
           if [ ! -f "$manifest" ]; then
             echo "::error::frozen manifest missing: $manifest"
             exit 1
           fi
-          total=$(grep -cE '^[0-9a-f]{64} ' "$manifest" || true)
-          echo "manifest entries: $total"
-          sha256sum -c "$manifest" --quiet > /tmp/verify.txt 2>&1 || true
-          failed=$(grep -c 'FAILED' /tmp/verify.txt || true)
-          echo "failed entries: $failed"
-          grep 'FAILED' /tmp/verify.txt || true
-          expected="scripts/iso/file-broker.js test/benchmarks.test.js test/mechanical-limits.test.js"
-          unexpected=0
-          while IFS= read -r line; do
-            [ -z "$line" ] && continue
-            path=$(echo "$line" | sed -E 's/^([^:]+): FAILED.*/\1/')
-            case " $expected " in
-              *" $path "*) echo "documented deviation: $path" ;;
-              *) echo "::error::undocumented deviation: $path"; unexpected=$((unexpected+1)) ;;
-            esac
-          done < <(grep 'FAILED' /tmp/verify.txt || true)
-          if [ "$unexpected" -ne 0 ]; then
-            echo "::error::$unexpected undocumented manifest deviation(s)"
+          if [ ! -f "$allowlist" ]; then
+            echo "::error::documented-deviation allowlist missing: $allowlist"
             exit 1
           fi
-          echo "integrity OK: only documented deviations present"
+          total=$(grep -cE '^[0-9a-f]{64} ' "$manifest" || true)
+          echo "manifest entries: $total"
+          verify_out=$(mktemp)
+          sha256sum -c "$manifest" --quiet > "$verify_out" 2>&1
+          rc=$?
+          # sha256sum: 0 = every entry matched, 1 = at least one entry failed.
+          # Anything else is a scanner error and must not be read as clean.
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then
+            echo "::error::scanner error: sha256sum exited $rc"
+            cat "$verify_out"
+            exit 1
+          fi
+          failed=$(grep -c 'FAILED' "$verify_out" || true)
+          echo "failed entries: $failed"
+          grep 'FAILED' "$verify_out" || true
+          if [ "$failed" -eq 0 ]; then
+            echo "integrity OK: manifest fully matched, no deviation handling required"
+            exit 0
+          fi
+          node -e '
+            const fs=require("fs"),c=require("crypto");
+            const [allowPath,verifyPath]=process.argv.slice(-2);
+            const allow=JSON.parse(fs.readFileSync(allowPath,"utf8"));
+            const map=new Map((allow.deviations||[]).map(d=>[d.path,d]));
+            const lines=fs.readFileSync(verifyPath,"utf8").split(/\r?\n/);
+            let accepted=0,unexpected=0;
+            for (const line of lines) {
+              const m=line.match(/^(.+?): FAILED/);
+              if (!m) continue;
+              const p=m[1].replace(/^\.\//,"");
+              const d=map.get(p);
+              if (!d) { console.log("::error::undocumented deviation: "+p); unexpected++; continue; }
+              if (!fs.existsSync(p)) { console.log("::error::documented deviation absent from tree: "+p); unexpected++; continue; }
+              const got=c.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+              if (got!==d.acceptedSha256) {
+                console.log("::error::deviation hash not accepted for "+p+" current="+got+" accepted="+d.acceptedSha256);
+                unexpected++; continue;
+              }
+              console.log("documented deviation accepted: "+p);
+              accepted++;
+            }
+            console.log("accepted="+accepted+" unexpected="+unexpected);
+            process.exit(unexpected?1:0);
+          ' "$allowlist" "$verify_out"
+          if [ "$?" -ne 0 ]; then
+            echo "::error::manifest deviation handling failed"
+            exit 1
+          fi
+          echo "integrity OK: only hash-pinned documented deviations present"
 
   session-b-freeze:
     name: Session B freeze intact

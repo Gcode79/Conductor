@@ -1,9 +1,14 @@
 name: security
 
-# Credential-exposure detection over the working tree and the commit range.
-# This is a defence-in-depth signal, not a substitute for GitHub secret scanning
-# or push protection, whose availability on this plan is recorded as UNVERIFIED
-# in docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md.
+# Credential-exposure detection. Two distinct jobs, deliberately not conflated:
+#   secret-patterns          scans the working tree at the checked-out commit
+#   secret-patterns-history  scans every commit reachable from the fetched refs
+# A working-tree result is never reported as a historical result. Coverage is
+# all tracked files, including documentation, configuration and scripts; there
+# are no path exclusions. Scanner failures are reported as scanner errors and
+# never counted as clean. This is a defence-in-depth signal, not a substitute
+# for GitHub secret scanning or push protection, whose availability on this plan
+# is recorded as UNVERIFIED in docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md.
 
 on:
   # Manual dispatch only. Automatic execution stays disabled until preventive
@@ -20,7 +25,7 @@ concurrency:
 
 jobs:
   secret-patterns:
-    name: credential-exposure scan
+    name: credential-exposure scan (working tree)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,13 +33,16 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          fetch-depth: 0
 
-      - name: Scan tracked files for high-confidence secret patterns
+      - name: Scan all tracked files for high-confidence secret patterns
         shell: bash
         run: |
           set -uo pipefail
-          fail=0
+          allow=baseline/security/secret-scan-allowlist.json
+          if [ ! -f "$allow" ]; then
+            echo "::error::scan allowlist missing: $allow"
+            exit 1
+          fi
           patterns=(
             'BEGIN [A-Z ]*PRIVATE KEY'
             'ghp_[A-Za-z0-9]{20,}'
@@ -46,41 +54,125 @@ jobs:
             'AIza[0-9A-Za-z_-]{35}'
             'nvapi-[A-Za-z0-9_-]{20,}'
           )
+          hits_file=$(mktemp)
+          scanner_errors=0
           for p in "${patterns[@]}"; do
-            hits=$(git grep -lIE "$p" -- . ':!*.md' ':!.github/*' 2>/dev/null || true)
-            if [ -n "$hits" ]; then
-              echo "::error::pattern matched: $p"
-              echo "$hits"
-              fail=1
-            fi
+            out=$(git grep -lIE "$p" -- . 2>&1)
+            rc=$?
+            case "$rc" in
+              0) printf '%s\n' "$out" | while IFS= read -r f; do
+                   [ -n "$f" ] && printf '%s\t%s\n' "$p" "$f" >> "$hits_file"
+                 done ;;
+              1) echo "clean: $p" ;;
+              *) echo "::error::scanner error rc=$rc for pattern: $p"
+                 printf '%s\n' "$out"
+                 scanner_errors=$((scanner_errors+1)) ;;
+            esac
           done
-          exit "$fail"
+          node -e '
+            const fs=require("fs");
+            const [allowPath,hitsPath]=process.argv.slice(-2);
+            const allow=JSON.parse(fs.readFileSync(allowPath,"utf8"));
+            const set=new Set((allow.entries||[]).map(e=>e.pattern+"\t"+e.path));
+            const lines=fs.readFileSync(hitsPath,"utf8").split(/\r?\n/).filter(Boolean);
+            let bad=0,ok=0;
+            for (const l of lines) {
+              if (set.has(l)) { console.log("allowlisted: "+l); ok++; }
+              else { console.log("::error::secret pattern match: "+l); bad++; }
+            }
+            console.log("matches="+lines.length+" allowlisted="+ok+" unexpected="+bad);
+            process.exit(bad?1:0);
+          ' "$allow" "$hits_file"
+          scan_rc=$?
+          if [ "$scanner_errors" -ne 0 ]; then
+            echo "::error::$scanner_errors scanner error(s); result is not clean"
+            exit 1
+          fi
+          exit "$scan_rc"
 
       - name: Reject tracked key and environment files
         shell: bash
         run: |
           set -uo pipefail
-          fail=0
-          bad=$(git ls-files | grep -E '(^|/)([^/]*\.(key|pem|pfx|p12|keystore|jks)|\.env(\..*)?|id_rsa.*|id_ed25519.*)$' || true)
-          if [ -n "$bad" ]; then
-            echo "::error::key or environment file is tracked"
-            echo "$bad"
-            fail=1
+          tracked=$(git ls-files); rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::scanner error: git ls-files exited $rc"
+            exit 1
           fi
-          exit "$fail"
+          hits=$(printf '%s\n' "$tracked" | grep -E '(^|/)([^/]*\.(key|pem|pfx|p12|keystore|jks)|\.env(\..*)?|id_rsa.*|id_ed25519.*)$')
+          grc=$?
+          case "$grc" in
+            0) echo "::error::key or environment file is tracked"; printf '%s\n' "$hits"; exit 1 ;;
+            1) echo "clean: no tracked key or environment file" ;;
+            *) echo "::error::scanner error: grep exited $grc"; exit 1 ;;
+          esac
 
       - name: Reject authorization artifacts
         shell: bash
         run: |
           set -uo pipefail
-          fail=0
-          bad=$(git ls-files | grep -E '(^|/)(benchmark-authorization|qualification-consumption)/' || true)
-          if [ -n "$bad" ]; then
-            echo "::error::authorization artifact is tracked"
-            echo "$bad"
-            fail=1
+          tracked=$(git ls-files); rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::scanner error: git ls-files exited $rc"
+            exit 1
           fi
-          exit "$fail"
+          hits=$(printf '%s\n' "$tracked" | grep -E '(^|/)(benchmark-authorization|qualification-consumption)/')
+          grc=$?
+          case "$grc" in
+            0) echo "::error::authorization artifact is tracked"; printf '%s\n' "$hits"; exit 1 ;;
+            1) echo "clean: no tracked authorization artifact" ;;
+            *) echo "::error::scanner error: grep exited $grc"; exit 1 ;;
+          esac
+
+  secret-patterns-history:
+    name: credential-exposure scan (history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Scan every commit reachable from fetched refs
+        shell: bash
+        run: |
+          set -uo pipefail
+          patterns=(
+            'BEGIN [A-Z ]*PRIVATE KEY'
+            'ghp_[A-Za-z0-9]{20,}'
+            'gho_[A-Za-z0-9]{20,}'
+            'github_pat_[A-Za-z0-9_]{20,}'
+            'sk-[A-Za-z0-9]{20,}'
+            'AKIA[0-9A-Z]{16}'
+            'xox[baprs]-[A-Za-z0-9-]{10,}'
+            'AIza[0-9A-Za-z_-]{35}'
+            'nvapi-[A-Za-z0-9_-]{20,}'
+          )
+          commits=$(git rev-list --all)
+          n=$(printf '%s\n' "$commits" | grep -c . || true)
+          echo "commits scanned: $n (coverage limited to refs fetched at depth 0)"
+          fail=0
+          for c in $commits; do
+            for p in "${patterns[@]}"; do
+              out=$(git grep -lIE "$p" "$c" -- 2>&1)
+              rc=$?
+              case "$rc" in
+                0) echo "::error::pattern matched in $c: $p"
+                   printf '%s\n' "$out"
+                   fail=1 ;;
+                1) : ;;
+                *) echo "::error::scanner error rc=$rc in $c for pattern: $p"
+                   fail=1 ;;
+              esac
+            done
+          done
+          if [ "$fail" -ne 0 ]; then
+            echo "::error::history scan failed"
+            exit 1
+          fi
+          echo "history clean across $n commit(s) and ${#patterns[@]} pattern(s)"
 
   dependency-surface:
     name: dependency surface

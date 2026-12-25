@@ -85,23 +85,39 @@ jobs:
       - name: Validate recorded benchmark evidence
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           node -e '
             const fs=require("fs"),path=require("path");
             const root="sandbox/results";
-            if (!fs.existsSync(root)) { console.log("no results directory; nothing to validate"); process.exit(0); }
+            const summary=process.env.GITHUB_STEP_SUMMARY;
+            const emit=(s)=>{ console.log(s); if (summary) fs.appendFileSync(summary,s+"\n"); };
+            if (!fs.existsSync(root)) {
+              // Absent evidence is reported as unavailable. It is never reported
+              // as verified, and this job must not present a green result as
+              // proof that benchmark evidence exists.
+              emit("BENCHMARK_EVIDENCE=UNAVAILABLE");
+              emit("reason: "+root+" is not present in this checkout (generated output, gitignored)");
+              emit("::warning::benchmark evidence unavailable; no benchmark verdict is claimed");
+              process.exit(0);
+            }
             const dirs=fs.readdirSync(root).filter(d=>d.startsWith("run-"));
-            let checked=0, bad=0;
+            let checked=0,bad=0;
             for (const d of dirs) {
               const f=path.join(root,d,"benchmark-execution.json");
               if (!fs.existsSync(f)) continue;
               const j=JSON.parse(fs.readFileSync(f,"utf8"));
               checked++;
-              if (!Array.isArray(j.steps) || typeof j.verdict!=="string") { console.log("MALFORMED "+f); bad++; continue; }
+              if (!Array.isArray(j.steps)||typeof j.verdict!=="string") { emit("MALFORMED "+f); bad++; continue; }
               const failed=j.steps.filter(s=>s.ok===false).length;
-              console.log(d+" verdict="+j.verdict+" steps="+j.steps.length+" failed="+failed);
-              if (j.verdict==="BENCHMARK_SANDBOX_VERIFIED" && failed>0) { console.log("::error::verdict claims verified with failures: "+d); bad++; }
+              emit(d+" verdict="+j.verdict+" steps="+j.steps.length+" failed="+failed);
+              if (j.verdict==="BENCHMARK_SANDBOX_VERIFIED"&&failed>0) { emit("::error::verdict claims verified with failures: "+d); bad++; }
             }
-            console.log("checked="+checked+" bad="+bad);
+            if (checked===0) {
+              emit("BENCHMARK_EVIDENCE=UNAVAILABLE");
+              emit("reason: "+root+" contains no run-*/benchmark-execution.json artifact");
+              emit("::warning::benchmark evidence unavailable; no benchmark verdict is claimed");
+              process.exit(0);
+            }
+            emit("BENCHMARK_EVIDENCE=PRESENT checked="+checked+" bad="+bad);
             process.exit(bad?1:0);
           '
