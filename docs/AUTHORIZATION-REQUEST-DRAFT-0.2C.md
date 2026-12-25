@@ -54,7 +54,7 @@ material. Approval of this request is approval to submit that synthetic content 
 | --- | --- | --- |
 | 1 | Session A offline positive workflow | VERIFIED — 26/26 `SESSION_A_MEASURED`, residue 0 |
 | 2 | Session A three negative controls | VERIFIED — `missing-shim`, `invalid-provider`, `broker-failure` each `SESSION_A_NEGATIVE_HELD` |
-| 3 | Session B offline positive workflow and three negative controls | See `docs/BENCHMARK-READINESS-MATRIX.md` |
+| 3 | Session B offline positive workflow and three negative controls | VERIFIED — 30/30 `BENCHMARK_SANDBOX_VERIFIED` run `38d9551b...`; `missing-shim`, `invalid-provider`, `broker-failure` each `NEGATIVE_CONTROL_HELD` with `providerContacted=0`; residue 0 |
 | 4 | Equivalent budgets and measurement across arms | VERIFIED (local) — authorized limits propagated to the broker, every dispatch measured |
 | 5 | Fresh protected verifier attestation linked to benchmark evidence | PARTIAL — attestation fresh, run linkage absent; requires one elevated `ops-probe-run.ps1` pass |
 | 6 | Absence of rehearsal transport seams in live mode | VERIFIED (local) — allowlisted child environment and exact-boundary checks in both arms |
