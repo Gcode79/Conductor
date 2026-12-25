@@ -26,6 +26,12 @@ const REQUIRED_CHECKS = Object.freeze([
   'artifact-capture',
   'acceptance-suite'
 ]);
+// The two benchmark arms. An unexpected arm is refused rather than ignored, so a
+// record cannot be replayed from a different arm or invented arm.
+const BENCHMARK_ARMS = Object.freeze(['A', 'B']);
+// The frozen acceptance-suite manifest digest. A record must bind the exact suite
+// that scored it; a record bound to any other suite is not comparable.
+const ACCEPTANCE_SUITE_SHA256 = '950afe1ece1b2e182ac58104d4886e720668283bd3f7a0e8e5029f60280ae4b5';
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const COMMIT_HEX = /^[0-9a-f]{40}$/;
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -57,6 +63,14 @@ function validateBenchmarkEvidence({ record, readArtifact, registry, manifest })
   if (typeof record.runId !== 'string' || !RUN_ID.test(record.runId)) err('runId missing or malformed');
   if (!SHA256_HEX.test(String(record.assignmentSha256 || ''))) err('assignmentSha256 missing or malformed');
   if (!COMMIT_HEX.test(String(record.sourceCommit || ''))) err('sourceCommit missing or malformed');
+  if (!BENCHMARK_ARMS.includes(record.arm)) {
+    err(`arm ${JSON.stringify(record.arm)} is not an expected benchmark arm`);
+  }
+  if (!SHA256_HEX.test(String(record.acceptanceSuiteSha256 || ''))) {
+    err('acceptanceSuiteSha256 missing or malformed');
+  } else if (record.acceptanceSuiteSha256 !== ACCEPTANCE_SUITE_SHA256) {
+    err(`acceptanceSuiteSha256 ${record.acceptanceSuiteSha256} does not match the frozen acceptance suite`);
+  }
   const identity = typeof record.executionIdentity === 'string' ? record.executionIdentity : '';
   if (identity.length === 0) err('executionIdentity missing');
   else if (verifier.SELF_ALIASES.test(identity)) err('executionIdentity is a self/placeholder alias');
@@ -183,6 +197,8 @@ module.exports = {
   SCHEMA_VERSION,
   ACCEPTED_VERDICT,
   REQUIRED_CHECKS,
+  BENCHMARK_ARMS,
+  ACCEPTANCE_SUITE_SHA256,
   NOT_EVALUATED,
   STRUCTURE_ONLY,
   PASS,

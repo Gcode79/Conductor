@@ -17,16 +17,18 @@ Status vocabulary: VERIFIED, PARTIAL, FAILED, BLOCKED, NOT EXECUTED, NOT APPLICA
 | 4 | Equivalent budgets and measurement | PARTIAL | ZERO_SPEND ceilings declared for both arms; no live enforcement observed because no arm has run |
 | 5 | Independent acceptance-suite integrity | VERIFIED | `sandbox/fixtures/benchmark-acceptance-manifest.json` digest `950afe1e…`, `entries=4 checked=4` |
 | 6 | Protected verifier attestation validity | PARTIAL | `evidence/benchmark-anchor/attestation.json` records `anchored=true`, `usedRepoFallback=false`, digest `414b34cc…`; not re-attested this turn, and re-attestation requires elevation |
-| 7 | Pricing and financial evidence freshness | NOT APPLICABLE | ZERO_SPEND qualification has no pricing dependency and authorises $0.00 |
+| 7 | Pricing and financial evidence freshness | PARTIAL | Reopened. `evidence/kilo-anonymous-pricing.json` retrieved `2026-12-24T12:30:36.809Z`, `maxAgeMs: 86400000`, catalog digest `923a36f4...`, records `inputPricePerMillion: 0`, `outputPricePerMillion: 0`, `isFree: true`, `mayTrainOnYourPrompts: true`. This is a provider claim, not independent evidence of nonbilling; no live usage has been observed, so token counts remain UNKNOWN |
 | 8 | Absence of rehearsal transport seams in the live path | PARTIAL | Offline fixtures intercept transport (`benchmark-transport-offline.js`, `benchmark-transport-fixture.js`); the live path has not been exercised, so seam absence is argued from configuration, not observed |
 | 9 | Containment and fail-closed behaviour | VERIFIED (local) | Full regression suite plus `test/containment-gate.test.js`; hosted execution unverified |
 | 10 | Authorization replay protection | VERIFIED (local) | Single-use authorization with four consumption markers in `evidence/qualification-consumption/`; replay tests in the suite |
 | 11 | Cleanup and residue handling | VERIFIED (last check) | Sandbox residue 0 after the stopped r49 runs |
 | 12 | Expected provider and model bindings | VERIFIED | Both arms bind `conductor-broker/kilo/nvidia/nemotron-3.5-super-vl:free` via the sandbox-local broker shim |
-| 13 | Unresolved PR findings reconciled | PARTIAL | Integrity, freeze and benchmark-acceptance defects corrected and locally tested; independent retest not yet performed |
+| 13 | Unresolved PR findings reconciled | PARTIAL | Both earlier reviews fully dispositioned in `docs/REVIEW-FINDING-DISPOSITION.md` §1–§2; review `6505947595` dispositioned in §3 with IR-01 and IR-02 VERIFIED, IR-04, IR-05 and IR-06 PARTIAL. Independent retest not yet performed |
 
-Aggregate readiness: **PARTIAL**. Checks 2, 4, 6, 8 and 13 must close before a consolidated live
-authorization request is raised.
+Aggregate readiness: **PARTIAL**. Checks 2, 4, 6, 7, 8 and 13 must close before a consolidated live
+authorization request is raised. The draft request is `docs/AUTHORIZATION-REQUEST-DRAFT-0.2C.md` and
+the frozen scoring method is `docs/BENCHMARK-MEASUREMENT-CONTRACT.md`; neither mints or consumes
+authorization.
 
 ## 2. Experimental controls
 

@@ -30,6 +30,8 @@ function validRecord(over = {}) {
     runId: 'run-20261224T000000Z',
     assignmentSha256: 'ba4e6b6860c2e6bb339e709e5c57af878df44afc9977cb97317553c0607aa3e8',
     sourceCommit: '95f7f4300fe8ad807ec5ed2a9aba3f9c3689d1e1',
+    arm: 'B',
+    acceptanceSuiteSha256: evidence.ACCEPTANCE_SUITE_SHA256,
     executionIdentity: 'conductor-benchmark-session-b',
     verdict: evidence.ACCEPTED_VERDICT,
     steps: evidence.REQUIRED_CHECKS.map((id) => ({ id, ok: true })),
@@ -206,6 +208,37 @@ describe('benchmark acceptance - check records and artifacts', () => {
     assert.ok(r.errors.some((e) => /runId missing or malformed/.test(e)));
     assert.ok(r.errors.some((e) => /assignmentSha256 missing or malformed/.test(e)));
     assert.ok(r.errors.some((e) => /sourceCommit missing or malformed/.test(e)));
+  });
+
+  it('refuses a record with no benchmark arm', () => {
+    const r = run(validRecord({ arm: undefined }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /not an expected benchmark arm/.test(e)));
+  });
+
+  it('refuses an unexpected benchmark arm', () => {
+    const r = run(validRecord({ arm: 'C' }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /not an expected benchmark arm/.test(e)));
+  });
+
+  it('refuses a record bound to a different acceptance suite', () => {
+    const r = run(validRecord({ acceptanceSuiteSha256: ZERO }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /does not match the frozen acceptance suite/.test(e)));
+  });
+
+  it('refuses a record with no acceptance-suite binding', () => {
+    const r = run(validRecord({ acceptanceSuiteSha256: undefined }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.ok(r.errors.some((e) => /acceptanceSuiteSha256 missing or malformed/.test(e)));
+  });
+
+  it('accepts either benchmark arm when fully bound', () => {
+    for (const arm of evidence.BENCHMARK_ARMS) {
+      const r = run(validRecord({ arm }));
+      assert.equal(r.outcome, evidence.PASS, `arm ${arm}: ${JSON.stringify(r.errors)}`);
+    }
   });
 });
 

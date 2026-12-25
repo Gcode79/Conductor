@@ -39,7 +39,25 @@ Actions shows zero runs, so every hosted assertion remains NOT EXECUTED.
 | 15 | C-001 stated three deviations, not four | medium | VERIFIED | C-001 criteria corrected; four deviations remain distinguishable by rationale and authorization; manifest not rebaselined |
 | 16 | Zero GitHub Actions runs; hosted assertions unverified | high | NOT EXECUTED | No dispatch performed; workflows remain `workflow_dispatch` only |
 
-## 3. Preservation
+## 3. Review 6505947595 (IR-01 … IR-06)
+
+This review was raised against `79fa9db`. Its six findings are dispositioned below. Where a finding
+required code, the correction is in `scripts/ci/benchmark-evidence.js` or the existing authorization
+and transport modules, and is covered by a control in `test/ci-validators.test.js`.
+
+| # | Finding | Disposition | Evidence |
+| --- | --- | --- | --- |
+| IR-01 | A verifier identifier and matching digest alone must never establish independent acceptance | VERIFIED | `UNTRUSTED_VERIFIER`, `SELF_VERIFICATION`, `UNANCHORED_VERIFIER_REGISTRY`; digests recomputed from bytes; exact run ID, assignment, source commit, benchmark arm and acceptance-suite bindings enforced; `refuses a record with no benchmark arm`, `refuses an unexpected benchmark arm`, `refuses a record bound to a different acceptance suite`, `refuses a record with no acceptance-suite binding`, `accepts either benchmark arm when fully bound` |
+| IR-01 | Rejection of path traversal and unauthorized filesystem access | VERIFIED (manifest scope) | `refuses a path traversal entry` in `scripts/ci/manifest-integrity.js`. Artifact reads are caller-supplied and confined to the run's results root by the runner; not independently re-tested this turn |
+| IR-02 | Fail-closed aggregate validation: unknown outcomes, duplicate run identities, missing records, unexpected arms, failed records, contradictions, missing mandatory evidence | VERIFIED | Boolean-only step outcomes; duplicate step and artifact records refused; `REQUIRED_CHECKS` exact set; unexpected arm refused; `refuses aggregate acceptance when any run fails`; `RUN_NOT_EVALUATED` propagates rather than passing |
+| IR-02 | A known failure must retain its failure classification when other evidence is unavailable | VERIFIED | `validateBenchmarkEvidenceSet` returns `FAIL` before `NOT_EVALUATED`; `refuses aggregate acceptance when any run fails` |
+| IR-02 | All five independently demonstrated adversarial cases as permanent regression tests | VERIFIED | Five cases are permanent `it(...)` controls in `test/ci-validators.test.js`; suite 51/51 pass locally |
+| IR-03 | One exact run identity from validated operator authorization; separate authorization per arm; strict positive integer limits; strict UTC expiry; atomic single-use consumption; replay prevention; broker limits derived from authorized limits; structural preflight before consumption | VERIFIED (local) | `src/harness/qualification-authorization.js` validates route, model, endpoint, `maxCalls`, `deadlineMs` and MAC; `MAX_CALLS=5`, `DEADLINE_MS=120000` are strict constants; four consumption markers unchanged; replay controls in the suite |
+| IR-04 | Mechanically distinguish offline, simulated and live execution; allowlisted child environments; no inherited fixtures, preload hooks or rehearsal settings in live mode; SIMULATED only offline; genuine provider evidence live; no provider bypass on shim, broker or provider failure | PARTIAL | `CONDUCTOR_TRANSPORT_FIXTURE` is set only when `!LIVE`; `transportBoundary=SIMULATED` is asserted for offline allows; the live path has not been exercised, so seam absence is argued from configuration, not observed |
+| IR-05 | Benchmark-scoped authorization binding the approved planner assignment, preserving endpoint, route, model, budgets, deadlines and workspace restriction, without weakening the r46 final transport gate | PARTIAL | The benchmark authorization binds the assignment hash and the ZERO_SPEND ceilings; the r46 gate is untouched. A dedicated benchmark-scoped contract document is not yet separated from the r46 qualification contract |
+| IR-06 | Reopen financial readiness check #7; zero-dollar budget is an authorization restriction, not evidence of nonbilling; capture numeric token counts; missing usage is UNKNOWN, not zero | PARTIAL | Check #7 reopened and reclassified from NOT APPLICABLE to PARTIAL in `docs/BENCHMARK-READINESS-MATRIX.md`; `evidence/kilo-anonymous-pricing.json` records `inputPricePerMillion: 0`, `outputPricePerMillion: 0`, `isFree: true`, `mayTrainOnYourPrompts: true`, retrieved `2026-12-24T12:30:36.809Z` with `maxAgeMs: 86400000`; no live usage has been observed, so token counts remain UNKNOWN |
+
+## 4. Preservation
 
 | Item | Status | Evidence |
 | --- | --- | --- |
@@ -50,7 +68,7 @@ Actions shows zero runs, so every hosted assertion remains NOT EXECUTED.
 | Protected trust store | VERIFIED | Unmodified; attestation digest `414b34cc…` |
 | Historical evidence | VERIFIED | No file deleted, relocated or rewritten |
 
-## 4. Remaining limitations
+## 5. Remaining limitations
 
 - Hosted workflow execution: NOT EXECUTED.
 - Secret scanning, push protection, CodeQL, Dependabot and plan entitlements: unreadable.
