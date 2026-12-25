@@ -1,7 +1,9 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "manifest": "baseline/freeze/r10-successor-immutable.sha256",
-  "note": "Accepted deviations from the frozen manifest. The manifest is never regenerated. A deviation is tolerated only when the path is listed here AND the current file hash equals acceptedSha256. Any other hash, and any unlisted path, is a failure.",
+  "manifestSha256": "be6ae3f3ca2b452391be99730306801ee62eac0cb7a98dc1942108b68ce33301",
+  "manifestEntries": 9870,
+  "note": "Accepted deviations from the frozen manifest. The manifest is never regenerated. Its own digest and entry count are pinned here so an empty, truncated or substituted manifest fails closed. A deviation is tolerated only when the path is listed here, its recordedSha256 equals the manifest record, and the current file hash equals acceptedSha256. Any other hash, any unlisted path, and any unparsed verifier diagnostic is a failure.",
   "deviations": [
     {
       "path": "README.md",

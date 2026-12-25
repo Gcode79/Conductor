@@ -3,9 +3,11 @@
 Traceable backlog for the Conductor Development project. Every item carries measurable acceptance
 criteria, dependencies, risk classification and the evidence required for acceptance.
 
-**Status of this document:** prepared locally. The GitHub Project, issues and milestones it
-describes have **not** been created, because GitHub authentication is not available in this
-environment. See `docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md` §2.
+**Status of this document:** partially materialized on 2026-12-25. All 11 milestones (M1–M11) and the
+three risk labels (`risk:high`, `risk:medium`, `risk:low`) exist on `Gcode79/Conductor`. The 20 issues
+and the GitHub Project could **not** be created: the Abacus GitHub App holds no `issues` permission
+(`403`) and classic Projects are not exposed (`404`). See
+`docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md` §0.1.
 
 **No roadmap feature is implemented during the infrastructure assignment.** This is a backlog, not
 a delivery record.

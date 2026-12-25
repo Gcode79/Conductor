@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "note": "Authorization-artifact inventory for the evidence scope. The two historical records are accepted by exact path and pinned digest; they are authentic, expired and consumed, and cannot authorize anything. Any other in-scope artifact, and any change to an accepted one, is a failure. This is a path-and-digest inventory, not proof that every raw or encoded key representation is absent; key material is never handled in CI.",
+  "scope": [
+    "(^|/)benchmark-authorization/",
+    "(^|/)qualification-consumption/",
+    "(^|/)evidence/[^/]*authorization[^/]*\\.json$"
+  ],
+  "historical": [
+    {
+      "path": "evidence/kilo-anonymous-qualification-authorization.json",
+      "sha256": "f2461fb24a2fc0bd0eafc4c9c46ea8a8e1ff1afe57e5ca9fd4c0e4fde134ecbe",
+      "status": "APPROVED",
+      "expired": true,
+      "consumed": true,
+      "consumedBy": "cb7adea1-4c03-45b7-96db-81b59f06e025"
+    },
+    {
+      "path": "evidence/kilo-anonymous-qualification-authorization.PENDING.json",
+      "sha256": "714a2a8b986b35e8bce2541eaa548b7841972290ec956016987bc77e259ce88d",
+      "status": "APPROVED",
+      "expired": true,
+      "consumed": true,
+      "consumedBy": "4cfd1b57-f814-430c-84a2-65a3d6606cb8"
+    }
+  ]
+}

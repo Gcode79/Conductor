@@ -209,19 +209,19 @@ verdict is claimed by this review, and none should be inferred from a green acce
 Method: `git ls-files` over the index at `HEAD`, plus blob-hash grouping via `git ls-files -s`. Nothing
 was deleted, moved or rewritten.
 
-Total tracked files: **37,569** (`git ls-tree -r HEAD --name-only | wc -l`).
+Total tracked files: **37,572** (`git ls-tree -r HEAD --name-only | wc -l`).
 
 | Category | Files | Share |
 | --- | --- | --- |
 | `evidence/` (benchmark runs, ledgers, traces, probes) | 29,566 | 78.7% |
 | `test/` (suites and test fixtures) | 4,234 | 11.3% |
 | `fixtures/` (isolated fixture trees) | 3,436 | 9.1% |
-| `docs/` | 108 | 0.3% |
+| `docs/` | 109 | 0.3% |
 | `scripts/` | 79 | 0.2% |
 | root and other | 50 | 0.1% |
 | `sandbox/` (fixtures and manifests) | 35 | 0.1% |
 | `src/` (source code) | 30 | 0.1% |
-| `baseline/` (freeze manifests) | 21 | 0.1% |
+| `baseline/` (freeze manifests) | 23 | 0.1% |
 | `.github/` (workflows, templates) | 10 | 0.03% |
 
 Source code is 30 files. Evidence is 29,566. The repository is an evidence archive with a small
@@ -229,8 +229,10 @@ implementation inside it, and any size or clone-time concern is an evidence conc
 
 ### 6.1 Duplication
 
-8,597 unique blobs back 37,569 files, so **28,972 files are redundant copies** of content already
-present elsewhere in the tree.
+8,600 unique blobs back 37,572 files, so **28,972 paths are redundant copies** of content already
+present elsewhere in the tree. That is **77.1% of paths** (28,972 / 37,572). It is a path-share
+figure, not a disk-storage saving: Git stores one object per unique blob, so the repeated copies cost
+tree entries, not object bytes.
 
 | Copies | Content | Where |
 | --- | --- | --- |
@@ -252,16 +254,45 @@ Recommendation, not applied: a future run layout could reference a single fixtur
 instead of copying it per run. That is a change to benchmark output structure and is out of scope here;
 it would touch frozen benchmark configuration and needs separate authorization. No file was deleted.
 
+Independent sample corroboration: the review found 3,844 `evidence/benchmark-runs` child directories
+and, across six sampled runs, 41 blob paths backed by 23 unique blobs, including identical copies of
+`workspace/README.md`, `workspace/src/clamp.js` and `workspace/test/clamp.test.js` in all six, with
+`result.json` hashes differing. The local count of `workspace/src/clamp.js` copies is also 3,844,
+which agrees. The sample is a sample, not a full independent inventory; the local `git ls-files -s`
+grouping remains the full count.
+
+### 6.2 Additive content-addressed evidence architecture — proposal only
+
+Not implemented. Nothing was deleted, relocated or rewritten.
+
+Proposal: keep every existing run directory and path exactly as it is, and add a content-addressed
+index beside it.
+
+1. `evidence/index/blobs/<sha256>` — one file per unique blob, written once, never rewritten.
+2. `evidence/index/runs/<runId>.json` — per-run manifest mapping each historical path to its blob
+   digest, so a run is reconstructible without the copies.
+3. `evidence/index/roots.json` — a Merkle root over the run manifests, pinned in the freeze allowlist
+   so the index itself is verifiable.
+
+Properties: purely additive (historical paths keep resolving), verifiable (every entry is a digest),
+and reversible (the index can be discarded without touching evidence). It changes benchmark output
+structure, so it needs separate authorization and must not land before the frozen benchmark is
+qualified. No deletion or history rewrite is proposed at any point.
+
 ---
 
 ## 7. Branch protection and CI inactivity
 
 | Item | State | Evidence |
 | --- | --- | --- |
-| Branch protection | `UNVERIFIED`, not enforced | connector returns `404` for every repository-scoped read; no API path available |
-| Repository rulesets | `UNVERIFIED`, not enforced | same |
-| Required reviews | `UNVERIFIED`, not enforced | same |
+| Branch protection | `UNAVAILABLE`, not enforced | `GET /branches/main/protection` → `403`, needs `administration=read`, which the App does not hold |
+| Repository rulesets | `UNAVAILABLE`, not enforced | `GET /rulesets` → `403`, "Upgrade to GitHub Pro or make this repository public" |
+| Required reviews | `UNAVAILABLE`, not enforced | same as branch protection |
 | Force-push protection | not enforced | nothing prevents a force-push to `main` |
+| Labels | `AVAILABLE`, 3 created | `POST /labels` → `201` for `risk:high`, `risk:medium`, `risk:low` |
+| Milestones | `AVAILABLE`, 11 created | `POST /milestones` → `201` for M1–M11 |
+| Issues | `UNAVAILABLE` | `GET /issues` → `403`, needs `issues=read`, which the App does not hold |
+| Projects (classic) | `UNAVAILABLE` | `GET /projects` → `404` |
 | CI triggers | `workflow_dispatch` only, all four workflows | parsed from each workflow's `on:` block |
 | CI permissions | `contents: read` on all four | parsed from each workflow |
 | CI executions | none, ever | no run has been dispatched |
@@ -271,9 +302,10 @@ Automatic execution stays disabled until preventive zero-spend containment is es
 verified. Re-enabling `push` or `pull_request` triggers is a separate, reviewed change and was not made
 here.
 
-Branch protection cannot be reconciled further from this machine: the connector has no repository
-grant, and the Git transport exposes no protection API. It is recorded as unavailable rather than
-assumed either way. Every control in `CONTRIBUTING.md` therefore remains procedural.
+Branch protection and rulesets cannot be reconciled further: the connector now holds a repository
+grant, but the App's permission set excludes `administration`, and rulesets are unavailable on a free
+private repository. Both are recorded as unavailable rather than assumed either way. Every control in
+`CONTRIBUTING.md` therefore remains procedural.
 
 ---
 
@@ -288,6 +320,13 @@ assumed either way. Every control in `CONTRIBUTING.md` therefore remains procedu
 | `.github/workflows/acceptance.yml` | benchmark evidence reported as `UNAVAILABLE` instead of a silent pass |
 | `docs/GITHUB-MIGRATION-REPORT.md` | §6 authorization row corrected; §5.1 added |
 | `docs/REVIEW-INDEPENDENT-GITHUB-FINDINGS.md` | this report |
+| `baseline/freeze/documented-deviations.json` | schema 2: manifest digest and entry count pinned |
+| `baseline/security/authorization-artifacts.json` | new: scoped authorization inventory, 2 pinned records |
+| `.github/workflows/integrity.yml` | manifest digest, format and count pinned; every outcome accounted for |
+| `.github/workflows/security.yml` | history enumeration fail-closed; authorization scope explicit |
+| `.github/workflows/acceptance.yml` | `BENCHMARK_ACCEPTANCE` marker; `PASS` only on independent validation |
+| `docs/ROADMAP-BACKLOG.md` | materialization status recorded |
+| `docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md` | verified connector permission matrix |
 
 Not changed: the frozen manifest, `evidence/session-b-freeze.json`, any file under `baseline/freeze/`
 other than the new allowlist, any benchmark configuration, any historical authorization record.
@@ -308,12 +347,97 @@ other than the new allowlist, any benchmark configuration, any historical author
 | Frozen manifest | `OK=9866 FAILED=4`, unchanged, not rebaselined |
 | Session B freeze | `checked=16 changed=0` |
 | Regression suite | 645 tests, 644 pass, 0 fail, 1 skipped |
+| Integrity negative controls | 11/11 as expected (9 rejected, 2 accepted) |
+| History guard negative controls | 3/3 rejected |
+| Authorization inventory controls | 5/5 as expected |
+| Evidence classification controls | 5/5 as expected |
 
 ## 10. Unverified and out of scope
 
-1. Branch protection, rulesets and required reviews: no API path from this machine.
+1. Branch protection, rulesets and required reviews: `403` — the App lacks `administration`, and
+   rulesets need GitHub Pro or a public repository.
 2. GitHub secret scanning, push protection, CodeQL, Dependabot: plan entitlements unreadable.
-3. Pull request creation through the connector: repository-scoped operations return `404`.
+3. Issues and Projects: `403` and `404` — the App lacks `issues`, and classic Projects are not exposed.
 4. Entropy-based secret detection: not performed; pattern scan only.
 5. Benchmark evidence: unavailable in the committed tree, and no benchmark session was launched.
+6. Content-addressed evidence index: proposed in §6.2, not implemented.
+
+---
+
+## 11. Second review round — PR #1 findings and resolutions
+
+The independent review posted on pull request #1
+(https://github.com/Gcode79/Conductor/pull/1#pullrequestreview-6505652651) raised four findings
+against commit `3e3d37ea24631e4d08188349ed0920b663017c87`. All four are resolved on this branch.
+No merge, no workflow dispatch, no history rewrite and no file deletion was performed.
+
+### 11.1 Integrity fail-closed (high) — resolved
+
+Previously `sha256sum -c` exit `1` was accepted whenever no line contained `FAILED`, so an empty or
+malformed manifest, or an unparsed diagnostic, could pass. The step now pins the manifest's own digest
+and entry count in `baseline/freeze/documented-deviations.json` (`manifestSha256`, `manifestEntries`),
+validates every manifest line against `^[0-9a-f]{64}  .+$`, rejects duplicate paths, requires each
+deviation's `recordedSha256` to equal the manifest record, parses every verifier line as `OK` or
+`FAILED`, reconciles `ok + failed` to the entry count, reconciles the verifier's own summary warning to
+the parsed failure count, and requires every `FAILED` path to be a documented deviation whose current
+hash equals `acceptedSha256`.
+
+Negative controls, all rejected: empty manifest, malformed manifest line, substituted manifest (digest
+pin), accepted-hash mismatch, unparsed diagnostic, warning-count mismatch, `rc=1` with no parsed
+failure, `rc=0` with a parsed failure, undocumented deviation. Positive controls pass: real tree
+`ok=9866 failed=4 accepted=4 errors=0 rc=0`; matching accepted hash `rc=0`; clean `rc=0`.
+
+### 11.2 History enumeration fail-closed (high) — resolved
+
+`git rev-list --all` had no checked exit status. The step now checks the exit code, rejects an empty
+enumeration, rejects any line that is not a 40-hex commit id, and reconciles the number of scans
+performed to `commits × patterns`. Negative controls rejected: empty enumeration, enumeration error
+(`rc=128`), malformed commit id. Positive: `commits enumerated: 3`, `scans performed: 27 expected: 27`,
+clean.
+
+### 11.3 Authorization inventory (medium) — resolved
+
+The previous expression matched only two directory names. The scope is now stated explicitly in
+`baseline/security/authorization-artifacts.json`: `benchmark-authorization/`, `qualification-consumption/`
+and `evidence/*authorization*.json`. The two historical records are accepted by exact path and pinned
+digest; any other in-scope artifact, a changed digest, or a missing allowlisted record fails.
+
+| Artifact | Pinned SHA-256 | Status | Consumed |
+| --- | --- | --- | --- |
+| `evidence/kilo-anonymous-qualification-authorization.json` | `f2461fb2...` | `APPROVED`, expired | yes |
+| `evidence/kilo-anonymous-qualification-authorization.PENDING.json` | `714a2a8b...` | `APPROVED`, expired | yes |
+
+Negative controls rejected: unexpected in-scope artifact, new consumption marker, missing allowlisted
+record, changed allowlisted hash. Positive: `accepted=2 unexpected=0 rc=0`.
+
+Scope limit, stated plainly: this is a path-and-digest inventory. It is not proof that every raw or
+encoded key representation is absent, and no key material is handled in CI.
+
+### 11.4 Evidence classification (medium) — resolved
+
+`BENCHMARK_EVIDENCE=UNAVAILABLE` previously exited `0` with no distinct acceptance marker. The job now
+emits `BENCHMARK_ACCEPTANCE=NOT_EVALUATED` as an informational notice when evidence is absent, and
+`BENCHMARK_ACCEPTANCE=STRUCTURE_ONLY` when evidence is present but carries no independent validation.
+Only an artifact declaring `independentValidation` with a verifier and a 64-hex digest yields
+`BENCHMARK_ACCEPTANCE=PASS`. Malformed artifacts and a verified verdict containing a failed step yield
+`BENCHMARK_ACCEPTANCE=FAIL` and `rc=1`.
+
+Controls: absent → `NOT_EVALUATED` `rc=0`; present without validation → `STRUCTURE_ONLY` `rc=0`;
+independently validated → `PASS` `rc=0`; verified verdict with a failed step → `FAIL` `rc=1`;
+malformed → `FAIL` `rc=1`.
+
+### 11.5 Inventory correction — accepted
+
+The review is right that 28,972 repeated paths is a path share, not a storage saving. §6.1 now states
+77.1% of paths explicitly and separates path duplication from object storage. The reviewer's sample
+(3,844 `evidence/benchmark-runs` child directories; 41 blob paths and 23 unique blobs across six
+sampled runs) is consistent with the local count of 3,844 `workspace/src/clamp.js` copies. The sample
+is a sample, not a full independent inventory; the local `git ls-files -s` grouping remains the full
+count.
+
+### 11.6 Additive content-addressed evidence architecture — proposal only
+
+Not implemented. Nothing was deleted, relocated or rewritten. See §6.2 for the proposal and its
+authorization boundary.
+6. Content-addressed evidence index: proposed in §6.2, not implemented.
 6. Duplication reduction: identified only; no file deleted.

@@ -24,9 +24,12 @@ without the connector:
 | GitHub CLI | not authenticated |
 
 Consequence for this document: the capability matrix below remains accurate for every
-connector-mediated capability. Items needing the connector API — Projects, issues, milestones,
-labels, rulesets, branch protection, Dependabot, code scanning, secret scanning — stay `UNVERIFIED`
-and were not created. Commit, branch and push moved to `AVAILABLE` through the Git transport.
+connector-mediated capability. Commit, branch and push moved to `AVAILABLE` through the Git
+transport.
+
+Superseded on 2026-12-25T08:05Z: the App now holds a repository grant for `Gcode79/Conductor`
+(repository ID `1511047932`, `admin`/`maintain`/`push`/`triage`/`pull`). Verified connector
+capabilities are recorded in §0.1.
 
 Completed and verified this round:
 
@@ -37,6 +40,22 @@ Completed and verified this round:
 | Remote content verification | independent fetch: same SHA, same file count, 0 sensitive files |
 | README test count | corrected to 645 tests / 644 pass / 0 fail / 1 skipped |
 | Workflow dependencies | SHA-pinned (`checkout@11d5960a...`, `setup-node@49933ea5...`), no tag pins remain |
+
+### 0.1 Verified connector capabilities — 2026-12-25T08:05Z
+
+| Capability | State | Evidence |
+| --- | --- | --- |
+| Repository read | `AVAILABLE` | `GET /repos/Gcode79/Conductor` → `200`, ID `1511047932`, private |
+| Pull requests | `AVAILABLE` | PR #1 read; `pull_requests` permission held |
+| Labels | `AVAILABLE` | 10 defaults read; 3 created (`risk:high`, `risk:medium`, `risk:low`) |
+| Milestones | `AVAILABLE` | 11 created, M1–M11 |
+| Issues | `UNAVAILABLE` | `403`, needs `issues=read` |
+| Projects (classic) | `UNAVAILABLE` | `404` |
+| Branch protection | `UNAVAILABLE` | `403`, needs `administration=read` |
+| Rulesets | `UNAVAILABLE` | `403`, requires GitHub Pro or a public repository |
+| Actions runs and checks | `UNAVAILABLE` | outside the App permission set |
+
+No paid service was activated to obtain any of these.
 | Automatic execution | disabled — all four workflows `workflow_dispatch` only |
 | Regression | 645 tests, 644 pass, 0 fail, 1 skipped, exit 0 |
 | Session B freeze | `checked=16 changed=0` |

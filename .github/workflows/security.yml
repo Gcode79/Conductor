@@ -107,22 +107,58 @@ jobs:
             *) echo "::error::scanner error: grep exited $grc"; exit 1 ;;
           esac
 
-      - name: Reject authorization artifacts
+      - name: Reject live or pending authorization artifacts (evidence scope)
         shell: bash
         run: |
           set -uo pipefail
-          tracked=$(git ls-files); rc=$?
+          allow=baseline/security/authorization-artifacts.json
+          if [ ! -f "$allow" ]; then
+            echo "::error::authorization artifact allowlist missing: $allow"
+            exit 1
+          fi
+          tracked=$(mktemp)
+          git ls-files > "$tracked"
+          rc=$?
           if [ "$rc" -ne 0 ]; then
             echo "::error::scanner error: git ls-files exited $rc"
             exit 1
           fi
-          hits=$(printf '%s\n' "$tracked" | grep -E '(^|/)(benchmark-authorization|qualification-consumption)/')
-          grc=$?
-          case "$grc" in
-            0) echo "::error::authorization artifact is tracked"; printf '%s\n' "$hits"; exit 1 ;;
-            1) echo "clean: no tracked authorization artifact" ;;
-            *) echo "::error::scanner error: grep exited $grc"; exit 1 ;;
-          esac
+          # Scope is the evidence authorization surface only: the two live/pending
+          # artifact directories plus evidence/*authorization*.json. The two
+          # historical records reconciled in the migration report are accepted by
+          # exact path and pinned digest; any other in-scope artifact, and any
+          # change to an accepted one, fails. Fixture and template authorization
+          # files outside this scope are not authorization grants and are not
+          # matched here.
+          node -e '
+            const fs=require("fs"),c=require("crypto");
+            const [allowPath,trackedPath]=process.argv.slice(-2);
+            const allow=JSON.parse(fs.readFileSync(allowPath,"utf8"));
+            const scope=(allow.scope||[]).map(s=>new RegExp(s));
+            const historical=new Map((allow.historical||[]).map(e=>[e.path,e]));
+            const files=fs.readFileSync(trackedPath,"utf8").split(/\r?\n/).filter(Boolean);
+            let bad=0,ok=0;
+            const seen=new Set();
+            for (const f of files) {
+              if (!scope.some(r=>r.test(f))) continue;
+              const e=historical.get(f);
+              if (!e) { console.log("::error::unexpected authorization artifact: "+f); bad++; continue; }
+              seen.add(f);
+              if (!fs.existsSync(f)) { console.log("::error::allowlisted authorization artifact missing: "+f); bad++; continue; }
+              const got=c.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
+              if (got!==e.sha256) { console.log("::error::allowlisted authorization artifact hash changed: "+f+" current="+got+" pinned="+e.sha256); bad++; continue; }
+              console.log("historical authorization artifact accepted: "+f+" status="+e.status+" consumed="+e.consumed);
+              ok++;
+            }
+            for (const p of historical.keys()) if (!seen.has(p)) { console.log("::error::allowlisted authorization artifact not tracked: "+p); bad++; }
+            console.log("accepted="+ok+" unexpected="+bad);
+            process.exit(bad?1:0);
+          ' "$allow" "$tracked"
+          if [ "$?" -ne 0 ]; then
+            echo "::error::authorization artifact inventory failed"
+            exit 1
+          fi
+          echo "clean: no live or pending authorization artifact is tracked"
 
   secret-patterns-history:
     name: credential-exposure scan (history)
@@ -151,28 +187,53 @@ jobs:
             'nvapi-[A-Za-z0-9_-]{20,}'
           )
           commits=$(git rev-list --all)
-          n=$(printf '%s\n' "$commits" | grep -c . || true)
-          echo "commits scanned: $n (coverage limited to refs fetched at depth 0)"
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::scanner error: git rev-list --all exited $rc"
+            exit 1
+          fi
+          total=$(printf '%s\n' "$commits" | grep -c . || true)
+          valid=$(printf '%s\n' "$commits" | grep -cE '^[0-9a-f]{40}$' || true)
+          # An unsuccessful or empty enumeration must not degrade into zero
+          # iterations and a green result, so the commit list is validated before
+          # it is scanned and the scan count is reconciled afterwards.
+          if [ "$total" -eq 0 ]; then
+            echo "::error::history enumeration returned no commits; result is not clean"
+            exit 1
+          fi
+          if [ "$valid" -ne "$total" ]; then
+            echo "::error::history enumeration returned $((total-valid)) malformed commit id(s)"
+            exit 1
+          fi
+          echo "commits enumerated: $total (coverage limited to refs fetched at depth 0)"
           fail=0
+          scans=0
           for c in $commits; do
             for p in "${patterns[@]}"; do
               out=$(git grep -lIE "$p" "$c" -- 2>&1)
-              rc=$?
-              case "$rc" in
+              grc=$?
+              scans=$((scans+1))
+              case "$grc" in
                 0) echo "::error::pattern matched in $c: $p"
                    printf '%s\n' "$out"
                    fail=1 ;;
                 1) : ;;
-                *) echo "::error::scanner error rc=$rc in $c for pattern: $p"
+                *) echo "::error::scanner error rc=$grc in $c for pattern: $p"
                    fail=1 ;;
               esac
             done
           done
+          expected=$((total*${#patterns[@]}))
+          echo "scans performed: $scans expected: $expected"
+          if [ "$scans" -ne "$expected" ]; then
+            echo "::error::scan count mismatch: performed $scans of $expected"
+            exit 1
+          fi
           if [ "$fail" -ne 0 ]; then
             echo "::error::history scan failed"
             exit 1
           fi
-          echo "history clean across $n commit(s) and ${#patterns[@]} pattern(s)"
+          echo "history clean across $total commit(s) and ${#patterns[@]} pattern(s)"
 
   dependency-surface:
     name: dependency surface

@@ -91,17 +91,19 @@ jobs:
             const root="sandbox/results";
             const summary=process.env.GITHUB_STEP_SUMMARY;
             const emit=(s)=>{ console.log(s); if (summary) fs.appendFileSync(summary,s+"\n"); };
-            if (!fs.existsSync(root)) {
-              // Absent evidence is reported as unavailable. It is never reported
-              // as verified, and this job must not present a green result as
-              // proof that benchmark evidence exists.
+            // Absent evidence is informational only. It is never reported as
+            // verified, and no benchmark acceptance check is performed, so a green
+            // job cannot be read as proof that benchmark evidence exists.
+            const unavailable=(reason)=>{
               emit("BENCHMARK_EVIDENCE=UNAVAILABLE");
-              emit("reason: "+root+" is not present in this checkout (generated output, gitignored)");
-              emit("::warning::benchmark evidence unavailable; no benchmark verdict is claimed");
+              emit("BENCHMARK_ACCEPTANCE=NOT_EVALUATED");
+              emit("reason: "+reason);
+              emit("::notice::benchmark evidence unavailable; no benchmark acceptance check was performed");
               process.exit(0);
-            }
+            };
+            if (!fs.existsSync(root)) unavailable(root+" is not present in this checkout (generated output, gitignored)");
             const dirs=fs.readdirSync(root).filter(d=>d.startsWith("run-"));
-            let checked=0,bad=0;
+            let checked=0,bad=0,independentlyValidated=0;
             for (const d of dirs) {
               const f=path.join(root,d,"benchmark-execution.json");
               if (!fs.existsSync(f)) continue;
@@ -111,13 +113,24 @@ jobs:
               const failed=j.steps.filter(s=>s.ok===false).length;
               emit(d+" verdict="+j.verdict+" steps="+j.steps.length+" failed="+failed);
               if (j.verdict==="BENCHMARK_SANDBOX_VERIFIED"&&failed>0) { emit("::error::verdict claims verified with failures: "+d); bad++; }
+              const iv=j.independentValidation;
+              if (iv&&typeof iv.verifier==="string"&&/^[0-9a-f]{64}$/.test(String(iv.digest||""))) independentlyValidated++;
             }
-            if (checked===0) {
-              emit("BENCHMARK_EVIDENCE=UNAVAILABLE");
-              emit("reason: "+root+" contains no run-*/benchmark-execution.json artifact");
-              emit("::warning::benchmark evidence unavailable; no benchmark verdict is claimed");
+            if (checked===0) unavailable(root+" contains no run-*/benchmark-execution.json artifact");
+            if (bad) {
+              emit("BENCHMARK_EVIDENCE=PRESENT checked="+checked+" bad="+bad);
+              emit("BENCHMARK_ACCEPTANCE=FAIL");
+              process.exit(1);
+            }
+            if (independentlyValidated>0) {
+              emit("BENCHMARK_EVIDENCE=PRESENT checked="+checked+" bad=0 independentlyValidated="+independentlyValidated);
+              emit("BENCHMARK_ACCEPTANCE=PASS");
               process.exit(0);
             }
-            emit("BENCHMARK_EVIDENCE=PRESENT checked="+checked+" bad="+bad);
-            process.exit(bad?1:0);
+            // Structure validated, but only independently validated imported
+            // evidence may produce a positive benchmark acceptance check.
+            emit("BENCHMARK_EVIDENCE=PRESENT checked="+checked+" bad=0 independentlyValidated=0");
+            emit("BENCHMARK_ACCEPTANCE=STRUCTURE_ONLY");
+            emit("::notice::structure validated only; no independently validated imported evidence, so no benchmark acceptance is claimed");
+            process.exit(0);
           '
