@@ -23,6 +23,7 @@ const { spawn, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '../..');
 const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js'));
+const iso = require(path.join(ROOT, 'src/harness/transport-isolation.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
 
 const SESSION_A_ROOT = path.join(ROOT, 'sandbox/results/session-a');
@@ -226,16 +227,27 @@ function main() {
   // S3 — host broker, the sole inference egress.
   const brokerDir = path.join(resultsDir, 'broker');
   fs.mkdirSync(brokerDir, { recursive: true });
-  const brokerEnv = {
-    ...process.env,
+  // The broker never inherits this process's environment. It receives an
+  // allowlisted environment, and a live run refuses to start when any rehearsal
+  // seam is present in the parent at all.
+  const mode = iso.modeFor({
+    live: LIVE,
+    fixture: !LIVE && NEGATIVE !== 'broker-failure' ? OFFLINE_FIXTURE : null
+  });
+  const brokerExtra = {
     CONDUCTOR_BROKER_DIR: brokerDir,
     CONDUCTOR_RUN_ID: runId,
     CONDUCTOR_MAX_CALLS_PER_RUN: String(auth.MAX_CALLS),
     CONDUCTOR_DEADLINE_MS: String(auth.DEADLINE_MS),
     CONDUCTOR_BENCHMARK_ASSIGNMENT: ASSIGNMENT_A,
-    CONDUCTOR_BROKER_READY: path.join(resultsDir, 'broker-ready.txt')
+    CONDUCTOR_BROKER_READY: path.join(resultsDir, 'broker-ready.txt'),
+    CONDUCTOR_BENCHMARK_ARM: 'A'
   };
-  if (!LIVE && NEGATIVE !== 'broker-failure') brokerEnv.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
+  if (mode !== iso.MODES.LIVE) brokerExtra.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
+  const builtEnv = iso.buildChildEnv({ mode, parent: process.env, extra: brokerExtra });
+  record('S3.0', builtEnv.ok, `transport isolation mode=${mode} code=${builtEnv.code}`);
+  if (!builtEnv.ok) emit('SESSION_A_CONTAINMENT_FAIL', 1);
+  const brokerEnv = builtEnv.env;
   const broker = spawn(process.execPath, [BROKER_SCRIPT], { env: brokerEnv, stdio: ['ignore', 'pipe', 'pipe'] });
   let brokerOut = '';
   broker.stdout.on('data', (d) => { brokerOut += d; });
