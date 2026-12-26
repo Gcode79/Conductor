@@ -27,6 +27,8 @@
 const runtime = require('../core/runtime');
 const authorizationContract = require('./engineering-authorization');
 const containmentAttestation = require('./containment-attestation');
+const trustRoots = require('./trust-roots');
+const verifierModule = require('../core/verifier');
 const { createKiloAdapter } = require('../adapters/kilo-adapter');
 
 const TRANSPORT_MODES = Object.freeze(['LIVE', 'MOCK']);
@@ -106,6 +108,8 @@ async function runProductionWorkflow(input = {}) {
     operatorKeyBytes,
     operatorKeyPath,
     verifierRegistry,
+    verifierAnchorPath,
+    trustMode,
     budgets = {}
   } = input;
 
@@ -118,6 +122,34 @@ async function runProductionWorkflow(input = {}) {
   const transportMode = resolveTransportMode(transport);
   if (!transportMode.ok) return { ...transportMode, transportRequests: [], dispatches: 0 };
 
+  // 2b. Trust roots, before authorization is validated. The three roots the
+  // authorization and containment checks depend on are a property of the
+  // execution mode, not of the request: an operational run resolves them from
+  // the fixed operator paths and refuses any caller-supplied redirect, while a
+  // synthetic run may use disposable fixtures but can never yield operational
+  // authority. Resolving them here means a substituted key or anchor is refused
+  // on its own terms rather than being masked by a later gate.
+  const resolvedMode = trustRoots.TRUST_MODES.includes(trustMode)
+    ? trustMode
+    : (transportMode.mode === 'LIVE' ? 'OPERATIONAL' : 'SYNTHETIC');
+  const roots = trustRoots.resolveTrustRoots({
+    mode: resolvedMode,
+    env,
+    nowMs,
+    operatorKeyBytes,
+    overrides: {
+      operatorKeyPath,
+      operatorKeyBytes,
+      attestationKeyPath,
+      attestationKeyBytes,
+      verifierAnchorPath,
+      verifierRegistry
+    }
+  });
+  if (!roots.ok) {
+    return { ...roots, transportRequests: [], dispatches: 0, trustMode: resolvedMode };
+  }
+
   // 3. Run-bound authorization, before any adapter or transport call exists.
   const authorized = authorizationContract.validateAuthorization(authorization, {
     nowMs,
@@ -129,8 +161,8 @@ async function runProductionWorkflow(input = {}) {
     provider: input.provider,
     endpoint: input.endpoint,
     maxDispatches: budgets.calls,
-    operatorKeyBytes,
-    operatorKeyPath
+    operatorKeyBytes: roots.synthetic ? operatorKeyBytes : undefined,
+    operatorKeyPath: roots.synthetic ? operatorKeyPath : roots.operatorKeyPath
   });
   if (!authorized.ok) {
     return { ...authorized, transportRequests: [], dispatches: 0, authorizationDigest: authorization && authorization.digest };
@@ -169,8 +201,8 @@ async function runProductionWorkflow(input = {}) {
     nowMs,
     runId: authorized.runId,
     launcherId: authorization.containment.launcherId,
-    attestationKeyBytes,
-    attestationKeyPath
+    attestationKeyBytes: roots.synthetic ? attestationKeyBytes : undefined,
+    attestationKeyPath: roots.synthetic ? attestationKeyPath : roots.attestationKeyPath
   });
   if (!attested.ok) {
     return { ...attested, transportRequests: [], dispatches: 0 };
@@ -178,8 +210,30 @@ async function runProductionWorkflow(input = {}) {
 
   // 5c. Independent acceptance requires a trusted, anchored verifier registry.
   // An empty or caller-assembled registry cannot establish trust, so a run
-  // without an anchored registry is refused before any dispatch.
-  if (!verifierRegistry || verifierRegistry.anchored !== true) {
+  // without an anchored registry is refused before any dispatch. In OPERATIONAL
+  // mode the registry is rebuilt here from the fixed operator anchor and any
+  // caller-supplied registry object is ignored, so a caller cannot anchor its
+  // own trusted list against its own anchor file.
+  let anchoredRegistry = verifierRegistry;
+  if (!roots.synthetic) {
+    let anchorDoc;
+    try {
+      anchorDoc = JSON.parse(require('node:fs').readFileSync(roots.verifierAnchorPath, 'utf8'));
+    } catch {
+      return {
+        ok: false,
+        code: 'VERIFIER_REGISTRY_UNTRUSTED',
+        detail: 'the operator verifier anchor is unreadable',
+        transportRequests: [],
+        dispatches: 0
+      };
+    }
+    anchoredRegistry = verifierModule.createVerifierRegistry({
+      trusted: Array.isArray(anchorDoc.trusted) ? anchorDoc.trusted : [],
+      anchorPath: roots.verifierAnchorPath
+    });
+  }
+  if (!anchoredRegistry || anchoredRegistry.anchored !== true) {
     return {
       ok: false,
       code: 'VERIFIER_REGISTRY_UNTRUSTED',
@@ -261,7 +315,7 @@ async function runProductionWorkflow(input = {}) {
   });
 
   const dispatches = transportRequests.length;
-  const executionClass = transportMode.mode === 'LIVE' && !Number.isFinite(nowMs)
+  const executionClass = transportMode.mode === 'LIVE' && !Number.isFinite(nowMs) && !roots.synthetic
     ? 'PRODUCTION'
     : 'OFFLINE_QUALIFICATION';
   const succeeded = result.outcome === 'accepted' || result.outcome === 'succeeded';
@@ -271,6 +325,7 @@ async function runProductionWorkflow(input = {}) {
     code: succeeded ? 'WORKFLOW_ACCEPTED' : `WORKFLOW_${String(result.outcome).toUpperCase()}`,
     detail: null,
     executionClass,
+    trustMode: roots.mode,
     qualified: false,
     providerContacted: false,
     authorizationDigest: authorization.digest,

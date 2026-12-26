@@ -186,7 +186,11 @@ async function main() {
   }
 
   // Independent acceptance requires an anchored trusted verifier registry.
+  // In OPERATIONAL mode the runner rebuilds the registry from the fixed operator
+  // anchor and refuses a caller-supplied one, so the CLI only forwards an anchor
+  // path for synthetic runs.
   let verifierRegistry;
+  let verifierAnchorPath;
   if (offlineQualification) {
     const trusted = [{ id: 'verifier-independent', role: 'verifier' }];
     const digest = verifierModule.computeRegistryDigest(trusted);
@@ -194,15 +198,8 @@ async function main() {
     fs.mkdirSync(path.dirname(anchorPath), { recursive: true });
     fs.writeFileSync(anchorPath, JSON.stringify({ trusted, digest }));
     verifierRegistry = verifierModule.createVerifierRegistry({ trusted, anchorPath });
-  } else {
-    if (typeof args['verifier-anchor'] !== 'string') {
-      emit({ ok: false, code: 'VERIFIER_REGISTRY_UNTRUSTED', detail: '--verifier-anchor <path> is required for independent acceptance' });
-      return 2;
-    }
-    verifierRegistry = verifierModule.createVerifierRegistry({
-      trusted: JSON.parse(fs.readFileSync(args['verifier-anchor'], 'utf8')).trusted || [],
-      anchorPath: args['verifier-anchor']
-    });
+  } else if (typeof args['verifier-anchor'] === 'string') {
+    verifierAnchorPath = args['verifier-anchor'];
   }
 
   const broker = createBroker({ allowedModels: [authorizationContract.ROUTE_ID], allowedPurposes: ['primary'] });
@@ -221,6 +218,8 @@ async function main() {
     attestationKeyPath,
     operatorKeyPath: typeof args['operator-key'] === 'string' ? args['operator-key'] : undefined,
     verifierRegistry,
+    verifierAnchorPath,
+    trustMode: transportKind === 'live' ? 'OPERATIONAL' : 'SYNTHETIC',
     env: process.env
   });
 

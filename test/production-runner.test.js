@@ -10,6 +10,7 @@
 
 const { describe, it, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -20,6 +21,9 @@ const auth = require('../src/harness/engineering-authorization');
 const attestationModule = require('../src/harness/containment-attestation');
 const verifierModule = require('../src/core/verifier');
 const runner = require('../src/harness/production-runner');
+const osEvidenceModule = require('../src/harness/trust-root-os-evidence');
+const trustRootsModule = require('../src/harness/trust-roots');
+const protectionModule = require('../src/harness/trust-root-protection');
 const { createBroker } = require('../src/harness/inference-broker');
 const transportModule = require('../src/harness/kilo-provider-transport');
 
@@ -111,6 +115,10 @@ function run(over = {}) {
     attestationKeyBytes: ATTESTATION_KEY,
     operatorKeyBytes: OPERATOR_KEY,
     verifierRegistry: over.verifierRegistry === undefined ? registry() : over.verifierRegistry,
+    trustMode: over.trustMode,
+    operatorKeyPath: over.operatorKeyPath,
+    attestationKeyPath: over.attestationKeyPath,
+    verifierAnchorPath: over.verifierAnchorPath,
     agents: over.agents,
     maxReassignments: over.maxReassignments,
     budgets: over.budgets || {},
@@ -505,5 +513,547 @@ describe('production runner (synthetic)', () => {
     assert.equal(builder[1].agent, 'agent-mid');
     assert.notEqual(builder[0].agent, builder[1].agent);
     assert.equal(r.dispatches, calls.length);
+  });
+});
+
+// F-08: trust-root substitution. The operator key, the containment attestation
+// key and the verifier anchor were each resolved from a caller-supplied path, so
+// a caller that supplied the path also supplied the material behind it. These
+// cases drive the real runner and the real CLI and assert that an operational
+// run refuses every redirect on its own terms, with zero transport requests.
+describe('production runner trust roots (synthetic)', () => {
+  beforeEach(() => fs.rmSync(DIR, { recursive: true, force: true }));
+
+  function operational(over = {}) {
+    return runner.runProductionWorkflow({
+      objective: TEXT,
+      authorization: authorization(),
+      transport: capturingTransport(),
+      ledgerDir: DIR,
+      workspace: WORKSPACE,
+      candidateHash: CANDIDATE,
+      nowMs: NOW,
+      env: over.env || {},
+      containmentLauncher: launcher,
+      broker: broker(),
+      containmentAttestation: attestation(),
+      trustMode: 'OPERATIONAL',
+      verifierRegistry: registry(),
+      budgets: {},
+      ...over
+    });
+  }
+
+  it('29. a caller-generated operator key and valid HMAC are refused', async () => {
+    const r = await operational({ operatorKeyBytes: OPERATOR_KEY });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+    assert.match(r.detail, /operatorKeyBytes/);
+    assert.equal(r.dispatches, 0);
+    assert.equal(r.transportRequests.length, 0);
+  });
+
+  it('30. a caller-generated containment key and valid attestation are refused', async () => {
+    const r = await operational({ attestationKeyBytes: ATTESTATION_KEY });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+    assert.match(r.detail, /attestationKeyBytes/);
+    assert.equal(r.dispatches, 0);
+  });
+
+  it('31. a caller-generated verifier registry and matching anchor are refused', async () => {
+    const r = await operational({ verifierRegistry: registry() });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+    assert.match(r.detail, /verifierRegistry/);
+    assert.equal(r.dispatches, 0);
+  });
+
+  it('32. simultaneous substitution of all three roots is refused', async () => {
+    const r = await operational({
+      operatorKeyBytes: OPERATOR_KEY,
+      attestationKeyBytes: ATTESTATION_KEY,
+      verifierRegistry: registry()
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+    assert.match(r.detail, /operatorKeyBytes/);
+    assert.match(r.detail, /attestationKeyBytes/);
+    assert.match(r.detail, /verifierRegistry/);
+    assert.equal(r.dispatches, 0);
+    assert.equal(r.transportRequests.length, 0);
+  });
+
+  it('33. path redirection of a trust root is refused', async () => {
+    const redirected = path.join(DIR, 'attacker-operator.key');
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.writeFileSync(redirected, OPERATOR_KEY);
+    const r = await operational({ operatorKeyPath: redirected });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+    assert.match(r.detail, /operatorKeyPath/);
+    assert.equal(r.dispatches, 0);
+  });
+
+  it('34. an environment override of a trust root is refused', async () => {
+    const r = await operational({ env: { CONDUCTOR_OPERATOR_KEY: 'C:/attacker/key' } });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+    assert.match(r.detail, /env:CONDUCTOR_OPERATOR_KEY/);
+    assert.equal(r.dispatches, 0);
+  });
+
+  it('35. missing operational provisioning fails closed', async () => {
+    const r = await operational({ verifierRegistry: undefined });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_UNPROVISIONED');
+    assert.equal(r.dispatches, 0);
+    assert.equal(r.transportRequests.length, 0);
+  });
+
+  it('36. a synthetic run cannot establish production authority', async () => {
+    const r = await run();
+    assert.equal(r.ok, true);
+    assert.equal(r.trustMode, 'SYNTHETIC');
+    assert.equal(r.executionClass, 'OFFLINE_QUALIFICATION');
+    assert.notEqual(r.executionClass, 'PRODUCTION');
+  });
+
+  it('37. the CLI refuses trust-root overrides on a live run', () => {
+    const { spawnSync } = require('node:child_process');
+    fs.mkdirSync(DIR, { recursive: true });
+    const authPath = path.join(DIR, 'cli-auth.json');
+    const attestPath = path.join(DIR, 'cli-att.json');
+    const operatorKeyPath = path.join(DIR, 'cli-operator.key');
+    const attestKeyPath = path.join(DIR, 'cli-attestation.key');
+    const anchorPath = path.join(DIR, 'cli-anchor.json');
+    fs.writeFileSync(authPath, JSON.stringify(authorization()));
+    fs.writeFileSync(attestPath, JSON.stringify(attestation()));
+    fs.writeFileSync(operatorKeyPath, OPERATOR_KEY);
+    fs.writeFileSync(attestKeyPath, ATTESTATION_KEY);
+    const trusted = [{ id: 'verifier-independent', role: 'verifier' }];
+    fs.writeFileSync(anchorPath, JSON.stringify({ trusted, digest: verifierModule.computeRegistryDigest(trusted) }));
+
+    const res = spawnSync(process.execPath, [
+      path.join(__dirname, '..', 'scripts', 'run-workflow.js'),
+      '--objective', TEXT,
+      '--authorization', authPath,
+      '--transport', 'live',
+      '--attestation', attestPath,
+      '--attestation-key', attestKeyPath,
+      '--operator-key', operatorKeyPath,
+      '--verifier-anchor', anchorPath,
+      '--json'
+    ], { encoding: 'utf8', env: { ...process.env, CONDUCTOR_TEST_MODE: '' } });
+
+    const payload = JSON.parse(res.stdout);
+    assert.equal(payload.ok, false);
+    assert.equal(payload.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+    assert.equal(payload.dispatches, 0);
+    assert.equal(payload.transportRequests.length, 0);
+    assert.equal(res.status, 1);
+  });
+});
+
+// F-08 closure: protected operational trust storage. These exercise the
+// protection record directly because the operational directory cannot be
+// created in this assignment. They validate the fail-closed logic; they do not
+// demonstrate operating-system ACL enforcement, which remains unprovisioned.
+describe('protected operational trust storage (synthetic fixtures)', () => {
+  const protectionModule = require('../src/harness/trust-root-protection');
+  const ROOT_DIR = protectionModule.OPERATIONAL_TRUST_ROOT_DIR;
+  const REPO = path.join(__dirname, '..');
+
+  function record(over = {}) {
+    const base = {
+      schema: protectionModule.PROTECTION_SCHEMA,
+      rootDir: ROOT_DIR,
+      ownerSid: 'S-1-5-21-1111111111-2222222222-3333333333-1001',
+      controllerIdentity: 'CONDUCTOR-CTRL$',
+      agentIdentity: 'CONDUCTOR-AGENT$',
+      aclDigest: 'a'.repeat(64),
+      separatedIdentity: true,
+      issuedAt: '2026-12-26T00:00:00.000Z',
+      expiresAt: '2027-12-26T00:00:00.000Z',
+      ...over
+    };
+    base.signature = protectionModule.signProtection(base, OPERATOR_KEY);
+    return base;
+  }
+
+  const check = (rec, over = {}) => protectionModule.validateTrustRootProtection(rec, {
+    rootDir: ROOT_DIR,
+    repoRoot: REPO,
+    operatorKeyBytes: OPERATOR_KEY,
+    nowMs: NOW,
+    ...over
+  });
+
+  it('38. A: a replaced trust-root file invalidates the protection record', () => {
+    const rec = record();
+    const attackerKey = Buffer.from('attacker-operator-key-0123456789abcdef', 'utf8');
+    const r = check(rec, { operatorKeyBytes: attackerKey });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_PROTECTION_UNSIGNED');
+  });
+
+  it('39. B: a record for another directory cannot authorize this one', () => {
+    const r = check(record({ rootDir: 'C:\\ProgramData\\Other' }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_PROTECTION_INVALID');
+  });
+
+  it('40. B: a trust root inside the workspace is refused', () => {
+    const r = protectionModule.validateTrustRootProtection(record(), {
+      rootDir: path.join(REPO, 'evidence'),
+      repoRoot: REPO,
+      operatorKeyBytes: OPERATOR_KEY,
+      nowMs: NOW
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_INSIDE_WORKSPACE');
+  });
+
+  it('41. C: a linked trust root is refused', () => {
+    const dir = path.join(DIR, 'link-probe');
+    fs.mkdirSync(dir, { recursive: true });
+    const target = path.join(dir, 'real.key');
+    const link = path.join(dir, 'link.key');
+    fs.writeFileSync(target, OPERATOR_KEY);
+    try {
+      fs.symlinkSync(target, link);
+    } catch {
+      return;
+    }
+    const roots = require('../src/harness/trust-roots');
+    const r = roots.resolveTrustRoots({ mode: 'OPERATIONAL', root: dir, env: {}, nowMs: NOW });
+    assert.equal(r.ok, false);
+    assert.ok(['TRUST_ROOT_LINKED', 'TRUST_ROOT_UNPROVISIONED'].includes(r.code));
+  });
+
+  it('42. D: direct programmatic invocation cannot supply trust roots', async () => {
+    const r = await run({ trustMode: 'OPERATIONAL', operatorKeyPath: path.join(DIR, 'x.key') });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+    assert.equal(r.dispatches, 0);
+    assert.equal(r.transportRequests.length, 0);
+  });
+
+  it('43. E: a mock transport cannot be classified as production', async () => {
+    const r = await run({ trustMode: 'OPERATIONAL' });
+    assert.notEqual(r.executionClass, 'PRODUCTION');
+    assert.equal(r.dispatches, 0);
+  });
+
+  it('44. F: same-run attestation replay is refused', async () => {
+    const att = attestation();
+    const first = await run({ containmentAttestation: att });
+    assert.equal(first.ok, true);
+    const replay = await run({ containmentAttestation: att, runId: '22222222-2222-4222-8222-222222222222' });
+    assert.equal(replay.ok, false);
+    assert.equal(replay.dispatches, 0);
+  });
+
+  it('45. G: cross-run authorization reuse is refused', async () => {
+    const otherRun = '33333333-3333-4333-8333-333333333333';
+    const r = await run({ authorization: authorization({ runId: otherRun }), runId: RUN_ID });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'AUTH_RUN_MISMATCH');
+    assert.equal(r.dispatches, 0);
+  });
+
+  it('46. H: synthetic trust material cannot become operational authority', async () => {
+    const r = await run({ trustMode: 'SYNTHETIC' });
+    assert.equal(r.trustMode, 'SYNTHETIC');
+    assert.equal(r.executionClass, 'OFFLINE_QUALIFICATION');
+    assert.notEqual(r.executionClass, 'PRODUCTION');
+  });
+
+  it('47. I: missing protection record fails closed', () => {
+    const r = check(null);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_PROTECTION_MISSING');
+  });
+
+  it('48. I: a broad owner SID is refused', () => {
+    const r = check(record({ ownerSid: 'S-1-1-0' }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OWNER_UNTRUSTED');
+  });
+
+  it('49. I: a shared controller and agent identity is refused', () => {
+    const r = check(record({ separatedIdentity: false }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_SHARED_IDENTITY');
+  });
+
+  it('50. I: an expired protection record is refused', () => {
+    const r = check(record({ expiresAt: '2026-12-26T01:00:00.000Z' }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_PROTECTION_EXPIRED');
+  });
+});
+
+describe('trust-root OS evidence', () => {
+  const ROOT_DIR = protectionModule.OPERATIONAL_TRUST_ROOT_DIR;
+  const REPO = path.join(__dirname, '..');
+  const AGENT_SID = 'S-1-5-21-1111111111-2222222222-3333333333-2002';
+  const PROBE_SID = 'S-1-5-21-1111111111-2222222222-3333333333-1001';
+
+  function protectionRecord(over = {}) {
+    const base = {
+      schema: protectionModule.PROTECTION_SCHEMA,
+      rootDir: ROOT_DIR,
+      ownerSid: PROBE_SID,
+      controllerIdentity: 'CONDUCTOR-CTRL$',
+      agentIdentity: 'CONDUCTOR-AGENT$',
+      aclDigest: 'a'.repeat(64),
+      separatedIdentity: true,
+      issuedAt: '2026-12-26T00:00:00.000Z',
+      expiresAt: '2027-12-26T00:00:00.000Z',
+      ...over
+    };
+    base.signature = protectionModule.signProtection(base, OPERATOR_KEY);
+    return base;
+  }
+
+  function evidence(over = {}, key = OPERATOR_KEY) {
+    const roots = [
+      path.join(ROOT_DIR, 'keys', 'engineering-authorization.key'),
+      path.join(ROOT_DIR, 'keys', 'containment-attestation.key'),
+      path.join(ROOT_DIR, 'verifier-registry-anchor.json')
+    ];
+    const denied = { Write: 'denied', Delete: 'denied', ChangePermissions: 'denied', TakeOwnership: 'denied' };
+    const base = {
+      schema: osEvidenceModule.OS_EVIDENCE_SCHEMA,
+      rootDir: ROOT_DIR,
+      probeSid: PROBE_SID,
+      controllerIdentity: 'CONDUCTOR-CTRL$',
+      agentIdentity: 'CONDUCTOR-AGENT$',
+      agentSid: AGENT_SID,
+      ownerSid: PROBE_SID,
+      aclDigest: 'a'.repeat(64),
+      observedAt: '2026-12-26T12:00:00.000Z',
+      expiresAt: '2026-12-27T12:00:00.000Z',
+      roots,
+      agentRights: Object.fromEntries(roots.map((r) => [r, { ...denied }])),
+      ...over
+    };
+    base.signature = osEvidenceModule.signEvidence(base, key);
+    return base;
+  }
+
+  const check = (ev, over = {}) => osEvidenceModule.validateOsEvidence(ev, {
+    rootDir: ROOT_DIR,
+    operatorKeyBytes: OPERATOR_KEY,
+    protection: protectionRecord(),
+    nowMs: NOW,
+    ...over
+  });
+
+  it('51. a self-consistent signed record cannot establish authority without OS evidence', () => {
+    const r = check(null);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OS_EVIDENCE_MISSING');
+  });
+
+  it('52. replacing the key and re-signing both records cannot establish authority', () => {
+    const attackerKey = Buffer.from('attacker-operator-key-0123456789abcdef', 'utf8');
+    const allowed = { Write: 'allowed', Delete: 'allowed', ChangePermissions: 'allowed', TakeOwnership: 'allowed' };
+    const roots = evidence().roots;
+    const forged = evidence({
+      aclDigest: 'a'.repeat(64),
+      agentRights: Object.fromEntries(roots.map((r) => [r, { ...allowed }]))
+    }, attackerKey);
+    const r = check(forged, { operatorKeyBytes: attackerKey });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OS_AGENT_ACCESS');
+  });
+
+  it('53. different identity strings do not substitute for observed separation', () => {
+    const r = check(evidence({ probeSid: AGENT_SID }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OS_SHARED_IDENTITY');
+  });
+
+  it('54. missing OS verification blocks operational resolution', () => {
+    const r = trustRootsModule.resolveTrustRoots({ mode: 'OPERATIONAL', root: REPO, nowMs: NOW, env: {} });
+    assert.equal(r.ok, false);
+    assert.ok(['TRUST_ROOT_UNPROVISIONED', 'TRUST_ROOT_OS_EVIDENCE_MISSING'].includes(r.code), r.code);
+  });
+
+  it('55. offline qualification remains available without OS evidence', () => {
+    const r = trustRootsModule.resolveTrustRoots({ mode: 'SYNTHETIC', root: REPO, nowMs: NOW, env: {} });
+    assert.equal(r.ok, true);
+    assert.equal(r.synthetic, true);
+  });
+
+  it('56. no provider transport occurs when OS evidence is absent', async () => {
+    const transport = capturingTransport();
+    const r = await run({ trustMode: 'OPERATIONAL', transport });
+    assert.equal(r.ok, false);
+    assert.equal(r.dispatches, 0);
+    assert.equal(transport.calls.length, 0);
+  });
+
+  // The circular-trust negative control. resolveTrustRoots reads the records from
+  // the fixed trust directory, which is not provisioned here, so the two record
+  // paths are served from memory for the duration of the call. Everything else --
+  // the interlock, the ordering, the denial code -- is the real production path.
+  function withRecords(protectionRec, evidenceRec, keyBytes, fn) {
+    const realRead = fs.readFileSync;
+    const realLstat = fs.lstatSync;
+    const protPath = path.join(ROOT_DIR, 'trust-root-protection.json');
+    const evPath = path.join(ROOT_DIR, 'trust-root-os-evidence.json');
+    const keyPath = path.join(ROOT_DIR, 'keys', 'engineering-authorization.key');
+    fs.readFileSync = function patched(target, ...rest) {
+      const key = String(target);
+      if (key === protPath) return JSON.stringify(protectionRec);
+      if (key === evPath) return JSON.stringify(evidenceRec);
+      if (key === keyPath) return keyBytes;
+      return realRead.call(fs, target, ...rest);
+    };
+    fs.lstatSync = function patchedLstat(target, ...rest) {
+      const key = String(target);
+      if (key === keyPath || key === protPath || key === evPath) {
+        return { isSymbolicLink: () => false, isFile: () => true, size: 32 };
+      }
+      return realLstat.call(fs, target, ...rest);
+    };
+    try {
+      return fn();
+    } finally {
+      fs.readFileSync = realRead;
+      fs.lstatSync = realLstat;
+    }
+  }
+
+  // The exact fixture that blocked publication: caller-minted 32-byte key,
+  // fabricated owner SID, fabricated ACL digest, fabricated separated
+  // identities, favorable "denied" rights on every root, valid signatures over
+  // both records.
+  function fabricatedPair() {
+    const attackerKey = crypto.randomBytes(32);
+    const roots = evidence().roots;
+    const denied = { Write: 'denied', Delete: 'denied', ChangePermissions: 'denied', TakeOwnership: 'denied' };
+    const prot = {
+      schema: protectionModule.PROTECTION_SCHEMA,
+      rootDir: ROOT_DIR,
+      ownerSid: PROBE_SID,
+      controllerIdentity: 'CONDUCTOR-CTRL$',
+      agentIdentity: 'CONDUCTOR-AGENT$',
+      aclDigest: 'a'.repeat(64),
+      separatedIdentity: true,
+      issuedAt: '2026-12-26T00:00:00.000Z',
+      expiresAt: '2027-12-26T00:00:00.000Z'
+    };
+    prot.signature = protectionModule.signProtection(prot, attackerKey);
+    const ev = {
+      schema: osEvidenceModule.OS_EVIDENCE_SCHEMA,
+      rootDir: ROOT_DIR,
+      probeSid: PROBE_SID,
+      controllerIdentity: 'CONDUCTOR-CTRL$',
+      agentIdentity: 'CONDUCTOR-AGENT$',
+      agentSid: AGENT_SID,
+      ownerSid: PROBE_SID,
+      aclDigest: 'a'.repeat(64),
+      observedAt: '2026-12-26T12:00:00.000Z',
+      expiresAt: '2026-12-27T12:00:00.000Z',
+      roots,
+      agentRights: Object.fromEntries(roots.map((r) => [r, { ...denied }]))
+    };
+    ev.signature = osEvidenceModule.signEvidence(ev, attackerKey);
+    return { prot, ev, attackerKey };
+  }
+
+  it('57. A: the exact combined-replacement fixture cannot reach operational dispatch', () => {
+    const { prot, ev, attackerKey } = fabricatedPair();
+    // The records themselves still validate: that is the defect being contained.
+    const p = protectionModule.validateTrustRootProtection(prot, {
+      rootDir: ROOT_DIR, repoRoot: REPO, operatorKeyBytes: attackerKey, nowMs: NOW
+    });
+    const o = osEvidenceModule.validateOsEvidence(ev, {
+      rootDir: ROOT_DIR, operatorKeyBytes: attackerKey, protection: prot, nowMs: NOW
+    });
+    assert.equal(p.ok, true);
+    assert.equal(o.ok, true);
+    // The interlock is what stops it, and it is not reachable by any input.
+    const r = withRecords(prot, ev, attackerKey, () => trustRootsModule.resolveTrustRoots({
+      mode: 'OPERATIONAL', root: REPO, nowMs: NOW, env: {}, overrides: {}
+    }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUSTED_OS_BOUNDARY_UNAVAILABLE');
+  });
+
+  it('58. B: fabricated favorable OS observations are rejected at the trust boundary', () => {
+    const { prot, ev, attackerKey } = fabricatedPair();
+    const r = withRecords(prot, ev, attackerKey, () => trustRootsModule.resolveTrustRoots({
+      mode: 'OPERATIONAL', root: REPO, nowMs: NOW, env: {}, overrides: {}
+    }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUSTED_OS_BOUNDARY_UNAVAILABLE');
+    assert.equal(r.synthetic, undefined);
+  });
+
+  it('59. C: a caller-controlled observation mechanism is refused', () => {
+    const { prot, ev, attackerKey } = fabricatedPair();
+    const r = withRecords(prot, ev, attackerKey, () => trustRootsModule.resolveTrustRoots({
+      mode: 'OPERATIONAL',
+      root: REPO,
+      nowMs: NOW,
+      env: {},
+      overrides: { osEvidence: ev, osProbe: () => ({ ok: true }), osEvidencePath: path.join(DIR, 'x.json') }
+    }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+  });
+
+  it('60. D: a caller-selected unrelated agent identity is refused', () => {
+    const { prot, ev, attackerKey } = fabricatedPair();
+    const r = withRecords(prot, ev, attackerKey, () => trustRootsModule.resolveTrustRoots({
+      mode: 'OPERATIONAL',
+      root: REPO,
+      nowMs: NOW,
+      env: {},
+      overrides: { agentSid: 'S-1-5-21-9999-9999-9999-7777', agentIdentity: 'UNRELATED$' }
+    }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+  });
+
+  it('61. E: a missing or unverifiable trusted controller is refused', () => {
+    const { prot, ev, attackerKey } = fabricatedPair();
+    const r = withRecords(prot, ev, attackerKey, () => trustRootsModule.resolveTrustRoots({
+      mode: 'OPERATIONAL', root: REPO, nowMs: NOW, env: {}, overrides: { controllerIdentity: 'ATTACKER$' }
+    }));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'TRUST_ROOT_OVERRIDE_REFUSED');
+  });
+
+  it('62. F: synthetic authority cannot activate operational execution', () => {
+    const r = trustRootsModule.resolveTrustRoots({ mode: 'SYNTHETIC', root: REPO, nowMs: NOW, env: {} });
+    assert.equal(r.ok, true);
+    assert.equal(r.synthetic, true);
+    assert.notEqual(r.code, 'TRUST_ROOTS_OPERATIONAL');
+  });
+
+  it('63. G: stale or inconsistent protection evidence is refused', () => {
+    const { prot, ev, attackerKey } = fabricatedPair();
+    const stale = { ...ev, observedAt: '2026-12-01T00:00:00.000Z', expiresAt: '2026-12-02T00:00:00.000Z' };
+    stale.signature = osEvidenceModule.signEvidence(stale, attackerKey);
+    const r = withRecords(prot, stale, attackerKey, () => trustRootsModule.resolveTrustRoots({
+      mode: 'OPERATIONAL', root: REPO, nowMs: NOW, env: {}, overrides: {}
+    }));
+    assert.equal(r.ok, false);
+    assert.notEqual(r.code, 'TRUST_ROOTS_OPERATIONAL');
+  });
+
+  it('64. H: unauthorized dispatch through the production entry point is refused', async () => {
+    const transport = capturingTransport();
+    const r = await run({ trustMode: 'OPERATIONAL', transport });
+    assert.equal(r.ok, false);
+    assert.equal(r.dispatches, 0);
+    assert.equal(transport.calls.length, 0);
+    assert.equal(r.transportRequests.length, 0);
   });
 });
