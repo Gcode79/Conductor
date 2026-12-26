@@ -1,0 +1,97 @@
+{
+  "note": "Vendored snapshot of installed ECC skill instructions, used when the ECC install is outside the sandbox read scope. Source is the operator ECC installation; digests bind the exact bytes.",
+  "skills": [
+    {
+      "name": "ai-regression-testing",
+      "bytes": 11659,
+      "sha256": "83f2f5c4083af5762dd658f742d4a390eb3a6f969d835f69e8f47efba296c127"
+    },
+    {
+      "name": "api-design",
+      "bytes": 13224,
+      "sha256": "250e464413a13c0eb93cc73447b423df1f9aa8e4f80e5e68c41f895b2c33e352"
+    },
+    {
+      "name": "architecture-decision-records",
+      "bytes": 7182,
+      "sha256": "263b20e81801aa5fa7e75eaec6c38345c0ac028ca0edbd67b1b9071c5fcbe11f"
+    },
+    {
+      "name": "autonomous-loops",
+      "bytes": 24851,
+      "sha256": "c2db797295500b9c2b31d9dd2451ef28727346c739b5d1d3366f0f9ea2e823dc"
+    },
+    {
+      "name": "backend-patterns",
+      "bytes": 13349,
+      "sha256": "9b983d0297a983110fdfda8dce55d19b750ca3e53ef155d75a3eff740d3874b8"
+    },
+    {
+      "name": "blueprint",
+      "bytes": 5153,
+      "sha256": "878eae8ed0ea4d46d21c8f88d471f6ffce7b0815202a43501060a163e7f446f3"
+    },
+    {
+      "name": "browser-qa",
+      "bytes": 4104,
+      "sha256": "6eb78a2460adcde116e6b44fcdff7ae37aeec6208241a24417cb2db4b3b254cd"
+    },
+    {
+      "name": "context-budget",
+      "bytes": 8045,
+      "sha256": "a9ade47d2e8387ce1362cfaa613722b6f35ae082b6cb8c61aad57c866d92fe69"
+    },
+    {
+      "name": "contract-first",
+      "bytes": 9761,
+      "sha256": "3eaacf16a9bbd92888659e9c1e15b0fa4eb96a41c257dd9e08f2e63b824f0cea"
+    },
+    {
+      "name": "database-migrations",
+      "bytes": 12034,
+      "sha256": "dad2f1964295eee14a96e06213ce3f60992bbcdc1f37a50c828bbc2e1abd79dd"
+    },
+    {
+      "name": "frontend-design-direction",
+      "bytes": 4360,
+      "sha256": "fa254de821f708e5791c4c80d30309ac7da89c2888301e967becb3b21ac73331"
+    },
+    {
+      "name": "frontend-patterns",
+      "bytes": 15432,
+      "sha256": "a5b971eb9e74cd763c7e3308bfd888e0d9cf69f8b88477659889d77182479740"
+    },
+    {
+      "name": "security-review",
+      "bytes": 12955,
+      "sha256": "b9eb6416eebc8dda046674f0a2dbb3be88aff526d182b60a0f55998d3d6d0d8d"
+    },
+    {
+      "name": "verification-loop",
+      "bytes": 2792,
+      "sha256": "503aebee7d414f559c4874600081a40b1e7aea269b58073c5c9660c6641b00a0"
+    }
+  ],
+  "knownNonSecretSamples": [
+    {
+      "path": "skills/api-design/SKILL.md",
+      "line": 303,
+      "pattern": "Authorization: Bearer <token>",
+      "reason": "Illustrative HTTP header in vendor API-design guidance, not a credential. Bytes kept identical to the ECC source so the digest stays faithful."
+    }
+  ],
+  "upstream": {
+    "name": "ECC (Engineering Competency Catalog) skills",
+    "source": "operator ECC installation at %USERPROFILE%/ECC/skills",
+    "license": "MIT",
+    "licenseFile": "skills/LICENSE",
+    "copyright": "Copyright (c) 2026 Affaan Mustafa",
+    "licenseSha256": "326146379f01bb137c0a5d3c54770c1aa31076705c8b88a7f6b26a460f6221b2"
+  },
+  "redistribution": {
+    "permitted": true,
+    "basis": "MIT permits redistribution provided the copyright and permission notice are included; skills/LICENSE carries the upstream notice verbatim.",
+    "attributionRequired": true
+  },
+  "integrityProcedure": "Each vendored SKILL.md digest is recorded here. Verify with: node -e \"const p=require('./skills/PROVENANCE.json');const fs=require('fs'),c=require('crypto');for(const s of p.skills){const t=fs.readFileSync('skills/'+s.name+'/SKILL.md','utf8');if(c.createHash('sha256').update(t,'utf8').digest('hex')!==s.sha256)throw new Error(s.name);}console.log('ok')\""
+}
