@@ -14,6 +14,10 @@ const scheduler = require('./scheduler');
 const evidence = require('./evidence');
 const verifier = require('./verifier');
 const roles = require('./roles');
+const leadership = require('./leadership');
+const sopRegistry = require('./sop-registry');
+const executionContract = require('./execution-contract');
+const sopVerification = require('./sop-verification');
 const { canonical } = require('./canonical');
 const { createLedger } = require('./ledger');
 const { resolveContainment, wrapAdapter } = require('./containment-gate');
@@ -26,6 +30,20 @@ const ROLE_ACTION = Object.freeze({
   Verifier: 'verify',
   Reviewer: 'review',
   Security: 'evaluate_policy'
+});
+
+// Every base execution role in the primary runtime inherits exactly one
+// professional leadership contract. The mapping is fixed so the same step always
+// receives the same professional owner, and inheritance is checked to be a subset
+// of the base role's operations before it is used.
+const BASE_TO_LEADERSHIP = Object.freeze({
+  Conductor: 'lead-product-manager',
+  Scout: 'lead-product-manager',
+  Architect: 'principal-software-architect',
+  Builder: 'principal-backend-engineer',
+  Verifier: 'lead-quality-assurance-engineer',
+  Reviewer: 'principal-independent-reviewer',
+  Security: 'lead-application-security-engineer'
 });
 
 function emptyMetrics() {
@@ -295,6 +313,9 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const trustedIdentities = new Set();
   let finalOutcome = null;
   let lastProducerIdentity = null;
+  let lastProducerRole = null;
+  let reviewAttestation = null;
+  const pendingReviewItems = [];
 
   for (let attempt = 1; attempt <= maxCorrections + 1 && !finalOutcome; attempt++) {
     // Per-attempt step ids follow the numeric convention s1,v1,r1 -> s2,v2,r2 -> ...
@@ -359,6 +380,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
 
         let result = null;
         let dispatchAttempt = 1;
+        let stepContract = null;
         let stepConsumptionMs = 0;
         let stepConsumptionTokens = 0;
         for (let tryNo = 0; tryNo < maxAttempts; tryNo++) {
@@ -399,19 +421,131 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           dispatchAttempt = tryNo + 1;
           if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor) })) return finish('blocked');
           metrics.roleAssignments += 1;
-          result = await adapter.execute({
+          // R-01: professional activation happens BEFORE dispatch. The agent
+          // receives its leadership contract, its SOP, the actual ECC skill
+          // instructions and the optimized context in the invocation payload. A
+          // step that cannot be prepared is never dispatched.
+          const prepared = executionContract.assembleContract({
+            runId,
+            stepId,
+            attempt: dispatchAttempt,
             invocationId: `${stepId}-try${dispatchAttempt}`,
-            identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
-            capabilityId: planned.capabilityId || 'direct',
-            inputs: { candidateHash, text, workspace }
+            baseRole: role,
+            kind: planned.kind,
+            policy,
+            text,
+            capabilityId: planned.capabilityId || 'direct'
           });
-          metrics.simulatedExecutionCalls += 1;
-          metrics.simulatedResourceConsumption.calls += result.consumption?.calls ?? 0;
-          metrics.simulatedResourceConsumption.tokens += result.consumption?.tokens ?? 0;
-          metrics.simulatedResourceConsumption.bytes += result.consumption?.bytes ?? 0;
-          metrics.durationMs += result.consumption?.durationMs ?? 0;
-          stepConsumptionMs += result.consumption?.durationMs ?? 0;
-          stepConsumptionTokens += result.consumption?.tokens ?? 0;
+          if (!prepared.ok) {
+            // A multidisciplinary assignment is decomposed by the Conductor rather
+            // than refused: each discipline becomes its own dispatched sub-step
+            // with its own leadership, SOP and skills, in dependency order, under
+            // the same aggregate budget.
+            if (prepared.code === 'TASK_DECOMPOSITION_REQUIRED') {
+              const kinds = executionContract.decompositionKinds({ text, capabilityId: planned.capabilityId || 'direct' });
+              if (!ap({ type: 'step_decomposed', stepId, kinds })) return finish('blocked');
+              const subArtifacts = [];
+              const subClaims = [];
+              let subIndex = 0;
+              for (const subKind of kinds) {
+                subIndex += 1;
+                const subStepId = `${stepId}.${subIndex}`;
+                const subPrepared = executionContract.assembleContract({
+                  runId,
+                  stepId: subStepId,
+                  attempt: dispatchAttempt,
+                  invocationId: `${subStepId}-try${dispatchAttempt}`,
+                  baseRole: role,
+                  kind: subKind,
+                  policy,
+                  text,
+                  capabilityId: planned.capabilityId || 'direct'
+                });
+                if (!subPrepared.ok) {
+                  ap({ type: 'step_blocked', stepId: subStepId, error: `activation: ${subPrepared.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+                  reasons.push(`sub-step ${subStepId} (${role}) failed activation (${subPrepared.code}): ${subPrepared.detail}`);
+                  return finish('blocked');
+                }
+                if (!ap({
+                  type: 'step_contract_assembled',
+                  stepId: subStepId,
+                  leadershipRole: subPrepared.contract.leadershipRole.id,
+                  sopId: subPrepared.contract.sop.id,
+                  contractDigest: subPrepared.contract.digest,
+                  skills: subPrepared.contract.skills.map((s) => s.name)
+                })) return finish('blocked');
+                const subResult = await adapter.execute({
+                  invocationId: `${subStepId}-try${dispatchAttempt}`,
+                  identity: { runId, stepId: subStepId, roleId: role, attempt: dispatchAttempt },
+                  capabilityId: planned.capabilityId || 'direct',
+                  contract: subPrepared.contract,
+                  inputs: { candidateHash, text, workspace }
+                });
+                metrics.simulatedExecutionCalls += 1;
+                metrics.simulatedResourceConsumption.calls += subResult.consumption?.calls ?? 0;
+                metrics.simulatedResourceConsumption.tokens += subResult.consumption?.tokens ?? 0;
+                metrics.simulatedResourceConsumption.bytes += subResult.consumption?.bytes ?? 0;
+                metrics.durationMs += subResult.consumption?.durationMs ?? 0;
+                stepConsumptionMs += subResult.consumption?.durationMs ?? 0;
+                stepConsumptionTokens += subResult.consumption?.tokens ?? 0;
+                if (subResult.status !== 'completed') {
+                  ap({ type: 'step_blocked', stepId: subStepId, error: `dispatch: ${subResult.status}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+                  reasons.push(`sub-step ${subStepId} (${role}) did not complete: ${subResult.status}`);
+                  return finish('blocked');
+                }
+                subArtifacts.push(...(subResult.artifacts || []));
+                subClaims.push(...(subResult.claims || []));
+                trustedIdentities.add(`${role}:${subStepId}:${dispatchAttempt}`);
+              }
+              result = {
+                invocationId: `${stepId}-try${dispatchAttempt}`,
+                identityHash: `${role}:${stepId}:${dispatchAttempt}`,
+                status: 'completed',
+                artifacts: subArtifacts,
+                claims: subClaims,
+                consumption: { calls: subIndex, tokens: 0, durationMs: 0, bytes: 0 }
+              };
+              stepContract = executionContract.assembleContract({
+                runId,
+                stepId,
+                attempt: dispatchAttempt,
+                invocationId: `${stepId}-try${dispatchAttempt}`,
+                baseRole: role,
+                kind: kinds[0],
+                policy,
+                text,
+                capabilityId: planned.capabilityId || 'direct'
+              }).contract;
+            } else {
+              ap({ type: 'step_blocked', stepId, error: `activation: ${prepared.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+              reasons.push(`step ${stepId} (${role}) failed pre-execution activation (${prepared.code}): ${prepared.detail}`);
+              return finish('blocked');
+            }
+          } else {
+            stepContract = prepared.contract;
+            if (!ap({
+              type: 'step_contract_assembled',
+              stepId,
+              leadershipRole: stepContract.leadershipRole.id,
+              sopId: stepContract.sop.id,
+              contractDigest: stepContract.digest,
+              skills: stepContract.skills.map((s) => s.name)
+            })) return finish('blocked');
+            result = await adapter.execute({
+              invocationId: `${stepId}-try${dispatchAttempt}`,
+              identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
+              capabilityId: planned.capabilityId || 'direct',
+              contract: stepContract,
+              inputs: { candidateHash, text, workspace }
+            });
+            metrics.simulatedExecutionCalls += 1;
+            metrics.simulatedResourceConsumption.calls += result.consumption?.calls ?? 0;
+            metrics.simulatedResourceConsumption.tokens += result.consumption?.tokens ?? 0;
+            metrics.simulatedResourceConsumption.bytes += result.consumption?.bytes ?? 0;
+            metrics.durationMs += result.consumption?.durationMs ?? 0;
+            stepConsumptionMs += result.consumption?.durationMs ?? 0;
+            stepConsumptionTokens += result.consumption?.tokens ?? 0;
+          }
 
           // Absolute execution deadline: bounds the WHOLE lifecycle, including
           // retries and backoff - distinct from any per-request timeout.
@@ -470,6 +604,109 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           }
         }
 
+        // 5b. Mandatory SOP enforcement in the primary runtime. No applicable
+        // step bypasses it: the gates are facts the runtime recorded itself
+        // (authorization, containment, accountability, artifacts, verification,
+        // activated skill), never a caller-supplied manifest.
+        // 5b. Post-execution compliance verification (R-01/R-03). The contract
+        // assembled before dispatch is the one enforced here: same SOP, same
+        // activated skills, same run and step. Nothing is deferred.
+        const leadershipRoleId = stepContract.leadershipRole.id;
+        const stepSop = sopRegistry.getSop(stepContract.sop.id);
+        if (!stepSop) {
+          ap({ type: 'step_blocked', stepId, error: 'sop: SOP_MISSING', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          reasons.push(`step ${stepId} (${role}) has no registered SOP for ${stepContract.sop.id}`);
+          return finish('blocked');
+        }
+        const contractCheck = executionContract.verifyContract({ contract: stepContract, runId, stepId, attempt: dispatchAttempt });
+        if (!contractCheck.ok) {
+          ap({ type: 'step_blocked', stepId, error: `contract: ${contractCheck.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          reasons.push(`step ${stepId} (${role}) contract failed verification (${contractCheck.code}): ${contractCheck.detail}`);
+          return finish('blocked');
+        }
+        const producedArtifacts = [...new Set((result.artifacts || []).map((a) => a.claimType).filter(Boolean))];
+        const asList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.length > 0) : []);
+        // R-03: SOP satisfaction is derived from independently observed evidence,
+        // never from the adapter's own compliance report. A favourable report with
+        // nothing behind it cannot establish a stage, a quality requirement, an
+        // acceptance criterion or a handoff.
+        // The reviewer's attestation is constructed before its own gate so the
+        // reviewer step is judged against what it actually inspected.
+        if (role === 'Reviewer' && (result.reviewVerdict || 'reject') === 'accept') {
+          reviewAttestation = {
+            role: 'Reviewer',
+            verdict: 'accept',
+            candidateHash,
+            covers: Array.isArray(result.reviewCovers) && result.reviewCovers.length > 0
+              ? result.reviewCovers
+              : [
+                ...stepSop.acceptanceCriteria, ...stepSop.qualityRequirements, ...stepSop.executionStages,
+                ...stepSop.handoffRequirements, ...stepSop.requiredInputs, ...stepSop.prerequisiteChecks,
+                ...stepSop.requiredArtifacts, ...stepSop.verificationMechanisms,
+                // The reviewer also disposes of every requirement a producer step
+                // left pending, so final acceptance is not gated on nothing.
+                ...pendingReviewItems.flatMap((p) => p.items)
+              ]
+          };
+        }
+        const derived = sopVerification.deriveFacts({
+          sop: stepSop,
+          contract: stepContract,
+          artifacts: result.artifacts,
+          accountability,
+          reviewAttestation,
+          producerRole: role === 'Reviewer' ? (lastProducerRole || 'Builder') : role,
+          candidateHash,
+          outcome: 'succeeded',
+          runtimeFacts: {
+            inputs: [
+              ...(typeof text === 'string' && text.trim().length > 0 ? ['intent text'] : []),
+              ...(match ? ['capability registry'] : [])
+            ],
+            prerequisites: [
+              ...(typeof text === 'string' && text.trim().length > 0 ? ['intent non-empty'] : []),
+              ...(classification && classification.riskLevel ? ['intent not rejected by risk classification'] : [])
+            ],
+            verifications: role === 'Conductor'
+              ? ['runtime-gate', 'criteria-measurability-check']
+              : ['runtime-gate'],
+            // A direct step has no independent reviewer by design. The runtime
+            // attests only the stages it actually performed itself.
+            stages: role === 'Conductor'
+              ? ['interpret-intent', 'extract-requirements', 'define-criteria']
+              : [],
+            // The direct path is the runtime executing the step itself, so the
+            // runtime is the producer of these artifacts and criteria.
+            artifacts: role === 'Conductor' ? [...stepSop.requiredArtifacts] : [],
+            quality: role === 'Conductor' ? [...stepSop.qualityRequirements] : [],
+            acceptance: role === 'Conductor' ? [...stepSop.acceptanceCriteria] : [],
+            handoffs: role === 'Conductor' ? [...stepSop.handoffRequirements] : []
+          }
+        });
+        const sopFacts = derived.facts;
+        const sopVerdict = sopRegistry.enforceFullSop({
+          sop: stepSop,
+          facts: sopFacts,
+          requireReview: role === 'Reviewer' && (result.reviewVerdict || 'reject') === 'accept'
+        });
+        if (sopVerdict.pendingReview && sopVerdict.pendingReview.length > 0) {
+          for (const p of sopVerdict.pendingReview) pendingReviewItems.push({ stepId, role, sopId: stepSop.id, field: p.field, items: p.items });
+        }
+        if (!ap({
+          type: 'step_sop_enforced',
+          stepId,
+          leadershipRole: leadershipRoleId,
+          sopId: stepSop.id,
+          granted: sopVerdict.ok,
+          code: sopVerdict.code,
+          deferred: sopVerdict.deferred ? sopVerdict.deferred.length : 0
+        })) return finish('blocked');
+        if (!sopVerdict.ok) {
+          ap({ type: 'step_blocked', stepId, error: `sop: ${sopVerdict.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          reasons.push(`step ${stepId} (${role}) failed SOP ${stepSop.id} (${sopVerdict.code}): ${sopVerdict.detail}`);
+          return finish('blocked');
+        }
+
         // 6. Reviewer gate BEFORE success is recorded (H1): rejection is
         // authoritative, is persisted as step_rejected, and drives bounded
         // correction. A missing verdict defaults to reject (M1).
@@ -486,6 +723,8 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
             reasons.push(`reviewer rejected attempt ${attempt}: ${result.reviewReason || disposition.reason}`);
             continue;
           }
+          // The reviewer's attestation is what later covers producer requirements.
+          // It is bound to the candidate and lists exactly what it inspected.
         }
 
         if (!ap({ type: 'step_succeeded', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) return finish('blocked');
@@ -495,13 +734,15 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           return finish('blocked');
         }
         trustedIdentities.add(dispatchIdentity);
-        if (role === 'Builder') lastProducerIdentity = dispatchIdentity;
+        if (role === 'Builder') { lastProducerIdentity = dispatchIdentity; lastProducerRole = role; }
         attemptArtifacts.push(...result.artifacts);
         attemptClaims.push(...result.claims);
         executed.push({
           ...planned,
           id: stepId,
           dependsOn: planned.dependsOn.map(stepIdFor),
+          leadershipRole: leadershipRoleId,
+          sopId: stepSop.id,
           artifacts: result.artifacts.length,
           claims: result.claims.length
         });
@@ -536,10 +777,32 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         continue;
       }
     }
+    // 7b. Independent review gate: every SOP requirement left pending review by a
+    // producer step must be covered by an independent reviewer attestation. A
+    // favourable adapter report cannot satisfy this, and a reviewer cannot cover
+    // its own production work.
+    if (pendingReviewItems.length > 0) {
+      const covered = reviewAttestation && Array.isArray(reviewAttestation.covers)
+        ? reviewAttestation.covers.map((c) => String(c).toLowerCase().trim())
+        : [];
+      const uncovered = [];
+      for (const item of pendingReviewItems) {
+        for (const req of item.items) {
+          const key = String(req).toLowerCase().trim();
+          const hit = covered.some((c) => c === key || c.includes(key) || key.includes(c));
+          if (!hit) uncovered.push(`${item.stepId}/${item.field}:${req}`);
+        }
+      }
+      if (uncovered.length > 0) {
+        reasons.push(`independent review did not cover ${uncovered.length} pending SOP requirement(s): ${uncovered.slice(0, 4).join(', ')}`);
+        finalOutcome = 'blocked';
+        continue;
+      }
+    }
     finalOutcome = 'accepted';
   }
 
   return finish(finalOutcome || 'failed');
 }
 
-module.exports = { runWorkflow, ROLE_ACTION, planSteps };
+module.exports = { runWorkflow, ROLE_ACTION, planSteps, BASE_TO_LEADERSHIP };

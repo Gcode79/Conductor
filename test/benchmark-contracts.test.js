@@ -30,6 +30,7 @@ function authorization(overrides = {}) {
     arm: 'A',
     runId: RUN_A,
     assignmentSha256: bench.ASSIGNMENT_SHA256,
+    acceptanceSuiteSha256: bench.ACCEPTANCE_SUITE_SHA256,
     routeId: auth.ROUTE_ID,
     providerModelId: auth.PROVIDER_MODEL,
     endpoint: auth.ENDPOINT,
@@ -38,6 +39,11 @@ function authorization(overrides = {}) {
     maxCostUsd: 0,
     paidFallback: false,
     attempts: 1,
+    sourceCommit: 'a'.repeat(40),
+    freezeDigest: 'b'.repeat(64),
+    attestationSha256: 'c'.repeat(64),
+    readinessSha256: 'd'.repeat(64),
+    pricingArtifactSha256: 'e'.repeat(64),
     workspace: path.join(ROOT, 'sandbox/results/session-a'),
     expiresAt: new Date(Date.now() + 3600000).toISOString(),
     ...overrides
@@ -320,7 +326,9 @@ test('measurement: pricing evidence is checked for freshness and route binding o
   assert.strictEqual(measure.validatePricingEvidence(pricing, {
     nowMs: Date.parse(pricing.retrievedAt) + 86400001
   }).code, 'PRICING_STALE');
-  assert.strictEqual(measure.validatePricingEvidence(pricing, { routeId: 'kilo/other' }).code, 'PRICING_ROUTE');
+  assert.strictEqual(measure.validatePricingEvidence(pricing, {
+    nowMs: Date.parse(pricing.retrievedAt) + 1000, routeId: 'kilo/other'
+  }).code, 'PRICING_ROUTE');
   assert.strictEqual(measure.validatePricingEvidence(null).code, 'PRICING_ABSENT');
 });
 
@@ -330,4 +338,166 @@ test('measurement: pricing artifact digest matches the committed catalog referen
   if (!fs.existsSync(catalog)) return;
   const digest = crypto.createHash('sha256').update(fs.readFileSync(catalog)).digest('hex');
   assert.strictEqual(digest, pricing.catalogSha256);
+});
+
+// --- Dispatch gate: authenticated, consumed, run-bound, financially current ---
+
+// A disposable root holding the five bound artifacts, so the dispatch gate can
+// recompute every digest without touching the repository or the operator key.
+function boundRoot() {
+  const dir = fs.mkdtempSync(path.join(__dirname, '.bind-probe-'));
+  const put = (rel, bytes) => {
+    const file = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, bytes);
+    return file;
+  };
+  // A fresh synthetic pricing document, so the financial gate passes and the
+  // assignment-binding assertions below are actually reachable. The repository
+  // artifact is deliberately not copied: it expires 24h after retrieval, which
+  // would mask the behaviour these tests name.
+  const pricing = {
+    source: 'synthetic-probe',
+    retrievedAt: new Date().toISOString(),
+    maxAgeMs: 86400000,
+    catalogSha256: '0'.repeat(64),
+    models: [{ routeId: auth.ROUTE_ID, providerModelId: auth.PROVIDER_MODEL, inputPricePerMillion: 0, outputPricePerMillion: 0 }]
+  };
+  put(bench.BOUND_ARTIFACTS.pricing, JSON.stringify(pricing));
+  put(bench.BOUND_ARTIFACTS.freeze, '{"files":{}}');
+  put(bench.BOUND_ARTIFACTS.attestation, '{"anchored":true}');
+  put(bench.BOUND_ARTIFACTS.readiness, '# readiness');
+  put(bench.BOUND_ARTIFACTS.acceptanceSuite,
+    fs.readFileSync(path.join(ROOT, bench.BOUND_ARTIFACTS.acceptanceSuite)));
+  const digest = (rel) => crypto.createHash('sha256')
+    .update(fs.readFileSync(path.join(dir, rel))).digest('hex');
+  return {
+    dir,
+    consumeDir: path.join(dir, 'consumption'),
+    keyPath: put('operator.key', crypto.randomBytes(32)),
+    fields: {
+      pricingArtifactSha256: digest(bench.BOUND_ARTIFACTS.pricing),
+      freezeDigest: digest(bench.BOUND_ARTIFACTS.freeze),
+      attestationSha256: digest(bench.BOUND_ARTIFACTS.attestation),
+      readinessSha256: digest(bench.BOUND_ARTIFACTS.readiness),
+      acceptanceSuiteSha256: digest(bench.BOUND_ARTIFACTS.acceptanceSuite)
+    }
+  };
+}
+
+function mint(probe, overrides = {}) {
+  const artifact = authorization({ ...probe.fields, ...overrides });
+  const { mac: _ignored, ...rest } = artifact;
+  artifact.mac = crypto.createHmac('sha256', fs.readFileSync(probe.keyPath))
+    .update(auth.canonical(rest)).digest('hex');
+  return artifact;
+}
+
+const ASSIGNMENT_TASK = JSON.parse(fs.readFileSync(ASSIGNMENT, 'utf8')).task;
+
+test('benchmark dispatch: an unauthenticated scope never authorizes a dispatch', () => {
+  const probe = boundRoot();
+  try {
+    const artifact = authorization(probe.fields);
+    const out = bench.authorizeDispatch(artifact, {
+      runId: RUN_A, request: { model: auth.PROVIDER_MODEL, messages: [{ role: 'user', content: ASSIGNMENT_TASK }] },
+      root: probe.dir, keyPath: probe.keyPath, consumeDir: probe.consumeDir
+    });
+    assert.strictEqual(out.ok, false);
+    assert.strictEqual(out.code, 'BENCHMARK_AUTH_MAC');
+  } finally {
+    fs.rmSync(probe.dir, { recursive: true, force: true });
+  }
+});
+
+test('benchmark dispatch: a scope that was never consumed is refused', () => {
+  const probe = boundRoot();
+  try {
+    const out = bench.authorizeDispatch(mint(probe), {
+      runId: RUN_A, request: { model: auth.PROVIDER_MODEL, messages: [{ role: 'user', content: ASSIGNMENT_TASK }] },
+      root: probe.dir, keyPath: probe.keyPath, consumeDir: probe.consumeDir
+    });
+    assert.strictEqual(out.ok, false);
+    assert.strictEqual(out.code, 'BENCHMARK_AUTH_NOT_CONSUMED');
+  } finally {
+    fs.rmSync(probe.dir, { recursive: true, force: true });
+  }
+});
+
+test('benchmark dispatch: stale financial evidence is refused after consumption', () => {
+  const probe = boundRoot();
+  try {
+    const artifact = mint(probe);
+    assert.strictEqual(bench.consumeRun(RUN_A, { consumeDir: probe.consumeDir }).ok, true);
+    fs.writeFileSync(path.join(probe.dir, bench.BOUND_ARTIFACTS.pricing), '{"changed":true}');
+    const out = bench.authorizeDispatch(artifact, {
+      runId: RUN_A, request: { model: auth.PROVIDER_MODEL, messages: [{ role: 'user', content: ASSIGNMENT_TASK }] },
+      root: probe.dir, keyPath: probe.keyPath, consumeDir: probe.consumeDir
+    });
+    assert.strictEqual(out.ok, false);
+    assert.strictEqual(out.code, 'BENCHMARK_AUTH_PRICING_DRIFT');
+  } finally {
+    fs.rmSync(probe.dir, { recursive: true, force: true });
+  }
+});
+
+test('benchmark dispatch: the request must carry the approved assignment', () => {
+  const probe = boundRoot();
+  try {
+    const artifact = mint(probe);
+    assert.strictEqual(bench.consumeRun(RUN_A, { consumeDir: probe.consumeDir }).ok, true);
+    const out = bench.authorizeDispatch(artifact, {
+      runId: RUN_A,
+      request: { model: auth.PROVIDER_MODEL, messages: [{ role: 'user', content: 'Create proof.txt with the content OK' }] },
+      root: probe.dir, keyPath: probe.keyPath, consumeDir: probe.consumeDir
+    });
+    assert.strictEqual(out.ok, false);
+    assert.strictEqual(out.code, 'BENCHMARK_REQUEST_ASSIGNMENT');
+  } finally {
+    fs.rmSync(probe.dir, { recursive: true, force: true });
+  }
+});
+
+test('benchmark dispatch: an authenticated, consumed, current scope authorizes the exact request', () => {
+  const probe = boundRoot();
+  try {
+    const artifact = mint(probe);
+    assert.strictEqual(bench.consumeRun(RUN_A, { consumeDir: probe.consumeDir }).ok, true);
+    const out = bench.authorizeDispatch(artifact, {
+      runId: RUN_A, request: { model: auth.PROVIDER_MODEL, messages: [{ role: 'user', content: ASSIGNMENT_TASK }] },
+      root: probe.dir, keyPath: probe.keyPath, consumeDir: probe.consumeDir
+    });
+    assert.strictEqual(out.ok, true);
+    assert.strictEqual(out.code, 'BENCHMARK_DISPATCH_AUTHORIZED');
+  } finally {
+    fs.rmSync(probe.dir, { recursive: true, force: true });
+  }
+});
+
+test('benchmark dispatch: the transport refuses an unsigned synthetic scope', async () => {
+  const transport = require(path.join(ROOT, 'src/harness/kilo-provider-transport.js'));
+  let socketTouched = false;
+  const out = await transport.dispatchAnonymous({
+    req: { model: auth.ROUTE_ID, purpose: 'benchmark', messages: [{ role: 'user', content: ASSIGNMENT_TASK }] },
+    runId: RUN_A,
+    benchmarkScope: authorization(),
+    requestFn: () => { socketTouched = true; }
+  });
+  assert.strictEqual(out.outcome, transport.OUTCOME.DENIED);
+  assert.strictEqual(out.providerContacted, false);
+  assert.strictEqual(socketTouched, false);
+  assert.match(String(out.detail), /BENCHMARK_AUTH_MAC/);
+});
+
+test('benchmark authorization: the schema requires every bound digest', () => {
+  for (const key of ['acceptanceSuiteSha256', 'sourceCommit', 'freezeDigest', 'attestationSha256',
+    'readinessSha256', 'pricingArtifactSha256']) {
+    const artifact = authorization();
+    delete artifact[key];
+    assert.strictEqual(bench.validateBenchmarkAuthorization(artifact).ok, false, key);
+  }
+  assert.strictEqual(bench.validateBenchmarkAuthorization(authorization({ acceptanceSuiteSha256: 'f'.repeat(64) })).code,
+    'BENCHMARK_AUTH_SUITE');
+  assert.strictEqual(bench.validateBenchmarkAuthorization(authorization({ sourceCommit: 'short' })).code,
+    'BENCHMARK_AUTH_SOURCE');
 });

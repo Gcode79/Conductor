@@ -127,8 +127,11 @@ function loadAuthorization({ nowMs = Date.now(), artifactPath = ARTIFACT_PATH, k
   return { ok: true, code: 'AUTHORIZED', detail: null, consumed: false, runId: auth.runId, auth };
 }
 
-function consume(runId, { consumeDir = CONSUME_DIR, nowMs = Date.now() } = {}) {
+function consume(runId, { consumeDir = CONSUME_DIR, nowMs = Date.now(), objectiveSha256 = null } = {}) {
   if (typeof runId !== 'string' || !UUID_V4.test(runId)) return deny('AUTHORIZATION_RUN_ID');
+  if (objectiveSha256 !== null && (typeof objectiveSha256 !== 'string' || !HEX64.test(objectiveSha256))) {
+    return deny('AUTHORIZATION_OBJECTIVE');
+  }
   fs.mkdirSync(consumeDir, { recursive: true });
   const marker = path.join(consumeDir, `${runId}.json`);
   let handle;
@@ -139,7 +142,9 @@ function consume(runId, { consumeDir = CONSUME_DIR, nowMs = Date.now() } = {}) {
     return deny('AUTHORIZATION_CONSUME_FAILED');
   }
   try {
-    fs.writeSync(handle, JSON.stringify({ runId, consumedAt: new Date(nowMs).toISOString() }));
+    const payload = { runId, consumedAt: new Date(nowMs).toISOString() };
+    if (objectiveSha256 !== null) payload.objectiveSha256 = objectiveSha256;
+    fs.writeSync(handle, JSON.stringify(payload));
     // Durability is best effort: Node's permission model disables fsync, and the
     // single-use guarantee rests on the O_EXCL marker existing, not on the flush.
     try { fs.fsyncSync(handle); } catch (e) {
@@ -157,6 +162,27 @@ function authorizeOnce(opts = {}) {
   return consume(loaded.runId, opts);
 }
 
+// Read-only consumption state. The executor must prove a run was consumed
+// through the governed path without consuming anything itself, so this never
+// creates or mutates a marker.
+function readConsumption(runId, { consumeDir = CONSUME_DIR } = {}) {
+  if (typeof runId !== 'string' || !UUID_V4.test(runId)) return deny('AUTHORIZATION_RUN_ID');
+  let raw;
+  try {
+    raw = fs.readFileSync(path.join(consumeDir, `${runId}.json`), 'utf8');
+  } catch {
+    return deny('AUTHORIZATION_NOT_CONSUMED');
+  }
+  let marker;
+  try {
+    marker = JSON.parse(raw);
+  } catch {
+    return deny('AUTHORIZATION_MARKER_MALFORMED');
+  }
+  if (!marker || marker.runId !== runId) return deny('AUTHORIZATION_MARKER_MISMATCH');
+  return { ok: true, code: 'CONSUMED', detail: null, consumed: true, runId, marker };
+}
+
 module.exports = {
   ARTIFACT_PATH,
   KEY_PATH,
@@ -172,5 +198,6 @@ module.exports = {
   validateShape,
   loadAuthorization,
   consume,
+  readConsumption,
   authorizeOnce
 };

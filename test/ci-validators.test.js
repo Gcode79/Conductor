@@ -22,11 +22,12 @@ function anchoredRegistry() {
 }
 
 const ARTIFACT_BYTES = Buffer.from('module.exports = () => 1;\n', 'utf8');
+const TEST_BYTES = Buffer.from("require('node:test');\n", 'utf8');
 const ACCEPTANCE_BYTES = Buffer.from(JSON.stringify({
   verdict: 'BENCHMARK_ACCEPTANCE_PASS',
-  passed: 25,
-  total: 25,
-  hashes: { 'planner.cjs': sha(ARTIFACT_BYTES) }
+  passed: 4,
+  total: 4,
+  hashes: { 'planner.cjs': sha(ARTIFACT_BYTES), 'planner.test.cjs': sha(TEST_BYTES) }
 }), 'utf8');
 
 function validRecord(over = {}) {
@@ -40,7 +41,10 @@ function validRecord(over = {}) {
     executionIdentity: 'conductor-benchmark-session-b',
     verdict: evidence.ACCEPTED_VERDICT,
     steps: evidence.REQUIRED_CHECKS.map((id) => ({ id, ok: true })),
-    artifacts: [{ path: 'planner.cjs', sha256: sha(ARTIFACT_BYTES) }],
+    artifacts: [
+      { path: 'planner.cjs', sha256: sha(ARTIFACT_BYTES) },
+      { path: 'planner.test.cjs', sha256: sha(TEST_BYTES) }
+    ],
     independentValidation: {
       verifierId: 'verifier-independent-01',
       producerId: 'conductor-benchmark-session-b',
@@ -54,6 +58,7 @@ function validRecord(over = {}) {
 const readArtifact = (p) => {
   if (p === 'acceptance.json') return ACCEPTANCE_BYTES;
   if (p === 'planner.cjs') return ARTIFACT_BYTES;
+  if (p === 'planner.test.cjs') return TEST_BYTES;
   throw new Error(`unavailable: ${p}`);
 };
 
@@ -67,11 +72,32 @@ const EXPECTED = Object.freeze({
   acceptanceSuiteSha256: evidence.ACCEPTANCE_SUITE_SHA256
 });
 
+// A sealed trust object can only come from the resolver, so the fixture pins a
+// real digest outside the declared root rather than fabricating the shape.
+function sealedManifestTrust() {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(__dirname, '..', 'sandbox', 'generated', 'test-seal-'));
+  const rootDir = path.join(dir, 'root');
+  fs.mkdirSync(rootDir, { recursive: true });
+  const file = path.join(dir, 'manifest.json');
+  const body = Buffer.from(JSON.stringify({ 'acceptance.json': sha(ACCEPTANCE_BYTES) }), 'utf8');
+  fs.writeFileSync(file, body);
+  return evidence.resolveTrustedInput({
+    path: file,
+    expectedSha256: sha(body),
+    root: rootDir,
+    readFile: (p) => fs.readFileSync(p),
+    realpath: (p) => fs.realpathSync(p)
+  });
+}
+
 const run = (record, over = {}) => evidence.validateBenchmarkEvidence({
   record,
   readArtifact,
   registry: anchoredRegistry(),
   manifest: null,
+  manifestTrust: sealedManifestTrust(),
   expected: EXPECTED,
   ...over
 });
@@ -174,13 +200,29 @@ describe('benchmark acceptance - check records and artifacts', () => {
   });
 
   it('refuses an artifact digest that does not match the bytes', () => {
-    const r = run(validRecord({ artifacts: [{ path: 'planner.cjs', sha256: ZERO }] }));
+    const r = run(validRecord({
+      artifacts: [
+        { path: 'planner.cjs', sha256: ZERO },
+        { path: 'planner.test.cjs', sha256: sha(TEST_BYTES) }
+      ]
+    }));
     assert.equal(r.outcome, evidence.FAIL);
     assert.ok(r.errors.some((e) => /artifact digest mismatch/.test(e)));
   });
 
+  it('refuses an artifact inventory that is not the required set', () => {
+    const r = run(validRecord({ artifacts: [{ path: 'planner.cjs', sha256: sha(ARTIFACT_BYTES) }] }));
+    assert.equal(r.outcome, evidence.FAIL);
+    assert.equal(r.code, 'ARTIFACT_INVENTORY_MISMATCH');
+  });
+
   it('reports NOT_EVALUATED when artifact bytes are unavailable', () => {
-    const r = run(validRecord({ artifacts: [{ path: 'absent.cjs', sha256: ZERO }] }));
+    const r = run(validRecord(), {
+      readArtifact: (p) => {
+        if (p === 'planner.cjs') throw new Error('unavailable');
+        return readArtifact(p);
+      }
+    });
     assert.equal(r.outcome, evidence.NOT_EVALUATED);
     assert.equal(r.code, 'ARTIFACT_BYTES_UNAVAILABLE');
   });
@@ -289,7 +331,8 @@ describe('benchmark acceptance - false acceptances at ef25c30', () => {
 
   it('refuses an acceptance report that did not pass every check', () => {
     const partial = Buffer.from(JSON.stringify({
-      verdict: 'BENCHMARK_ACCEPTANCE_PASS', passed: 24, total: 25, hashes: { 'planner.cjs': sha(ARTIFACT_BYTES) }
+      verdict: 'BENCHMARK_ACCEPTANCE_PASS', passed: 3, total: 4,
+      hashes: { 'planner.cjs': sha(ARTIFACT_BYTES), 'planner.test.cjs': sha(TEST_BYTES) }
     }), 'utf8');
     const r = run(validRecord({
       independentValidation: {
@@ -306,9 +349,13 @@ describe('benchmark acceptance - false acceptances at ef25c30', () => {
   it('refuses an acceptance inventory that does not match the produced artifacts', () => {
     const extra = Buffer.from(JSON.stringify({
       verdict: 'BENCHMARK_ACCEPTANCE_PASS',
-      passed: 25,
-      total: 25,
-      hashes: { 'planner.cjs': sha(ARTIFACT_BYTES), 'other.cjs': ZERO }
+      passed: 4,
+      total: 4,
+      hashes: {
+        'planner.cjs': sha(ARTIFACT_BYTES),
+        'planner.test.cjs': sha(TEST_BYTES),
+        'other.cjs': ZERO
+      }
     }), 'utf8');
     const r = run(validRecord({
       independentValidation: {
@@ -637,16 +684,31 @@ describe('freeze integrity - accepted manifests on disk', () => {
     it(`${name} freeze is complete and unchanged`, () => {
       const manifestPath = path.join(ROOT, pin.path);
       const manifestText = fs.readFileSync(manifestPath);
-      if (pin.mode === 'historical') {
-        // A historical freeze is an immutable record of what was accepted. It is
-        // checked for byte-identity, entry count and path inventory only; it is
-        // never compared to the working tree, because a successor freeze is what
-        // authorizes a controlled change to those files.
-        assert.equal(sha(manifestText), pin.sha256, 'historical freeze manifest must not be rewritten');
+      if (pin.mode === 'historical' || pin.mode === 'superseded') {
+        // A historical freeze is an immutable record of what was accepted, and a
+        // superseded proposal is a preserved record of what was proposed and then
+        // replaced. Both are checked for byte-identity, entry count and path
+        // inventory only; neither is compared to the working tree.
+        assert.equal(sha(manifestText), pin.sha256, `${pin.mode} freeze manifest must not be rewritten`);
         const parsed = JSON.parse(manifestText.toString('utf8'));
         const files = parsed.files || {};
         assert.equal(Object.keys(files).length, pin.entries);
         assert.deepEqual(Object.keys(files).sort(), [...pin.paths].sort());
+        return;
+      }
+      if (pin.mode === 'proposed') {
+        // A proposed successor is verified for byte drift but is never accepted
+        // by a test: acceptance requires explicit operator approval.
+        const r = freeze.validateFreeze({
+          manifestText,
+          expected: pin,
+          readFile: (p) => fs.readFileSync(path.join(ROOT, p)),
+          exists: (p) => fs.existsSync(path.join(ROOT, p))
+        });
+        assert.equal(r.ok, true, r.errors.join('; '));
+        assert.equal(r.stats.entries, pin.entries);
+        assert.equal(r.stats.checked, pin.entries);
+        assert.equal(JSON.parse(manifestText.toString('utf8')).status, 'PROPOSED');
         return;
       }
       const r = freeze.validateFreeze({

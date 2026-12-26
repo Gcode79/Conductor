@@ -72,7 +72,7 @@ function recoverPrimary(file) {
 // state change is validated: terminal states can never be reversed by any
 // event sequence (requeue, completion markers, run completion included).
 const KNOWN_EVENTS = new Set([
-  'run_created', 'run_finished', 'step_authorized', 'step_started', 'step_requeued',
+  'run_created', 'run_finished', 'step_authorized', 'step_contract_assembled', 'step_decomposed', 'step_sop_enforced', 'step_started', 'step_requeued',
   'step_succeeded', 'step_rejected', 'step_blocked', 'step_failed', 'step_interrupted',
   'step_budget_exceeded', 'completed_marker'
 ]);
@@ -114,6 +114,22 @@ function transitionError(state, ev) {
   }
   if (ev.type === 'step_authorized') {
     if (!state.runCreated) return 'transition denied: step_authorized before run_created';
+    return state.runOutcome === undefined ? null : 'transition denied: run already finished';
+  }
+  // SOP enforcement is an audit record, not a status transition: it must never
+  // alter a step's status, and it is locked once the run has finished.
+  if (ev.type === 'step_sop_enforced') {
+    if (!state.runCreated) return 'transition denied: step_sop_enforced before run_created';
+    return state.runOutcome === undefined ? null : 'transition denied: run already finished';
+  }
+  // The assembled execution contract is an audit record written before dispatch.
+  if (ev.type === 'step_contract_assembled') {
+    if (!state.runCreated) return 'transition denied: step_contract_assembled before run_created';
+    return state.runOutcome === undefined ? null : 'transition denied: run already finished';
+  }
+  // A multidisciplinary step is decomposed into discipline-specific sub-steps.
+  if (ev.type === 'step_decomposed') {
+    if (!state.runCreated) return 'transition denied: step_decomposed before run_created';
     return state.runOutcome === undefined ? null : 'transition denied: run already finished';
   }
   if (ev.type === 'completed_marker') {

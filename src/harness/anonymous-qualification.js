@@ -116,7 +116,7 @@ function preflight(req, options = {}) {
       return deny('FINANCIAL_CONTROL_BINDING');
     }
     if (control.authorizedExpenditure !== '0.00') return deny('FINANCIAL_CONTROL_BINDING');
-    const evidence = inspectFinancialControl(control);
+    const evidence = inspectFinancialControl(control, Number.isFinite(options.nowMs) ? options.nowMs : Date.now());
     if (!evidence.ok) return deny(evidence.code);
     const envelope = splitEnvelope(req);
     if (!envelope.ok) return deny(envelope.code);

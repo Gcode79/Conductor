@@ -21,14 +21,30 @@ const crypto = require('node:crypto');
 const auth = require('./qualification-authorization.js');
 
 const ASSIGNMENT_SHA256 = 'ba4e6b6860c2e6bb339e709e5c57af878df44afc9977cb97317553c0607aa3e8';
+const ACCEPTANCE_SUITE_SHA256 = '950afe1ece1b2e182ac58104d4886e720668283bd3f7a0e8e5029f60280ae4b5';
 const ARMS = Object.freeze(['A', 'B']);
 const WORKSPACE_ROOT = path.join('sandbox', 'results');
+const WORKSPACE_ROOTS = Object.freeze([WORKSPACE_ROOT, path.join('sandbox', 'session-a', 'results')]);
 const CONTRACT = 'benchmark-scoped-authorization';
 const ARTIFACT = 'conductor-benchmark-live-authorization';
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
+const COMMIT_HEX = /^[0-9a-f]{40}$/;
 const R46_TASK = /create\s+proof\.txt/i;
+
+// The artifacts an authorization is bound to. The issuer records the digest of
+// each, and the dispatch gate recomputes them from disk, so an authorization
+// minted against different pricing, a different source commit, a different
+// freeze, a different attestation or a different readiness record is refused
+// rather than honoured on its declared fields alone.
+const BOUND_ARTIFACTS = Object.freeze({
+  pricing: 'evidence/kilo-anonymous-pricing.json',
+  freeze: 'evidence/session-b-successor-freeze.json',
+  attestation: 'evidence/benchmark-anchor/attestation.json',
+  readiness: 'docs/BENCHMARK-READINESS-MATRIX.md',
+  acceptanceSuite: 'sandbox/fixtures/benchmark-acceptance-manifest.json'
+});
 
 function deny(code, detail) {
   return { ok: false, code, detail: detail || null };
@@ -37,8 +53,10 @@ function deny(code, detail) {
 function insideWorkspace(workspace) {
   if (typeof workspace !== 'string' || workspace.length === 0) return false;
   const resolved = path.resolve(workspace).toLowerCase();
-  const root = path.resolve(WORKSPACE_ROOT).toLowerCase();
-  return resolved === root || resolved.startsWith(`${root}${path.sep}`);
+  return WORKSPACE_ROOTS.some((rel) => {
+    const root = path.resolve(rel).toLowerCase();
+    return resolved === root || resolved.startsWith(`${root}${path.sep}`);
+  });
 }
 
 function authorizeAssignment(task) {
@@ -73,6 +91,15 @@ function validateBenchmarkAuthorization(artifact, opts = {}) {
   if (artifact.maxCostUsd !== 0) return deny('BENCHMARK_AUTH_COST');
   if (artifact.paidFallback !== false) return deny('BENCHMARK_AUTH_FALLBACK');
   if (artifact.attempts !== 1) return deny('BENCHMARK_AUTH_ATTEMPTS');
+  // The financial, source, freeze, attestation and readiness bindings are part
+  // of the schema, not optional metadata: an artifact that omits one cannot be
+  // reconciled with the state it was minted against.
+  if (artifact.acceptanceSuiteSha256 !== ACCEPTANCE_SUITE_SHA256) return deny('BENCHMARK_AUTH_SUITE');
+  if (!COMMIT_HEX.test(String(artifact.sourceCommit || ''))) return deny('BENCHMARK_AUTH_SOURCE');
+  if (!HEX64.test(String(artifact.freezeDigest || ''))) return deny('BENCHMARK_AUTH_FREEZE');
+  if (!HEX64.test(String(artifact.attestationSha256 || ''))) return deny('BENCHMARK_AUTH_ATTESTATION');
+  if (!HEX64.test(String(artifact.readinessSha256 || ''))) return deny('BENCHMARK_AUTH_READINESS');
+  if (!HEX64.test(String(artifact.pricingArtifactSha256 || ''))) return deny('BENCHMARK_AUTH_PRICING');
   if (typeof artifact.expiresAt !== 'string' || !ISO_UTC.test(artifact.expiresAt)) {
     return deny('BENCHMARK_AUTH_EXPIRY');
   }
@@ -160,19 +187,134 @@ function distinctArms(first, second) {
   return { ok: true, code: 'BENCHMARK_ARMS_DISTINCT', detail: null };
 }
 
+// A consumed authorization is one whose single-use marker already exists. The
+// dispatch gate requires the marker, so an artifact that was never consumed
+// through the shared atomic path cannot authorize a dispatch even if its MAC
+// verifies.
+function isConsumed(runId, opts = {}) {
+  const { consumeDir = auth.CONSUME_DIR } = opts;
+  if (typeof runId !== 'string' || !UUID_V4.test(runId)) return false;
+  try {
+    return fs.existsSync(path.join(consumeDir, `${runId}.json`));
+  } catch {
+    return false;
+  }
+}
+
+function digestOf(file) {
+  try {
+    return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  } catch {
+    return null;
+  }
+}
+
+// Recompute every binding the artifact declares from the bytes on disk. A
+// declared digest that does not match the current bytes is a refusal, not a
+// warning: the authorization was minted against a different state.
+function validateBenchmarkBindings(artifact, opts = {}) {
+  const { root = path.resolve(__dirname, '../..'), nowMs = Date.now() } = opts;
+  if (!artifact || typeof artifact !== 'object') return deny('BENCHMARK_AUTH_MALFORMED');
+  const at = (rel) => path.join(root, rel);
+
+  const pricingBytes = digestOf(at(BOUND_ARTIFACTS.pricing));
+  if (pricingBytes === null) return deny('BENCHMARK_AUTH_PRICING_ABSENT');
+  if (pricingBytes !== artifact.pricingArtifactSha256) return deny('BENCHMARK_AUTH_PRICING_DRIFT', pricingBytes);
+  let pricing;
+  try {
+    pricing = JSON.parse(fs.readFileSync(at(BOUND_ARTIFACTS.pricing), 'utf8'));
+  } catch {
+    return deny('BENCHMARK_AUTH_PRICING_UNREADABLE');
+  }
+  const financial = require('./benchmark-measurement').validatePricingEvidence(pricing, {
+    nowMs, routeId: auth.ROUTE_ID, model: auth.PROVIDER_MODEL
+  });
+  if (!financial.ok) return deny('BENCHMARK_AUTH_FINANCIAL', financial.code);
+
+  const freezeDigest = digestOf(at(BOUND_ARTIFACTS.freeze));
+  if (freezeDigest === null) return deny('BENCHMARK_AUTH_FREEZE_ABSENT');
+  if (freezeDigest !== artifact.freezeDigest) return deny('BENCHMARK_AUTH_FREEZE_DRIFT', freezeDigest);
+
+  const attestationSha256 = digestOf(at(BOUND_ARTIFACTS.attestation));
+  if (attestationSha256 === null) return deny('BENCHMARK_AUTH_ATTESTATION_ABSENT');
+  if (attestationSha256 !== artifact.attestationSha256) {
+    return deny('BENCHMARK_AUTH_ATTESTATION_DRIFT', attestationSha256);
+  }
+
+  const readinessSha256 = digestOf(at(BOUND_ARTIFACTS.readiness));
+  if (readinessSha256 === null) return deny('BENCHMARK_AUTH_READINESS_ABSENT');
+  if (readinessSha256 !== artifact.readinessSha256) return deny('BENCHMARK_AUTH_READINESS_DRIFT', readinessSha256);
+
+  const suiteSha256 = digestOf(at(BOUND_ARTIFACTS.acceptanceSuite));
+  if (suiteSha256 === null) return deny('BENCHMARK_AUTH_SUITE_ABSENT');
+  if (suiteSha256 !== ACCEPTANCE_SUITE_SHA256) return deny('BENCHMARK_AUTH_SUITE_DRIFT', suiteSha256);
+
+  return { ok: true, code: 'BENCHMARK_BINDINGS_CURRENT', detail: null };
+}
+
+// The dispatch must carry the approved assignment. A scope that authorizes the
+// assignment cannot authorize an unrelated request, so the model and the user
+// message are bound here rather than trusted from the caller.
+function bindRequest(artifact, request) {
+  if (!request || typeof request !== 'object') return deny('BENCHMARK_REQUEST_MISSING');
+  if (request.model !== auth.ROUTE_ID && request.model !== auth.PROVIDER_MODEL) {
+    return deny('BENCHMARK_REQUEST_MODEL');
+  }
+  const messages = Array.isArray(request.messages) ? request.messages : [];
+  const user = messages.filter((m) => m && m.role === 'user').pop();
+  if (!user || typeof user.content !== 'string') return deny('BENCHMARK_REQUEST_ASSIGNMENT');
+  const sha256 = crypto.createHash('sha256').update(user.content).digest('hex');
+  if (sha256 !== ASSIGNMENT_SHA256) return deny('BENCHMARK_REQUEST_ASSIGNMENT', sha256);
+  return { ok: true, code: 'BENCHMARK_REQUEST_BOUND', detail: null };
+}
+
+// The final transport gate for a benchmark dispatch. Shape validation alone is
+// not authorization: the artifact must authenticate against the fixed operator
+// key, must already be consumed through the shared atomic marker, must still
+// reconcile with the pricing, source, freeze, attestation and readiness bytes on
+// disk, and must bind the request actually being sent.
+function authorizeDispatch(scope, opts = {}) {
+  const {
+    runId, request, nowMs = Date.now(), keyPath = auth.KEY_PATH,
+    consumeDir = auth.CONSUME_DIR, root
+  } = opts;
+  const shape = validateBenchmarkAuthorization(scope, { runId, nowMs });
+  if (!shape.ok) return shape;
+  let keyBytes;
+  try {
+    keyBytes = fs.readFileSync(keyPath);
+  } catch {
+    return deny('BENCHMARK_AUTH_KEY_UNAVAILABLE');
+  }
+  if (!verifyMac(scope, keyBytes)) return deny('BENCHMARK_AUTH_MAC');
+  if (!isConsumed(scope.runId, { consumeDir })) return deny('BENCHMARK_AUTH_NOT_CONSUMED');
+  const bindings = validateBenchmarkBindings(scope, { root, nowMs });
+  if (!bindings.ok) return bindings;
+  const bound = bindRequest(scope, request);
+  if (!bound.ok) return bound;
+  return { ok: true, code: 'BENCHMARK_DISPATCH_AUTHORIZED', detail: null, runId: scope.runId, arm: scope.arm };
+}
+
 module.exports = {
   ASSIGNMENT_SHA256,
+  ACCEPTANCE_SUITE_SHA256,
   ARMS,
   WORKSPACE_ROOT,
+  WORKSPACE_ROOTS,
   CONTRACT,
   ARTIFACT,
+  BOUND_ARTIFACTS,
   insideWorkspace,
   authorizeAssignment,
   validateBenchmarkAuthorization,
+  validateBenchmarkBindings,
   verifyMac,
   loadBenchmarkAuthorization,
   consumeRun,
   authorizeRunOnce,
   resolveRunIdentity,
-  distinctArms
+  distinctArms,
+  isConsumed,
+  bindRequest,
+  authorizeDispatch
 };

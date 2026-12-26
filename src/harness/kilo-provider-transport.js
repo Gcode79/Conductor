@@ -506,21 +506,32 @@ function performDispatch({ req, token, anonymous, endpoint, timeoutMs, remaining
     // the rehearsal seam. The flag can only add the gate, never remove it: an
     // injected fixture request function with no qualification flag is a
     // component fixture that cannot reach the provider.
-    const gateRequired = typeof requestFn !== 'function' || qualification === true;
+    const gateRequired = typeof requestFn !== 'function' || qualification === true || Boolean(benchmarkScope);
     if (anonymous && gateRequired) {
       // The r46 qualification gate is unchanged and remains the default. A
       // benchmark dispatch may instead satisfy an explicitly supplied
-      // benchmark-scoped authorization, validated here against the same run
-      // identity and the same financial restrictions. It is never honoured for a
-      // dispatch that declares itself part of the qualification path, and an
-      // invalid scope falls through to the r46 gate rather than around it.
+      // benchmark-scoped authorization, but only when that artifact authenticates
+      // against the fixed operator key, is already consumed through the shared
+      // atomic marker, still reconciles with the pricing, source, freeze,
+      // attestation and readiness bytes on disk, and binds the request actually
+      // being sent. Shape validation alone is not authorization. It is never
+      // honoured for a dispatch that declares itself part of the qualification
+      // path, and any failure falls through to the r46 gate rather than around it.
       const scoped = benchmarkScope && qualification !== true
-        ? require('./benchmark-authorization').validateBenchmarkAuthorization(benchmarkScope, { runId: expectedRunId })
+        ? require('./benchmark-authorization').authorizeDispatch(benchmarkScope, {
+          runId: expectedRunId,
+          request: req
+        })
         : { ok: false, code: 'BENCHMARK_SCOPE_ABSENT' };
       if (scoped.ok !== true) {
         const gate = require('./anonymous-qualification').preflight(req, { expectedRunId: expectedRunId });
         if (!gate.ok) {
-          return finish({ outcome: OUTCOME.DENIED, code: gate.code, detail: 'anonymous qualification withheld', providerContacted: false });
+          return finish({
+            outcome: OUTCOME.DENIED,
+            code: gate.code,
+            detail: `anonymous qualification withheld (benchmark scope ${scoped.code})`,
+            providerContacted: false
+          });
         }
       }
     }

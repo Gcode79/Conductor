@@ -125,6 +125,31 @@ test('r32: a production-eligible record is refused by the ineligibility proof', 
 
 // ---------------------------------------------------------------- preflight
 
+// Deterministic pricing fixture. The shipped evidence/kilo-anonymous-pricing.json
+// carries a wall-clock retrievedAt, so binding a regression test to it makes the
+// suite fail once that timestamp ages past maxAgeMs. This fixture is fresh
+// relative to the injected clock and the production freshness gate is unchanged.
+function freshPricing(dir, now) {
+  const doc = {
+    source: 'kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models',
+    retrievedAt: new Date(now).toISOString(),
+    maxAgeMs: 86400000,
+    catalogArtifact: 'synthetic-fixture',
+    catalogSha256: '0'.repeat(64),
+    models: [{
+      routeId: auth.ROUTE_ID,
+      providerModelId: auth.PROVIDER_MODEL,
+      inputPricePerMillion: 0,
+      outputPricePerMillion: 0,
+      isFree: true,
+      mayTrainOnYourPrompts: true
+    }]
+  };
+  const p = path.join(dir, 'pricing.json');
+  fs.writeFileSync(p, JSON.stringify(doc, null, 2));
+  return { path: p, sha256: crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex') };
+}
+
 test('r32: preflight refuses a consumed authorization without writing a marker', () => {
   const dir = tmpdir();
   const consumeDir = path.join(dir, 'consumption');
@@ -138,6 +163,7 @@ test('r32: preflight refuses a consumed authorization without writing a marker',
   fs.writeFileSync(keyPath, key);
   const now = Date.now();
   const runId = crypto.randomUUID();
+  const pricing = freshPricing(dir, now);
   const payload = {
     artifact: 'kilo-anonymous-qualification-authorization',
     schemaVersion: 1,
@@ -151,8 +177,7 @@ test('r32: preflight refuses a consumed authorization without writing a marker',
     approvedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + 3600000).toISOString(),
     pricingArtifact: 'evidence/kilo-anonymous-pricing.json',
-    pricingArtifactSha256: crypto.createHash('sha256')
-      .update(fs.readFileSync(path.join(ROOT, 'evidence', 'kilo-anonymous-pricing.json'))).digest('hex'),
+    pricingArtifactSha256: pricing.sha256,
     nonce: crypto.randomBytes(32).toString('hex')
   };
   payload.mac = crypto.createHmac('sha256', key).update(auth.canonical(payload)).digest('hex');
@@ -163,7 +188,7 @@ test('r32: preflight refuses a consumed authorization without writing a marker',
   assert.equal(loaded.runId, runId);
   fs.writeFileSync(path.join(consumeDir, `${loaded.runId}.json`), JSON.stringify({ runId: loaded.runId }));
 
-  const pre = run.runPreflight({ artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
+  const pre = run.runPreflight({ nowMs: now, pricingPath: pricing.path, artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
   assert.equal(pre.ok, false);
   assert.equal(pre.code, 'AUTHORIZATION_ALREADY_CONSUMED');
   assert.equal(fs.readdirSync(consumeDir).length, 1);
@@ -198,8 +223,9 @@ test('r32: preflight passes every structural check for a fresh authorization', (
   const key = crypto.randomBytes(32);
   fs.writeFileSync(keyPath, key);
 
-  const pricingPath = path.join(ROOT, 'evidence', 'kilo-anonymous-pricing.json');
-  const pricingSha = crypto.createHash('sha256').update(fs.readFileSync(pricingPath)).digest('hex');
+  const pricing = freshPricing(dir, Date.now());
+  const pricingPath = pricing.path;
+  const pricingSha = pricing.sha256;
   const now = Date.now();
   const runId = crypto.randomUUID();
   const payload = {
@@ -223,7 +249,7 @@ test('r32: preflight passes every structural check for a fresh authorization', (
   fs.writeFileSync(artifactPath, JSON.stringify(payload, null, 2));
 
   const resultsRoot = path.join(dir, 'results');
-  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, resultsRoot });
+  const pre = run.runPreflight({ nowMs: now, pricingPath, artifactPath, keyPath, consumeDir, resultsRoot });
   assert.equal(pre.ok, true, JSON.stringify(pre));
   assert.equal(pre.code, 'PREFLIGHT_OK');
   assert.equal(pre.runId, runId);
@@ -243,8 +269,9 @@ test('r32: preflight refuses an expired authorization before consuming', () => {
   const key = crypto.randomBytes(32);
   fs.writeFileSync(keyPath, key);
 
-  const pricingPath = path.join(ROOT, 'evidence', 'kilo-anonymous-pricing.json');
-  const pricingSha = crypto.createHash('sha256').update(fs.readFileSync(pricingPath)).digest('hex');
+  const pricing = freshPricing(dir, Date.now());
+  const pricingPath = pricing.path;
+  const pricingSha = pricing.sha256;
   const now = Date.now();
   const payload = {
     artifact: 'kilo-anonymous-qualification-authorization',
@@ -266,7 +293,7 @@ test('r32: preflight refuses an expired authorization before consuming', () => {
   const artifactPath = path.join(dir, 'authorization.json');
   fs.writeFileSync(artifactPath, JSON.stringify(payload, null, 2));
 
-  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
+  const pre = run.runPreflight({ nowMs: now, pricingPath, artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
   assert.equal(pre.ok, false);
   assert.equal(pre.code, 'AUTHORIZATION_EXPIRED');
   assert.equal(fs.readdirSync(consumeDir).length, 0);
@@ -325,6 +352,7 @@ test('r32: preflight refuses a pricing hash that does not match the binding', ()
   fs.writeFileSync(keyPath, key);
 
   const now = Date.now();
+  const pricing = freshPricing(dir, now);
   const payload = {
     artifact: 'kilo-anonymous-qualification-authorization',
     schemaVersion: 1,
@@ -345,7 +373,7 @@ test('r32: preflight refuses a pricing hash that does not match the binding', ()
   const artifactPath = path.join(dir, 'authorization.json');
   fs.writeFileSync(artifactPath, JSON.stringify(payload, null, 2));
 
-  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
+  const pre = run.runPreflight({ nowMs: now, pricingPath: pricing.path, artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
   assert.equal(pre.ok, false);
   assert.equal(pre.code, 'AUTHORIZATION_PRICING_BINDING');
   assert.equal(fs.readdirSync(consumeDir).length, 0);
