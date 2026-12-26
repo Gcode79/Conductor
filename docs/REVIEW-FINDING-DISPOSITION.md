@@ -108,3 +108,117 @@ and transport modules, and is covered by a control in `test/ci-validators.test.j
 Still outstanding and not claimed: run-bound protected LOCAL SERVICE attestation (requires elevation),
 fresh hash-bound financial evidence with data-use consent, and live observation of either arm. These
 are consolidated into the single operator request.
+
+## 7. Review 6506393752 — disposition at head `1b2e35d` → corrected tree
+
+Review 6506393752 independently verified the 22-entry successor inventory and 107 targeted tests, and
+confirmed that all five previously reported adversarial acceptance failures are correctly refused. It
+then withheld operational acceptance on four defects and asked for a prepared attestation procedure.
+Each item is dispositioned below. "Corrected" means the mechanism is changed and covered by an offline
+control; it does not mean an independent reviewer has retested it.
+
+### 7.1 The benchmark authorization issuer did not emit the schema the gate validates
+
+**Finding.** `scripts/iso/benchmark-authorize.js` emitted a legacy artifact carrying none of
+`contract`, `arm`, `assignmentSha256`, `workspace`, `paidFallback` or `attempts`, so a minted artifact
+could not satisfy `validateBenchmarkAuthorization`.
+
+**Disposition: CORRECTED.** The issuer now emits the benchmark-scoped schema and self-checks the
+artifact against the same validator before writing it, refusing with `SCHEMA_SELF_CHECK` rather than
+writing an artifact the gate would reject. It requires `--arm A|B`, refuses an existing output path
+(`AUTHORIZATION_EXISTS`), refuses a run identity already authorized for the other arm (`RUN_REPLAY`),
+and binds the fixed workspace per arm, `maxCalls=5`, `deadlineMs=120000`, `maxCostUsd=0`,
+`paidFallback=false`, `attempts=1`, the assignment digest, the acceptance-suite digest, the source
+commit, and the pricing, freeze, attestation and readiness digests. Without `--authorize` it refuses
+and writes nothing.
+
+**Evidence.** `src/harness/benchmark-authorization.js` requires every bound digest
+(`BENCHMARK_AUTH_SUITE`, `_SOURCE`, `_FREEZE`, `_ATTESTATION`, `_READINESS`, `_PRICING`);
+`test/benchmark-contracts.test.js` asserts each omission is refused.
+
+### 7.2 Both runners consumed before the remaining mandatory gates
+
+**Finding.** Both runners consumed the authorization before the workspace-builder mapping checks, the
+financial check, the attestation check and the transport seam check, and recorded some failed
+preflight checks without aborting.
+
+**Disposition: CORRECTED.** In both runners the transport seam check (`E3.0` / `S3.0`), the financial
+evidence check (`E0.8` / `S0.8`) and the attestation binding check (`E0.9` / `S0.9`) now run before
+launch, and consumption (`E0.7` / `S0.7`) is the last gate before launch. Any failed mandatory step
+aborts with `BENCHMARK_PREFLIGHT_REFUSED` / `SESSION_A_PREFLIGHT_REFUSED` and writes a versioned
+record, so a refused run neither spends its authorization nor starts a sandbox.
+
+**Evidence.** `scripts/iso/benchmark-sandbox-run.js`, `scripts/iso/session-a-run.js`.
+
+### 7.3 The final transport boundary honoured a shape-valid but unauthenticated scope
+
+**Finding.** `src/harness/kilo-provider-transport.js` validated the benchmark scope by shape only; a
+valid-shaped scope skipped the `anonymous-qualification.preflight` gate and an unsigned synthetic
+scope reached a stubbed HTTPS socket sentinel.
+
+**Disposition: CORRECTED.** The transport now calls `authorizeDispatch`, which requires the artifact to
+authenticate against the fixed operator key (`BENCHMARK_AUTH_MAC`), to be already consumed through the
+shared atomic marker (`BENCHMARK_AUTH_NOT_CONSUMED`), to still reconcile with the pricing, source,
+freeze, attestation and readiness bytes on disk (`BENCHMARK_AUTH_PRICING_DRIFT` and siblings), and to
+bind the request actually being sent (`BENCHMARK_REQUEST_ASSIGNMENT`). The gate is now applied
+whenever a benchmark scope is supplied, including the fixture path, and any failure falls through to
+the unchanged r46 gate rather than around it.
+
+**Evidence.** `test/benchmark-contracts.test.js`: an unsigned scope is refused with
+`BENCHMARK_AUTH_MAC` and the socket sentinel is never touched; an unconsumed scope, stale pricing, a
+mismatched assignment and a fully bound scope each assert their own code.
+
+### 7.4 Evidence authenticity and artifact inventory
+
+**Finding.** A one-file non-code artifact plus a fabricated 1/1 passing report matching its hash
+returned PASS at the low-level validator; an expected inventory containing only `runId` was accepted;
+the CLI used a repository fallback with optional caller-selected manifest and expected paths; both
+runners produced legacy unversioned records; and the nested Session A results root was not enumerated.
+
+**Disposition: CORRECTED.** The validator now requires the artifact set to equal exactly
+`planner.cjs` and `planner.test.cjs` (`ARTIFACT_INVENTORY_MISMATCH`), requires the acceptance total to
+equal the frozen suite of four (`ACCEPTANCE_SUITE_INCOMPLETE`), requires all five identity fields in
+the expected inventory (`EXPECTED_BINDING_MISSING`), caps acceptance at `STRUCTURE_ONLY` when the
+manifest is not protected (`MANIFEST_NOT_PROTECTED`), and confines every artifact read by resolved real
+path (`PATH_ESCAPES_ROOT`). The CLI enumerates both `sandbox/results` and `sandbox/results/session-a`,
+treats a manifest or expected document inside the checkout as a repository copy, and caps acceptance
+at `STRUCTURE_ONLY` when the anchor is the repository copy. Both runners emit the versioned
+`conductor.benchmark-evidence/v1` record through `src/harness/benchmark-execution-record.js`.
+
+**Evidence.** `test/ci-validators.test.js` fixtures updated to the two-artifact, four-check shape, with
+new controls for the inventory mismatch and for unavailable bytes.
+
+### 7.5 The 22-entry inventory is not a complete execution closure
+
+**Finding.** `benchmark-authorize.js`, `cli.js`, `qualification-wsb.js`, `ops-probe-payload.ps1` and
+`ops-probe-verifier-check.js` were outside the successor list, and Session A needed a separately pinned
+comparable closure.
+
+**Disposition: PREPARED, NOT ACCEPTED.** A proposed successor-2 scope of 32 entries covers the full
+closure for both arms, including the ten additional files. It was pinned `mode=proposed`, verified
+32/32 bytes, and reported as `PROPOSED_NOT_ACCEPTED` at the time of that review. It has since been
+superseded by successor-7 and is now pinned `mode=superseded`, so its bytes are preserved and checked
+for byte identity only. Successor-1 was converted to
+`mode=historical` without altering its bytes, so `79c05863...` remains a preserved record. No manifest
+was regenerated to make a test pass, and acceptance requires explicit operator approval.
+
+**Evidence.** `evidence/session-b-successor2-freeze.proposed.json` digest `e333cb1b...`;
+`node scripts/ci/cli.js freeze session-b-successor2` reports `superseded proposal byte-identical`.
+
+### 7.6 Run-bound LOCAL SERVICE attestation procedure
+
+**Disposition: PREPARED, NOT EXECUTED.** `docs/ATTESTATION-RUN-BINDING-PROCEDURE.md` records the
+procedure, and `scripts/iso/ops-probe-runbound-payload.js` builds and validates the run-bound request
+binding both arm identities, the source commit, the successor digest, the assignment, the acceptance
+suite, the anchor digest, a fresh challenge, a fixed read-only scope and a bounded deadline. Eight
+offline controls in `test/ops-probe-runbound.test.js` cover it. No elevation was requested, no task was
+registered, no probe directory was created and no protected file was read or written. The historical
+probe script and attestation are unmodified.
+
+### 7.7 Preserved
+
+Historical freeze `7edd9f32...` (16 entries), successor-1 `79c05863...` (22 entries), the acceptance
+suite `950afe1e...` (4 entries), the frozen manifest `be6ae3f3...` (9870 entries, 9866 ok, 4 documented
+deviations), the protected trust store, the historical attestation and every existing security
+safeguard are unchanged. PR #1 remains draft and unmerged. No live inference, no authorization
+minting, no elevation, no merge and no paid service occurred.

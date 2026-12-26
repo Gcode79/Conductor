@@ -89,3 +89,51 @@ diagnosis, testing or freeze validation.
 | Inference endpoint contacted | **NO** |
 
 **Intelligence is supplied by the model. Reliability is engineered into Conductor.**
+
+## 7. Consolidated operator request — review 6506393752
+
+All three decisions below are **NOT GIVEN**. They are consolidated into this single request so no
+further approval round is needed for offline work. Nothing in this section has been executed.
+
+### 7.1 Approve the proposed successor-2 freeze scope (32 entries)
+
+- Manifest: `evidence/session-b-successor2-freeze.proposed.json`, digest
+  `e333cb1bffce66a7dc81a43b85df54d0110cb756c6dc116f5c0baeb23adf2f9a`, 32 entries, 32 checked.
+- Pin: `baseline/freeze/freeze-pins.json` → `session-b-successor2`, currently `mode=proposed`,
+  reported as `PROPOSED_NOT_ACCEPTED`.
+- Scope added over successor-1: `scripts/ci/cli.js`, `scripts/iso/qualification-wsb.js`,
+  `scripts/iso/ops-probe-payload.ps1`, `scripts/iso/ops-probe-verifier-check.js`,
+  `scripts/iso/session-a-run.js`, `sandbox/session-a/fixtures/session-a-shim.js`,
+  `sandbox/session-a/fixtures/session-a-entry.ps1`,
+  `sandbox/session-a/fixtures/session-a-assignment.json`,
+  `sandbox/session-a/fixtures/kilo-session-a.json`, `src/harness/benchmark-execution-record.js`.
+- Effect of approval: `mode` becomes `working-tree` and the 32 entries become the accepted closure.
+  Successor-1 and the historical freeze stay byte-identical as historical records.
+- Effect of refusal: successor-2 stays proposed, and no accepted freeze covers the corrected files.
+
+### 7.2 Approve one elevated run-bound attestation pass
+
+- Procedure: `docs/ATTESTATION-RUN-BINDING-PROCEDURE.md`.
+- Request payload: `scripts/iso/ops-probe-runbound-payload.js`, validated offline by
+  `test/ops-probe-runbound.test.js` (8 controls).
+- Scope: one elevated invocation, one temporary `LIMITED` `LOCAL SERVICE` task, one read-only probe
+  directory, one restricted result directory, read-only protected-anchor verification only, with
+  temporary task and probe directory cleanup.
+- Not included: any protected write, delete or DACL change; any new signing key; any inference
+  authorization.
+
+### 7.3 Approve the live benchmark authorization
+
+- Two arms, five calls per arm, 120-second deadline per arm, `$0.00` ceiling, ten calls aggregate, no
+  paid fallback, one attempt, route `nvidia/nemotron-3.5-super-vl:free`, anonymous.
+- Minting command (not to be run before approval):
+  `node scripts/iso/benchmark-authorize.js --run-id <uuid-v4> --arm <A|B> --operator <name> --authorize`
+- Launch command (not to be run before approval):
+  `node scripts/iso/benchmark-sandbox-run.js --live --authorization evidence\benchmark-authorization\<uuid-v4>.json`
+- Preconditions: 7.1 approved, 7.2 executed, both arms' offline positives and all six negative
+  controls green at the corrected commit.
+
+### 7.4 Standing restrictions that approval does not lift
+
+No merge of PR #1, no production activation, no safeguard weakening, no hosted workflow dispatch, no
+paid service, no rebaseline of the frozen manifest, and no regeneration of any historical freeze.
