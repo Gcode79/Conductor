@@ -11,6 +11,8 @@
 //   - synthetic (test-only) route approvals are refused in production mode.
 
 const { sha256 } = require('../core/canonical');
+const { complianceFrom } = require('./compliance');
+const { serializeContract } = require('./contract-prompt');
 const { evaluateBudget, canDispatch } = require('../harness/budget-enforcement');
 const { ROLE_INSTRUCTIONS } = require('./opencode-adapter');
 
@@ -82,6 +84,7 @@ function createKiloAdapter({
       identityHash: identityHash(req),
       artifacts: [],
       claims: [],
+      compliance: complianceFrom(req),
       consumption: { dispatches: 0, modelRequests: 0, toolCalls: 0, tokens: 0, durationMs: 0, bytes: 0 }
     };
 
@@ -103,12 +106,26 @@ function createKiloAdapter({
     invocations.push({ stepId: req.identity.stepId, attempt: req.identity.attempt, role: req.identity.roleId, agent: roleAgent });
     base.consumption.dispatches = 1;
 
-    const task = `${ROLE_INSTRUCTIONS[req.identity.roleId] || ''}\n\nTASK:\n${req.inputs?.text || ''}`;
+    // The model-facing request carries the professional contract. A dispatch
+    // without one is refused rather than degraded to a generic role blurb.
+    const serialized = serializeContract({
+      contract: req.contract,
+      invocationId: req.invocationId,
+      objective: req.inputs?.objective || req.inputs?.text || '',
+      task: req.inputs?.text || '',
+      corrections: req.inputs?.corrections
+    });
+    if (!serialized.ok) {
+      return { ...base, status: 'denied', error: `professional contract not deliverable (${serialized.code})` };
+    }
+    const task = serialized.prompt;
     const raw = await transport.run({
       model,
       agent: roleAgent,
       task,
       role: req.identity.roleId,
+      contractDigest: req.contract.digest,
+      promptDigest: serialized.digest,
       workspace: req.inputs?.workspace,
       deadlineAt,
       timeoutMs: limits.durationMs

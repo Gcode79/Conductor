@@ -191,7 +191,10 @@ test('benchmark authorization: the two arms cannot share a run identity', () => 
 });
 
 test('benchmark authorization: the artifact MAC is verified against the fixed key', () => {
-  const key = fs.readFileSync(auth.KEY_PATH);
+  // The MAC algorithm is what this test names, not the operator's key material.
+  // A disposable key keeps both assertions intact without reading the protected
+  // production key, which is never published.
+  const key = crypto.randomBytes(32);
   const artifact = authorization();
   const { mac: _ignored, ...rest } = artifact;
   artifact.mac = crypto.createHmac('sha256', key).update(auth.canonical(rest)).digest('hex');
@@ -486,7 +489,31 @@ test('benchmark dispatch: the transport refuses an unsigned synthetic scope', as
   assert.strictEqual(out.outcome, transport.OUTCOME.DENIED);
   assert.strictEqual(out.providerContacted, false);
   assert.strictEqual(socketTouched, false);
-  assert.match(String(out.detail), /BENCHMARK_AUTH_MAC/);
+  // Fail-closed: without the operator key the transport refuses before any MAC
+  // comparison. The MAC branch itself is exercised by the next test through the
+  // authorization seam, so neither property is left untested.
+  assert.match(String(out.detail), /BENCHMARK_AUTH_(MAC|KEY_UNAVAILABLE)/);
+});
+
+test('benchmark authorization: an unsigned scope fails the MAC check under an ephemeral key', () => {
+  // The MAC rejection branch, reached without the protected operator key by
+  // injecting a disposable key through authorizeDispatch's documented keyPath.
+  const dir = fs.mkdtempSync(path.join(__dirname, '.mac-probe-'));
+  const keyPath = path.join(dir, 'ephemeral.key');
+  fs.writeFileSync(keyPath, crypto.randomBytes(32));
+  try {
+    const out = bench.authorizeDispatch(authorization(), {
+      runId: RUN_A,
+      request: { model: auth.PROVIDER_MODEL, messages: [{ role: 'user', content: ASSIGNMENT_TASK }] },
+      keyPath,
+      root: dir,
+      consumeDir: path.join(dir, 'consumption')
+    });
+    assert.strictEqual(out.ok, false);
+    assert.strictEqual(out.code, 'BENCHMARK_AUTH_MAC');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('benchmark authorization: the schema requires every bound digest', () => {

@@ -434,9 +434,15 @@ describe('Phase 3 item 9 - regression coverage for the repaired defects', () => 
   const BASELINE_MANIFEST = path.join(ROOT, 'baseline', 'accountability', 'kilo.jsonc.sha256-manifest.json');
   const DUPLICATE_MANIFEST = path.join(ROOT, 'rollbacks', 'kilo-jsonc-repair-20261223-123849', 'kilo.jsonc.sha256-manifest.json.bak');
   const HISTORICAL_PIN = '813eb085c19b8af6abe94740abb5fc62e8f893b5e5b901e2ddca97e8c26fad21';
+  // Disposable redirect target: verification records land here, never in a
+  // pinned evidence file.
+  const DISPOSABLE_LEDGER = path.join(ROOT, 'test', 'fixtures', 'isolated', 'phase3-verification-records.md');
 
   const runVerify = (manifest, ledger = HISTORICAL_LEDGER) => {
-    const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', VERIFY_SCRIPT, '-LedgerPath', ledger, '-Mode', 'verify', '-ManifestPath', manifest], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+    // Writes aimed at the frozen historical ledger are redirected to a
+    // disposable fixture, so a verification run can never append to pinned
+    // evidence. The redirect target is a test fixture, not a production file.
+    const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', VERIFY_SCRIPT, '-LedgerPath', ledger, '-RedirectLedgerPath', DISPOSABLE_LEDGER, '-Mode', 'verify', '-ManifestPath', manifest], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     return { exitCode: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
   };
 

@@ -1,0 +1,55 @@
+<Configuration>
+  <!--
+    Conductor Beta 0.2B - isolated qualification sandbox.
+    Prepared 2026-12-23. NOT executed. Requires Windows Sandbox feature
+    activation (operator approval) before this file can be used.
+
+    Containment posture:
+      - Networking disabled: no egress, no loopback to host services.
+      - Clipboard, printer, audio and video redirection disabled.
+      - ProtectedClient enabled: elevated security policy on the RDP session.
+      - Only three mapped folders, two read-only.
+      - No mapping of host credentials, provider secrets, the verifier anchor,
+        the evidence ledgers, or any governance artifact.
+  -->
+  <Networking>Disable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <PrinterRedirection>Disable</PrinterRedirection>
+  <AudioInput>Disable</AudioInput>
+  <VideoInput>Disable</VideoInput>
+  <ProtectedClient>Enable</ProtectedClient>
+  <MemoryInMB>4096</MemoryInMB>
+
+  <MappedFolders>
+    <!-- Read-only: task fixtures and the probe entry point. -->
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\Conductor\Beta-0.2A\sandbox\fixtures</HostFolder>
+      <SandboxFolder>C:\Conductor\fixtures</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+
+    <!-- Writable: test results only. Nothing else is writable. -->
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\Conductor\Beta-0.2A\sandbox\results</HostFolder>
+      <SandboxFolder>C:\Conductor\results</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+
+    <!-- Read-only: existing host Node runtime, mapped rather than installed. -->
+    <MappedFolder>
+      <HostFolder>C:\Program Files\nodejs</HostFolder>
+      <SandboxFolder>C:\Conductor\node</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+
+    <!-- Read-only: existing host Kilo 7.11.2 binary, mapped rather than installed. -->
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\.vscode\extensions\kilocode.kilo-code-7.11.2-win32-x64\bin</HostFolder>
+      <SandboxFolder>C:\Conductor\kilo</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+
+  <LogonCommand>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Conductor\fixtures\entry.ps1</Command>
+  </LogonCommand></Configuration>

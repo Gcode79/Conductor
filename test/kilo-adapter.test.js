@@ -13,6 +13,7 @@ const {
   createKiloTransport, discoverKilo, childEnv, leakedSecrets, parseVersion, versionCompatible, MIN_VERSION
 } = require('../scripts/iso/kilo-transport');
 const runtime = require('../src/core/runtime');
+const executionContract = require('../src/core/execution-contract');
 const { basePolicy } = require('../src/harness/benchmark');
 
 const FX = path.join(__dirname, '..', 'fixtures', 'kilo-runs');
@@ -23,12 +24,25 @@ const WORKSPACE = path.join(__dirname, '..', 'fixtures', 'repo-template');
 const PROVENANCE = { source: 'test-snapshot', verifiedAt: new Date().toISOString(), maxAgeMs: 3600000 };
 const ENV = { CONDUCTOR_BACKEND: 'kilo' };
 
-const REQ = (over = {}) => ({
-  invocationId: 'inv-1',
-  identity: { runId: 'kilo-run', stepId: over.stepId || 's1', roleId: over.roleId || 'Builder', attempt: 1 },
-  capabilityId: 'implementation',
-  inputs: { candidateHash: 'candidate-A', text: 'implement a small parser function', workspace: WORKSPACE }
-});
+const REQ = (over = {}) => {
+  const roleId = over.roleId || 'Builder';
+  const assembled = executionContract.assembleContract({
+    runId: 'kilo-run',
+    stepId: over.stepId || 's1',
+    attempt: 1,
+    baseRole: roleId,
+    policy: basePolicy(),
+    text: 'implement a small parser function',
+    capabilityId: 'implementation'
+  });
+  return {
+    invocationId: 'inv-1',
+    identity: { runId: 'kilo-run', stepId: over.stepId || 's1', roleId, attempt: 1 },
+    capabilityId: 'implementation',
+    contract: assembled.contract,
+    inputs: { candidateHash: 'candidate-A', text: 'implement a small parser function', workspace: WORKSPACE }
+  };
+};
 
 // Records what the adapter asked for without spawning anything.
 function fakeTransport(events, over = {}) {
@@ -209,7 +223,8 @@ describe('structured event parsing and evidence attribution', () => {
     await adapterFor('success', { transport: t, agent: 'code-reviewer' }).execute(REQ());
     assert.equal(t.calls[0].agent, 'code-reviewer');
     assert.equal(t.calls[0].model, MODEL);
-    assert.match(t.calls[0].task, /TASK:/);
+    assert.match(t.calls[0].task, /PROFESSIONAL EXECUTION CONTRACT/);
+    assert.match(t.calls[0].task, /## ASSIGNED TASK/);
   });
 
   it('defaults the agent to the role name', async () => {

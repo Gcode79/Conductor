@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const ROOT = 'C:/Users/josho/Conductor/Beta-0.2A';
+const ROOT = path.resolve(__dirname, '..');
 const GATE_SCRIPT = path.join(ROOT, 'scripts/accountability/completion-gate.ps1');
 const ISOLATED_FIXTURE_ROOT = path.join(ROOT, 'test/fixtures/isolated');
 

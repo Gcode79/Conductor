@@ -18,6 +18,21 @@ const verifier = require(path.join(ROOT, 'src/core/verifier.js'));
 const { createBroker } = require(path.join(ROOT, 'src/harness/inference-broker.js'));
 const { createKiloAdapter } = require(path.join(ROOT, 'src/adapters/kilo-adapter.js'));
 const offlineTransport = require(path.join(ROOT, 'sandbox/fixtures/benchmark-transport-offline.js'));
+const executionContract = require(path.join(ROOT, 'src/core/execution-contract.js'));
+const { basePolicy } = require(path.join(ROOT, 'src/harness/benchmark.js'));
+
+// A dispatch carries the professional contract the runtime assembled for it.
+function contractFor(runId, stepId) {
+  return executionContract.assembleContract({
+    runId,
+    stepId,
+    attempt: 1,
+    baseRole: 'Builder',
+    policy: basePolicy(),
+    text: 'implement a small parser function',
+    capabilityId: 'implementation'
+  }).contract;
+}
 
 const ANCHOR_PATH = path.join(ROOT, 'baseline/accountability/verifier-registry.anchor.json');
 const ROUTE = 'kilo/nvidia/nemotron-3.5-super-vl:free';
@@ -71,6 +86,7 @@ test('the adapter completes a Builder step offline with cost zero and both contr
     invocationId: 'i1',
     identity: { runId: 'r', stepId: 's4', roleId: 'Builder', attempt: 1 },
     capabilityId: 'implementation',
+    contract: contractFor('r', 's4'),
     inputs: { text: INTENT, workspace: 'beta-0.2a/synthetic/s4' }
   });
   assert.strictEqual(res.status, 'completed');
@@ -86,6 +102,7 @@ test('an interrupted dispatch is recoverable and never reported as success', asy
     invocationId: 'i2',
     identity: { runId: 'r', stepId: 's4', roleId: 'Builder', attempt: 1 },
     capabilityId: 'implementation',
+    contract: contractFor('r', 's4'),
     inputs: { text: INTENT, workspace: 'beta-0.2a/synthetic/s4' }
   });
   assert.strictEqual(res.status, 'interrupted');

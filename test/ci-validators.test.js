@@ -683,6 +683,21 @@ describe('freeze integrity - accepted manifests on disk', () => {
   for (const [name, pin] of Object.entries(pins.manifests)) {
     it(`${name} freeze is complete and unchanged`, () => {
       const manifestPath = path.join(ROOT, pin.path);
+      if (!fs.existsSync(manifestPath)) {
+        // Operational evidence that is not published in this checkout must fail
+        // closed with an explicit verdict. It is never treated as satisfied, and
+        // the absence is asserted rather than skipped silently.
+        const r = freeze.validateFreeze({
+          manifestText: '',
+          expected: pin,
+          readFile: (p) => fs.readFileSync(path.join(ROOT, p)),
+          exists: (p) => fs.existsSync(path.join(ROOT, p))
+        });
+        assert.equal(r.ok, false, 'an absent manifest must not validate');
+        assert.ok(r.errors.length > 0, 'an absent manifest must produce an explicit verdict');
+        assert.match(r.errors.join('; '), /manifest|absent|missing/i);
+        return;
+      }
       const manifestText = fs.readFileSync(manifestPath);
       if (pin.mode === 'historical' || pin.mode === 'superseded') {
         // A historical freeze is an immutable record of what was accepted, and a

@@ -5,6 +5,7 @@
 // an explicit step->scenario map - no randomness, no clock dependence.
 
 const { sha256 } = require('../core/evidence');
+const { complianceFrom } = require('./compliance');
 
 const SCENARIOS = Object.freeze([
   'success', 'incorrect_implementation', 'missing_evidence', 'invalid_evidence',
@@ -22,6 +23,7 @@ function baseResult(req, overrides) {
     status: 'completed',
     artifacts: [],
     claims: [],
+    compliance: complianceFrom(req),
     consumption: { calls: 1, tokens: 100, durationMs: 10, bytes: 50 },
     ...overrides
   };

@@ -7,6 +7,7 @@ const { createOpenCodeAdapter } = require('../src/adapters/opencode-adapter');
 const { createFixtureTransport } = require('../src/adapters/fixture-transport');
 const { evaluateBudget, canDispatch } = require('../src/harness/budget-enforcement');
 const runtime = require('../src/core/runtime');
+const executionContract = require('../src/core/execution-contract');
 const { basePolicy } = require('../src/harness/benchmark');
 
 const FX = path.join(__dirname, '..', 'fixtures', 'opencode-runs');
@@ -18,12 +19,25 @@ const PROVENANCE = { source: 'test-snapshot', verifiedAt: new Date().toISOString
 // allowlist is never widened for tests.
 const TRUST = ['test-snapshot'];
 
-const REQ = (over = {}) => ({
-  invocationId: 'inv-1',
-  identity: { runId: 'bench-1', stepId: over.stepId || 's1', roleId: over.roleId || 'Builder', attempt: 1 },
-  capabilityId: 'implementation',
-  inputs: { candidateHash: 'candidate-A', text: 'implement a small parser function', workspace: WORKSPACE }
-});
+const REQ = (over = {}) => {
+  const roleId = over.roleId || 'Builder';
+  const assembled = executionContract.assembleContract({
+    runId: 'bench-1',
+    stepId: over.stepId || 's1',
+    attempt: 1,
+    baseRole: roleId,
+    policy: basePolicy(),
+    text: 'implement a small parser function',
+    capabilityId: 'implementation'
+  });
+  return {
+    invocationId: 'inv-1',
+    identity: { runId: 'bench-1', stepId: over.stepId || 's1', roleId, attempt: 1 },
+    capabilityId: 'implementation',
+    contract: assembled.contract,
+    inputs: { candidateHash: 'candidate-A', text: 'implement a small parser function', workspace: WORKSPACE }
+  };
+};
 
 const adapterFor = (fixture, over = {}) => createOpenCodeAdapter({
   transport: createFixtureTransport({ file: path.join(FX, `${fixture}.jsonl`), ...(over.transportOpts || {}) }),
@@ -152,8 +166,11 @@ describe('OpenCode execution adapter - async contract', () => {
     const reviewerTask = transport.lastRequest.task;
     assert.notEqual(builderTask, verifierTask);
     assert.notEqual(verifierTask, reviewerTask);
-    assert.match(verifierTask, /tests/i);
-    assert.match(reviewerTask, /REVIEW: ACCEPT/);
+    assert.match(builderTask, /sop-id: SOP-BACKEND-001/);
+    assert.match(verifierTask, /sop-id: SOP-QA-001/);
+    assert.match(reviewerTask, /sop-id: SOP-REVIEW-001/);
+    assert.match(verifierTask, /## ACTIVATED ECC SKILL INSTRUCTIONS/);
+    assert.match(reviewerTask, /## ACCEPTANCE|accept:/i);
   });
 
   it('process exit status is enforced symmetrically with A/B', async () => {

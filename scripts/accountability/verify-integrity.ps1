@@ -19,18 +19,34 @@ param(
 
     # Ledger target. Defaults to the production evidence ledger; tests pass an
     # isolated fixture path so a test run never writes production evidence.
-    [string]$LedgerPath = "C:\Users\josho\Conductor\Beta-0.2A\evidence\accountability\accountability-evidence-ledger.md"
+    [string]$LedgerPath = '',
+
+    # Redirect target for writes aimed at the frozen historical ledger. Tests
+    # pass a disposable fixture so no pinned evidence file is ever appended to.
+    [string]$RedirectLedgerPath = ''
 )
 
 $ErrorActionPreference = "Stop"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 
+# Repository-relative roots. These were absolute paths to one developer's
+# checkout, which made the historical-ledger redirect silently fail in any other
+# tree: verification records were then appended to the frozen ledger itself.
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if ([string]::IsNullOrWhiteSpace($LedgerPath)) {
+    $LedgerPath = Join-Path $RepoRoot 'evidence\accountability\accountability-evidence-ledger.md'
+}
+
 # The historical accountability ledger is frozen evidence: it is pinned by
 # SHA-256 and must never be mutated by a verification run. Any attempt to write
 # to it is redirected to the separate qualification ledger, so verification is
 # read-only with respect to the historical record.
-$HistoricalLedgerPath = "C:\Users\josho\Conductor\Beta-0.2A\evidence\accountability\accountability-evidence-ledger.md"
-$QualificationLedgerPath = "C:\Users\josho\Conductor\Beta-0.2A\evidence\qualification-ledger\verification-records.md"
+$HistoricalLedgerPath = Join-Path $RepoRoot 'evidence\accountability\accountability-evidence-ledger.md'
+$QualificationLedgerPath = if ([string]::IsNullOrWhiteSpace($RedirectLedgerPath)) {
+    Join-Path $RepoRoot 'evidence\qualification-ledger\verification-records.md'
+} else {
+    $RedirectLedgerPath
+}
 $defaultVerifiedBy = "self (SHA-256 integrity check)"
 $redirectedVerifiedBy = "verify-integrity.ps1 (SHA-256 integrity check)"
 $script:verifiedBy = $defaultVerifiedBy
@@ -48,6 +64,35 @@ function Resolve-LedgerTarget {
         return $QualificationLedgerPath
     }
     return $Path
+}
+
+# A redirect target may not escape the repository, traverse, or resolve through a
+# link, so a caller cannot steer evidence writes to an arbitrary destination.
+function Assert-SafeRedirect {
+    param([string]$Path)
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $rootFull = [System.IO.Path]::GetFullPath($RepoRoot)
+    if (-not $full.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "REDIRECT_REJECTED: target escapes the repository: $Path"
+    }
+    if ($full -match '\.\.') {
+        throw "REDIRECT_REJECTED: traversal in target: $Path"
+    }
+    $existing = $full
+    while ($existing -and -not (Test-Path -LiteralPath $existing)) {
+        $existing = Split-Path -Parent $existing
+    }
+    if ($existing) {
+        $item = Get-Item -LiteralPath $existing -Force
+        if ($item.LinkType) {
+            throw "REDIRECT_REJECTED: target resolves through a link: $Path"
+        }
+    }
+    return $full
+}
+
+if (-not [string]::IsNullOrWhiteSpace($RedirectLedgerPath)) {
+    $QualificationLedgerPath = Assert-SafeRedirect -Path $RedirectLedgerPath
 }
 
 $ledgerPath = Resolve-LedgerTarget -Path $LedgerPath

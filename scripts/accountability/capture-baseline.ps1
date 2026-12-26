@@ -9,13 +9,60 @@ param(
     [string]$ChangeDescription,
 
     [Parameter(Mandatory=$true)]
-    [string[]]$FilesToBackup
+    [string[]]$FilesToBackup,
+
+    # Redirect target for writes aimed at the frozen historical ledger. Tests
+    # pass a disposable fixture so no pinned evidence file is ever appended to.
+    [string]$RedirectLedgerPath = ''
 )
 
 $ErrorActionPreference = "Stop"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$backupRoot = "C:\\Users\\josho\\Conductor\\Beta-0.2A\\baseline\\accountability"
-$ledgerPath = "C:\\Users\josho\Conductor\Beta-0.2A\evidence\accountability\accountability-evidence-ledger.md"
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$backupRoot = Join-Path $RepoRoot 'baseline\accountability'
+$HistoricalLedgerPath = Join-Path $RepoRoot 'evidence\accountability\accountability-evidence-ledger.md'
+$QualificationLedgerPath = Join-Path $RepoRoot 'evidence\qualification-ledger\verification-records.md'
+$ledgerPath = $HistoricalLedgerPath
+
+# The historical accountability ledger is frozen evidence pinned by SHA-256 and
+# must never be mutated by a baseline capture. Writes aimed at it are redirected
+# to the qualification ledger, or to an explicitly supplied disposable fixture.
+# A redirect target may not escape the repository, traverse, or resolve through a
+# link, so a caller cannot steer evidence writes to an arbitrary destination.
+function Get-CanonicalPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $null }
+    return [System.IO.Path]::GetFullPath($Path).Replace('/', '\').TrimEnd('\').ToLowerInvariant()
+}
+
+function Assert-SafeRedirect {
+    param([string]$Path)
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $rootFull = [System.IO.Path]::GetFullPath($RepoRoot)
+    if (-not $full.StartsWith($rootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "REDIRECT_REJECTED: target escapes the repository: $Path"
+    }
+    if ($full -match '\.\.') {
+        throw "REDIRECT_REJECTED: traversal in target: $Path"
+    }
+    $existing = $full
+    while ($existing -and -not (Test-Path -LiteralPath $existing)) {
+        $existing = Split-Path -Parent $existing
+    }
+    if ($existing) {
+        $item = Get-Item -LiteralPath $existing -Force
+        if ($item.LinkType) {
+            throw "REDIRECT_REJECTED: target resolves through a link: $Path"
+        }
+    }
+    return $full
+}
+
+if (-not [string]::IsNullOrWhiteSpace($RedirectLedgerPath)) {
+    $ledgerPath = Assert-SafeRedirect -Path $RedirectLedgerPath
+} else {
+    $ledgerPath = $QualificationLedgerPath
+}
 
 # Ensure baseline directory exists
 if (-not (Test-Path -LiteralPath $backupRoot)) {

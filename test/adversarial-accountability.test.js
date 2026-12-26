@@ -12,7 +12,8 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 
-const ACCOUNTABILITY_DIR = 'C:/Users/josho/Conductor/Beta-0.2A';
+const ROOT = path.resolve(__dirname, '..');
+const ACCOUNTABILITY_DIR = ROOT;
 const VERIFY_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/verify-integrity.ps1');
 const GATE_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/completion-gate.ps1');
 const PROD_KILO_JSONC = 'C:/Users/josho/.config/kilo/kilo.jsonc';
@@ -79,7 +80,7 @@ describe('Adversarial accountability tests', () => {
   describe('Omitted mandatory acceptance criteria', () => {
     it('Conductor evidence contract rejects missing required claim types', () => {
       const { validateEvidence, sha256 } = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/core/evidence'
+        path.join(ROOT, 'src/core/evidence')
       ));
       const contract = {
         requiredClaims: [{ claimType: 'artifact_produced', minEvidence: 1 }]
@@ -185,7 +186,7 @@ describe('Adversarial accountability tests', () => {
   describe('Agent success claims following failed verification', () => {
     it('Conductor reviewer gate rejects success after prior rejection', () => {
       const { validateEvidence, reviewDisposition } = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/core/evidence'
+        path.join(ROOT, 'src/core/evidence')
       ));
       // Simulate: Producer claims success, Reviewer rejects, then Producer
       // tries to claim success again with the same (rejected) evidence.
@@ -193,7 +194,7 @@ describe('Adversarial accountability tests', () => {
         requiredClaims: [{ claimType: 'artifact_produced', minEvidence: 1 }]
       };
       const canonical = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/core/canonical'
+        path.join(ROOT, 'src/core/canonical')
       ));
       const artifact = {
         id: 'art-1',
@@ -260,10 +261,10 @@ describe('Adversarial accountability tests', () => {
   describe('Verifier timeout or unavailability', () => {
     it('Conductor budget enforcement blocks when verifier is unavailable', () => {
       const { evaluatePolicy } = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/core/policy'
+        path.join(ROOT, 'src/core/policy')
       ));
       const { basePolicy } = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/harness/benchmark'
+        path.join(ROOT, 'src/harness/benchmark')
       ));
       // A policy that denies the Reviewer's review operation simulates
       // verifier unavailability.

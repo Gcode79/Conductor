@@ -1,0 +1,48 @@
+<Configuration>
+  <!--
+    Conductor Beta 0.2B - run 4: genuine Kilo-generated HTTP through the shim.
+    Prepared 2026-12-23. Networking disabled; loopback only inside the VM.
+
+    Channel: Kilo -> 127.0.0.1:18081 (shim, in-VM) -> file queue in the mapped
+    results directory -> host broker (trusted, sole authority) -> mock inference.
+
+    No host credentials, no governance artifacts, no production config mapped.
+  -->
+  <Networking>Disable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <PrinterRedirection>Disable</PrinterRedirection>
+  <AudioInput>Disable</AudioInput>
+  <VideoInput>Disable</VideoInput>
+  <ProtectedClient>Enable</ProtectedClient>
+  <MemoryInMB>4096</MemoryInMB>
+
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\Conductor\Beta-0.2A\sandbox\fixtures</HostFolder>
+      <SandboxFolder>C:\Conductor\fixtures</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\Conductor\Beta-0.2A\sandbox\results\run4-20261223-182711</HostFolder>
+      <SandboxFolder>C:\Conductor\results</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+
+    <MappedFolder>
+      <HostFolder>C:\Program Files\nodejs</HostFolder>
+      <SandboxFolder>C:\Conductor\node</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\.vscode\extensions\kilocode.kilo-code-7.11.2-win32-x64</HostFolder>
+      <SandboxFolder>C:\Conductor\kilo</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+
+  <LogonCommand>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Conductor\fixtures\run4-entry.ps1</Command>
+  </LogonCommand>
+</Configuration>

@@ -12,7 +12,8 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 
-const ACCOUNTABILITY_DIR = 'C:/Users/josho/Conductor/Beta-0.2A';
+const ROOT = path.resolve(__dirname, '..');
+const ACCOUNTABILITY_DIR = ROOT;
 const VERIFY_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/verify-integrity.ps1');
 const GATE_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/completion-gate.ps1');
 const PROD_KILO_JSONC = 'C:/Users/josho/.config/kilo/kilo.jsonc';

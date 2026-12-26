@@ -43,6 +43,11 @@ sandbox/results/
 **/broker/out/
 *.wsb
 
+# Raw per-run benchmark artifacts. Root-relative so only the repository-root
+# directory is matched. This rule prevents new raw artifacts from being added; it
+# does not untrack the artifacts already committed under this path.
+/evidence/benchmark-runs/
+
 # --- Generated execution configuration ------------------------------------------
 # Rendered per-run sandbox configuration embeds absolute host paths.
 sandbox/generated/

@@ -1,0 +1,61 @@
+<Configuration>
+  <!--
+    Conductor Beta 0.2B - FIRST CONTROLLED LIVE QUALIFICATION. PREPARED, NOT EXECUTED.
+    Requires explicit operator authorization before launch.
+
+    Differences from the mock qualification sandbox:
+      - results land in sandbox\results\live-1 (separate from all mock evidence)
+      - four mappings: fixtures (RO), results\live-1 (RW), nodejs (RO), and the
+        Kilo extension directory (RO) reconciled in r21
+      - Networking stays Disable: the only inference path is the in-VM shim to the
+        host file broker, which is the sole authority for model and budget
+
+    r21 reconciliation (read-only executable mapping):
+      r20 found that this file did not map the path live-entry.ps1 expects
+      (C:\Conductor\kilo\bin\kilo.exe). The fourth mapping below binds the actual
+      installed Kilo extension directory read-only to C:\Conductor\kilo, so
+      C:\Conductor\kilo\bin\kilo.exe resolves to the real binary. No install, no
+      copy and no new host exposure: the extension directory is already readable
+      by the interactive user and is mapped read-only.
+
+    LogonCommand deliberately still runs the MOCK entry (live-entry.ps1), which
+    contacts no provider. Launching this file as-is is therefore fail-safe. The
+    anonymous live entry (live-entry-anonymous.ps1) is selected only by the
+    operator changing the single LogonCommand line at launch time, after the
+    approvals recorded in docs/CHECKPOINT-0.2B-r21.md.
+  -->
+  <Networking>Disable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <PrinterRedirection>Disable</PrinterRedirection>
+  <AudioInput>Disable</AudioInput>
+  <VideoInput>Disable</VideoInput>
+  <ProtectedClient>Enable</ProtectedClient>
+  <MemoryInMB>4096</MemoryInMB>
+
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\Conductor\Beta-0.2A\sandbox\fixtures</HostFolder>
+      <SandboxFolder>C:\Conductor\fixtures</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\Conductor\Beta-0.2A\sandbox\results\live-1</HostFolder>
+      <SandboxFolder>C:\Conductor\results</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\Program Files\nodejs</HostFolder>
+      <SandboxFolder>C:\Conductor\node</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\Users\josho\.vscode\extensions\kilocode.kilo-code-7.11.3-win32-x64</HostFolder>
+      <SandboxFolder>C:\Conductor\kilo</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+
+  <LogonCommand>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Conductor\fixtures\live-entry.ps1</Command>
+  </LogonCommand>
+</Configuration>

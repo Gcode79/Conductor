@@ -15,12 +15,23 @@ const ROOT = path.resolve(__dirname, '..');
 const disp = require(path.join(ROOT, 'src/harness/dependency-disposition.js'));
 const closure = require(path.join(ROOT, 'scripts/ci/dependency-closure.js'));
 
+// The protected authorization key is an external operational prerequisite. It is
+// never published, so whether a developer happens to hold one on disk must not
+// change the canonical development dependency count. Pinning it as absent keeps
+// the observation reported in every environment instead of letting a local key
+// silently resolve it away.
+const EXTERNAL_PREREQUISITES = Object.freeze(['evidence/qualification-authorization.key']);
+
 function trace(arm) {
   return closure.traceClosure({
     root: ROOT,
     entries: closure.ENTRY_POINTS[arm],
     env: {},
-    envAllowlist: []
+    envAllowlist: [],
+    statSync: (p) => {
+      if (EXTERNAL_PREREQUISITES.includes(p)) throw new Error('ENOENT');
+      return fs.statSync(path.join(ROOT, p));
+    }
   });
 }
 
@@ -38,15 +49,48 @@ test('disposition: every unresolved observation receives exactly one disposition
   }
 });
 
-test('disposition: the reported totals are 42, 34 and 12', () => {
+test('disposition: the reported totals are 43, 35 and 16 (94 unresolved)', () => {
   const counts = {};
   for (const arm of ['session-b', 'session-a', 'cli']) {
     counts[arm] = trace(arm).unresolved.length;
   }
-  // session-b and session-a are unchanged from the audited baseline. The CLI arm
-  // grew from 12 to 16 because the CLI gained the engineering-run entry point,
-  // which pulls in four further modules with their own unresolved references.
-  assert.deepEqual(counts, { 'session-b': 42, 'session-a': 34, cli: 16 });
+  // session-b and session-a each carry one further observation than the audited
+  // baseline: the protected authorization key, declared absent above so the count
+  // cannot depend on a local key. The CLI arm grew from 12 to 16 because the CLI
+  // gained the engineering-run entry point, which pulls in four further modules
+  // with their own unresolved references.
+  assert.deepEqual(counts, { 'session-b': 43, 'session-a': 35, cli: 16 });
+  assert.equal(counts['session-b'] + counts['session-a'] + counts.cli, 94);
+});
+
+test('disposition: generated benchmark results cannot change the canonical count', () => {
+  const baseline = {};
+  for (const arm of ['session-b', 'session-a', 'cli']) {
+    baseline[arm] = trace(arm).unresolved.length;
+  }
+  // A representative synthetic generated artifact, present and absent. The
+  // canonical development verdict is computed over source and tooling, so
+  // generated operational output must not move it either way.
+  const synthetic = 'sandbox/results/session-b/benchmark-run-synthetic.json';
+  const withGenerated = (arm) =>
+    closure.traceClosure({
+      root: ROOT,
+      entries: closure.ENTRY_POINTS[arm],
+      env: {},
+      envAllowlist: [],
+      statSync: (p) => {
+        if (EXTERNAL_PREREQUISITES.includes(p)) throw new Error('ENOENT');
+        if (p === synthetic) return { isFile: () => true };
+        return fs.statSync(path.join(ROOT, p));
+      },
+      readFile: (p) => {
+        if (p === synthetic) return Buffer.from('{"synthetic":true}');
+        return fs.readFileSync(path.join(ROOT, p));
+      }
+    }).unresolved.length;
+  for (const arm of ['session-b', 'session-a', 'cli']) {
+    assert.equal(withGenerated(arm), baseline[arm], arm);
+  }
 });
 
 test('disposition: an allowlisted-contract environment input is a runtime input, not a file', () => {

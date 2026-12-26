@@ -1,0 +1,78 @@
+{
+  "runId": "vertical-slice-booking",
+  "text": "build a premium booking application with search, availability, confirmation and cancellation",
+  "requirements": ["RQ-1", "RQ-2", "RQ-3", "RQ-4", "RQ-5"],
+  "requirementDescriptions": {
+    "RQ-1": "search and filtering",
+    "RQ-2": "booking availability",
+    "RQ-3": "booking confirmation",
+    "RQ-4": "booking cancellation",
+    "RQ-5": "access controls"
+  },
+  "requirementEvidence": {
+    "RQ-1": ["ev-search-1"],
+    "RQ-2": ["ev-avail-1"],
+    "RQ-3": ["ev-confirm-1"],
+    "RQ-4": ["ev-cancel-1"],
+    "RQ-5": ["ev-authz-1"]
+  },
+  "contractBinding": {
+    "frontendCalls": [
+      { "path": "/api/listings", "method": "GET" },
+      { "path": "/api/availability", "method": "GET" },
+      { "path": "/api/bookings", "method": "POST" },
+      { "path": "/api/bookings/:id", "method": "DELETE" }
+    ],
+    "backendRoutes": [
+      { "path": "/api/listings", "method": "GET" },
+      { "path": "/api/availability", "method": "GET" },
+      { "path": "/api/bookings", "method": "POST" },
+      { "path": "/api/bookings/:id", "method": "DELETE" }
+    ]
+  },
+  "designManifest": {
+    "typography": { "sizesPx": [12, 14, 16, 20, 24, 32, 48], "families": ["Inter"], "lineHeights": [1.5, 1.25] },
+    "spacing": { "valuesPx": [4, 8, 12, 16, 24, 32, 48, 64], "basePx": 4 },
+    "color": {
+      "tokens": ["--bg", "--surface", "--text", "--muted", "--accent", "--danger"],
+      "contrast": [
+        { "pair": "text/bg", "ratio": 12.6 },
+        { "pair": "muted/bg", "ratio": 5.1 },
+        { "pair": "accent/bg", "ratio": 4.6 }
+      ]
+    },
+    "components": { "total": 14, "variants": 5, "sharedPrimitives": 7 },
+    "breakpoints": { "desktop": 1280, "tablet": 768, "mobile": 375 },
+    "accessibility": { "images": 9, "imagesWithAlt": 9, "inputs": 7, "inputsLabelled": 7, "landmarks": 3, "focusVisible": true },
+    "states": { "loading": true, "error": true, "empty": true, "success": true },
+    "navigation": {
+      "routes": ["/", "/search", "/listings/:id", "/bookings", "/bookings/:id"],
+      "reachable": ["/", "/search", "/listings/:id", "/bookings", "/bookings/:id"]
+    },
+    "interactions": { "controls": 18, "withHandlers": 18 }
+  },
+  "backendManifest": {
+    "architecture": { "layers": ["http", "service", "repository"], "layerViolations": 0 },
+    "api": {
+      "routes": [
+        { "method": "GET", "path": "/api/listings", "statuses": [200, 400] },
+        { "method": "GET", "path": "/api/availability", "statuses": [200, 400] },
+        { "method": "POST", "path": "/api/bookings", "statuses": [201, 400, 401, 409] },
+        { "method": "DELETE", "path": "/api/bookings/:id", "statuses": [204, 401, 403, 404] }
+      ],
+      "documented": 4
+    },
+    "data": { "tables": 4, "constraints": 9, "foreignKeys": 3, "migrations": 3 },
+    "auth": { "authenticatedRoutes": 4, "totalProtectedRoutes": 4, "authorizationChecks": 4 },
+    "validation": { "inputs": 8, "validated": 8 },
+    "errors": { "handlers": 4, "leakInternalDetails": false },
+    "transactions": { "writeOperations": 2, "transactional": 2 },
+    "logging": { "events": 9, "structured": true, "includesCorrelationId": true },
+    "tests": { "integration": 6, "endToEnd": 3 },
+    "placeholders": { "count": 0, "fabricated": 0 }
+  },
+  "provenance": { "design": "tool", "backend": "tool", "functional": "tool", "browser": "browser" },
+  "producerIdentityHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "reviewerIdentityHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "reviewerRole": "Reviewer"
+}

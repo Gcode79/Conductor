@@ -1,0 +1,8 @@
+# Byte-stable checkouts.
+#
+# Freeze manifests, evidence ledgers, benchmark artifacts and every pinned
+# digest in baseline/freeze/freeze-pins.json are computed over exact bytes.
+# With core.autocrlf=true a fresh checkout rewrites LF to CRLF and every pin
+# fails, so the repository is not reproducible from a clean clone. Disabling
+# all text conversion makes the working tree byte-identical to the index.
+* -text

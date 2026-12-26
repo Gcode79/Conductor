@@ -1598,3 +1598,1599 @@ so the removed entries remain recoverable byte-for-byte.
 - Verified by: self (SHA-256 integrity check)
 - Notes: Conflicting duplicate manifest entries rejected; no hash was selected
 
+### [20261224-212756] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-212756] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-213845] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-213845] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-213943] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-213944] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-214046] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-214047] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-220402] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-220402] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-222445] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-222446] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-223751] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-223752] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-224847] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-224848] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-225559] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-225559] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-225704] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-225705] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-225758] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-225758] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-232133] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-232134] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-232226] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-232227] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261224-232535] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261224-232535] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-000215] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-000215] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-000325] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-000325] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-000427] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-000428] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-000523] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-000524] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-000614] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-000614] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-000745] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-000745] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-012324] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-012324] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-014658] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-014658] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-014755] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-014755] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-014918] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-014918] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-015910] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-015910] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-022028] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-022029] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-022119] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-022120] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-022220] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-022221] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-022355] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-022356] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-023557] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-023558] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-023645] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-023645] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-023804] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-023804] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-023847] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-023848] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-024028] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-024028] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-024111] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-024111] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-024232] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-024232] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-024315] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-024315] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-025442] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-025443] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-025531] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-025531] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-064719] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-064719] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-064807] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-064808] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-064922] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-064923] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-074011] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-074012] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-170255] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-170256] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-170345] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-170345] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-171701] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-171701] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-171818] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-171818] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-171900] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-171901] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-173327] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-173328] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-173426] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-173426] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-174028] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-174028] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-174104] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-174104] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-180300] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-180300] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-184937] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-184938] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-185049] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-185050] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-185145] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-185145] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-190154] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-190155] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-190244] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-190245] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-190343] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-190343] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-190804] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-190805] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-193711] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-193712] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-194124] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-194125] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-194146] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-194147] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-195035] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-195035] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-195200] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-195200] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-195249] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-195250] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-195401] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-195402] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-200449] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-200450] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-200552] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-200553] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-200701] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-200702] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-201121] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-201121] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-201214] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-201214] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-201313] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-201314] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-201457] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-201457] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-201633] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-201633] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-202007] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-202007] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-202101] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-202102] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-202535] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-202535] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-202540] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-202541] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-203117] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-203118] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-203236] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-203236] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-203343] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-203343] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-203440] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-203441] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-203543] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-203544] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-203639] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-203639] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-203735] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-203735] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-203831] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-203831] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-204045] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-204045] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-204157] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-204158] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-204301] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-204301] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-204429] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-204429] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-204533] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-204534] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-204648] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-204649] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-204903] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-204903] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-205013] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-205014] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-213458] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-213459] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-213459] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-213459] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-213636] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-213636] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-214202] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-214202] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-214301] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-214302] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-214359] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-214400] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-214456] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-214457] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-214607] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-214608] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-214710] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-214711] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-214816] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-214816] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-214922] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-214923] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215021] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215022] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215147] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215147] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215251] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215251] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215351] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215351] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215455] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215456] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215611] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215611] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215720] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215721] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215823] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215823] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-215925] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-215926] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-220030] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-220030] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-220128] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-220129] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-220257] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-220257] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-220407] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-220408] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-220532] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-220533] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-220646] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-220646] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-220802] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-220803] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-220918] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-220918] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-221034] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-221035] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-221529] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-221529] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-221534] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-221535] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-222107] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-222108] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-222909] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-222909] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-223930] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-223931] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-224416] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-224417] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-230824] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-230825] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-231110] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-231111] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
+### [20261225-231211] SHA-256 integrity verification passed
+- Classification: VERIFIED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\baseline\accountability\kilo.jsonc.sha256-manifest.json ( files verified)
+- Verified by: self (SHA-256 integrity check)
+- Notes: All files match baseline hashes
+
+### [20261225-231212] SHA-256 manifest contains conflicting duplicate entries
+- Classification: FAILED
+- Traceability: C:\Users\josho\Conductor\Beta-0.2A\rollbacks\kilo-jsonc-repair-20261223-123849\kilo.jsonc.sha256-manifest.json.bak (1 ambiguous file(s))
+- Verified by: self (SHA-256 integrity check)
+- Notes: Conflicting duplicate manifest entries rejected; no hash was selected
+
