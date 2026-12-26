@@ -43,7 +43,36 @@ function fenceUntrusted(label, text) {
   return [`${UNTRUSTED_OPEN} label=${label}`, body, UNTRUSTED_CLOSE].join('\n');
 }
 
-function serializeContract({ contract, invocationId, objective, task, corrections } = {}) {
+// The inherited handoff is the producer's validated deliverable inventory. Its
+// identities and hashes are authoritative metadata and are emitted as such; the
+// artifact CONTENT is untrusted data and is fenced, never emitted as an
+// instruction. A handoff that is absent or carries no artifacts is reported as
+// such rather than silently omitted, so the receiver can tell the difference
+// between "nothing was handed over" and "the handoff was dropped".
+function serializeHandoff(handoff) {
+  const lines = [];
+  lines.push('## INHERITED UPSTREAM HANDOFF');
+  if (!handoff || typeof handoff !== 'object') {
+    lines.push('handoff: (none inherited - this step has no validated upstream deliverable)');
+    return lines;
+  }
+  lines.push(`handoff-producers: ${Number.isInteger(handoff.producerCount) ? handoff.producerCount : 0}`);
+  lines.push(...list(handoff.deliverables, 'inherited-deliverable'));
+  const artifacts = Array.isArray(handoff.artifacts) ? handoff.artifacts : [];
+  if (artifacts.length === 0) {
+    lines.push('inherited-artifact: (none)');
+  } else {
+    for (const a of artifacts) {
+      lines.push(`inherited-artifact: id=${a.id} claim=${a.claimType || 'none'} sha256=${a.contentHash || 'none'} bytes=${a.bytes ?? 'unknown'} candidate=${a.candidateHash || 'none'}`);
+    }
+  }
+  lines.push(...list(handoff.acceptanceRequirements, 'inherited-acceptance'));
+  lines.push(...list(handoff.unresolvedFindings, 'inherited-unresolved'));
+  lines.push(...list(handoff.downstreamRequirements, 'inherited-downstream'));
+  return lines;
+}
+
+function serializeContract({ contract, invocationId, objective, task, corrections, handoff } = {}) {
   if (!contract || typeof contract !== 'object') {
     return { ok: false, code: 'CONTRACT_REQUIRED', detail: null, prompt: null, digest: null };
   }
@@ -112,6 +141,8 @@ function serializeContract({ contract, invocationId, objective, task, correction
   lines.push('## OPTIMIZED TASK CONTEXT');
   for (const item of context) lines.push(item);
   lines.push('');
+  lines.push(...serializeHandoff(handoff));
+  lines.push('');
   if (correctionList.length > 0) {
     lines.push('## CORRECTION FINDINGS');
     lines.push(...list(correctionList, 'finding'));
@@ -136,5 +167,6 @@ module.exports = {
   UNTRUSTED_CLOSE,
   digestOf,
   fenceUntrusted,
+  serializeHandoff,
   serializeContract
 };

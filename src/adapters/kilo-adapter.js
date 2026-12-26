@@ -102,7 +102,7 @@ function createKiloAdapter({
     const pre = canDispatch({ limits, consumed: { calls: invocations.length } });
     if (!pre.ok) return { ...base, status: 'budget_exceeded', error: pre.reason };
 
-    const roleAgent = agent || req.identity.roleId;
+    const roleAgent = req.agent || agent || req.identity.roleId;
     invocations.push({ stepId: req.identity.stepId, attempt: req.identity.attempt, role: req.identity.roleId, agent: roleAgent });
     base.consumption.dispatches = 1;
 
@@ -113,7 +113,8 @@ function createKiloAdapter({
       invocationId: req.invocationId,
       objective: req.inputs?.objective || req.inputs?.text || '',
       task: req.inputs?.text || '',
-      corrections: req.inputs?.corrections
+      corrections: req.inputs?.corrections,
+      handoff: req.inputs?.handoff
     });
     if (!serialized.ok) {
       return { ...base, status: 'denied', error: `professional contract not deliverable (${serialized.code})` };

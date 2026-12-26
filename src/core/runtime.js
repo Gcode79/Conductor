@@ -18,6 +18,9 @@ const leadership = require('./leadership');
 const sopRegistry = require('./sop-registry');
 const executionContract = require('./execution-contract');
 const sopVerification = require('./sop-verification');
+const handoffContract = require('./handoff-contract');
+const reassignment = require('./reassignment');
+const agentSelection = require('./agent-selection');
 const { canonical } = require('./canonical');
 const { createLedger } = require('./ledger');
 const { resolveContainment, wrapAdapter } = require('./containment-gate');
@@ -115,7 +118,7 @@ function validateBudgets(b) {
   return null;
 }
 
-async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment }) {
+async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment, agents, maxReassignments = 1, agentEvidence }) {
   const budgetError = validateBudgets(budgets);
   if (budgetError) {
     return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`] };
@@ -315,7 +318,17 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   let lastProducerIdentity = null;
   let lastProducerRole = null;
   let reviewAttestation = null;
+  let reviewEvidence = [];
   const pendingReviewItems = [];
+  // Artifact-bound handoffs, keyed by the step id that produced them, plus the
+  // exact artifacts the runtime accepted for that step. A dependent step reads
+  // both; it never reconstructs the producer's deliverables.
+  const handoffsByStep = new Map();
+  const stepArtifactsById = new Map();
+  // Agents excluded after a failed attempt, per planned step id. The set grows
+  // across correction attempts so the same agent is never reselected.
+  const excludedAgentsByStep = new Map();
+  const reassignmentsByStep = new Map();
 
   for (let attempt = 1; attempt <= maxCorrections + 1 && !finalOutcome; attempt++) {
     // Per-attempt step ids follow the numeric convention s1,v1,r1 -> s2,v2,r2 -> ...
@@ -325,12 +338,13 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       return m ? `${m[1]}${Number(m[2]) + attempt - 1}` : `${base}.${attempt}`;
     };
     let attemptRejected = false;
+    let rejectionOutcome = null;
     let skipped = 0;
     const attemptArtifacts = [];
     const attemptClaims = [];
     const plannedCount = dag.waves.flat().length;
 
-    for (const wave of dag.waves) {
+    waveLoop: for (const wave of dag.waves) {
       for (const plannedId of wave) {
         const planned = stepById.get(plannedId);
         const stepId = stepIdFor(planned.id);
@@ -375,7 +389,84 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           // N3: the dispatch attempt that actually produced the artifacts is
           // persisted in the marker; replay must not assume attempt 1.
           trustedIdentities.add(`${role}:${stepId}:${marker?.dispatchAttempt || 1}`);
+          // Interruption recovery: the validated handoff is reconstructed from
+          // the persisted marker and its artifact bytes and identities are
+          // reverified before any dependent step may advance. A missing,
+          // corrupted or tampered recovery handoff fails closed.
+          if (marker?.handoff) {
+            const recovered = handoffContract.validateHandoff({
+              handoff: marker.handoff,
+              expected: { runId, stepId, candidateHash, verifyBytes: true },
+              producedArtifacts: marker.artifacts || []
+            });
+            if (!recovered.ok) {
+              ap({ type: 'step_handoff_rejected', stepId, code: recovered.code });
+              reasons.push(`step ${stepId} (${role}) recovery handoff invalid (${recovered.code})${recovered.detail ? `: ${recovered.detail}` : ''} - refusing to resume`);
+              return finish(recovered.code.startsWith('HANDOFF_ARTIFACT_') ? 'rejected' : 'blocked');
+            }
+            handoffsByStep.set(stepId, marker.handoff);
+            stepArtifactsById.set(stepId, marker.artifacts || []);
+            if (!ap({ type: 'step_handoff_recovered', stepId, digest: marker.handoff.digest, artifacts: marker.handoff.artifacts.length })) return finish('blocked');
+          }
           continue;
+        }
+
+        // Artifact-bound handoff gate: a dependent step may not advance until
+        // every dependency's handoff is present and valid against the artifacts
+        // the runtime actually accepted. An invalid handoff is returned to the
+        // producing agent through bounded correction, never accepted.
+        const depStepIds = planned.dependsOn.map(stepIdFor);
+        const inheritedHandoffs = [];
+        for (const depId of depStepIds) {
+          const priorHandoff = handoffsByStep.get(depId);
+          if (!priorHandoff) {
+            ap({ type: 'step_handoff_rejected', stepId, dependency: depId, code: 'HANDOFF_MISSING' });
+            reasons.push(`step ${stepId} (${role}) blocked: dependency ${depId} produced no handoff`);
+            attemptRejected = true;
+            rejectionOutcome = 'blocked';
+            break waveLoop;
+          }
+          const handoffVerdict = handoffContract.validateHandoff({
+            handoff: priorHandoff,
+            expected: { runId, stepId: depId, candidateHash, verifyBytes: true },
+            producedArtifacts: stepArtifactsById.get(depId) || []
+          });
+          if (!handoffVerdict.ok) {
+            ap({ type: 'step_handoff_rejected', stepId, dependency: depId, code: handoffVerdict.code });
+            reasons.push(`step ${stepId} (${role}) blocked: dependency ${depId} handoff invalid (${handoffVerdict.code})${handoffVerdict.detail ? `: ${handoffVerdict.detail}` : ''}`);
+            // An artifact-integrity failure is an evidence failure: it is terminal
+            // and classified rejected, exactly as the evidence gate classifies it.
+            // A structural handoff gap is returned to the producer through bounded
+            // correction instead.
+            if (handoffVerdict.code.startsWith('HANDOFF_ARTIFACT_')) {
+              finalOutcome = 'rejected';
+            } else {
+              attemptRejected = true;
+              rejectionOutcome = 'blocked';
+            }
+            break waveLoop;
+          }
+          inheritedHandoffs.push(priorHandoff);
+        }
+        // The receiver inherits the producer's validated deliverables and artifact
+        // identities; it never reconstructs or guesses them.
+        const inherited = handoffContract.inheritContext({ handoffs: inheritedHandoffs });
+        // Which agent executes this step. With no roster the runtime behaves
+        // exactly as before; with one, assignment is capability-based and excludes
+        // any agent already excluded for this step.
+        let assignedAgentId = null;
+        if (Array.isArray(agents) && agents.length > 0) {
+          const pick = agentSelection.selectAgent({
+            task: { kind: planned.kind || 'general' },
+            candidates: agents,
+            evidence: agentEvidence,
+            exclude: excludedAgentsByStep.get(planned.id) || []
+          });
+          if (!pick.ok) {
+            reasons.push(`step ${stepId} (${role}) has no eligible agent: ${pick.detail}`);
+            return finish('blocked');
+          }
+          assignedAgentId = pick.selected.modelId;
         }
 
         let result = null;
@@ -477,9 +568,10 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
                 const subResult = await adapter.execute({
                   invocationId: `${subStepId}-try${dispatchAttempt}`,
                   identity: { runId, stepId: subStepId, roleId: role, attempt: dispatchAttempt },
+                  agent: assignedAgentId,
                   capabilityId: planned.capabilityId || 'direct',
                   contract: subPrepared.contract,
-                  inputs: { candidateHash, text, workspace }
+                  inputs: { candidateHash, text, workspace, handoff: inherited }
                 });
                 metrics.simulatedExecutionCalls += 1;
                 metrics.simulatedResourceConsumption.calls += subResult.consumption?.calls ?? 0;
@@ -534,9 +626,10 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
             result = await adapter.execute({
               invocationId: `${stepId}-try${dispatchAttempt}`,
               identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
+              agent: assignedAgentId,
               capabilityId: planned.capabilityId || 'direct',
               contract: stepContract,
-              inputs: { candidateHash, text, workspace }
+              inputs: { candidateHash, text, workspace, handoff: inherited }
             });
             metrics.simulatedExecutionCalls += 1;
             metrics.simulatedResourceConsumption.calls += result.consumption?.calls ?? 0;
@@ -567,8 +660,35 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         if (!result || result.status !== 'completed') {
           const status = result?.status || 'failed';
           const terminal = status === 'denied' || status === 'budget_exceeded' ? 'blocked' : 'failed';
+          // Automatic alternative-agent reassignment. The failure is classified
+          // first: only a capability or contract failure justifies changing agent,
+          // and aggregate consumption is passed through untouched so reassignment
+          // can never create budget or reset a counter.
+          const plan = reassignment.planReassignment({
+            stepId,
+            failure: { status, error: result?.error, recoverable: result?.recoverable },
+            agents,
+            evidence: agentEvidence,
+            exclude: [...(excludedAgentsByStep.get(planned.id) || []), ...(assignedAgentId ? [assignedAgentId] : [])],
+            reassignmentsUsed: reassignmentsByStep.get(planned.id) || 0,
+            maxReassignments,
+            task: { kind: planned.kind || 'general' },
+            consumption: {
+              calls: cumulative.calls + metrics.simulatedExecutionCalls,
+              tokens: cumulative.tokens + metrics.simulatedResourceConsumption.tokens
+            }
+          });
+          if (plan.ok) {
+            reassignmentsByStep.set(planned.id, plan.reassignmentsUsed);
+            excludedAgentsByStep.set(planned.id, [...(excludedAgentsByStep.get(planned.id) || []), ...(assignedAgentId ? [assignedAgentId] : [])]);
+            if (!ap({ type: 'step_reassigned', stepId, from: assignedAgentId, to: plan.agent.modelId, failureClass: plan.failureClass, reassignmentsUsed: plan.reassignmentsUsed })) return finish('blocked');
+            reasons.push(`step ${stepId} (${role}) reassigned from ${assignedAgentId || 'default'} to ${plan.agent.modelId} after ${plan.failureClass} failure`);
+            attemptRejected = true;
+            rejectionOutcome = 'blocked';
+            break waveLoop;
+          }
           ap({ type: `step_${terminal}`, stepId, error: result?.error, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
-          reasons.push(`step ${stepId} (${role}) ended ${status}: ${result?.error || 'unknown'}`);
+          reasons.push(`step ${stepId} (${role}) ended ${status}: ${result?.error || 'unknown'}${plan.code === 'NO_QUALIFIED_ALTERNATIVE' ? ` (no qualified alternative: ${plan.detail})` : ''}`);
           return finish(terminal);
         }
 
@@ -637,6 +757,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
             role: 'Reviewer',
             verdict: 'accept',
             candidateHash,
+            verificationId: dispatchIdentity,
             covers: Array.isArray(result.reviewCovers) && result.reviewCovers.length > 0
               ? result.reviewCovers
               : [
@@ -648,6 +769,19 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
                 ...pendingReviewItems.flatMap((p) => p.items)
               ]
           };
+          // The evidence the reviewer's coverage claims rest on is the evidence
+          // the runtime itself observed and accepted for this dispatch, bound to
+          // the run, task, candidate, attempt and verification identity.
+          reviewEvidence = (result.artifacts || []).map((a) => ({
+            id: a.id,
+            runId,
+            stepId,
+            candidateHash: a.candidateHash || candidateHash,
+            attempt: dispatchAttempt,
+            verificationId: dispatchIdentity,
+            claimType: a.claimType || null,
+            contentHash: a.contentHash
+          }));
         }
         const derived = sopVerification.deriveFacts({
           sop: stepSop,
@@ -655,6 +789,8 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           artifacts: result.artifacts,
           accountability,
           reviewAttestation,
+          reviewEvidence,
+          evidenceBinding: { runId, stepId, attempt: dispatchAttempt },
           producerRole: role === 'Reviewer' ? (lastProducerRole || 'Builder') : role,
           candidateHash,
           outcome: 'succeeded',
@@ -727,8 +863,50 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           // It is bound to the candidate and lists exactly what it inspected.
         }
 
+        // Artifact-bound handoff for this accepted step, validated against the
+        // artifacts the runtime holds before success is recorded.
+        const stepHandoff = handoffContract.buildHandoff({
+          runId,
+          stepId,
+          attempt: dispatchAttempt,
+          role,
+          leadershipRole: leadershipRoleId,
+          sopId: stepSop.id,
+          objective: typeof text === 'string' ? text.slice(0, 200) : null,
+          acceptanceRequirements: stepSop.acceptanceCriteria,
+          deliverables: stepSop.requiredArtifacts,
+          artifacts: result.artifacts,
+          dependencies: depStepIds,
+          verification: stepSop.verificationMechanisms,
+          evidenceRefs: (result.artifacts || []).map((a) => a.id),
+          limitations: [],
+          unresolvedFindings: [],
+          downstreamRequirements: stepSop.handoffRequirements,
+          candidateHash,
+          agentId: assignedAgentId
+        });
+        const stepHandoffVerdict = handoffContract.validateHandoff({
+          handoff: stepHandoff,
+          expected: { runId, stepId, candidateHash },
+          producedArtifacts: result.artifacts
+        });
+        if (!stepHandoffVerdict.ok) {
+          ap({ type: 'step_handoff_rejected', stepId, code: stepHandoffVerdict.code });
+          reasons.push(`step ${stepId} (${role}) produced an invalid handoff (${stepHandoffVerdict.code})${stepHandoffVerdict.detail ? `: ${stepHandoffVerdict.detail}` : ''}`);
+          if (stepHandoffVerdict.code.startsWith('HANDOFF_ARTIFACT_')) {
+            finalOutcome = 'rejected';
+          } else {
+            attemptRejected = true;
+            rejectionOutcome = 'blocked';
+          }
+          break waveLoop;
+        }
+        handoffsByStep.set(stepId, stepHandoff);
+        stepArtifactsById.set(stepId, result.artifacts);
+        if (!ap({ type: 'step_handoff_recorded', stepId, digest: stepHandoff.digest, artifacts: stepHandoff.artifacts.length })) return finish('blocked');
+
         if (!ap({ type: 'step_succeeded', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) return finish('blocked');
-        const marked = ledger.markCompleted(key, { stepId, dispatchAttempt, artifacts: result.artifacts, claims: result.claims });
+        const marked = ledger.markCompleted(key, { stepId, dispatchAttempt, artifacts: result.artifacts, claims: result.claims, handoff: stepHandoff });
         if (!marked.ok) {
           reasons.push(`ledger refused completion marker: ${marked.reason}`);
           return finish('blocked');
@@ -760,7 +938,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
 
     if (attemptRejected) {
       if (attempt < maxCorrections + 1) metrics.correctionAttempts += 1;
-      else finalOutcome = 'rejected';
+      else finalOutcome = rejectionOutcome || 'rejected';
       continue;
     }
 

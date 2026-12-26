@@ -74,7 +74,8 @@ function recoverPrimary(file) {
 const KNOWN_EVENTS = new Set([
   'run_created', 'run_finished', 'step_authorized', 'step_contract_assembled', 'step_decomposed', 'step_sop_enforced', 'step_started', 'step_requeued',
   'step_succeeded', 'step_rejected', 'step_blocked', 'step_failed', 'step_interrupted',
-  'step_budget_exceeded', 'completed_marker'
+  'step_budget_exceeded', 'step_handoff_recorded', 'step_handoff_rejected', 'step_handoff_recovered', 'step_reassigned',
+  'completed_marker'
 ]);
 const STEP_STATES = new Set(['succeeded', 'rejected', 'blocked', 'failed', 'interrupted', 'budget_exceeded']);
 const STARTABLE_FROM = new Set([undefined, 'pending', 'interrupted']);
@@ -130,6 +131,12 @@ function transitionError(state, ev) {
   // A multidisciplinary step is decomposed into discipline-specific sub-steps.
   if (ev.type === 'step_decomposed') {
     if (!state.runCreated) return 'transition denied: step_decomposed before run_created';
+    return state.runOutcome === undefined ? null : 'transition denied: run already finished';
+  }
+  // The artifact-bound handoff is an audit record: it describes work already
+  // accepted and must never alter a step's status.
+  if (ev.type === 'step_handoff_recorded' || ev.type === 'step_handoff_rejected' || ev.type === 'step_handoff_recovered' || ev.type === 'step_reassigned') {
+    if (!state.runCreated) return `transition denied: ${ev.type} before run_created`;
     return state.runOutcome === undefined ? null : 'transition denied: run already finished';
   }
   if (ev.type === 'completed_marker') {

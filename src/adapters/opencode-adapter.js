@@ -71,7 +71,8 @@ function createOpenCodeAdapter({ transport, model, zeroCostModels = [], zeroCost
       invocationId: req.invocationId,
       objective: req.inputs?.objective || req.inputs?.text || '',
       task: req.inputs?.text || '',
-      corrections: req.inputs?.corrections
+      corrections: req.inputs?.corrections,
+      handoff: req.inputs?.handoff
     });
     if (!serialized.ok) {
       return { ...base, status: 'denied', error: `professional contract not deliverable (${serialized.code})` };
@@ -79,6 +80,7 @@ function createOpenCodeAdapter({ transport, model, zeroCostModels = [], zeroCost
     const task = serialized.prompt;
     const raw = await transport.run({
       model,
+      agent: req.agent || req.identity.roleId,
       task,
       role: req.identity.roleId,
       contractDigest: req.contract.digest,
