@@ -26,6 +26,7 @@ const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js
 const iso = require(path.join(ROOT, 'src/harness/transport-isolation.js'));
 const benchAuth = require(path.join(ROOT, 'src/harness/benchmark-authorization.js'));
 const measure = require(path.join(ROOT, 'src/harness/benchmark-measurement.js'));
+const execRecord = require(path.join(ROOT, 'src/harness/benchmark-execution-record.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
 
 const SESSION_A_ROOT = path.join(ROOT, 'sandbox/results/session-a');
@@ -209,14 +210,11 @@ function main() {
   record('S0.2', identical && hashBound,
     `identicalToSessionB=${identical} taskSha256=${taskSha} chars=${assignment.task.length} fileSha256=${fileShaA}`);
 
-  // S0.7 — consumption happens only after every mandatory preflight gate has
-  // passed, and it is the shared atomic O_EXCL marker, so the two arms cannot
-  // replay one authorization or each other's run.
-  if (LIVE) {
-    const c = consume(authFile, runId);
-    record('S0.7', c.ok, `consumption code=${c.code}`);
-    if (!c.ok) emit('SESSION_A_AUTHORIZATION_REFUSED', 2);
-  }
+  // S0.7 — consumption is the shared atomic O_EXCL marker. It is taken only
+  // after every mandatory gate has passed, including the workspace-builder
+  // mapping checks, the transport seam check and the financial and attestation
+  // bindings, so a run that cannot launch never spends its authorization. The
+  // gate is applied below, immediately before the launch.
 
   // S1 — .wsb with networking disabled, Session A fixtures and results root.
   const wsbPath = wsbGen.wsbPathFor(runId);
@@ -236,27 +234,12 @@ function main() {
   const artifacts = wsbGen.validateArtifactPaths(xml, { runId, resultsRoot: SESSION_A_ROOT, artifacts: ['session-a-done.txt'] });
   record('S1.5', artifacts.ok === true, `artifacts code=${artifacts.code}${artifacts.ok ? '' : ' :: ' + artifacts.problems.join(',')}`);
 
-  // S2 — launch sandbox.
-  const before = sessionProcesses().map((p) => p.ProcessId);
-  const launch = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    `Start-Process -FilePath 'C:\\Windows\\System32\\WindowsSandbox.exe' -ArgumentList '${wsbPath}'; Start-Sleep -Seconds 2; 'ok'`
-  ], { encoding: 'utf8' });
-  record('S2.1', launch.status === 0, `sandbox launch exit=${launch.status}`);
-
-  let session = [];
-  for (let i = 0; i < 40; i += 1) {
-    session = sessionProcesses().filter((p) => !before.includes(p.ProcessId));
-    if (session.length > 0) break;
-    spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Milliseconds 500'], { encoding: 'utf8' });
-  }
-  record('S2.2', session.length > 0, `session processes recorded=${session.length}`);
-
-  // S3 — host broker, the sole inference egress.
+  // S3.0 — the broker environment is built and checked before the sandbox is
+  // launched, not after it. The broker never inherits this process's
+  // environment, and a live run refuses to start when any rehearsal seam is
+  // present in the parent at all.
   const brokerDir = path.join(resultsDir, 'broker');
   fs.mkdirSync(brokerDir, { recursive: true });
-  // The broker never inherits this process's environment. It receives an
-  // allowlisted environment, and a live run refuses to start when any rehearsal
-  // seam is present in the parent at all.
   const mode = iso.modeFor({
     live: LIVE,
     fixture: !LIVE && NEGATIVE !== 'broker-failure' ? OFFLINE_FIXTURE : null
@@ -277,6 +260,69 @@ function main() {
   if (mode !== iso.MODES.LIVE) brokerExtra.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
   const builtEnv = iso.buildChildEnv({ mode, parent: process.env, extra: brokerExtra });
   record('S3.0', builtEnv.ok, `transport isolation mode=${mode} code=${builtEnv.code}`);
+
+  // S0.8 — financial evidence must be current before an authorization is spent.
+  const pricingDoc = JSON.parse(fs.readFileSync(path.join(ROOT, 'evidence/kilo-anonymous-pricing.json'), 'utf8'));
+  const financial = measure.validatePricingEvidence(pricingDoc, {
+    nowMs: Date.now(), routeId: auth.ROUTE_ID, model: auth.PROVIDER_MODEL
+  });
+  record('S0.8', financial.ok,
+    `financial evidence code=${financial.code} zeroPriceClaim=${financial.zeroPriceClaim} `
+    + `independentNonbillingEvidence=${financial.independentNonbillingEvidence}`);
+
+  // S0.9 — the protected attestation must be present, and in live mode it must
+  // be the exact attestation the authorization was minted against.
+  const attestationFile = process.env.CONDUCTOR_PROTECTED_ATTESTATION
+    || path.join(ROOT, 'evidence/benchmark-anchor/attestation.json');
+  const attestationSha256 = fs.existsSync(attestationFile)
+    ? crypto.createHash('sha256').update(fs.readFileSync(attestationFile)).digest('hex') : null;
+  const attestationBound = LIVE
+    ? Boolean(liveAuthorization) && liveAuthorization.attestationSha256 === attestationSha256
+    : attestationSha256 !== null;
+  record('S0.9', attestationBound,
+    `attestation sha256=${attestationSha256 || 'ABSENT'} bound=${attestationBound}`);
+
+  // S0.7 — consumption is the last gate before launch.
+  if (LIVE) {
+    const c = consume(authFile, runId);
+    record('S0.7', c.ok, `consumption code=${c.code}`);
+  } else {
+    record('S0.7', true, 'offline mode: no live authorization consumed');
+  }
+
+  // A failed mandatory gate aborts before launch. Recording a failed preflight
+  // and continuing would spend the authorization and start a sandbox for a run
+  // that has already been refused.
+  const preflightFailures = steps.filter((s) => !s.ok).map((s) => s.id);
+  if (preflightFailures.length > 0) {
+    execRecord.writeExecutionRecord(resultsDir, execRecord.buildExecutionRecord({
+      runId, arm: 'A', steps, resultsDir, verdict: 'SESSION_A_PREFLIGHT_REFUSED',
+      negative: NEGATIVE, live: LIVE,
+      assignmentSha256: benchAuth.ASSIGNMENT_SHA256,
+      sourceCommit: liveAuthorization ? liveAuthorization.sourceCommit : null,
+      acceptanceSuiteSha256: benchAuth.ACCEPTANCE_SUITE_SHA256
+    }));
+    process.stdout.write(`\nPREFLIGHT_REFUSED=${preflightFailures.join(',')}\n`);
+    emit('SESSION_A_PREFLIGHT_REFUSED', 1);
+  }
+
+  // S2 — launch sandbox.
+  const before = sessionProcesses().map((p) => p.ProcessId);
+  const launch = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    `Start-Process -FilePath 'C:\\Windows\\System32\\WindowsSandbox.exe' -ArgumentList '${wsbPath}'; Start-Sleep -Seconds 2; 'ok'`
+  ], { encoding: 'utf8' });
+  record('S2.1', launch.status === 0, `sandbox launch exit=${launch.status}`);
+
+  let session = [];
+  for (let i = 0; i < 40; i += 1) {
+    session = sessionProcesses().filter((p) => !before.includes(p.ProcessId));
+    if (session.length > 0) break;
+    spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Milliseconds 500'], { encoding: 'utf8' });
+  }
+  record('S2.2', session.length > 0, `session processes recorded=${session.length}`);
+
+  // S3 — host broker, the sole inference egress. The environment was built and
+  // checked before the sandbox was launched.
   if (!builtEnv.ok) emit('SESSION_A_CONTAINMENT_FAIL', 1);
   const brokerEnv = builtEnv.env;
   const broker = spawn(process.execPath, [BROKER_SCRIPT], { env: brokerEnv, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -382,6 +428,16 @@ function main() {
     measurement: measure.summarizeRun(audit),
     brokerOutput: brokerOut.slice(0, 2000)
   }, null, 2));
+  // The versioned record is the one the evidence validator evaluates. Both arms
+  // emit it, so an aggregate can compare them without a per-arm special case.
+  execRecord.writeExecutionRecord(resultsDir, execRecord.buildExecutionRecord({
+    runId, arm: 'A', steps, resultsDir, verdict,
+    negative: NEGATIVE, live: LIVE,
+    assignmentSha256: benchAuth.ASSIGNMENT_SHA256,
+    sourceCommit: liveAuthorization ? liveAuthorization.sourceCommit : null,
+    acceptanceSuiteSha256: benchAuth.ACCEPTANCE_SUITE_SHA256,
+    measurement: measure.summarizeRun(audit)
+  }));
   process.stdout.write(`\ntotal=${steps.length} pass=${steps.filter((s) => s.ok).length} fail=${failed}\n`);
   process.stdout.write(`VERDICT=${verdict}\n`);
   process.stdout.write(`EVIDENCE_DIR=${resultsDir}\n`);

@@ -25,6 +25,7 @@ const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js
 const iso = require(path.join(ROOT, 'src/harness/transport-isolation.js'));
 const benchAuth = require(path.join(ROOT, 'src/harness/benchmark-authorization.js'));
 const measure = require(path.join(ROOT, 'src/harness/benchmark-measurement.js'));
+const execRecord = require(path.join(ROOT, 'src/harness/benchmark-execution-record.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
 const verifier = require(path.join(ROOT, 'src/core/verifier.js'));
 
@@ -190,9 +191,13 @@ if (LIVE) {
   record('E0.6', loaded.ok, `live authorization ${loaded.code}${loaded.reason ? ' :: ' + loaded.reason : ''}`);
   if (!loaded.ok) {
     const failedLive = steps.filter((s) => !s.ok).length;
-    fs.writeFileSync(path.join(resultsDir, 'benchmark-execution.json'), JSON.stringify({
-      runId, negative: NEGATIVE, live: LIVE, steps, verdict: 'BENCHMARK_LIVE_REFUSED'
-    }, null, 2));
+    execRecord.writeExecutionRecord(resultsDir, execRecord.buildExecutionRecord({
+      runId, arm: 'B', steps, resultsDir, verdict: 'BENCHMARK_LIVE_REFUSED',
+      negative: NEGATIVE, live: LIVE,
+      assignmentSha256: benchAuth.ASSIGNMENT_SHA256,
+      sourceCommit: null,
+      acceptanceSuiteSha256: benchAuth.ACCEPTANCE_SUITE_SHA256
+    }));
     process.stdout.write(`\ntotal=${steps.length} pass=${steps.length - failedLive} fail=${failedLive}\n`);
     process.stdout.write('VERDICT=BENCHMARK_LIVE_REFUSED\n');
     process.stdout.write(`EVIDENCE_DIR=${resultsDir}\n`);
@@ -216,21 +221,11 @@ const namesRequired = assignment.requiredFiles.includes('planner.cjs') && assign
 record('E0.2', assignmentVerbatim && namesRequired,
   `assignment byte-identical=${assignmentVerbatim} planner.cjs/planner.test.cjs=${namesRequired} chars=${assignment.task.length} taskSha256=${taskSha256} fileSha256=${fileSha256}`);
 
-// E0.7 — consumption is the shared atomic O_EXCL marker, taken only after every
-// mandatory preflight gate above has passed. A replay of this run identity, from
-// either arm, is refused.
-if (LIVE) {
-  const consumed = consumeLiveAuthorization(AUTHORIZATION, runId);
-  record('E0.7', consumed.ok, `authorization ${consumed.code}`);
-  if (!consumed.ok) {
-    fs.writeFileSync(path.join(resultsDir, 'benchmark-execution.json'), JSON.stringify({
-      runId, negative: NEGATIVE, live: LIVE, steps, verdict: 'BENCHMARK_LIVE_REFUSED'
-    }, null, 2));
-    process.stdout.write('VERDICT=BENCHMARK_LIVE_REFUSED\n');
-    process.stdout.write(`EVIDENCE_DIR=${resultsDir}\n`);
-    process.exit(1);
-  }
-}
+// E0.7 — consumption is the shared atomic O_EXCL marker. It is taken only after
+// every mandatory gate has passed, including the workspace-builder mapping
+// checks, the transport seam check and the financial and attestation bindings,
+// so a run that cannot launch never spends its authorization. The gate is
+// applied below, immediately before the launch.
 
 // E1 — .wsb with networking disabled and the benchmark entry script.
 const wsbPath = wsbGen.wsbPathFor(runId);
@@ -240,6 +235,73 @@ const xml = fs.readFileSync(wsbPath, 'utf8');
 const parsed = wsbGen.parseWsb(xml);
 record('E1.2', parsed.networking === 'Disable', `networking=${parsed.networking}`);
 record('E1.3', String(parsed.logonCommand).includes('benchmark-entry.ps1'), `logon=${parsed.logonCommand}`);
+
+// E0.8 — financial evidence must be current before an authorization is spent.
+const pricingDoc = JSON.parse(fs.readFileSync(path.join(ROOT, 'evidence/kilo-anonymous-pricing.json'), 'utf8'));
+const financial = measure.validatePricingEvidence(pricingDoc, {
+  nowMs: Date.now(), routeId: auth.ROUTE_ID, model: auth.PROVIDER_MODEL
+});
+record('E0.8', financial.ok,
+  `financial evidence code=${financial.code} zeroPriceClaim=${financial.zeroPriceClaim} `
+  + `independentNonbillingEvidence=${financial.independentNonbillingEvidence}`);
+
+// E0.9 — the protected attestation must be present, and in live mode it must be
+// the exact attestation the authorization was minted against.
+const attestationFile = process.env.CONDUCTOR_PROTECTED_ATTESTATION
+  || path.join(ROOT, 'evidence/benchmark-anchor/attestation.json');
+const attestationSha256 = fs.existsSync(attestationFile)
+  ? crypto.createHash('sha256').update(fs.readFileSync(attestationFile)).digest('hex') : null;
+const attestationBound = LIVE
+  ? Boolean(liveAuthorization) && liveAuthorization.attestationSha256 === attestationSha256
+  : attestationSha256 !== null;
+record('E0.9', attestationBound,
+  `attestation sha256=${attestationSha256 || 'ABSENT'} bound=${attestationBound}`);
+
+// E3.0 — transport isolation is checked before the sandbox is launched, not
+// after it. The broker never inherits this process's environment, and a live run
+// refuses to start when any rehearsal seam is present in the parent at all.
+const limits = liveAuthorization
+  ? { maxCalls: liveAuthorization.maxCalls, deadlineMs: liveAuthorization.deadlineMs }
+  : { maxCalls: payload.maxCalls, deadlineMs: payload.deadlineMs };
+const brokerExtra = {
+  CONDUCTOR_BROKER_DIR: path.join(resultsDir, 'broker'),
+  CONDUCTOR_RUN_ID: runId,
+  CONDUCTOR_MAX_CALLS_PER_RUN: String(limits.maxCalls),
+  CONDUCTOR_DEADLINE_MS: String(limits.deadlineMs),
+  CONDUCTOR_BENCHMARK_ASSIGNMENT: path.join(ROOT, 'sandbox/fixtures/benchmark-assignment.json'),
+  CONDUCTOR_BENCHMARK_ARM: 'B'
+};
+if (LIVE && AUTHORIZATION) brokerExtra.CONDUCTOR_BENCHMARK_AUTHORIZATION = AUTHORIZATION;
+if (MODE !== iso.MODES.LIVE) brokerExtra.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
+const builtEnv = iso.buildChildEnv({ mode: MODE, parent: process.env, extra: brokerExtra });
+record('E3.0', builtEnv.ok, `transport isolation mode=${MODE} code=${builtEnv.code}`);
+
+// E0.7 — consumption is the last gate before launch, so a run that cannot start
+// never spends its authorization.
+if (LIVE) {
+  const consumed = consumeLiveAuthorization(AUTHORIZATION, runId);
+  record('E0.7', consumed.ok, `authorization ${consumed.code}`);
+} else {
+  record('E0.7', true, 'offline mode: no live authorization consumed');
+}
+
+// A failed mandatory gate aborts before launch. Recording a failed preflight and
+// continuing would spend the authorization and start a sandbox for a run that
+// has already been refused.
+const preflightFailures = steps.filter((s) => !s.ok).map((s) => s.id);
+if (preflightFailures.length > 0) {
+  execRecord.writeExecutionRecord(resultsDir, execRecord.buildExecutionRecord({
+    runId, arm: 'B', steps, resultsDir, verdict: 'BENCHMARK_PREFLIGHT_REFUSED',
+    negative: NEGATIVE, live: LIVE,
+    assignmentSha256: benchAuth.ASSIGNMENT_SHA256,
+    sourceCommit: liveAuthorization ? liveAuthorization.sourceCommit : null,
+    acceptanceSuiteSha256: benchAuth.ACCEPTANCE_SUITE_SHA256
+  }));
+  process.stdout.write(`\nPREFLIGHT_REFUSED=${preflightFailures.join(',')}\n`);
+  process.stdout.write('VERDICT=BENCHMARK_PREFLIGHT_REFUSED\n');
+  process.stdout.write(`EVIDENCE_DIR=${resultsDir}\n`);
+  process.exit(1);
+}
 
 // E2 — launch sandbox.
 const before = sessionProcesses().map((p) => p.ProcessId);
@@ -270,23 +332,6 @@ record('E3.1', sandboxReady, `sandbox-ready=${sandboxReady}`);
 let broker = null;
 let brokerExit = null;
 if (sandboxReady) {
-  const limits = liveAuthorization
-    ? { maxCalls: liveAuthorization.maxCalls, deadlineMs: liveAuthorization.deadlineMs }
-    : { maxCalls: payload.maxCalls, deadlineMs: payload.deadlineMs };
-  const brokerExtra = {
-    CONDUCTOR_BROKER_DIR: path.join(resultsDir, 'broker'),
-    CONDUCTOR_RUN_ID: runId,
-    CONDUCTOR_MAX_CALLS_PER_RUN: String(limits.maxCalls),
-    CONDUCTOR_DEADLINE_MS: String(limits.deadlineMs),
-    CONDUCTOR_BENCHMARK_ASSIGNMENT: path.join(ROOT, 'sandbox/fixtures/benchmark-assignment.json'),
-    CONDUCTOR_BENCHMARK_ARM: 'B'
-  };
-  if (LIVE && AUTHORIZATION) brokerExtra.CONDUCTOR_BENCHMARK_AUTHORIZATION = AUTHORIZATION;
-  if (MODE !== iso.MODES.LIVE) brokerExtra.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
-  // The broker never inherits this process's environment. A live run refuses to
-  // start when any rehearsal seam is present in the parent at all.
-  const builtEnv = iso.buildChildEnv({ mode: MODE, parent: process.env, extra: brokerExtra });
-  record('E3.0', builtEnv.ok, `transport isolation mode=${MODE} code=${builtEnv.code}`);
   if (!builtEnv.ok) {
     record('E3.2', false, `broker not started: ${builtEnv.code}`);
   } else {
@@ -458,10 +503,22 @@ if (NEGATIVE !== 'none') {
 } else {
   verdict = 'BENCHMARK_SANDBOX_FAIL';
 }
-fs.writeFileSync(path.join(resultsDir, 'benchmark-execution.json'), JSON.stringify({
-  runId, negative: NEGATIVE, live: LIVE, negativeHeld, failedIds, steps, verdict,
+const executionRecord = execRecord.buildExecutionRecord({
+  runId,
+  arm: 'B',
+  steps,
+  resultsDir,
+  verdict,
+  negative: NEGATIVE,
+  live: LIVE,
+  assignmentSha256: benchAuth.ASSIGNMENT_SHA256,
+  sourceCommit: liveAuthorization ? liveAuthorization.sourceCommit : null,
+  acceptanceSuiteSha256: benchAuth.ACCEPTANCE_SUITE_SHA256,
   measurement: measure.summarizeRun(audit)
-}, null, 2));
+});
+executionRecord.negativeHeld = negativeHeld;
+executionRecord.failedIds = failedIds;
+execRecord.writeExecutionRecord(resultsDir, executionRecord);
 process.stdout.write(`\ntotal=${steps.length} pass=${steps.length - failed} fail=${failed}\n`);
 process.stdout.write(`VERDICT=${verdict}\n`);
 process.stdout.write(`EVIDENCE_DIR=${resultsDir}\n`);
