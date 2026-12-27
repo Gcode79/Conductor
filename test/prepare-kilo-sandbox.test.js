@@ -63,28 +63,46 @@ test('host preparer refuses malformed args before accessing any path', () => {
 });
 
 
-test('host preparer allows the observed Git install without optional git-core directory', () => {
-  const root = require('node:path').resolve('git-fixture');
-  const missing = Object.assign(new Error('not found'), {code:'ENOENT'});
-  const directory = {isDirectory:()=>true,isSymbolicLink:()=>false};
-  const result = gitComponents(root, p => {
-    if (p.replace(/\\/g,'/').endsWith('/mingw64/libexec/git-core')) throw missing;
+
+const root = require('node:path').resolve('git-fixture');
+const missing = Object.assign(new Error('mandatory missing'), {code:'ENOENT'});
+const directory = {isDirectory:()=>true,isFile:()=>false,isSymbolicLink:()=>false};
+const file = {isDirectory:()=>false,isFile:()=>true,isSymbolicLink:()=>false};
+function layout({runtime='ucrt64', absent=[], faults={}} = {}) {
+  return p => {
+    const rel = require('node:path').relative(root,p).replace(/\\/g,'/');
+    if (faults[rel]) throw faults[rel];
+    if (absent.includes(rel)) throw missing;
+    if (rel.endsWith('/bin/git.exe')) {
+      if (rel === runtime + '/bin/git.exe') return file;
+      throw missing;
+    }
     return directory;
-  });
+  };
+}
+
+test('host selects actual UCRT64 native Git even when legacy directories remain', () => {
+  const result = gitComponents(root,layout());
+  assert.equal(result.runtime,'ucrt64');
+  assert.deepEqual(result.present,['cmd','ucrt64/bin','ucrt64/libexec/git-core','usr/bin']);
+  assert.deepEqual(result.absent,[]);
+});
+
+test('host accepts legacy native Git with optional helper directory absent', () => {
+  const result = gitComponents(root,layout({runtime:'mingw64',absent:['mingw64/libexec/git-core']}));
+  assert.equal(result.runtime,'mingw64');
   assert.deepEqual(result.present,['cmd','mingw64/bin','usr/bin']);
   assert.deepEqual(result.absent,['mingw64/libexec/git-core']);
 });
 
 test('Git component preflight never masks mandatory, permission or link errors', () => {
-  const root = require('node:path').resolve('git-fixture');
-  const directory = {isDirectory:()=>true,isSymbolicLink:()=>false};
-  const missing = Object.assign(new Error('mandatory missing'), {code:'ENOENT'});
-  assert.throws(() => gitComponents(root, () => {throw missing;}), /mandatory missing/);
+  assert.throws(() => gitComponents(root,layout({runtime:'neither'})), /HOST_GIT_NATIVE_BINARY_MISSING/);
+  assert.throws(() => gitComponents(root,layout({absent:['cmd']})), /mandatory missing/);
   const denied = Object.assign(new Error('denied'), {code:'EACCES'});
-  assert.throws(() => gitComponents(root, p => {
-    if (p.replace(/\\/g,'/').endsWith('/usr/bin')) throw denied;
-    return directory;
-  }), /denied/);
-  assert.throws(() => gitComponents(root, () => ({isDirectory:()=>true,isSymbolicLink:()=>true})),
+  assert.throws(() => gitComponents(root,layout({faults:{'usr/bin':denied}})), /denied/);
+  assert.throws(() => gitComponents(root,layout({faults:{'ucrt64/bin/git.exe':denied}})), /denied/);
+  assert.throws(() => gitComponents(root, () => ({...file,isSymbolicLink:()=>true})),
+    /HOST_GIT_NATIVE_BINARY_REFUSED/);
+  assert.throws(() => gitComponents(root,p=>p.endsWith('git.exe') ? file : {...directory,isSymbolicLink:()=>true}),
     /HOST_GIT_COMPONENT_REFUSED/);
 });

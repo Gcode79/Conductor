@@ -73,3 +73,22 @@ test('entry point only plans or explicitly asserted guest launches', async () =>
   await assert.rejects(main(['--guest-launch','native-01','baseline']), /SANDBOX_ARGUMENTS_REFUSED/);
   await assert.rejects(main(['--guest-launch','native-01','bad','--confirm-isolated']), /SANDBOX_ARGUMENTS_REFUSED/);
 });
+
+test('additive repair preserves payload mapping and creates a new candidate and configuration', () => {
+  const rev = 'revision-0123456789ab';
+  const next = sandboxPlan(root,'native-01',rev);
+  assert.equal(next.payload,p.payload);
+  assert.equal(next.candidate,p.base+'\\'+rev+'\\candidate');
+  assert.equal(next.configurationPath,p.base+'\\'+rev+'\\qualification.wsb');
+  assert.equal(next.configuration,p.configuration.replace(p.candidate,next.candidate));
+  for (const invalid of ['../outside','revision-ABCDEF012345','revision-0','revision-0123456789abc']) {
+    assert.throws(()=>sandboxPlan(root,'native-01',invalid),/SANDBOX_PLAN_PATH_REFUSED/);
+  }
+});
+
+test('guest PATH prefers the UCRT64 native executables to legacy and wrappers', () => {
+  const env = systemEnv({},'C:\\Windows');
+  assert.ok(env.PATH.includes('git\\ucrt64\\bin'));
+  assert.ok(env.PATH.indexOf('git\\ucrt64\\bin') < env.PATH.indexOf('git\\mingw64\\bin'));
+  assert.ok(env.PATH.indexOf('git\\mingw64\\bin') < env.PATH.indexOf('git\\cmd'));
+});

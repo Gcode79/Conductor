@@ -521,3 +521,58 @@ Two additional focused negative/positive tests passed with the
 restricted diagnostic runner: 240/240 total, zero failures/skips/
 cancellations/TODOs, exit 0 (Linux Node v24.24.0). Actual subsequent
 Windows preparation and the three native catalog phases remain pending.
+
+### UCRT64 Git runtime and bounded guest preflight recovery
+
+The operator actually prepared the native-02 fixture at 51652f6:
+102 source blobs, 5,223 payload files, and configuration SHA-256
+070f4cb2fc8093294bdae52ba48ae507d4891fe7d1308e213933b2940d7746ad.
+The wsb command interface started a Sandbox, and a direct guest
+PowerShell probe returned 0 (guest account, no active network adapter
+or default route, no host user directory, and both expected mappings).
+The baseline launcher refused before creating its workspace. The
+nested PowerShell diagnostic timed out after 30 seconds with both
+the sanitized and normal guest environments; the copied Git wrapper
+returned an error locating its native executable.
+
+The host operator supplied Git 2.56.1.windows.2's actual exec path
+(C:/Program Files/Git/ucrt64/libexec/git-core) and native executable
+inventory (ucrt64/bin/git.exe, ucrt64/libexec/git-core/git.exe).
+The earlier preparer assumed the legacy mingw64 layout, which is
+present as a directory but lacks the required native binary. Native
+Git is now selected from the actual UCRT64 or legacy MinGW64 binary,
+not merely a directory name; the guest runs that native binary
+directly and checks its version before initialization. A missing
+native binary, denied access or link refuses preparation.
+The nested preflight retains all original network and process checks
+but uses the guest's local System32 working directory, the built-in
+PowerShell module path, an encoded command and a bounded 180-second
+deadline. That timeout correction is a hypothesis, not confirmed
+Windows behavior. Local subprocess refusals now report stage, exit
+status, error and bounded stderr.
+
+To avoid copying the editor and extension again, the standalone
+preparer supports an explicit --resume-stopped mode. The operator
+must stop the exact earlier Sandbox and confirm no active Sandbox
+before proceeding. Check the previous manifest's known checkpoint,
+tree, payload count and configuration digest. Every previous payload
+file is verified against its original digest manifest, and the
+current Git wrapper must match the prior copy. Only missing UCRT64
+runtime components are added; existing files, archive, candidate,
+manifest and .wsb are never overwritten. A fresh revision directory
+named from the new commit contains its own verified source archive,
+candidate, manifest and configuration. The two mappings keep their
+same guest paths and read-only payload; the writable mapping moves
+only to the fresh disposable candidate. The revised manifest lists
+both existing and supplemental file hashes. No network, package
+installation, production config changes or editor launch occur in
+the preparer. Progress is printed during payload verification and
+copying; partial revisions remain evidence, not launch candidates.
+Only the new configuration may be used after successful preparation.
+
+Restricted diagnostic gate: 243/243 passed on Linux Node v24.24.0,
+zero failures, skips, cancellations or TODOs, exit 0. The actual
+revised Windows preparation, nested preflight, native catalog
+captures, disposal, canonical Windows regression and ECC coexistence
+are not yet verified. Operational trust and acceptance flags remain
+unchanged.

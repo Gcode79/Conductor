@@ -16,21 +16,22 @@ const EXTENSION = 'kilocode.kilo-code-7.11.3-win32-x64';
 const PHASES = ['baseline', 'loaded', 'removed'];
 const validId = id => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id);
 
-function refuse(code) { throw Object.assign(new Error(code), { code }); }
+function refuse(code, detail) { throw Object.assign(new Error(code), { code, detail }); }
 function xml(value) {
   return value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 }
 
-function sandboxPlan(project, id) {
+function sandboxPlan(project, id, revision) {
   if (typeof project !== 'string' || !/^[a-z]:\\[^\\]/i.test(project) ||
       project.length > 180 || /[\x00-\x1f<>:"/|?*%]/.test(project.slice(2)) ||
       path.win32.normalize(project) !== project ||
       project.slice(3).split('\\').some(p => !p || /[ .]$/.test(p) ||
-        /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)) || !validId(id)) {
+        /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)) || !validId(id) || (revision !== undefined && !/^revision-[a-f0-9]{12}$/.test(revision))) {
     refuse('SANDBOX_PLAN_PATH_REFUSED');
   }
   const base = path.win32.join(project, 'evidence', 'reconciliation', 'kilo-sandbox-' + id);
-  const candidate = path.win32.join(base, 'candidate');
+  const outputRoot = revision ? path.win32.join(base, revision) : base;
+  const candidate = path.win32.join(outputRoot, 'candidate');
   const payload = path.win32.join(base, 'payload');
   const map = (host, guest, readOnly) => [
     '    <MappedFolder>',
@@ -57,10 +58,11 @@ function sandboxPlan(project, id) {
   return {
     code: 'SANDBOX_PLAN_ONLY', qualification: false, isolationVerified: false,
     operationalReady: false, baselineScope: 'CLEAN_KILO_NO_ECC',
-    base, candidate, payload, configurationPath: path.win32.join(base, 'qualification.wsb'),
+    base, candidate, payload, configurationPath: path.win32.join(outputRoot, 'qualification.wsb'),
     configuration,
     guestCandidate: CANDIDATE, guestPayload: PAYLOAD,
-    requiredPayload: ['vscode\\Code.exe', 'node\\node.exe', 'git\\cmd\\git.exe', EXTENSION + '\\bin\\kilo.exe']
+    requiredPayload: ['vscode\\Code.exe', 'node\\node.exe', 'git\\cmd\\git.exe', EXTENSION + '\\bin\\kilo.exe'],
+    requiredGitNativeAlternatives: ['git\\ucrt64\\bin\\git.exe', 'git\\mingw64\\bin\\git.exe']
   };
 }
 
@@ -87,10 +89,13 @@ function preflightResult(raw) {
     refuse('SANDBOX_PREFLIGHT_REFUSED');
   }
 }
-function command(exe, args, env, cwd) {
+function command(exe, args, env, cwd, stage = 'git', timeout = 120000) {
   const r = spawnSync(exe, args, { env, cwd, shell: false, windowsHide: true,
-    encoding: 'utf8', timeout: 30000, maxBuffer: 256 * 1024 });
-  if (r.error || r.signal || r.status !== 0) refuse('SANDBOX_LOCAL_COMMAND_REFUSED');
+    encoding: 'utf8', timeout, maxBuffer: 256 * 1024 });
+  if (r.error || r.signal || r.status !== 0) refuse('SANDBOX_LOCAL_COMMAND_REFUSED', {
+    stage, status: r.status, signal: r.signal, error: r.error?.code,
+    stderr: r.stderr?.slice(0, 1000)
+  });
   return r.stdout.trim();
 }
 function systemEnv(source, systemRoot, profileEnv = {}) {
@@ -99,8 +104,8 @@ function systemEnv(source, systemRoot, profileEnv = {}) {
     const real = Object.keys(source).find(k => k.toLowerCase() === key.toLowerCase());
     if (real && typeof source[real] === 'string') env[key] = source[real];
   }
-  env.PATH = [systemRoot + '\\System32', systemRoot, PAYLOAD + '\\git\\cmd',
-    PAYLOAD + '\\git\\mingw64\\bin', PAYLOAD + '\\git\\usr\\bin'].join(';');
+  env.PATH = [systemRoot + '\\System32', systemRoot, PAYLOAD + '\\git\\ucrt64\\bin',
+    PAYLOAD + '\\git\\mingw64\\bin', PAYLOAD + '\\git\\cmd', PAYLOAD + '\\git\\usr\\bin'].join(';');
   return { ...env, ...profileEnv };
 }
 function requirePrior(base, phase) {
@@ -123,7 +128,14 @@ async function launch(id, phase) {
   exactDirectory(ROOT);
   exactDirectory(PAYLOAD);
   const code = path.join(PAYLOAD, 'vscode', 'Code.exe');
-  const git = path.join(PAYLOAD, 'git', 'cmd', 'git.exe');
+  // Git for Windows 2.56.1 uses UCRT64; older versions use MinGW64.
+  // Use the verified native executable rather than the path-sensitive wrapper.
+  const runtime = ['ucrt64','mingw64'].find(name =>
+    fs.existsSync(path.join(PAYLOAD,'git',name,'bin','git.exe')));
+  if (!runtime) refuse('SANDBOX_GIT_RUNTIME_MISSING');
+  const git = path.join(PAYLOAD,'git',runtime,'bin','git.exe');
+  const gitHelpers = path.join(PAYLOAD,'git',runtime,'libexec','git-core');
+  if (fs.existsSync(gitHelpers)) exactDirectory(gitHelpers);
   const extension = path.join(PAYLOAD, EXTENSION);
   for (const file of [code, git, path.join(extension, 'bin', 'kilo.exe'),
     path.join(extension, 'package.json')]) exactFile(file);
@@ -142,8 +154,15 @@ async function launch(id, phase) {
     "$r=@(Get-NetRoute | Where-Object DestinationPrefix -in @('0.0.0.0/0','::/0')); " +
     "$p=@(Get-Process | Where-Object ProcessName -in @('Code','kilo')); " +
     "@{activeAdapters=$a.Count;defaultRoutes=$r.Count;editorProcesses=$p.Count}|ConvertTo-Json -Compress";
-  const ambient = systemEnv(process.env, systemRoot);
-  const observed = JSON.parse(command(powershell, ['-NoLogo','-NoProfile','-NonInteractive','-Command',probe], ambient, ROOT));
+  const ambient = systemEnv(process.env, systemRoot, {
+    PSModulePath: path.join(systemRoot,'System32','WindowsPowerShell','v1.0','Modules')
+  });
+  // The mapped working directory was observed to time out even under the
+  // normal guest environment. Keep every isolation check, but perform the
+  // bounded read-only subprocess from the guest's local system directory.
+  const observed = JSON.parse(command(powershell, ['-NoLogo','-NoProfile','-NonInteractive',
+    '-EncodedCommand',Buffer.from(probe,'utf16le').toString('base64')], ambient,
+    path.join(systemRoot,'System32'),'network-and-process-preflight',180000));
   preflightResult(observed);
 
   const plan = require('./kilo-native-launch-plan.js').plan(['--plan', id, phase]);
@@ -169,6 +188,8 @@ async function launch(id, phase) {
   fs.writeFileSync(plan.env.GIT_CONFIG_GLOBAL, '', { flag: 'wx' });
   const env = systemEnv(process.env, systemRoot, { ...plan.env,
     HOMEDRIVE: path.parse(plan.env.HOME).root.slice(0, 2), HOMEPATH: plan.env.HOME.slice(2) });
+  if (fs.existsSync(gitHelpers)) env.GIT_EXEC_PATH = gitHelpers;
+  command(git,['--version'],env,plan.profile,'git-version');
   const template = path.join(plan.profile, 'empty-template');
   fs.mkdirSync(template);
   if (phase === 'baseline') {
@@ -219,7 +240,7 @@ async function main(args) {
 if (require.main === module) {
   main(process.argv.slice(2)).then(result => console.log(JSON.stringify(result, null, 2)),
     error => {
-      console.error(JSON.stringify({ code: error.code ?? 'SANDBOX_PREPARATION_REFUSED', qualification: false }));
+      console.error(JSON.stringify({ code: error.code ?? 'SANDBOX_PREPARATION_REFUSED', detail:error.detail ?? null,qualification: false }));
       process.exitCode = 1;
     });
 }

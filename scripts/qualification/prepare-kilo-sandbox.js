@@ -68,13 +68,14 @@ function ensureBelow(root, segments) {
   }
   return dir;
 }
+const hashBuffer = Buffer.allocUnsafe(1024 * 1024);
 function digest(file, algorithm, blob = false) {
   const h = crypto.createHash(algorithm);
   const fd = fs.openSync(file, 'r');
   try {
     const before = fs.fstatSync(fd);
     if (blob) h.update('blob ' + before.size + '\0');
-    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    const buffer = hashBuffer;
     let bytes = 0, n;
     while ((n = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) {
       h.update(buffer.subarray(0, n)); bytes += n;
@@ -135,8 +136,18 @@ function checkInventory(files) {
 // Permission or link errors are never equivalent to an absent optional dir.
 function gitComponents(root, stat = fs.lstatSync) {
   const present = [], absent = [];
-  for (const part of ['cmd','mingw64/bin','mingw64/libexec/git-core','usr/bin']) {
-    const required = part === 'cmd' || part === 'mingw64/bin';
+  let runtime;
+  for (const name of ['ucrt64','mingw64']) {
+    let native;
+    try { native = stat(path.join(root,name,'bin','git.exe')); }
+    catch (e) { if (e.code !== 'ENOENT') throw e; continue; }
+    if (!native.isFile() || native.isSymbolicLink()) refuse('HOST_GIT_NATIVE_BINARY_REFUSED',name);
+    runtime = name;
+    break;
+  }
+  if (!runtime) refuse('HOST_GIT_NATIVE_BINARY_MISSING');
+  for (const part of ['cmd',runtime + '/bin',runtime + '/libexec/git-core','usr/bin']) {
+    const required = part === 'cmd' || part === runtime + '/bin';
     let entry;
     try { entry = stat(path.join(root,...part.split('/'))); }
     catch (e) {
@@ -147,13 +158,13 @@ function gitComponents(root, stat = fs.lstatSync) {
     if (!entry.isDirectory() || entry.isSymbolicLink()) refuse('HOST_GIT_COMPONENT_REFUSED',part);
     present.push(part);
   }
-  return { present, absent };
+  return { runtime, present, absent };
 }
 function localEnv(systemRoot, gitRoot) {
   return {
     SystemRoot: systemRoot, WINDIR: systemRoot,
     PATH: [path.join(systemRoot, 'System32'), systemRoot, path.join(gitRoot, 'cmd'),
-      path.join(gitRoot, 'mingw64', 'bin'), path.join(gitRoot, 'usr', 'bin')].join(path.delimiter),
+      path.join(gitRoot, 'ucrt64', 'bin'), path.join(gitRoot, 'mingw64', 'bin'), path.join(gitRoot, 'usr', 'bin')].join(path.delimiter),
     GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: 'NUL', GIT_TERMINAL_PROMPT: '0',
     GIT_OPTIONAL_LOCKS: '0'
   };
@@ -166,9 +177,10 @@ function run(exe, args, env, cwd, label, timeout = 120000) {
 }
 function prepare(args) {
   const [mode, project, id, commit, tree, gitExe, tarExe, codeExe, extension] = args;
-  if (process.platform !== 'win32' || args.length !== 9 || mode !== '--prepare' ||
+  if (process.platform !== 'win32' || args.length !== 9 || !['--prepare','--resume-stopped'].includes(mode) ||
       !ID.test(id ?? '') || !HEX.test(commit ?? '') || !HEX.test(tree ?? '') ||
       Number(process.versions.node.split('.')[0]) < 26) refuse('HOST_PREPARATION_ARGUMENTS_REFUSED');
+  const resume = mode === '--resume-stopped';
   for (const d of [project, path.join(project,'evidence'), path.join(project,'evidence','reconciliation'), extension]) exact(d, true);
   for (const f of [gitExe, tarExe, codeExe, process.execPath]) exact(f, false);
   if (path.basename(codeExe).toLowerCase() !== 'code.exe' || path.basename(extension) !== EXTENSION ||
@@ -179,7 +191,7 @@ function prepare(args) {
   let parent = path.dirname(gitExe);
   for (let i = 0; i < 3; i++, parent = path.dirname(parent)) possibleRoots.push(parent);
   const gitRoot = possibleRoots.find(dir => fs.existsSync(path.join(dir,'cmd','git.exe')) &&
-    fs.existsSync(path.join(dir,'mingw64','bin')));
+    ['ucrt64','mingw64'].some(name => fs.existsSync(path.join(dir,name,'bin','git.exe'))));
   if (!gitRoot) refuse('HOST_GIT_DISTRIBUTION_REFUSED');
   exact(gitRoot,true);
   exact(path.join(gitRoot,'cmd','git.exe'), false);
@@ -208,35 +220,85 @@ function prepare(args) {
     };
     for (const f of treeFiles(dir,'',[],filter)) inventory.push({ ...f, dest: dest + '/' + f.rel });
   }
-  distribution(path.dirname(codeExe),'vscode',editorExclude);
-  distribution(extension,EXTENSION,undefined,true);
-  inventory.push({ source: process.execPath, size: fs.statSync(process.execPath).size, dest: 'node/node.exe' });
   const components = gitComponents(gitRoot);
-  for (const part of components.present) {
-    distribution(path.join(gitRoot,...part.split('/')),'git/' + part);
+  const base = path.join(project,'evidence','reconciliation','kilo-sandbox-' + id);
+  const payload = path.join(base,'payload');
+  const revision = resume ? 'revision-' + commit.slice(0,12) : undefined;
+  const outputRoot = revision ? path.join(base,revision) : base;
+  const candidate = path.join(outputRoot,'candidate');
+  let previous = null;
+  if (!resume) {
+    distribution(path.dirname(codeExe),'vscode',editorExclude);
+    distribution(extension,EXTENSION,undefined,true);
+    inventory.push({ source: process.execPath, size: fs.statSync(process.execPath).size, dest: 'node/node.exe' });
+    for (const part of components.present) distribution(path.join(gitRoot,...part.split('/')),'git/' + part);
+  } else {
+    // The operator must stop the exact Sandbox before this additive repair.
+    // Never replace an existing verified source, payload file or configuration.
+    exact(base,true); exact(payload,true);
+    const previousFile = path.join(base,'preparation.json');
+    exact(previousFile,false);
+    if (fs.statSync(previousFile).size > 32 * 1024 * 1024) refuse('HOST_PREVIOUS_MANIFEST_REFUSED');
+    previous = JSON.parse(fs.readFileSync(previousFile,'utf8'));
+    if (previous.code !== 'HOST_FIXTURE_PREPARED' || !HEX.test(previous.commit) ||
+        !HEX.test(previous.tree) || previous.qualification !== false ||
+        !Array.isArray(previous.payloadFiles) || !Number.isSafeInteger(previous.payloadBytes) ||
+        previous.payloadBytes < 0 || previous.payloadBytes > MAX_BYTES ||
+        typeof previous.configurationPath !== 'string' || !same(previous.configurationPath,path.join(base,'qualification.wsb')) ||
+        !/^[a-f0-9]{64}$/.test(previous.configurationHash)) refuse('HOST_PREVIOUS_MANIFEST_REFUSED');
+    exact(previous.configurationPath,false);
+    if (digest(previous.configurationPath,'sha256') !== previous.configurationHash) refuse('HOST_PREVIOUS_CONFIG_DIGEST_REFUSED');
+    if (components.runtime !== 'ucrt64' || fs.existsSync(path.join(payload,'git','ucrt64'))) {
+      refuse('HOST_SUPPLEMENT_LAYOUT_REFUSED');
+    }
+    const prior = new Map();
+    for (const f of previous.payloadFiles) {
+      if (!safeRelative(f.path) || profileLike(f.path) || !/^[a-f0-9]{64}$/.test(f.sha256) || prior.has(f.path.toLowerCase())) {
+        refuse('HOST_PREVIOUS_MANIFEST_REFUSED');
+      }
+      prior.set(f.path.toLowerCase(),f.sha256);
+    }
+    const existing = treeFiles(payload);
+    if (existing.length !== prior.size || existing.reduce((n,f)=>n+f.size,0) !== previous.payloadBytes) {
+      refuse('HOST_PREVIOUS_PAYLOAD_COUNT_REFUSED');
+    }
+    console.error('Verifying previous payload: 0/' + existing.length);
+    for (let i = 0; i < existing.length; i++) {
+      const f = existing[i];
+      if (digest(f.source,'sha256') !== prior.get(f.rel.toLowerCase())) refuse('HOST_PREVIOUS_PAYLOAD_DIGEST_REFUSED',f.rel);
+      if ((i+1) % 250 === 0) console.error('Verified previous payload: ' + (i+1) + '/' + existing.length);
+    }
+    console.error('Verified previous payload: ' + existing.length + '/' + existing.length);
+    // Reuse the exact wrapper from the same installed distribution.
+    if (digest(path.join(gitRoot,'cmd','git.exe'),'sha256') !== prior.get('git/cmd/git.exe')) refuse('HOST_GIT_WRAPPER_CHANGED');
+    for (const part of components.present.filter(p => p.startsWith('ucrt64/'))) {
+      distribution(path.join(gitRoot,...part.split('/')),'git/' + part);
+    }
   }
   const bytes = checkInventory(inventory);
+  if (previous && (bytes + previous.payloadBytes > MAX_BYTES ||
+      inventory.length + previous.payloadFiles.length > MAX_FILES)) refuse('HOST_PAYLOAD_LIMIT');
   const free = fs.statfsSync(project);
   if (free.bavail * free.bsize < bytes * 2 + 512 * 1024 ** 2) refuse('HOST_INSUFFICIENT_SPACE');
-  const base = path.join(project,'evidence','reconciliation','kilo-sandbox-' + id);
-  const candidate = path.join(base,'candidate'), payload = path.join(base,'payload');
-  fresh(base);
+  fresh(outputRoot);
   // New fixture-only ignore file, never change an existing ignore/config.
-  fs.writeFileSync(path.join(base,'.gitignore'),'*\n',{flag:'wx'});
-  git(['check-ignore','-q','--',path.relative(project,path.join(base,'candidate','sentinel'))],'HOST_FIXTURE_NOT_IGNORED');
-  fresh(candidate); fresh(payload);
-  const scratch = path.join(base,'scratch'); fresh(scratch);
+  fs.writeFileSync(path.join(outputRoot,'.gitignore'),'*\n',{flag:'wx'});
+  git(['check-ignore','-q','--',path.relative(project,path.join(candidate,'sentinel'))],'HOST_FIXTURE_NOT_IGNORED');
+  fresh(candidate);
+  if (!resume) fresh(payload);
+  const scratch = path.join(outputRoot,'scratch'); fresh(scratch);
   env.TEMP = scratch; env.TMP = scratch;
-  const archive = path.join(base,'native-source.tar');
+  const archive = path.join(outputRoot,'native-source.tar');
   git(['archive','--format=tar','--output=' + archive,commit,'--',...SOURCE],'HOST_SOURCE_ARCHIVE_REFUSED');
   exact(archive,false);
-  run(tarExe,['-xf',archive,'-C',candidate],env,base,'HOST_SOURCE_EXTRACTION_REFUSED');
+  run(tarExe,['-xf',archive,'-C',candidate],env,outputRoot,'HOST_SOURCE_EXTRACTION_REFUSED');
   const actual = treeFiles(candidate);
   if (actual.length !== sources.size) refuse('HOST_SOURCE_COUNT_REFUSED');
   for (const f of actual) {
     if (digest(f.source,'sha1',true) !== sources.get(f.rel)) refuse('HOST_SOURCE_BLOB_REFUSED',f.rel);
   }
   const hashes = [];
+  console.error('Copying and verifying payload: 0/' + inventory.length);
   for (const f of inventory) {
     const target = path.join(payload,...f.dest.split('/'));
     ensureBelow(payload,f.dest.split('/').slice(0,-1));
@@ -246,23 +308,31 @@ function prepare(args) {
     exact(target,false);
     if (digest(target,'sha256') !== sha256 || digest(f.source,'sha256') !== sha256) refuse('HOST_PAYLOAD_DIGEST_REFUSED',f.dest);
     hashes.push({path:f.dest,sha256});
+    if (hashes.length % 100 === 0) console.error('Copied and verified payload: ' + hashes.length + '/' + inventory.length);
   }
-  const plan = require(path.join(candidate,'scripts','qualification','kilo-windows-sandbox.js')).sandboxPlan(project,id);
+  console.error('Copied and verified payload: ' + hashes.length + '/' + inventory.length);
+  const plan = require(path.join(candidate,'scripts','qualification','kilo-windows-sandbox.js')).sandboxPlan(project,id,revision);
   if (!same(plan.candidate,candidate) || !same(plan.payload,payload)) refuse('HOST_MAPPING_REFUSED');
   const configurationHash = crypto.createHash('sha256').update(plan.configuration).digest('hex');
   const manifest = {
     code:'HOST_FIXTURE_PREPARED', commit, tree, sourceCount:sources.size,
     sourceArchiveSha256:digest(archive,'sha256'), sourceBlobs:Object.fromEntries(sources),
-    payloadBytes:bytes, payloadFiles:hashes, excludedDistributionPaths:excluded,
+    payloadBytes:bytes + (previous?.payloadBytes ?? 0),
+    payloadFiles:[...(previous?.payloadFiles ?? []),...hashes],
+    supplementalPayloadFiles: resume ? hashes.length : 0,
+    previousPayloadVerified: resume,
+    gitRuntime:components.runtime,
+    excludedDistributionPaths:excluded,
     optionalGitDirectoriesAbsent:components.absent, configurationHash,
     configurationPath:plan.configurationPath, isolationVerified:false, qualification:false,
     operationalReady:false
   };
-  fs.writeFileSync(path.join(base,'preparation.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
+  fs.writeFileSync(path.join(outputRoot,'preparation.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
   // The configuration is emitted last; incomplete preparation cannot produce a launch file.
   fs.writeFileSync(plan.configurationPath,plan.configuration,{flag:'wx'});
   return {
-    code:manifest.code, commit, tree, sourceCount:sources.size, payloadFiles:hashes.length,
+    code:manifest.code, commit, tree, sourceCount:sources.size, payloadFiles:manifest.payloadFiles.length, supplementalPayloadFiles:manifest.supplementalPayloadFiles,
+    previousPayloadVerified:resume, gitRuntime:components.runtime,
     configurationHash, configurationPath:plan.configurationPath,
     optionalGitDirectoriesAbsent:components.absent,
     isolationVerified:false, qualification:false, operationalReady:false
