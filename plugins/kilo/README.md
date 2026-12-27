@@ -17,6 +17,27 @@ or installation scripts. See the
 [SDK-free source reconciliation](../../docs/acceptance/kilo-sdk-free-reconciliation.md).
 Host-initiated dependency installation is a separate unresolved loading concern.
 
+## Per-instance options
+
+The source-reviewed host passes plugin options as the second server argument.
+Accepted options are `enabled` (boolean, default true), `mode` (offline or
+operational, default offline), and `maxDispatches` (integer 1–12, default 12).
+Operational requests are explicitly downgraded to offline. This is a limit
+on synthetic rehearsal calls only, not permission to dispatch a model.
+Invalid or unknown options disable work while leaving diagnostic status
+available. A disabled instance refuses preview and rehearsal; settings are
+snapshotted at initialization. The host's global configuration is not read
+or mutated. No host event or config hook is used as an authority source.
+The same fixed/test-only execution and trust restrictions apply.
+
+The legacy Windows plugin source and its disposition
+are documented in the
+[Windows source reconciliation](../../docs/acceptance/windows-plugin-source-reconciliation-20261227.md).
+Keep source handoffs and disposable review artifacts below the project root
+in `evidence/reconciliation/`; they are ignored by Git. Do not use external
+temporary folders for Conductor artifacts or move existing Kilo/ECC config,
+credentials or the separately protected OS trust root.
+
 - `conductor_status` returns explicit offline status.
 - `conductor_preview` invokes the existing intent classifier, capability
   matching, runtime planner and dependency scheduler. Each proposed step
@@ -34,7 +55,7 @@ Host-initiated dependency installation is a separate unresolved loading concern.
   attestation). The response distinguishes that synthetic candidate identity
   from the objective digest; ledger metadata is checked against both. The ledger lives in a new child of
   the repository's existing evidence directory. A missing skill blocks the
-  actual workflow; a single active run, fixed 12-call ceiling and abort/deadline
+  actual workflow; a single active run, maximum 12-call ceiling (per-instance options can only reduce it) and abort/deadline
   checks constrain the mock execution. Its verdict is synthetic only.
 
 The server exposes an async disposal hook that closes admission, cancels

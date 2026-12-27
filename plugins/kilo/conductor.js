@@ -4,7 +4,7 @@ import { createHooks } from './hooks.js';
 
 export default {
   id: 'conductor',
-  async server() {
-    return createHooks();
+  async server(_input, options) {
+    return createHooks(options);
   }
 };

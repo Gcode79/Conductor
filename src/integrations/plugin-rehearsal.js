@@ -10,6 +10,7 @@ const { performance } = require('node:perf_hooks');
 const { previewObjective } = require('./plugin-preview');
 const { runWorkflow } = require('../core/runtime');
 const { createLedger } = require('../core/ledger');
+const { canonical, sha256 } = require('../core/canonical');
 const { basePolicy } = require('../harness/benchmark');
 const { createMockAdapter } = require('../adapters/mock-adapter');
 
@@ -58,7 +59,9 @@ function freezePolicy() {
   return Object.freeze(policy);
 }
 
-async function rehearseObjective(request, { signal } = {}) {
+async function rehearseObjective(request, { signal, maxSimulatedDispatches = CALL_CEILING } = {}) {
+  if (!Number.isSafeInteger(maxSimulatedDispatches) || maxSimulatedDispatches < 1 ||
+      maxSimulatedDispatches > CALL_CEILING) return deny('REHEARSAL_CALL_CEILING_REFUSED');
   if (process.env.CONDUCTOR_TEST_MODE !== '1') return deny('REHEARSAL_MODE_REQUIRED');
   const planned = previewObjective(request);
   if (!planned.ok) return deny(planned.code);
@@ -79,7 +82,7 @@ async function rehearseObjective(request, { signal } = {}) {
         // Also enforce a cap at the adapter boundary, including decomposition
         // substeps. The runtime's simulated budgets remain unchanged.
         if (signal?.aborted || process.env.CONDUCTOR_TEST_MODE !== '1' ||
-            simulatedDispatches >= CALL_CEILING || performance.now() - started >= DEADLINE_MS) {
+            simulatedDispatches >= maxSimulatedDispatches || performance.now() - started >= DEADLINE_MS) {
           return { status: 'denied', error: 'REHEARSAL_BUDGET_OR_MODE_REFUSED',
             artifacts: [], claims: [], consumption: { calls: 0, tokens: 0, durationMs: 0, bytes: 0 } };
         }
@@ -87,6 +90,8 @@ async function rehearseObjective(request, { signal } = {}) {
         return adapter.execute(req);
       }
     };
+    const budgets = { maxAttempts: 2, maxCorrections: 1, calls: maxSimulatedDispatches,
+      steps: 12, tokens: 1200, deadlineMs: DEADLINE_MS };
     const result = await runWorkflow({
       runId, text: objective, policy: freezePolicy(),
       // A synthetic candidate is the exact preview, not a source-tree hash.
@@ -94,14 +99,14 @@ async function rehearseObjective(request, { signal } = {}) {
       workspace: 'beta-0.2a/synthetic',
       adapterFactory: () => boundedAdapter,
       testMode: true,
-      budgets: { maxAttempts: 2, maxCorrections: 1, calls: CALL_CEILING, steps: 12, tokens: 1200, deadlineMs: DEADLINE_MS }
+      budgets
     });
     const ledger = createLedger({ dir: directory, runId });
     const loaded = ledger.load();
     const meta = loaded.state?.runMeta;
     if (!loaded.ok || !loaded.state || loaded.state.runOutcome !== result.outcome ||
         meta?.runId !== runId || meta.intentHash !== planned.objectiveDigest ||
-        meta.candidateHash !== planned.planDigest ||
+        meta.candidateHash !== planned.planDigest || meta.budgetsHash !== sha256(canonical(budgets)) ||
         !loaded.events.some(r => r.ev.type === 'run_created') ||
         !loaded.events.some(r => r.ev.type === 'run_finished')) {
       return { ...deny('REHEARSAL_LEDGER_UNVERIFIED'), runId, simulatedDispatches };
@@ -115,7 +120,7 @@ async function rehearseObjective(request, { signal } = {}) {
       ...resultBase(), ok: accepted, code: accepted ? 'REHEARSAL_ACCEPTED' : signal?.aborted ? 'REHEARSAL_ABORTED' : 'REHEARSAL_BLOCKED',
       runId, objectiveDigest: planned.objectiveDigest, planDigest: planned.planDigest,
       candidateIdentity: 'SYNTHETIC_PLAN_DIGEST', outcome: result.outcome,
-      simulatedDispatches, contracts,
+      simulatedDispatches, simulatedDispatchCeiling: maxSimulatedDispatches, contracts,
       evidence: {
         ledger: path.relative(ROOT, ledger.file).replace(/\\/g, '/'),
         sha256: crypto.createHash('sha256').update(fs.readFileSync(ledger.file)).digest('hex'),
@@ -130,4 +135,4 @@ async function rehearseObjective(request, { signal } = {}) {
   }
 }
 
-module.exports = { rehearseObjective };
+module.exports = { rehearseObjective, CALL_CEILING };

@@ -48,6 +48,11 @@ sandbox/results/
 # does not untrack the artifacts already committed under this path.
 /evidence/benchmark-runs/
 
+# Local source-handoff packages, extracted review copies, and their transient
+# fixtures live in the project, never in external temp directories. Commit
+# only reviewed digest/provenance evidence, not raw handoff artifacts.
+/evidence/reconciliation/
+
 # --- Generated execution configuration ------------------------------------------
 # Rendered per-run sandbox configuration embeds absolute host paths.
 sandbox/generated/

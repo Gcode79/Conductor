@@ -160,3 +160,42 @@ test('native-shaped tool honours host cancellation and refuses malformed abort i
     await hooks.dispose();
   });
 });
+
+test('instance ceiling tightens runtime and adapter call bounds and is bound in ledger', async () => {
+  const { default: entry } = await import('../plugins/kilo/conductor.js');
+  const { canonical, sha256 } = require('../src/core/canonical');
+  const hooks = await entry.server(undefined, { maxDispatches: 1 });
+  const result = JSON.parse(await withMode('1', () =>
+    hooks.tool.conductor_rehearse.execute({ objective: 'implement parser' })));
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'REHEARSAL_BLOCKED');
+  assert.equal(result.simulatedDispatchCeiling, 1);
+  assert.ok(result.simulatedDispatches <= 1);
+  assert.equal(result.dispatches, 0);
+  assert.equal(result.providerContact, 'NO');
+  const ledger = createLedger({ dir: path.dirname(path.join(ROOT, result.evidence.ledger)), runId: result.runId }).load();
+  assert.equal(ledger.ok, true);
+  assert.equal(ledger.state.runMeta.budgetsHash, sha256(canonical({
+    maxAttempts: 2, maxCorrections: 1, calls: 1, steps: 12, tokens: 1200, deadlineMs: 10000
+  })));
+  const before = snapshot();
+  await withMode('1', async () => {
+    const forged = JSON.parse(await hooks.tool.conductor_rehearse.execute({ objective: 'implement parser', maxDispatches: 12 }));
+    assert.equal(forged.code, 'PLUGIN_REQUEST_FIELD_REFUSED');
+  });
+  assert.deepEqual(snapshot(), before);
+  await hooks.dispose();
+});
+
+test('direct rehearsal cannot bypass the fixed maximum or allocate on invalid ceilings', async () => {
+  const before = snapshot();
+  await withMode('1', async () => {
+    for (const maxSimulatedDispatches of [0, -1, 1.2, 13, NaN, Infinity, '12', null]) {
+      const r = await rehearseObjective({ objective: 'implement parser' }, { maxSimulatedDispatches });
+      assert.equal(r.code, 'REHEARSAL_CALL_CEILING_REFUSED');
+      assert.equal(r.simulatedDispatches, 0);
+      assert.equal(r.dispatches, 0);
+    }
+  });
+  assert.deepEqual(snapshot(), before);
+});

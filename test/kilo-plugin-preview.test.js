@@ -143,3 +143,61 @@ test('plain JSON Schema tools enforce input contracts without host schema valida
   }
   await hooks.dispose();
 });
+
+test('host options are isolated per plugin instance and use only the second server argument', async () => {
+  const { default: entry } = await import('../plugins/kilo/conductor.js');
+  const globalConfig = Object.freeze({ enabled: false, mode: 'operational', provider: 'fixture' });
+  const context = Object.freeze({ config: globalConfig });
+  const options = { enabled: false, maxDispatches: 3 };
+  const disabled = await entry.server(context, options);
+  options.enabled = true; // cannot re-enable the existing instance
+  const enabled = await entry.server(context);
+  const d = JSON.parse(await disabled.tool.conductor_status.execute({}));
+  assert.equal(d.pluginOptions.enabled, false);
+  assert.equal(d.pluginOptions.maxSimulatedDispatches, 3);
+  assert.equal(d.execution, 'DISABLED');
+  assert.equal(JSON.parse(await disabled.tool.conductor_preview.execute({ objective: 'implement parser' })).code, 'PLUGIN_DISABLED');
+  assert.equal(JSON.parse(await disabled.tool.conductor_rehearse.execute({ objective: 'implement parser' })).code, 'PLUGIN_DISABLED');
+  const e = JSON.parse(await enabled.tool.conductor_status.execute({}));
+  assert.equal(e.pluginOptions.enabled, true);
+  assert.equal(e.pluginOptions.maxSimulatedDispatches, 12);
+  assert.equal(JSON.parse(await enabled.tool.conductor_preview.execute({ objective: 'implement parser' })).ok, true);
+  assert.equal(globalConfig.enabled, false);
+  await disabled.dispose();
+  await enabled.dispose();
+});
+
+test('operational option reports offline downgrade without any dispatch authority', async () => {
+  const { default: entry } = await import('../plugins/kilo/conductor.js');
+  const hooks = await entry.server(undefined, { mode: 'operational', maxDispatches: 10 });
+  const status = JSON.parse(await hooks.tool.conductor_status.execute({}));
+  assert.deepEqual(status.pluginOptions, { enabled: true, requestedMode: 'operational', mode: 'offline',
+    maxSimulatedDispatches: 10, code: 'TRUSTED_OS_BOUNDARY_UNAVAILABLE' });
+  assert.equal(status.execution, 'DISABLED');
+  assert.equal(status.zeroCostCeilingUsd, 0);
+  assert.equal(status.dispatches, 0);
+  await hooks.dispose();
+});
+
+test('invalid and extra options disable all work and never echo option contents', async () => {
+  const { default: entry } = await import('../plugins/kilo/conductor.js');
+  const accessor = {};
+  Object.defineProperty(accessor, 'enabled', { get() { throw new Error('getter must not execute'); } });
+  for (const options of [null, [], { enabled: 'true' }, { mode: 'untrusted-marker' },
+    { maxDispatches: 0 }, { maxDispatches: -1 }, { maxDispatches: 1.2 }, { maxDispatches: 13 },
+    { maxDispatches: '1' }, { maxDispatches: Infinity }, { model: 'untrusted-marker' }, accessor,
+    Object.create({ enabled: true }), { [Symbol('extra')]: true }]) {
+    const hooks = await entry.server(undefined, options);
+    for (const [name, tool] of Object.entries(hooks.tool)) {
+      const args = name === 'conductor_status' ? {} : { objective: 'implement parser' };
+      const text = await tool.execute(args);
+      const result = JSON.parse(text);
+      assert.equal(result.code, 'PLUGIN_OPTIONS_REFUSED');
+      assert.equal(result.ok, false);
+      assert.equal(result.execution, 'DISABLED');
+      assert.equal(result.dispatches, 0);
+      assert.equal(text.includes('untrusted-marker'), false);
+    }
+    await hooks.dispose();
+  }
+});
