@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { sandboxPlan, guestIdentity, preflightResult, systemEnv, main } = require('../scripts/qualification/kilo-windows-sandbox.js');
+const { sandboxPlan, guestIdentity, preflightResult, systemEnv, fixtureGitEnv, main } = require('../scripts/qualification/kilo-windows-sandbox.js');
 
 const root = 'C:\\Users\\josho\\Conductor\\Beta-0.2A';
 const p = sandboxPlan(root, 'native-01');
@@ -91,4 +91,23 @@ test('guest PATH prefers the UCRT64 native executables to legacy and wrappers', 
   assert.ok(env.PATH.includes('git\\ucrt64\\bin'));
   assert.ok(env.PATH.indexOf('git\\ucrt64\\bin') < env.PATH.indexOf('git\\mingw64\\bin'));
   assert.ok(env.PATH.indexOf('git\\mingw64\\bin') < env.PATH.indexOf('git\\cmd'));
+});
+
+
+test('mapped Git ownership exception is process-local and limited to exact fixture workspace', () => {
+  const ws = p.guestCandidate + '\\evidence\\reconciliation\\kilo-native-native-03\\workspace';
+  const scoped = fixtureGitEnv('native-03',ws);
+  assert.deepEqual(scoped,{
+    GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'safe.directory',
+    GIT_CONFIG_VALUE_0:ws.replace(/\\/g,'/')
+  });
+  const env = systemEnv({GIT_CONFIG_COUNT:'9',GIT_CONFIG_KEY_0:'safe.directory',
+    GIT_CONFIG_VALUE_0:'*'},'C:\\Windows',{...scoped,GIT_CONFIG_NOSYSTEM:'1'});
+  assert.equal(env.GIT_CONFIG_VALUE_0,ws.replace(/\\/g,'/'));
+  assert.equal(env.GIT_CONFIG_COUNT,'1');
+  for (const wrong of ['*',root,p.guestCandidate,ws+'\\*',ws+'\\..',ws+'\\other']) {
+    assert.throws(()=>fixtureGitEnv('native-03',wrong),/SANDBOX_GIT_WORKSPACE_REFUSED/);
+  }
+  assert.throws(()=>fixtureGitEnv('native-02',ws),/SANDBOX_GIT_WORKSPACE_REFUSED/);
+  assert.throws(()=>fixtureGitEnv('../native-03',ws),/SANDBOX_GIT_WORKSPACE_REFUSED/);
 });

@@ -576,3 +576,52 @@ revised Windows preparation, nested preflight, native catalog
 captures, disposal, canonical Windows regression and ECC coexistence
 are not yet verified. Operational trust and acceptance flags remain
 unchanged.
+
+### Exact mapped-fixture Git ownership handling
+
+At checkpoint 062d323 the operator reverified all 5,223 original
+payload files and copied 211 UCRT64 files (5,434 total). The revised
+Sandbox configuration digest was
+990eb9acab8d35819e22a1b789b3edcbc4b9d6782df74c013776bd443838f911.
+After connecting the guest desktop, the launcher passed the guest
+network/process preflight and native Git version check, then Git
+returned exit 128 for the fresh mapped workspace because its owner
+SID belongs to the host rather than WDAGUtilityAccount.
+
+Git's documented command-scope runtime configuration permits an
+explicit safe.directory entry for an intentionally shared repository.
+The launcher now constructs precisely one such entry using the
+validated fixture ID and exact expected disposable workspace path.
+It is passed only in the sanitized child-process environment,
+including the VS Code process, never in host or global configuration.
+No wildcard, ancestor directory, production repo, ownership change,
+extra mapping or SYSTEM execution is allowed. The existing empty
+fixture-only global config and system config exclusion remain.
+Git failure stages now distinguish init, empty commit, root, prefix
+and HEAD verification. See the Git 2.56 documentation:
+https://git-scm.com/docs/git-config/2.56.0.html (SCOPES, ENVIRONMENT,
+safe.directory).
+
+To preserve the partial native-02 evidence without rebuilding its
+verified payload, a later operator run may materialize the revised
+launcher from its exact development commit into a new versioned
+filename in the existing candidate's scripts/qualification directory.
+Verify the new Git blob, the original launcher's Git blob, the
+original preparation configuration digest, and that the development
+delta changes only the launcher, its tests and this documentation.
+Do not replace any original source or prior evidence; record the
+launcher overlay commit and blob with the new phase evidence. This
+is a disclosed launcher-only overlay on the prior verified source
+snapshot, not a claim that the whole candidate is a new pristine
+checkout. The plugin, witness and launch plan remain byte-identical.
+Use a fresh fixture ID (native-03), run all previous isolation checks,
+and use the same exact active Sandbox ID with ExistingLogin.
+The prior failed attempt remains intact.
+
+Restricted Linux diagnostic gate: 244/244 passed, zero failures,
+skips, cancellations or TODOs, exit 0 (Node v24.24.0).
+A real local Git 2.56.1 command with only the scoped environment
+reported safe.directory at command scope. The Windows retry, native
+catalog phases, disposal, canonical Windows regression and ECC
+coexistence are still unverified. Trust interlock and authorization
+remain unchanged.

@@ -108,6 +108,15 @@ function systemEnv(source, systemRoot, profileEnv = {}) {
     PAYLOAD + '\\git\\mingw64\\bin', PAYLOAD + '\\git\\cmd', PAYLOAD + '\\git\\usr\\bin'].join(';');
   return { ...env, ...profileEnv };
 }
+// Mapped files retain the host owner's SID. Git intentionally rejects them.
+// Only the exact freshly created disposable repository may be trusted, via
+// process-local command-scope configuration (also inherited by VS Code).
+function fixtureGitEnv(id, workspace) {
+  if (!validId(id) || !samePath(workspace, path.win32.join(CANDIDATE, 'evidence',
+      'reconciliation', 'kilo-native-' + id, 'workspace'))) refuse('SANDBOX_GIT_WORKSPACE_REFUSED');
+  return { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'safe.directory',
+    GIT_CONFIG_VALUE_0: workspace.replace(/\\/g, '/') };
+}
 function requirePrior(base, phase) {
   for (const earlier of PHASES.slice(0, PHASES.indexOf(phase))) {
     const file = path.join(base, 'witness-' + earlier + '.json');
@@ -186,7 +195,7 @@ async function launch(id, phase) {
     .filter(([key]) => ['HOME','USERPROFILE','APPDATA','LOCALAPPDATA','XDG_CONFIG_HOME','XDG_DATA_HOME',
       'XDG_CACHE_HOME','XDG_STATE_HOME','TEMP','TMP'].includes(key)).map(([,v]) => v))) ensureDirectory(target);
   fs.writeFileSync(plan.env.GIT_CONFIG_GLOBAL, '', { flag: 'wx' });
-  const env = systemEnv(process.env, systemRoot, { ...plan.env,
+  const env = systemEnv(process.env, systemRoot, { ...plan.env, ...fixtureGitEnv(id, plan.workspace),
     HOMEDRIVE: path.parse(plan.env.HOME).root.slice(0, 2), HOMEPATH: plan.env.HOME.slice(2) });
   if (fs.existsSync(gitHelpers)) env.GIT_EXEC_PATH = gitHelpers;
   command(git,['--version'],env,plan.profile,'git-version');
@@ -197,15 +206,15 @@ async function launch(id, phase) {
     exactDirectory(plan.workspace);
     const gitOptions = ['-c', 'core.hooksPath=' + template, '-c', 'commit.gpgsign=false',
       '-c', 'user.name=Conductor Fixture', '-c', 'user.email=fixture@example.invalid'];
-    command(git, [...gitOptions, 'init', '--template=' + template, '--initial-branch=fixture'], env, plan.workspace);
-    command(git, [...gitOptions, 'commit', '--allow-empty', '-m', 'Empty offline fixture'], env, plan.workspace);
+    command(git, [...gitOptions, 'init', '--template=' + template, '--initial-branch=fixture'], env, plan.workspace, 'git-init');
+    command(git, [...gitOptions, 'commit', '--allow-empty', '-m', 'Empty offline fixture'], env, plan.workspace, 'git-empty-commit');
   }
   exactDirectory(plan.workspace);
   exactDirectory(path.join(plan.workspace, '.git'));
   if (fs.readdirSync(plan.workspace).some(name => name !== '.git') ||
-      !samePath(command(git, ['rev-parse','--show-toplevel'], env, plan.workspace).replace(/\//g,'\\'), plan.workspace) ||
-      command(git, ['rev-parse','--show-prefix'], env, plan.workspace) !== '') refuse('SANDBOX_WORKSPACE_REFUSED');
-  command(git, ['rev-parse','--verify','HEAD^{commit}'], env, plan.workspace);
+      !samePath(command(git, ['rev-parse','--show-toplevel'], env, plan.workspace, 'git-root').replace(/\//g,'\\'), plan.workspace) ||
+      command(git, ['rev-parse','--show-prefix'], env, plan.workspace, 'git-prefix') !== '') refuse('SANDBOX_WORKSPACE_REFUSED');
+  command(git, ['rev-parse','--verify','HEAD^{commit}'], env, plan.workspace, 'git-head');
 
   fs.mkdirSync(plan.extensions);
   const copy = path.join(plan.extensions, EXTENSION);
@@ -244,4 +253,4 @@ if (require.main === module) {
       process.exitCode = 1;
     });
 }
-module.exports = { sandboxPlan, guestIdentity, preflightResult, systemEnv, main };
+module.exports = { sandboxPlan, guestIdentity, preflightResult, systemEnv, fixtureGitEnv, main };
