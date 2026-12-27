@@ -118,3 +118,41 @@ test('native-shaped rehearsal tool calls the real engine only on explicit opt-in
   assert.equal(result.code, 'REHEARSAL_ACCEPTED');
   assert.equal(result.providerContact, 'NO');
 });
+
+test('native-shaped disposal cancels active mock work and refuses new calls', async () => {
+  const { createHooks } = await import('../plugins/kilo/hooks.js');
+  const schema = { describe() { return this; } };
+  const tool = Object.assign(def => def, { schema: { string: () => schema } });
+  const hooks = createHooks(tool);
+  await withMode('1', async () => {
+    const running = hooks.tool.conductor_rehearse.execute({ objective: 'implement parser' }, {});
+    await hooks.dispose();
+    const result = JSON.parse(await running);
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'REHEARSAL_ABORTED');
+    assert.equal(result.providerContact, 'NO');
+    const before = snapshot();
+    const refused = JSON.parse(await hooks.tool.conductor_rehearse.execute({ objective: 'implement parser' }, {}));
+    assert.equal(refused.code, 'PLUGIN_DISPOSED');
+    assert.deepEqual(snapshot(), before);
+  });
+});
+
+test('native-shaped tool honours host cancellation and refuses malformed abort input', async () => {
+  const { createHooks } = await import('../plugins/kilo/hooks.js');
+  const schema = { describe() { return this; } };
+  const tool = Object.assign(def => def, { schema: { string: () => schema } });
+  const hooks = createHooks(tool);
+  await withMode('1', async () => {
+    const before = snapshot();
+    const abort = new AbortController();
+    abort.abort();
+    const execute = hooks.tool.conductor_rehearse.execute;
+    const refused = JSON.parse(await execute({ objective: 'implement parser' }, { abort: {} }));
+    assert.equal(refused.code, 'PLUGIN_ABORT_SIGNAL_INVALID');
+    const cancelled = JSON.parse(await execute({ objective: 'implement parser' }, { abort: abort.signal }));
+    assert.equal(cancelled.code, 'REHEARSAL_ABORTED');
+    assert.deepEqual(snapshot(), before);
+    await hooks.dispose();
+  });
+});

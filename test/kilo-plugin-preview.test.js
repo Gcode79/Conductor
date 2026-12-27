@@ -72,7 +72,7 @@ test('native-shaped hooks expose only namespaced explicit offline tools', async 
   const schema = { describe() { return this; } };
   const tool = Object.assign(def => def, { schema: { string: () => schema } });
   const hooks = createHooks(tool);
-  assert.deepEqual(Object.keys(hooks), ['tool']);
+  assert.deepEqual(Object.keys(hooks), ['dispose', 'tool']);
   assert.deepEqual(Object.keys(hooks.tool), ['conductor_status', 'conductor_preview', 'conductor_rehearse']);
   const status = JSON.parse(await hooks.tool.conductor_status.execute({}));
   const preview = JSON.parse(await hooks.tool.conductor_preview.execute({ objective: 'implement a parser' }));
@@ -87,4 +87,24 @@ test('native entry point declares only server hook and no automatic installation
   assert.equal(entry.id, 'conductor');
   assert.equal(typeof entry.server, 'function');
   assert.deepEqual(Object.keys(entry), ['id', 'server']);
+});
+
+test('disposing the native-shaped hook instance closes all tools, and is idempotent', async () => {
+  const { createHooks } = await import('../plugins/kilo/hooks.js');
+  const schema = { describe() { return this; } };
+  const tool = Object.assign(def => def, { schema: { string: () => schema } });
+  const first = createHooks(tool);
+  const second = createHooks(tool);
+  await first.dispose();
+  await first.dispose();
+  for (const [name, definition] of Object.entries(first.tool)) {
+    const args = name === 'conductor_status' ? {} : { objective: 'implement a parser' };
+    const result = JSON.parse(await definition.execute(args, {}));
+    assert.equal(result.code, 'PLUGIN_DISPOSED');
+    assert.equal(result.ok, false);
+    assert.equal(result.dispatches, 0);
+    assert.equal(result.execution, 'DISABLED');
+  }
+  assert.equal(JSON.parse(await second.tool.conductor_preview.execute({ objective: 'implement a parser' })).ok, true);
+  await second.dispose();
 });

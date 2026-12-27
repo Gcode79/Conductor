@@ -34,6 +34,8 @@ The documentation is current, not evidence for the installed version.
   actual workflow; a single active run, fixed 12-call ceiling and abort/deadline
   checks constrain the mock execution. Its verdict is synthetic only.
 
+The server exposes an async disposal hook that closes admission, cancels
+active synthetic rehearsal and waits for pending work to settle.
 No tool calls the host client, provider or shell. Status and preview do not write
 ledger state; rehearsal writes only its new local evidence directory. No tool
 changes configuration. No automatic activation or
@@ -50,6 +52,9 @@ The explicit read-only extension inspection described in
 [the extension inspection procedure](../../docs/acceptance/kilo-extension-inspection-20261226.md)
 can identify the selected installed extension without executing it or reading
 its configuration. It is not a native plugin load or operational authority.
+The exact v7.11.2 upstream source confirms the server/tool/dispose interfaces
+and also shows that local plugin discovery can request SDK dependency
+installation. See [source contract and lifecycle evidence](../../docs/acceptance/kilo-extension-source-contract-20261226.md).
 A separately authorized, isolated host fixture must first validate the exact
 SDK API, no implicit package installation/network access, engine compatibility,
 tool registration and namespacing, ECC coexistence, and removal without changing
