@@ -30,7 +30,9 @@ The documentation is current, not evidence for the installed version.
   `CONDUCTOR_TEST_MODE=1`. It never sets that flag, invokes the host model, or
   accepts caller-selected transport, credentials, policy, budget, or workspace.
   It returns the observed professional contract digests and a verified,
-  candidate-bound local ledger identity. The ledger lives in a new child of
+  local ledger identity bound to the exact offline preview digest (not a source-tree
+  attestation). The response distinguishes that synthetic candidate identity
+  from the objective digest; ledger metadata is checked against both. The ledger lives in a new child of
   the repository's existing evidence directory. A missing skill blocks the
   actual workflow; a single active run, fixed 12-call ceiling and abort/deadline
   checks constrain the mock execution. Its verdict is synthetic only.

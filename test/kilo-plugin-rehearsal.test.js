@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { rehearseObjective } = require('../src/integrations/plugin-rehearsal');
+const { previewObjective } = require('../src/integrations/plugin-preview');
 const { createLedger } = require('../src/core/ledger');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -60,6 +61,13 @@ test('explicit isolated rehearsal reaches the actual engine and verified ledger'
   const ledger = createLedger({ dir: path.dirname(file), runId: result.runId }).load();
   assert.equal(ledger.ok, true);
   assert.equal(ledger.state.runOutcome, 'accepted');
+  const preview = previewObjective({ objective });
+  assert.equal(result.candidateIdentity, 'SYNTHETIC_PLAN_DIGEST');
+  assert.equal(result.planDigest, preview.planDigest);
+  assert.notEqual(result.planDigest, result.objectiveDigest);
+  assert.equal(ledger.state.runMeta.candidateHash, preview.planDigest);
+  assert.equal(ledger.state.runMeta.intentHash, preview.objectiveDigest);
+  assert.equal(ledger.state.runMeta.runId, result.runId);
   assert.ok(ledger.events.some(x => x.ev.type === 'step_contract_assembled'));
   assert.ok(result.contracts.some(x => x.roleId === 'principal-backend-engineer' && x.sopId === 'SOP-BACKEND-001'));
   assert.ok(result.contracts.every(x => /^[a-f0-9]{64}$/.test(x.digest)));

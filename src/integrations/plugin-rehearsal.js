@@ -89,7 +89,8 @@ async function rehearseObjective(request, { signal } = {}) {
     };
     const result = await runWorkflow({
       runId, text: objective, policy: freezePolicy(),
-      ledgerDir: directory, candidateHash: planned.objectiveDigest,
+      // A synthetic candidate is the exact preview, not a source-tree hash.
+      ledgerDir: directory, candidateHash: planned.planDigest,
       workspace: 'beta-0.2a/synthetic',
       adapterFactory: () => boundedAdapter,
       testMode: true,
@@ -97,7 +98,10 @@ async function rehearseObjective(request, { signal } = {}) {
     });
     const ledger = createLedger({ dir: directory, runId });
     const loaded = ledger.load();
+    const meta = loaded.state?.runMeta;
     if (!loaded.ok || !loaded.state || loaded.state.runOutcome !== result.outcome ||
+        meta?.runId !== runId || meta.intentHash !== planned.objectiveDigest ||
+        meta.candidateHash !== planned.planDigest ||
         !loaded.events.some(r => r.ev.type === 'run_created') ||
         !loaded.events.some(r => r.ev.type === 'run_finished')) {
       return { ...deny('REHEARSAL_LEDGER_UNVERIFIED'), runId, simulatedDispatches };
@@ -109,7 +113,8 @@ async function rehearseObjective(request, { signal } = {}) {
     const accepted = result.outcome === 'accepted' && !signal?.aborted;
     return {
       ...resultBase(), ok: accepted, code: accepted ? 'REHEARSAL_ACCEPTED' : signal?.aborted ? 'REHEARSAL_ABORTED' : 'REHEARSAL_BLOCKED',
-      runId, objectiveDigest: planned.objectiveDigest, outcome: result.outcome,
+      runId, objectiveDigest: planned.objectiveDigest, planDigest: planned.planDigest,
+      candidateIdentity: 'SYNTHETIC_PLAN_DIGEST', outcome: result.outcome,
       simulatedDispatches, contracts,
       evidence: {
         ledger: path.relative(ROOT, ledger.file).replace(/\\/g, '/'),
