@@ -73,7 +73,7 @@ test('native-shaped hooks expose only namespaced explicit offline tools', async 
   const tool = Object.assign(def => def, { schema: { string: () => schema } });
   const hooks = createHooks(tool);
   assert.deepEqual(Object.keys(hooks), ['tool']);
-  assert.deepEqual(Object.keys(hooks.tool), ['conductor_status', 'conductor_preview']);
+  assert.deepEqual(Object.keys(hooks.tool), ['conductor_status', 'conductor_preview', 'conductor_rehearse']);
   const status = JSON.parse(await hooks.tool.conductor_status.execute({}));
   const preview = JSON.parse(await hooks.tool.conductor_preview.execute({ objective: 'implement a parser' }));
   assert.equal(status.execution, 'DISABLED');

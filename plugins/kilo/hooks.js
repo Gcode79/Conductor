@@ -1,6 +1,7 @@
 // The helper is supplied by the already-installed host SDK. Tests use a
 // disposable shape fixture; no SDK packages are installed by Conductor.
 import preview from '../../src/integrations/plugin-preview.js';
+import rehearsal from '../../src/integrations/plugin-rehearsal.js';
 
 export function createHooks(tool) {
   if (typeof tool !== 'function' || typeof tool.schema?.string !== 'function') {
@@ -23,6 +24,13 @@ export function createHooks(tool) {
         args: { objective: tool.schema.string().describe('Engineering objective to plan') },
         async execute(args) {
           return JSON.stringify(preview.previewObjective(args));
+        }
+      }),
+      conductor_rehearse: tool({
+        description: 'Explicit isolated test-mode rehearsal of the actual Conductor workflow with a fixed deterministic mock adapter. No real implementation, provider contact, operational authorization, or independent acceptance.',
+        args: { objective: tool.schema.string().describe('Engineering objective to rehearse offline') },
+        async execute(args, context) {
+          return JSON.stringify(await rehearsal.rehearseObjective(args, { signal: context?.abort }));
         }
       })
     }

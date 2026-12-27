@@ -1,0 +1,120 @@
+'use strict';
+
+// Host-shape and real-runtime tests. No installed host, no provider use.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { rehearseObjective } = require('../src/integrations/plugin-rehearsal');
+const { createLedger } = require('../src/core/ledger');
+
+const ROOT = path.resolve(__dirname, '..');
+const evidence = path.join(ROOT, 'evidence');
+function snapshot() { return fs.readdirSync(evidence).filter(n => n.startsWith('plugin-rehearsal-')).sort(); }
+async function withMode(value, fn) {
+  const old = process.env.CONDUCTOR_TEST_MODE;
+  try {
+    if (value === undefined) delete process.env.CONDUCTOR_TEST_MODE;
+    else process.env.CONDUCTOR_TEST_MODE = value;
+    return await fn();
+  } finally {
+    if (old === undefined) delete process.env.CONDUCTOR_TEST_MODE;
+    else process.env.CONDUCTOR_TEST_MODE = old;
+  }
+}
+async function withSkills(value, fn) {
+  const old = process.env.CONDUCTOR_SKILL_ROOTS;
+  try { process.env.CONDUCTOR_SKILL_ROOTS = value; return await fn(); }
+  finally {
+    if (old === undefined) delete process.env.CONDUCTOR_SKILL_ROOTS;
+    else process.env.CONDUCTOR_SKILL_ROOTS = old;
+  }
+}
+
+test('rehearsal is refused in normal host mode without allocating evidence', async () => {
+  const before = snapshot();
+  const result = await withMode(undefined, () => rehearseObjective({ objective: 'implement parser' }));
+  assert.equal(result.code, 'REHEARSAL_MODE_REQUIRED');
+  assert.equal(result.dispatches, 0);
+  assert.deepEqual(snapshot(), before);
+});
+
+test('explicit isolated rehearsal reaches the actual engine and verified ledger', async () => {
+  const objective = 'implement a small parser function unique-rehearsal-objective';
+  const result = await withMode('1', () => rehearseObjective({ objective }));
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.code, 'REHEARSAL_ACCEPTED');
+  assert.equal(result.executionClass, 'OFFLINE_REHEARSAL');
+  assert.equal(result.acceptance, 'SYNTHETIC_ONLY');
+  assert.equal(result.operationalReady, false);
+  assert.equal(result.dispatches, 0);
+  assert.ok(result.simulatedDispatches > 0 && result.simulatedDispatches <= 12);
+  assert.equal(result.providerContact, 'NO');
+  assert.equal(result.costUsd, 0);
+  assert.equal(result.independentAcceptance, 'NOT_EVALUATED');
+  const file = path.join(ROOT, result.evidence.ledger);
+  const bytes = fs.readFileSync(file);
+  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), result.evidence.sha256);
+  assert.equal(bytes.includes(Buffer.from('unique-rehearsal-objective')), false);
+  const ledger = createLedger({ dir: path.dirname(file), runId: result.runId }).load();
+  assert.equal(ledger.ok, true);
+  assert.equal(ledger.state.runOutcome, 'accepted');
+  assert.ok(ledger.events.some(x => x.ev.type === 'step_contract_assembled'));
+  assert.ok(result.contracts.some(x => x.roleId === 'principal-backend-engineer' && x.sopId === 'SOP-BACKEND-001'));
+  assert.ok(result.contracts.every(x => /^[a-f0-9]{64}$/.test(x.digest)));
+  assert.ok(result.contracts.some(x => x.roleId === 'principal-independent-reviewer'));
+});
+
+test('missing skills block the workflow with zero successful simulated dispatches', async () => {
+  const result = await withMode('1', () => withSkills(path.join(evidence, 'nonexistent-skill-root'), () =>
+    rehearseObjective({ objective: 'implement parser' })));
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'REHEARSAL_BLOCKED');
+  assert.equal(result.simulatedDispatches, 0);
+  assert.equal(result.providerContact, 'NO');
+  assert.equal(result.independentAcceptance, 'NOT_EVALUATED');
+  assert.ok(result.evidence.sha256);
+});
+
+test('caller cannot choose a model, transport, workspace, budget, or scenario', async () => {
+  const before = snapshot();
+  await withMode('1', async () => {
+    for (const k of ['transport','model','workspace','budgets','scenarioMap','authorization','ledgerDir','testMode','provider']) {
+      const result = await rehearseObjective({ objective: 'implement parser', [k]: 'forged' });
+      assert.equal(result.code, 'PLUGIN_REQUEST_FIELD_REFUSED');
+      assert.equal(result.dispatches, 0);
+    }
+  });
+  assert.deepEqual(snapshot(), before);
+});
+
+test('concurrent rehearsal is bounded to one active invocation', async () => {
+  await withMode('1', async () => {
+    const first = rehearseObjective({ objective: 'implement parser' });
+    const second = await rehearseObjective({ objective: 'implement another parser' });
+    assert.equal(second.code, 'REHEARSAL_BUSY');
+    assert.equal(second.dispatches, 0);
+    assert.equal((await first).ok, true);
+  });
+});
+
+test('pre-aborted requests refuse without an evidence directory', async () => {
+  const before = snapshot();
+  const abort = new AbortController(); abort.abort();
+  const result = await withMode('1', () => rehearseObjective({ objective: 'implement parser' }, { signal: abort.signal }));
+  assert.equal(result.code, 'REHEARSAL_ABORTED');
+  assert.deepEqual(snapshot(), before);
+});
+
+test('native-shaped rehearsal tool calls the real engine only on explicit opt-in', async () => {
+  const { createHooks } = await import('../plugins/kilo/hooks.js');
+  const schema = { describe() { return this; } };
+  const tool = Object.assign(def => def, { schema: { string: () => schema } });
+  const execute = createHooks(tool).tool.conductor_rehearse.execute;
+  const denied = JSON.parse(await withMode(undefined, () => execute({ objective: 'implement parser' }, {})));
+  assert.equal(denied.code, 'REHEARSAL_MODE_REQUIRED');
+  const result = JSON.parse(await withMode('1', () => execute({ objective: 'implement parser' }, {})));
+  assert.equal(result.code, 'REHEARSAL_ACCEPTED');
+  assert.equal(result.providerContact, 'NO');
+});

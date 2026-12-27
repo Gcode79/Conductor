@@ -175,3 +175,26 @@ describe('artifact-bound handoff contract', () => {
     assert.equal(ctx.artifacts.length, 1);
   });
 });
+
+it('durable handoffs bind but never retain raw objective text', () => {
+  const h = validHandoff();
+  assert.equal(h.objective, 'sha256:' + sha256('implement a parser'));
+  assert.equal(JSON.stringify(h).includes('implement a parser'), false);
+  assert.equal(handoff.validateHandoff({
+    handoff: h, expected: { objectiveDigest: sha256('implement a parser') },
+    producedArtifacts: [artifact('art-1', 'output-1')]
+  }).ok, true);
+  assert.equal(handoff.validateHandoff({
+    handoff: h, expected: { objectiveDigest: sha256('alternate task') },
+    producedArtifacts: [artifact('art-1', 'output-1')]
+  }).code, 'HANDOFF_OBJECTIVE_MISMATCH');
+});
+
+it('historical raw-objective handoffs are refused for replay even with a matching digest', () => {
+  const { digest, ...body } = validHandoff();
+  body.objective = 'implement a parser';
+  const legacy = { ...body, digest: handoff.digestOf(body) };
+  assert.equal(handoff.validateHandoff({
+    handoff: legacy, producedArtifacts: [artifact('art-1', 'output-1')]
+  }).code, 'HANDOFF_OBJECTIVE_BINDING_INVALID');
+});

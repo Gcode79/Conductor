@@ -101,7 +101,10 @@ function buildHandoff({
     taskIdentity: { runId, stepId, attempt: Number.isInteger(attempt) ? attempt : 1, sopId: sopId || null },
     producingAgent: { role, agentId: agentId || role, identity: `${role}:${stepId}:${attempt || 1}` },
     leadershipRole: leadershipRole || null,
-    objective: objective || null,
+    // The durable ledger stores handoffs verbatim. Persist only the objective
+    // binding; the runtime passes the original objective separately to each
+    // authorized in-memory dispatch. Never rewrite historical handoffs.
+    objective: isNonEmptyString(objective) ? `sha256:${sha256(objective)}` : null,
     acceptanceRequirements: asStringList(acceptanceRequirements),
     deliverables: asStringList(deliverables),
     artifacts: artifactList,
@@ -164,6 +167,16 @@ function validateHandoff({ handoff, expected, producedArtifacts } = {}) {
   const { digest, ...body } = handoff;
   if (digestOf(body) !== digest) {
     return { ok: false, code: 'HANDOFF_DIGEST_MISMATCH', detail: null, missing: [] };
+  }
+
+  // A pre-hardening handoff with raw objective text cannot be replayed
+  // as a current privacy-preserving handoff. Preserve it as historical
+  // evidence; any recovery/migration requires a separately reviewed path.
+  if (typeof handoff.objective !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(handoff.objective)) {
+    return { ok: false, code: 'HANDOFF_OBJECTIVE_BINDING_INVALID', detail: null, missing: [] };
+  }
+  if (exp.objectiveDigest !== undefined && handoff.objective !== `sha256:${exp.objectiveDigest}`) {
+    return { ok: false, code: 'HANDOFF_OBJECTIVE_MISMATCH', detail: null, missing: [] };
   }
 
   const produced = Array.isArray(producedArtifacts) ? producedArtifacts : [];

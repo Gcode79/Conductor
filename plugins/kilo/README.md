@@ -1,4 +1,4 @@
-# Conductor Kilo plugin — offline preview checkpoint
+# Conductor Kilo plugin — offline rehearsal checkpoint
 
 This is the initial native-shaped Kilo integration, not an installed or
 operational plugin. The target is the previously identified Kilo 7.11.2 host;
@@ -20,8 +20,19 @@ The documentation is current, not evidence for the installed version.
   acceptance, or authorization is implied. Ambiguous steps retain the
   classification refusal rather than claiming a completed assignment.
 
-Neither tool calls the host client, provider, shell or execution adapter;
-neither writes configuration or ledger state. No automatic activation or
+- `conductor_rehearse` runs the actual core workflow with the fixed deterministic
+  mock adapter, but only in an explicitly isolated process already started with
+  `CONDUCTOR_TEST_MODE=1`. It never sets that flag, invokes the host model, or
+  accepts caller-selected transport, credentials, policy, budget, or workspace.
+  It returns the observed professional contract digests and a verified,
+  candidate-bound local ledger identity. The ledger lives in a new child of
+  the repository's existing evidence directory. A missing skill blocks the
+  actual workflow; a single active run, fixed 12-call ceiling and abort/deadline
+  checks constrain the mock execution. Its verdict is synthetic only.
+
+No tool calls the host client, provider or shell. Status and preview do not write
+ledger state; rehearsal writes only its new local evidence directory. No tool
+changes configuration. No automatic activation or
 installation occurs. The server does not register provider, auth, permission,
 chat, command or environment hooks. It cannot accept transport, authority,
 policy, path, or model inputs. Zero provider contact refers to these tool
@@ -37,7 +48,8 @@ tool registration and namespacing, ECC coexistence, and removal without changing
 existing configuration. Native host qualification is not possible in the
 current Linux partial checkout. A native load is not an operational run.
 
-The next functional increment must connect a verified engine invocation
+The offline rehearsal now invokes the existing core engine. The next functional
+increment must connect an independently protected operational invocation
 boundary, then independently qualify the full workflow (including actual
 premium role contracts, evidence, remediation and safe executor substitution).
 It must reuse the existing production runner, protected controller, and broker
