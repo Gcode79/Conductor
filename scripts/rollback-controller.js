@@ -50,8 +50,11 @@ function sha256File(p) {
 
 function emit(payload, outPath) {
   const body = `${JSON.stringify(payload, null, 2)}\n`;
-  if (outPath) fs.writeFileSync(outPath, body, 'utf8');
-  else process.stdout.write(body);
+  if (outPath) {
+    // A reporting destination must never overwrite an existing artifact.
+    try { fs.writeFileSync(outPath, body, { encoding: 'utf8', flag: 'wx' }); }
+    catch { process.stdout.write(body); }
+  } else process.stdout.write(body);
 }
 
 // Compute the reverse operations without mutating anything.
@@ -61,6 +64,10 @@ function planRollback(manifest) {
 
   for (const change of manifest.changes.slice().reverse()) {
     if (change.action === 'INSTALL_FILE') {
+      if (change.exists !== false) {
+        refusals.push({ code: 'INSTALL_OWNERSHIP_UNPROVEN', path: change.path });
+        continue;
+      }
       if (!fs.existsSync(change.path)) {
         operations.push({ action: 'SKIP_ABSENT', path: change.path });
         continue;
@@ -82,6 +89,10 @@ function planRollback(manifest) {
     }
 
     if (change.action === 'CREATE_DIRECTORY') {
+      if (change.exists !== false) {
+        refusals.push({ code: 'DIRECTORY_OWNERSHIP_UNPROVEN', path: change.path });
+        continue;
+      }
       if (!fs.existsSync(change.path)) {
         operations.push({ action: 'SKIP_ABSENT', path: change.path });
         continue;
@@ -174,7 +185,7 @@ function main(argv) {
   }
 
   const verdict = verifyProvisioningAuthorization(authorization, {
-    plan: { changes: operations.map((op, i) => ({ order: i + 1, action: op.action, path: op.path })) },
+    plan: { changes: operations.map((op, i) => ({ ...op, order: i + 1 })) },
     publicKey,
     pinPath: args.pin,
     candidateTree: args.candidateTree,
@@ -185,38 +196,19 @@ function main(argv) {
     return 3;
   }
 
-  const performed = [];
-  for (const op of operations) {
-    try {
-      if (op.action === 'DELETE_FILE') fs.unlinkSync(op.path);
-      else if (op.action === 'REMOVE_EMPTY_DIRECTORY') fs.rmdirSync(op.path);
-      performed.push({ ...op, done: true });
-    } catch (err) {
-      performed.push({ ...op, done: false, detail: String(err && err.message) });
-    }
-  }
-
-  const failed = performed.filter((p) => !p.done);
-  const done = performed.filter((p) => p.done);
-  let code = 'ROLLBACK_APPLIED';
-  let exitCode = 0;
-  if (failed.length > 0) {
-    code = done.length > 0 ? 'ROLLBACK_PARTIAL' : 'ROLLBACK_FAILED';
-    exitCode = done.length > 0 ? 5 : 6;
-  } else if (refusals.length > 0) {
-    code = 'ROLLBACK_RECOVERY_REQUIRED';
-    exitCode = 7;
-  }
-
+  // A signature under a caller-provided key does not establish the operator's
+  // authority or authenticate the installation journal. A rollback also cannot
+  // claim successful revocation/ACL restoration when those were not performed.
   emit({
-    ok: code === 'ROLLBACK_APPLIED',
-    code,
-    applied: done.length > 0,
-    authorization: { fingerprint: verdict.fingerprint, planDigest: verdict.planDigest },
-    performed,
+    ok: false,
+    code: 'ROLLBACK_BOOTSTRAP_UNVERIFIED',
+    applied: false,
+    signatureVerified: true,
+    detail: 'independent operator bootstrap and authenticated installation state are required',
+    operations,
     refusals
   }, args.out);
-  return exitCode;
+  return 3;
 }
 
 if (require.main === module) {

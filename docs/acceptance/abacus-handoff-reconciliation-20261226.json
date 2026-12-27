@@ -1,0 +1,233 @@
+{
+  "schema": "conductor.handoff-reconciliation/1",
+  "classification": "OFFLINE_CHECKPOINT_ONLY_PENDING_INDEPENDENT_ACCEPTANCE",
+  "sourceZipSha256": "11efd4eec59d27bf7ce2dd093f4fe228fbbeec1253ad2b20a35d8f4eb121c5d8",
+  "sourceZipBytes": 248742,
+  "sourceFileCount": 56,
+  "originalManifestSha256": "7acb0caef19510ed4aa986a44ae88f1e9476e3f3c93e72af86faf6d3c77b3cdd",
+  "baseCommit": "6a03d44d290181cc5dc1f228140558bfeef69051",
+  "baseTree": "f57f38e5c1b7049019f3b370d1797636dbee9f7d",
+  "exactCheckpointCommit": "accfce3fc8f0d714238d591a6cc2fca628b99b45",
+  "exactCheckpointTree": "3b69d7123e6ff571bb3659ef5d0e923c445b617b",
+  "originalOverlayEntries": 34,
+  "uniqueOverlayEntries": 33,
+  "added": 27,
+  "modified": 6,
+  "duplicatePaths": [
+    "scripts/provision-controller.js"
+  ],
+  "baseTreeEntriesReported": 37712,
+  "combinedTreeEntriesDerived": 37739,
+  "originalImplementationDeltaDigest": "875c9df03bf1b7c8055452f36a2b5235d474ec552a6c29904c6e0998b4d1af12",
+  "correctedUniqueImplementationDeltaDigest": "e15a8c3fbcf24c632bbefc98bedb2e837008f1900e5f76310eab2196d9155cd5",
+  "publicationTreeDigestReported": "d9b05f234587fe53a94518ba9cb00cb852434166809b0aaa62750c647f93a383",
+  "publicationTreeDigestIndependentlyRecomputed": false,
+  "verification": "All 33 candidate byte counts and Git blob identities reproduced locally and on GitHub. GitHub create-tree from the stated base tree returned the exact intended Git tree. GitHub comparison verified 27 added and 6 modified files. Combined count 37739 is derived from the reported base count plus 27 additions; the handoff's 37738 correction subtracts a duplicate from an already path-keyed tree count. Original manifest and original logs remain in the uploaded package. The full flat-tree serialization was not independently enumerated in this environment.",
+  "historicalRegressionReported": {
+    "total": 1543,
+    "passed": 1542,
+    "failed": 0,
+    "skipped": 1,
+    "independentRerun": false
+  },
+  "overlay": [
+    {
+      "path": "docs/trusted-os-boundary-provisioning.md",
+      "mode": "100644",
+      "bytes": 21435,
+      "gitObject": "58e788b5565768a95a5a78474205f8ab3f412977"
+    },
+    {
+      "path": "scripts/contained-agent-launch.js",
+      "mode": "100644",
+      "bytes": 3949,
+      "gitObject": "faf95a93bbd0914a1e8a2794196a9239f1b84d57"
+    },
+    {
+      "path": "scripts/controller-issuer.js",
+      "mode": "100644",
+      "bytes": 4318,
+      "gitObject": "11fe024547f21535cd8164f51b7380a1bc46878a"
+    },
+    {
+      "path": "scripts/controller-operational.js",
+      "mode": "100644",
+      "bytes": 5167,
+      "gitObject": "c63c36882059345315b2da833726710129398297"
+    },
+    {
+      "path": "scripts/iso/acl-common.ps1",
+      "mode": "100644",
+      "bytes": 21341,
+      "gitObject": "e24b5186c679da98985ca1b9597e96f686bff6f4"
+    },
+    {
+      "path": "scripts/iso/canonical-json.ps1",
+      "mode": "100644",
+      "bytes": 2181,
+      "gitObject": "0404b26b40643d8cd93d70f0f7810e92f61984b0"
+    },
+    {
+      "path": "scripts/iso/token-probe.cs",
+      "mode": "100644",
+      "bytes": 11313,
+      "gitObject": "3e13fc06ebdab316e8dcc0f693c0bfaa084d45f4"
+    },
+    {
+      "path": "scripts/iso/trust-root-canonical-selftest.ps1",
+      "mode": "100644",
+      "bytes": 4979,
+      "gitObject": "b5bbd1e5551789bd5cc8764dd838cc4d5a583920"
+    },
+    {
+      "path": "scripts/iso/trust-root-identity-fixture-test.ps1",
+      "mode": "100644",
+      "bytes": 3371,
+      "gitObject": "6e31b9f9d519f5ebc1c2a4ee7a42f42e9581498b"
+    },
+    {
+      "path": "scripts/iso/trust-root-observation-probe.ps1",
+      "mode": "100644",
+      "bytes": 7778,
+      "gitObject": "5c93fa61bc7fef2fde260500577e27ac73cf6946"
+    },
+    {
+      "path": "scripts/iso/trust-root-os-probe.ps1",
+      "mode": "100644",
+      "bytes": 9022,
+      "gitObject": "80c3bbf02c7577011a3dab37aade841860d03a5e"
+    },
+    {
+      "path": "scripts/probe-runner.js",
+      "mode": "100644",
+      "bytes": 1185,
+      "gitObject": "db4b9085477447b350f6b34da05804bfe183a80e"
+    },
+    {
+      "path": "scripts/provision-controller.js",
+      "mode": "100644",
+      "bytes": 12621,
+      "gitObject": "bf62009d7556a5f1523d0a9a801fee8754fd6fe3"
+    },
+    {
+      "path": "scripts/rollback-controller.js",
+      "mode": "100644",
+      "bytes": 7659,
+      "gitObject": "055341cc4d53deafd509f6ea07094d9739debd29"
+    },
+    {
+      "path": "src/harness/contained-agent.js",
+      "mode": "100644",
+      "bytes": 3477,
+      "gitObject": "0687e24a7a6738668cd1662bc58b6e70c3262c57"
+    },
+    {
+      "path": "src/harness/containment-verification.js",
+      "mode": "100644",
+      "bytes": 2682,
+      "gitObject": "b7314b030995947ca18724adaa1bd48a0fe5615e"
+    },
+    {
+      "path": "src/harness/controller-issuer.js",
+      "mode": "100644",
+      "bytes": 13496,
+      "gitObject": "c1c7d250110f16007c0f53f75b29658630a98458"
+    },
+    {
+      "path": "src/harness/controller-policy.js",
+      "mode": "100644",
+      "bytes": 5497,
+      "gitObject": "abae85dd5aa4f2daac6f54207ae89e1222db0f5b"
+    },
+    {
+      "path": "src/harness/dispatch-accounting.js",
+      "mode": "100644",
+      "bytes": 3117,
+      "gitObject": "919470b71710fc01c43a4f723c50f4fcc578b5ea"
+    },
+    {
+      "path": "src/harness/operator-authority.js",
+      "mode": "100644",
+      "bytes": 9824,
+      "gitObject": "f99b61df90eb550bfceb4c285a70ea556cc2109d"
+    },
+    {
+      "path": "src/harness/production-runner.js",
+      "mode": "100644",
+      "bytes": 16994,
+      "gitObject": "815e8c8999aa90cb6a8d8143390bfa48ecc46fb2"
+    },
+    {
+      "path": "src/harness/provisioning-authorization.js",
+      "mode": "100644",
+      "bytes": 7088,
+      "gitObject": "11299c9d74f15e361f8aa60c70390b343e21b903"
+    },
+    {
+      "path": "src/harness/replay-store.js",
+      "mode": "100644",
+      "bytes": 8148,
+      "gitObject": "94e2c2046e69145b0395329022edc5b022f7d680"
+    },
+    {
+      "path": "src/harness/trust-root-inventory.js",
+      "mode": "100644",
+      "bytes": 5326,
+      "gitObject": "e586ffa7a8229a1682bcc45e16d19121ac4577bf"
+    },
+    {
+      "path": "src/harness/trust-root-os-evidence.js",
+      "mode": "100644",
+      "bytes": 15716,
+      "gitObject": "bf875aa9ae404c4c85e4fceb30ca7429f7a8ce7d"
+    },
+    {
+      "path": "src/harness/trust-roots.js",
+      "mode": "100644",
+      "bytes": 12293,
+      "gitObject": "1f11be4222040ffab23eb4feb1a263176347bcdd"
+    },
+    {
+      "path": "src/harness/trusted-controller.js",
+      "mode": "100644",
+      "bytes": 14727,
+      "gitObject": "97bb2c8c6afc2e0f16110131062a8747c08ce6ab"
+    },
+    {
+      "path": "src/harness/windows-observation-provider.js",
+      "mode": "100644",
+      "bytes": 8804,
+      "gitObject": "a59b95d3602a8787cc51b204e1808b7919e635b9"
+    },
+    {
+      "path": "test/controller-issuer.test.js",
+      "mode": "100644",
+      "bytes": 22400,
+      "gitObject": "a31c140ca561aae2fbd7deca771cbccb90583f5f"
+    },
+    {
+      "path": "test/deployment-composition.test.js",
+      "mode": "100644",
+      "bytes": 14126,
+      "gitObject": "a6ef6fe0b9b58c93834b72cbe8e6d71a7e4691be"
+    },
+    {
+      "path": "test/production-runner.test.js",
+      "mode": "100644",
+      "bytes": 46188,
+      "gitObject": "47c8fb553d785ff83788fc38f4fdd223e0bebfca"
+    },
+    {
+      "path": "test/provisioning-transaction.test.js",
+      "mode": "100644",
+      "bytes": 9988,
+      "gitObject": "c7085993ae7f9d10d16962d0e3a8ee85ff2b9109"
+    },
+    {
+      "path": "test/trust-boundary.test.js",
+      "mode": "100644",
+      "bytes": 23323,
+      "gitObject": "183dd802e8833bb2638bca7c122075e4829fe23a"
+    }
+  ]
+}

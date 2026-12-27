@@ -30,8 +30,7 @@ const MANIFEST_SCHEMA = 'conductor.installation-manifest/1';
 const SNAPSHOT_SCHEMA = 'conductor.security-snapshot/1';
 const {
   verifyProvisioningAuthorization,
-  planDigest,
-  writePin
+  planDigest
 } = require('../src/harness/provisioning-authorization');
 
 function parseArgs(argv) {
@@ -141,14 +140,16 @@ function captureSnapshot({ controllerRoot }) {
 
 function emit(payload, outPath) {
   const body = `${JSON.stringify(payload, null, 2)}\n`;
-  if (outPath) fs.writeFileSync(outPath, body, 'utf8');
-  else process.stdout.write(body);
+  if (outPath) {
+    // A reporting destination must never overwrite an existing artifact.
+    try { fs.writeFileSync(outPath, body, { encoding: 'utf8', flag: 'wx' }); }
+    catch { process.stdout.write(body); }
+  } else process.stdout.write(body);
 }
 
-// Dependency-ordered execution. Directories before files, files before policy,
-// policy before replay state, ACL last because it depends on the tree existing.
-// A failed step stops every dependent step; independent earlier work is kept and
-// recorded so rollback has an accurate journal.
+// Offline transaction fixture executor; NOT an operational authority boundary.
+// No policy/ACL/replay provisioning is performed absent independent host proof.
+// Stop on failure; do not overwrite previously installed artifacts.
 const DEPENDENCIES = {
   CREATE_DIRECTORY: [],
   INSTALL_FILE: ['CREATE_DIRECTORY'],
@@ -157,9 +158,38 @@ const DEPENDENCIES = {
   APPLY_ACL: ['CREATE_DIRECTORY']
 };
 
+// The retained fixture executor is intentionally scoped to repository test
+// fixtures. It is not a privileged Windows provisioner and cannot be given a
+// caller-selected production destination. Existing path components must not be
+// filesystem links (including junctions that Node exposes as symbolic links).
+function fixtureDestination(filePath) {
+  try {
+    const root = path.resolve(__dirname, '..', 'test', 'fixtures');
+    if (path.relative(root, fs.realpathSync(root)) !== '') return false;
+    const relative = path.relative(root, path.resolve(filePath));
+    if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false;
+    let current = root;
+    for (const part of relative.split(path.sep)) {
+      current = path.join(current, part);
+      try {
+        if (fs.lstatSync(current).isSymbolicLink()) return false;
+      } catch (err) {
+        if (err.code !== 'ENOENT') return false;
+      }
+    }
+    return true;
+  } catch { return false; }
+}
+
 function applyPlan(plan, options = {}) {
   const journalPath = options.journalPath || null;
   const performed = [];
+  if (!plan || !Array.isArray(plan.changes) || !plan.changes.length || !plan.changes.every((c) => c && typeof c.path === 'string' && fixtureDestination(c.path)) || (journalPath && !fixtureDestination(journalPath))) {
+    return { code: 'PROVISIONING_FIXTURE_PATH_REFUSED', exitCode: 3, applied: false, performed, remaining: [], journalPath: null };
+  }
+  if (journalPath && fs.existsSync(journalPath)) {
+    return { code: 'PROVISIONING_RECOVERY_REQUIRED', exitCode: 7, applied: false, performed, remaining: [], journalPath };
+  }
   const journal = {
     schema: 'conductor.provisioning-journal/1',
     startedAt: new Date().toISOString(),
@@ -168,10 +198,12 @@ function applyPlan(plan, options = {}) {
     operations: []
   };
 
+  let journalCreated = false;
   const writeJournal = () => {
     if (!journalPath) return;
     journal.updatedAt = new Date().toISOString();
-    fs.writeFileSync(journalPath, `${JSON.stringify(journal, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(journalPath, `${JSON.stringify(journal, null, 2)}\n`, { encoding: 'utf8', flag: journalCreated ? 'w' : 'wx' });
+    journalCreated = true;
   };
   writeJournal();
 
@@ -195,30 +227,47 @@ function applyPlan(plan, options = {}) {
 
     try {
       if (change.action === 'CREATE_DIRECTORY') {
-        fs.mkdirSync(change.path, { recursive: true });
-      } else if (change.action === 'INSTALL_FILE') {
-        fs.mkdirSync(path.dirname(change.path), { recursive: true });
-        fs.copyFileSync(change.source, change.path);
-      } else if (change.action === 'WRITE_POLICY') {
         if (fs.existsSync(change.path)) {
-          journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'SKIPPED', detail: 'policy already present; not overwritten' });
+          const actual = fs.lstatSync(change.path);
+          if (!actual.isDirectory() || actual.isSymbolicLink()) throw new Error('existing destination is not a regular directory');
+          journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'ALREADY_PRESENT' });
           writeJournal();
           continue;
         }
-        journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'DEFERRED', detail: 'policy content is operator-supplied; write it before replay initialization' });
+        fs.mkdirSync(change.path, { recursive: true });
+      } else if (change.action === 'INSTALL_FILE') {
+        const bytes = fs.readFileSync(change.source);
+        const digest = crypto.createHash('sha256').update(bytes).digest('hex');
+        if (bytes.length !== change.bytes || digest !== change.sha256) throw new Error('install source content differs from plan');
+        if (fs.existsSync(change.path)) {
+          const actual = fs.lstatSync(change.path);
+          if (!actual.isFile() || actual.isSymbolicLink() || sha256File(change.path) !== change.sha256) {
+            throw new Error('existing destination differs from plan; not overwritten');
+          }
+          journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'ALREADY_PRESENT' });
+          writeJournal();
+          continue;
+        }
+        // Write the exact bytes verified above, never re-read a mutable source.
+        fs.writeFileSync(change.path, bytes, { flag: 'wx' });
+      } else if (change.action === 'WRITE_POLICY') {
+        journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'DEFERRED', detail: 'operator-supplied policy requires independent host validation; existing policy is not overwritten' });
         writeJournal();
         continue;
       } else if (change.action === 'INIT_REPLAY') {
         if (fs.existsSync(change.path)) {
-          journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'SKIPPED', detail: 'replay state exists; never reset' });
-          writeJournal();
-          continue;
+          journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'PRESERVED', detail: 'existing replay state is never reset' });
+        } else {
+          journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'DEFERRED', detail: 'requires independently validated policy and protected ACLs first' });
         }
-        fs.writeFileSync(change.path, `${JSON.stringify({ schema: 'conductor.replay-store/1', entries: {} })}\n`, 'utf8');
+        writeJournal();
+        continue;
       } else if (change.action === 'APPLY_ACL') {
         journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'DEFERRED', detail: 'ACL application requires elevation and is not performed here' });
         writeJournal();
         continue;
+      } else {
+        throw new Error('unsupported plan action');
       }
       performed.push({ order: change.order, action: change.action, path: change.path });
       journal.operations.push({ order: change.order, action: change.action, path: change.path, outcome: 'DONE' });
@@ -326,24 +375,17 @@ function main(argv) {
     return 3;
   }
 
-  const outcome = applyPlan(plan, { journalPath: args.journal, fingerprint: verdict.fingerprint, pinPath: args.pin });
-  // Pin the operator key on first authorized use so a later run with a
-  // different key is refused rather than silently trusted.
-  if (args.pin && verdict.firstUse && outcome.applied) {
-    try { writePin(args.pin, verdict.fingerprint); } catch { /* pin failure must not mask the apply result */ }
-  }
+  // A valid signature from a caller-supplied public key (with or without a
+  // caller-selected pin) is not independent operator authorization. Do not
+  // perform privileged mutations until protected Windows bootstrap exists.
   emit({
-    ok: outcome.code === 'PROVISIONING_APPLIED',
-    code: outcome.code,
-    applied: outcome.applied,
-    authorization: { fingerprint: verdict.fingerprint, firstUse: verdict.firstUse, planDigest: verdict.planDigest },
-    performed: outcome.performed,
-    remaining: outcome.remaining,
-    journal: outcome.journalPath,
-    snapshot,
-    manifest
+    ok: false,
+    code: 'PROVISIONING_BOOTSTRAP_UNVERIFIED',
+    applied: false,
+    signatureVerified: true,
+    detail: 'independently protected operator bootstrap and host verification are required'
   }, args.out);
-  return outcome.exitCode;
+  return 3;
 }
 
 if (require.main === module) {

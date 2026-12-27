@@ -1,5 +1,13 @@
 # Trusted OS boundary: provisioning and rollback procedure
 
+> **Current restriction — development handoff correction (2026-12-26).** The
+> procedural sections below are historical design and offline composition
+> evidence, not an authorization to execute them. Do not elevate or run either
+> apply command. Provisioning and rollback CLI mutation are refused with
+> `PROVISIONING_BOOTSTRAP_UNVERIFIED` / `ROLLBACK_BOOTSTRAP_UNVERIFIED`
+> even after a valid signature, pending independent bootstrap and actual host
+> qualification. See Section 11 for the current contract and remaining work.
+
 Status: **unprovisioned**. Nothing in this document has been executed. It is the
 Gate C request: the exact, narrowly scoped operator actions that would let an
 independently accepted candidate be verified against real Windows enforcement.
@@ -457,3 +465,93 @@ HMAC-signed, and this table is the authoritative contract.
 It does not create the controller identity, apply ACLs, generate keys, install a
 service, or qualify real containment. Those remain operator actions requiring
 separate authorization.
+
+
+## 11. Development handoff: authorization and transaction safety correction
+
+The original offline checkpoint is retained exactly on
+`checkpoint/abacus-20261226` (commit `accfce3fc8f0d714238d591a6cc2fca628b99b45`,
+tree `3b69d7123e6ff571bb3659ef5d0e923c445b617b`). The existing source was
+inspected before editing. See the separately recorded handoff reconciliation
+for the original manifest and the corrected unique-overlay identities.
+
+### 11.1 Cryptographic validation is not independent authority
+
+The original version 1 plan hash included only operation order, action and
+destination. It did not bind install source, content digest, byte length or
+pre-state. An unchanged signed record verified against modified plan content in
+a disposable fixture. A caller-supplied public key (with or without a
+caller-selected first-use pin) also did not establish independent authority.
+
+`conductor.provisioning-authorization/2` signs a plan digest over the
+UTF-8 JSON array `["conductor.provisioning-plan/2", changes]`, where every
+change record is recursively canonicalized with sorted object keys, preserved
+array order and path/source separator normalization. The signature binds the
+scope, exact plan, operation count, candidate tree, issue/expiry, authorization
+ID and operator. Version 1 records are not accepted. The verifier requires an
+expected candidate tree ID and an Ed25519 public key, checks timestamps, and
+returns `PROVISIONING_SIGNATURE_VERIFIED` with
+`operatorAuthorityEstablished: false` for valid cryptographic bindings. That
+does not establish the origin of the expected tree or the key. Caller-supplied
+key and candidate arguments cannot confer privileged authority. Fixture pin
+creation is exclusive and never replaces an existing pin.
+
+The shared verifier is not an operational authorization gate. Both CLI mutation
+paths are deliberately disabled after cryptographic verification until the
+independently protected operator bootstrap is implemented and accepted. The
+existing runtime interlock stays false. The offline provisioning executor is
+retained for tests and refuses destinations outside the repository's
+`test/fixtures` directory. No production provisioning or rollback is claimed.
+
+### 11.2 Offline transaction behavior
+
+Installation reads source bytes once, validates the byte count and SHA-256
+against the planned file identity, and writes only those verified bytes with
+exclusive creation. Existing identical files/directories are not counted as new
+mutations. Conflicting targets are refused, not overwritten. An existing
+journal is refused instead of silently reset. Deferred policy and ACL work
+cannot imply replay-state initialization: new replay state is deferred until
+both are independently verified, while existing replay history is preserved.
+
+Rollback planning refuses deletion for an install or directory whose recorded
+pre-state was pre-existing or unknown. This is not an authenticated proof of
+installation ownership; actual rollback must additionally validate the
+installation journal and pre-state under independently protected authority.
+The earlier CLI counted policy revocation and ACL restoration as successful
+without performing either. The current CLI cannot report that false success
+because it refuses mutation until the bootstrap and authenticated journal
+mechanism exists. Report-file output uses exclusive creation.
+
+### 11.3 Remaining implementation and qualification
+
+- Design and implement operator-controlled bootstrap, independently anchored
+  outside the agent/workspace authority; bind the current installed candidate,
+  protected operator public key, exact allowed operations, target identities
+  and paths, and durable authorization consumption. No caller-provided path,
+  key or pin may establish trust. The operator must verify the protected
+  installer/probe code and establish ACLs/identity independently before keys
+  or sensitive state are installed.
+- Integrate actual elevated Windows policy/ACL provisioning and validate the
+  true controller-policy schema (the handoff's flat policy example is not the
+  current nested schema). Verify reparse-point handling, protected identity,
+  permissions and atomic recovery under real host conditions. The fixture
+  implementation is not evidence of Windows filesystem race resistance or
+  durable privileged transactions.
+- Implement authenticated, scoped rollback/revocation from actual completed
+  operation records, preserving pre-existing data and replay consumption.
+- Obtain independent review and separate operator authorization before any
+  host changes; verify the real Windows containment and channel key isolation
+  before any operational transition. Preserve the $0.00 ceiling.
+
+### 11.4 Verification boundary
+
+The original handoff reported 1,543 tests (1,542 pass, one environmental skip).
+The source transfer and exact Git tree were independently reproduced; the
+historical test log was inspected, not independently rerun. Local diagnostic
+runs used Linux Node v24.24.0, permission-contained filesystem access, no
+child-process allowance and cleared environment; 29 provisioning transaction,
+23 deployment composition and 43 issuer/provider tests passed. These are
+fixture diagnostics, not the canonical Node >=26 Windows full regression.
+Full regression, independent acceptance and actual Windows qualification
+remain pending. No provider call, operational key, host provisioning, or
+runtime interlock change was made.

@@ -1,40 +1,29 @@
 'use strict';
 
-// Bootstrap authorization for the provisioning transaction.
+// Verify the cryptographic binding between an authorization and an exact plan.
+// This is not proof of operator authority: an independently established,
+// protected bootstrap is required before any privileged mutation. A caller
+// presenting a public key or writing a pin does not establish that authority.
 //
-// Provisioning runs before any trust material exists, so it cannot verify
-// against a key the controller already holds. The mechanism is therefore
-// trust-on-first-use, stated plainly rather than dressed up:
-//
-//   First authorized run  - the operator presents an Ed25519 public key and an
-//                           authorization signed by the matching private key.
-//                           The key fingerprint is pinned in the journal.
-//   Later runs            - the presented key must match the pinned fingerprint,
-//                           so a different operator key is refused.
-//
-// What this does buy: the authorization is bound to the exact plan digest, the
-// accepted candidate tree and the ordered operation list, so a stale, altered
-// or substituted plan cannot be authorized by replaying an old signature. It is
-// not an environment flag and not a caller assertion.
-//
-// What it does not buy: on the very first run the operator's key is trusted
-// because the operator presented it. That is the bootstrap limit and it is
-// recorded as such in the journal.
+// Version 2 binds the full change records (including source, digest, size and
+// pre-state), not just the ordered action and destination. Version 1 records
+// must not authorize a version 2 transaction.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { toPublicKey } = require('./operator-authority');
 
-const SCHEMA = 'conductor.provisioning-authorization/1';
+const SCHEMA = 'conductor.provisioning-authorization/2';
 const PIN_SCHEMA = 'conductor.provisioning-key-pin/1';
 const HEX64 = /^[0-9a-f]{64}$/i;
+const TREE_ID = /^[0-9a-f]{40}$/i;
 
 function deny(code, detail) {
   return { ok: false, code, detail: detail || null };
 }
 
 function isPlainObject(v) {
-  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  return Boolean(v) && typeof v === 'object' && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
 }
 
 function isNonEmptyString(v) {
@@ -66,11 +55,32 @@ function fingerprint(publicKey) {
   return crypto.createHash('sha256').update(der).digest('hex');
 }
 
+// JSON-compatible canonical form; path separators are normalized only for
+// path-valued fields. Keep every signed change field, including pre-state and
+// content identity. Array order is significant; object key insertion order is not.
+function canonicalChange(value, key = '') {
+  if (typeof value === 'string') {
+    return ['path', 'source'].includes(key) ? value.replace(/\\/g, '/') : value;
+  }
+  if (value === null || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) return value;
+  if (Array.isArray(value)) return value.map((item) => canonicalChange(item));
+  if (isPlainObject(value)) {
+    return Object.fromEntries(Object.keys(value).sort().map((name) => [name, canonicalChange(value[name], name)]));
+  }
+  throw new TypeError('plan must contain only JSON-compatible data');
+}
+
 function planDigest(plan) {
-  // Paths are normalized to forward slashes so a plan built from CLI arguments
-  // and the same plan built with path.join produce one digest on Windows.
-  const lines = plan.changes.map((c) => `${c.order} ${c.action} ${String(c.path).replace(/\\/g, '/')}`);
-  return crypto.createHash('sha256').update(lines.join('\n'), 'utf8').digest('hex');
+  if (!isPlainObject(plan) || !Array.isArray(plan.changes) || plan.changes.length === 0) {
+    throw new TypeError('a non-empty plan is required');
+  }
+  for (const [i, c] of plan.changes.entries()) {
+    if (!isPlainObject(c) || c.order !== i + 1 || !isNonEmptyString(c.action) || !isNonEmptyString(c.path)) {
+      throw new TypeError('each plan change requires a sequential order, action and path');
+    }
+  }
+  const canonical = JSON.stringify(['conductor.provisioning-plan/2', canonicalChange(plan.changes)]);
+  return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
 }
 
 function signProvisioningAuthorization(record, privateKey) {
@@ -99,11 +109,11 @@ function writePin(pinPath, fp) {
     schema: PIN_SCHEMA,
     fingerprint: fp,
     pinnedAt: new Date().toISOString()
-  }, null, 2)}\n`, 'utf8');
+  }, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
 }
 
-// Verifies an authorization against a plan. Returns ok:true only when every
-// binding holds and the signature verifies.
+// Verifies a signature and bindings against caller-supplied verification inputs.
+// ok:true deliberately does not assert independently established operator authority.
 function verifyProvisioningAuthorization(authorization, options = {}) {
   const plan = options.plan;
   const publicKeyMaterial = options.publicKey;
@@ -123,33 +133,51 @@ function verifyProvisioningAuthorization(authorization, options = {}) {
   let publicKey;
   try {
     publicKey = toPublicKey(publicKeyMaterial);
+    if (!publicKey || publicKey.asymmetricKeyType !== 'ed25519') return deny('PROVISIONING_KEY_INVALID', 'Ed25519 public key required');
   } catch (err) {
     return deny('PROVISIONING_KEY_INVALID', String(err && err.message));
   }
 
   const fp = fingerprint(publicKey);
+  let firstUse = false;
   if (pinPath) {
     const pin = readPin(pinPath);
     if (!pin.ok) return pin;
+    firstUse = !pin.fingerprint;
     if (pin.fingerprint && pin.fingerprint !== fp) {
       return deny('PROVISIONING_KEY_SUBSTITUTED', `presented key ${fp} does not match pinned ${pin.fingerprint}`);
     }
   }
 
-  const expected = planDigest(plan);
-  if (String(authorization.planDigest).toLowerCase() !== expected) {
+  let expected;
+  try { expected = planDigest(plan); }
+  catch (err) { return deny('PROVISIONING_PLAN_INVALID', String(err && err.message)); }
+  if (typeof authorization.planDigest !== 'string' || authorization.planDigest.toLowerCase() !== expected) {
     return deny('PROVISIONING_PLAN_MISMATCH', 'authorization does not cover this plan');
   }
   if (authorization.operationCount !== plan.changes.length) {
     return deny('PROVISIONING_PLAN_MISMATCH', 'authorization operation count does not match the plan');
   }
-  if (options.candidateTree && String(authorization.candidateTree).toLowerCase() !== String(options.candidateTree).toLowerCase()) {
+  if (typeof options.candidateTree !== 'string' || typeof authorization.candidateTree !== 'string' || !TREE_ID.test(options.candidateTree) || !TREE_ID.test(authorization.candidateTree)) {
+    return deny('PROVISIONING_CANDIDATE_REQUIRED', 'an expected and signed 40-hex Git tree identity are required');
+  }
+  if (authorization.candidateTree.toLowerCase() !== options.candidateTree.toLowerCase()) {
     return deny('PROVISIONING_CANDIDATE_MISMATCH', 'authorization does not cover this candidate');
   }
 
+  if (!isNonEmptyString(authorization.authorizationId) || !isNonEmptyString(authorization.operator)) {
+    return deny('PROVISIONING_AUTHORIZATION_INVALID', 'authorizationId and operator are required');
+  }
+  if (typeof authorization.issuedAt !== 'string' || typeof authorization.expiresAt !== 'string') {
+    return deny('PROVISIONING_AUTHORIZATION_INVALID', 'issue and expiry must be timestamps');
+  }
+  const issuedMs = Date.parse(authorization.issuedAt);
   const expiresMs = Date.parse(authorization.expiresAt);
   if (!Number.isFinite(expiresMs)) return deny('PROVISIONING_AUTHORIZATION_INVALID', 'expiresAt must be a timestamp');
   if (nowMs >= expiresMs) return deny('PROVISIONING_AUTHORIZATION_EXPIRED', `expired at ${authorization.expiresAt}`);
+  if (!Number.isFinite(issuedMs) || issuedMs > nowMs || issuedMs >= expiresMs) {
+    return deny('PROVISIONING_AUTHORIZATION_INVALID', 'invalid or future issue time');
+  }
 
   if (typeof authorization.signature !== 'string' || !authorization.signature) {
     return deny('PROVISIONING_AUTHORIZATION_UNSIGNED', 'signature is required');
@@ -169,10 +197,11 @@ function verifyProvisioningAuthorization(authorization, options = {}) {
 
   return {
     ok: true,
-    code: 'PROVISIONING_AUTHORIZED',
+    code: 'PROVISIONING_SIGNATURE_VERIFIED',
+    operatorAuthorityEstablished: false,
     fingerprint: fp,
     planDigest: expected,
-    firstUse: Boolean(pinPath) && !readPin(pinPath).fingerprint,
+    firstUse,
     scope
   };
 }

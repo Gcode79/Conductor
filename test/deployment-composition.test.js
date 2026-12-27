@@ -303,8 +303,8 @@ test('rollback: pre-existing files are preserved and non-empty directories refus
   const manifest = {
     schema: 'conductor.installation-manifest/1',
     changes: [
-      { action: 'CREATE_DIRECTORY', path: controllerDir },
-      { action: 'INSTALL_FILE', path: installed, sha256: digest }
+      { action: 'CREATE_DIRECTORY', path: controllerDir, exists: false },
+      { action: 'INSTALL_FILE', path: installed, exists: false, sha256: digest }
     ]
   };
   const { operations, refusals } = rollback.planRollback(manifest);
@@ -320,7 +320,7 @@ test('rollback: a drifted file is refused rather than deleted', () => {
   fs.writeFileSync(target, 'changed by someone else', 'utf8');
   const manifest = {
     schema: 'conductor.installation-manifest/1',
-    changes: [{ action: 'INSTALL_FILE', path: target, sha256: 'd'.repeat(64) }]
+    changes: [{ action: 'INSTALL_FILE', path: target, exists: false, sha256: 'd'.repeat(64) }]
   };
   const { operations, refusals } = rollback.planRollback(manifest);
   assert.strictEqual(operations.some((o) => o.action === 'DELETE_FILE'), false);
