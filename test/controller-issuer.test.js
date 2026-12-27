@@ -487,6 +487,7 @@ function provider(overrides = {}) {
   ensureProbeFixture();
   return createWindowsObservationProvider({
     probePath: PROBE_FIXTURE,
+    probeDigest: crypto.createHash('sha256').update('# fixture probe\n').digest('hex'),
     channelKeyBytes: CHANNEL_KEY,
     allowUnprotectedPath: true,
     runProbe: fakeProbe(probeOutput()),

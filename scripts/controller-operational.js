@@ -147,7 +147,8 @@ function main(argv = process.argv.slice(2)) {
   let result;
   try {
     const provider = createWindowsObservationProvider({ probePath: policy.probe.path,
-      probeDigest: policy.probe.digest, channelKeyBytes, timeoutMs: policy.probe.timeoutMs,
+      probeDigest: policy.probe.digest, dependencyDigests: policy.probe.dependencies,
+      channelKeyBytes, timeoutMs: policy.probe.timeoutMs,
       runProbe: createProbeRunner() });
     const issuer = createIssuer({ descriptor, channelKeyBytes, operatorPublicKey,
       replayStore: createReplayStore({ storePath: REPLAY_PATH }), allowSynthetic: false,

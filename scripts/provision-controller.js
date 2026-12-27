@@ -25,6 +25,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { PROTECTED_CONTROLLER_ROOT, POLICY_SCHEMA } = require('../src/harness/controller-policy');
+const { PROBE_FILES } = require('../src/harness/probe-integrity');
 
 const MANIFEST_SCHEMA = 'conductor.installation-manifest/1';
 const SNAPSHOT_SCHEMA = 'conductor.security-snapshot/1';
@@ -77,10 +78,9 @@ function buildPlan({ controllerDir, root }) {
     });
   }
 
-  const installs = [
-    { source: repoFile('scripts/iso/trust-root-observation-probe.ps1'), target: path.join(probeRoot, 'trust-root-observation-probe.ps1') },
-    { source: repoFile('scripts/iso/token-probe.cs'), target: path.join(probeRoot, 'token-probe.cs') }
-  ];
+  const installs = PROBE_FILES.map(name => ({
+    source: repoFile('scripts/iso/' + name), target: path.join(probeRoot, name)
+  }));
   for (const item of installs) {
     if (!fs.existsSync(item.source)) {
       blockers.push({ code: 'SOURCE_MISSING', path: item.source });
@@ -104,7 +104,7 @@ function buildPlan({ controllerDir, root }) {
     schema: POLICY_SCHEMA,
     exists: fs.existsSync(policyPath),
     idempotent: false,
-    note: 'operator-supplied; contains controller SID, probe digest, AppContainer SID and capabilities'
+    note: 'operator-supplied; contains controller SID, probe and dependency digests, AppContainer SID and capabilities'
   });
 
   changes.push({

@@ -21,6 +21,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { verifiedFileDigest, verifyProbeDependencies } = require('./probe-integrity');
 
 const OBSERVATION_SCHEMA = 'conductor.controller-observations/2';
 const PROBE_SCHEMA = 'conductor.trust-root-os-observations/1';
@@ -87,6 +88,7 @@ function createWindowsObservationProvider(options = {}) {
   const channelKeyBytes = options.channelKeyBytes;
   const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : DEFAULT_TIMEOUT_MS;
   const allowUnprotectedPath = options.allowUnprotectedPath === true;
+  const requireDependencies = !allowUnprotectedPath || options.requireDependencies === true;
   const runProbe = options.runProbe;
 
   if (!isNonEmptyString(probePath)) {
@@ -108,16 +110,11 @@ function createWindowsObservationProvider(options = {}) {
     if (!fs.existsSync(probePath)) {
       return deny('OBSERVATION_UNAVAILABLE', `probe not found at ${probePath}`);
     }
-    if (isNonEmptyString(expectedDigest)) {
-      let actual;
-      try {
-        actual = sha256File(probePath);
-      } catch (err) {
-        return deny('OBSERVATION_UNAVAILABLE', String(err && err.message));
-      }
-      if (actual.toLowerCase() !== expectedDigest.toLowerCase()) {
-        return deny('PROBE_INTEGRITY_FAILED', `probe digest ${actual} does not match policy`);
-      }
+    if (!verifiedFileDigest(probePath, expectedDigest)) {
+      return deny('PROBE_INTEGRITY_FAILED', 'probe is not the pinned regular file');
+    }
+    if (requireDependencies && !verifyProbeDependencies(probePath, options.dependencyDigests)) {
+      return deny('PROBE_DEPENDENCY_INTEGRITY_FAILED', 'mandatory probe dependency missing, linked or changed');
     }
 
     if (!Number.isSafeInteger(request.agentProcessId) || request.agentProcessId < 1) {

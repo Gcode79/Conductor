@@ -49,7 +49,7 @@ function policy(over = {}) {
     controllerId: 'conductor-controller',
     controllerSid: CONTROLLER_SID,
     rootDir: 'C:\\ProgramData\\Conductor',
-    probe: { path: path.join(PROTECTED_PROBE_ROOT, 'trust-root-observation-probe.ps1'), digest: PROBE_DIGEST, timeoutMs: 20000 },
+    probe: { path: path.join(PROTECTED_PROBE_ROOT, 'trust-root-observation-probe.ps1'), digest: PROBE_DIGEST, timeoutMs: 20000, dependencies: { 'acl-common.ps1': 'a'.repeat(64), 'token-probe.cs': 'b'.repeat(64) } },
     containment: { launcherId: 'appcontainer', appContainerSid: APPCONTAINER_SID, capabilities: ['S-1-15-3-1'] },
     replay: { storePath: 'C:\\ProgramData\\Conductor\\controller\\replay-state.json' },
     ...over
@@ -275,7 +275,7 @@ test('provisioning: dry run produces an exact change inventory', () => {
   const actions = plan.changes.map((c) => c.action);
   assert.deepStrictEqual(actions, [
     'CREATE_DIRECTORY', 'CREATE_DIRECTORY', 'CREATE_DIRECTORY',
-    'INSTALL_FILE', 'INSTALL_FILE', 'WRITE_POLICY', 'INIT_REPLAY', 'APPLY_ACL'
+    'INSTALL_FILE', 'INSTALL_FILE', 'INSTALL_FILE', 'WRITE_POLICY', 'INIT_REPLAY', 'APPLY_ACL'
   ]);
   const installs = plan.changes.filter((c) => c.action === 'INSTALL_FILE');
   for (const item of installs) assert.match(item.sha256, /^[0-9a-f]{64}$/);
@@ -335,4 +335,65 @@ test('rollback: replay history is preserved', () => {
   };
   const { operations } = rollback.planRollback(manifest);
   assert.strictEqual(operations[0].action, 'PRESERVE_REPLAY_STATE');
+});
+
+test('provisioning includes both dependencies actually loaded by observation probe', () => {
+  const dir = tmpDir('probe-dependencies');
+  const plan = provision.buildPlan({ controllerDir: path.join(dir, 'controller'), root: dir });
+  assert.deepEqual(plan.changes.filter(c => c.action === 'INSTALL_FILE').map(c => path.basename(c.path)).sort(),
+    ['acl-common.ps1', 'token-probe.cs', 'trust-root-observation-probe.ps1']);
+});
+
+test('policy requires an exact pinned dependency inventory, without extra or substituted entries', () => {
+  const base = policy();
+  for (const dependencies of [undefined, {}, { 'acl-common.ps1': 'a'.repeat(64) },
+    { 'acl-common.ps1': 'a'.repeat(64), 'token-probe.cs': 'b'.repeat(64), 'extra.ps1': 'c'.repeat(64) },
+    { '../acl-common.ps1': 'a'.repeat(64), 'token-probe.cs': 'b'.repeat(64) }]) {
+    const result = validateControllerPolicy({ ...base, probe: { ...base.probe, dependencies } });
+    assert.equal(result.code, 'PROBE_DEPENDENCY_INVENTORY_INVALID');
+  }
+  const result = validateControllerPolicy(base);
+  assert.equal(result.ok, true, result.code);
+  assert.deepEqual(result.policy.probe.dependencies, base.probe.dependencies);
+});
+
+test('provider refuses missing or altered probe dependencies before executing a probe', () => {
+  const { probePath, digest } = realProbe();
+  const directory = path.dirname(probePath);
+  const dependencies = {};
+  for (const name of ['acl-common.ps1', 'token-probe.cs']) {
+    fs.writeFileSync(path.join(directory, name), 'synthetic ' + name);
+    dependencies[name] = crypto.createHash('sha256').update('synthetic ' + name).digest('hex');
+  }
+  let calls = 0;
+  const p = createWindowsObservationProvider({ probePath, probeDigest: digest, dependencyDigests: dependencies,
+    channelKeyBytes: CHANNEL_KEY, allowUnprotectedPath: true, requireDependencies: true,
+    runProbe: () => { calls++; return fakeProbe(probeOutput())(); } });
+  const input = { request: providerRequest, descriptor: { policyDigest: POLICY_DIGEST }, nowMs: 0 };
+  assert.equal(p.observe(input).ok, true);
+  fs.writeFileSync(path.join(directory, 'acl-common.ps1'), 'drift');
+  assert.equal(p.observe(input).code, 'PROBE_DEPENDENCY_INTEGRITY_FAILED');
+  fs.unlinkSync(path.join(directory, 'token-probe.cs'));
+  assert.equal(p.observe(input).code, 'PROBE_DEPENDENCY_INTEGRITY_FAILED');
+  assert.equal(calls, 1);
+});
+
+test('probe child process receives a minimal environment, fixed executable and bounded options', () => {
+  const { createProbeRunner } = require('../scripts/probe-runner');
+  let received;
+  const run = createProbeRunner({
+    powershellPath: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    parentEnv: { SystemRoot: 'C:\\Windows', TEMP: 'C:\\Temp', PATH: 'caller PATH',
+      OPENROUTER_API_KEY: 'synthetic', CONDUCTOR_TEST_MODE: '1', NODE_OPTIONS: 'caller override' },
+    spawnImpl: (exe, args, options) => { received = { exe, args, options }; return { status: 0 }; }
+  });
+  assert.equal(run({ args: ['-NoProfile'], timeoutMs: 1000 }).status, 0);
+  assert.equal(received.options.env.SystemRoot, 'C:\\Windows');
+  assert.equal(received.options.env.TEMP, 'C:\\Temp');
+  for (const name of ['PATH', 'OPENROUTER_API_KEY', 'CONDUCTOR_TEST_MODE', 'NODE_OPTIONS']) {
+    assert.equal(Object.hasOwn(received.options.env, name), false);
+  }
+  assert.equal(received.options.shell, false);
+  assert.equal(received.options.timeout, 1000);
+  assert.throws(() => run({ args: ['-NoProfile'], timeoutMs: 999999 }), { code: 'PROBE_TIMEOUT_INVALID' });
 });

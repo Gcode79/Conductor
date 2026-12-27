@@ -15,6 +15,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { validDependencyDigests } = require('./probe-integrity');
 
 const POLICY_SCHEMA = 'conductor.controller-policy/1';
 const PROTECTED_CONTROLLER_ROOT = 'C:\\ProgramData\\Conductor\\controller';
@@ -84,6 +85,9 @@ function validateControllerPolicy(policy, options = {}) {
   if (!isPlainObject(policy.replay) || !isNonEmptyString(policy.replay.storePath)) {
     return deny('CONTROLLER_POLICY_INVALID', 'replay.storePath is required');
   }
+  if (!validDependencyDigests(policy.probe.dependencies)) {
+    return deny('PROBE_DEPENDENCY_INVENTORY_INVALID', 'exact probe dependency digests are required');
+  }
 
   return {
     ok: true,
@@ -97,6 +101,7 @@ function validateControllerPolicy(policy, options = {}) {
       probe: {
         path: policy.probe.path,
         digest: policy.probe.digest.toLowerCase(),
+        dependencies: Object.fromEntries(Object.entries(policy.probe.dependencies).map(([name, digest]) => [name, digest.toLowerCase()])),
         timeoutMs: Number.isFinite(policy.probe.timeoutMs) ? policy.probe.timeoutMs : 20000
       },
       containment: {

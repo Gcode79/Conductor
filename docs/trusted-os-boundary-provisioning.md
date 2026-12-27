@@ -616,3 +616,22 @@ request. A native OS launch under the separate authorized identity, verified
 through an independently protected process handle/start identity and actual
 AppContainer token, is still needed. Do not interpret this refusal as
 qualification or lift the interlock.
+
+### 11.3 Complete probe bundle and child environment
+
+The exact observation bundle consists of three files, not the two previously
+listed in the dry-run inventory. The PowerShell entry point dot-sources
+`acl-common.ps1` and compiles `token-probe.cs`. The provisioning plan now
+includes all three with measured byte counts and SHA-256 digests (nine
+operations rather than eight). Prior plan authorizations do not cover the
+new plan and must not be reused.
+
+The protected policy's `probe.dependencies` must be a map with exactly
+`acl-common.ps1` and `token-probe.cs`, each bound to its installed SHA-256.
+The provider refuses a missing, changed, linked or unpinned dependency before
+starting the probe. The entry-point script itself always requires a pinned
+digest. No unknown dependency or path is accepted. The protected launcher
+uses a bounded PowerShell process with no shell, no inherited provider
+credential variables, no inherited PATH or Conductor mode overrides. Real
+Windows code execution, signed policy/bootstrap and token containment still
+require independent host qualification.
