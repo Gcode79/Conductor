@@ -1,0 +1,90 @@
+'use strict';
+
+// Offline contract tests. The SDK helper is a fixture, not a native Kilo load.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { classifyIntent } = require('../src/core/intent');
+const { matchCapabilities } = require('../src/core/capability');
+const { planSteps } = require('../src/core/runtime');
+const { previewObjective, pluginStatus } = require('../src/integrations/plugin-preview');
+
+test('preview uses the existing core planner and does not dispatch', () => {
+  const objective = 'implement a small parser function';
+  const result = previewObjective({ objective });
+  const expected = planSteps({ classification: classifyIntent({ text: objective }),
+    capabilities: matchCapabilities({ text: objective }).selected });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.steps.map(({ professional, ...step }) => step), expected);
+  assert.equal(result.execution, 'DISABLED');
+  assert.equal(result.dispatches, 0);
+  assert.equal(result.providerContact, 'NO');
+  assert.equal(result.acceptance, 'NOT_EVALUATED');
+  assert.equal(result.steps.find(s => s.role === 'Builder').professional.roleId, 'principal-backend-engineer');
+  assert.equal(result.steps.find(s => s.role === 'Builder').professional.sopId, 'SOP-BACKEND-001');
+});
+
+test('preview distinguishes specialized assignments without fixed model bindings', () => {
+  const frontend = previewObjective({ objective: 'implement react frontend components' });
+  const backend = previewObjective({ objective: 'implement backend API service' });
+  assert.equal(frontend.steps.find(s => s.role === 'Builder').professional.roleId, 'lead-frontend-engineer');
+  assert.equal(backend.steps.find(s => s.role === 'Builder').professional.roleId, 'principal-backend-engineer');
+  assert.equal(frontend.steps.find(s => s.role === 'Builder').professional.model, 'NOT_SELECTED');
+});
+
+test('unsupported request parameters cannot supply operational authority', () => {
+  for (const key of ['transport', 'authorization', 'model', 'provider', 'policy', 'workspace', 'allowSynthetic', 'operatorKeyPath']) {
+    const r = previewObjective({ objective: 'implement a parser', [key]: 'caller supplied' });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'PLUGIN_REQUEST_FIELD_REFUSED');
+    assert.equal(r.dispatches, 0);
+  }
+});
+
+test('empty, oversized, non-string, inherited and destructive inputs refuse', () => {
+  for (const r of [null, [], {}, { objective: ' ' }, { objective: 42 }, { objective: 'a'.repeat(16385) },
+    Object.create({ objective: 'implement a parser' }), { objective: 'wipe the database' }]) {
+    const answer = previewObjective(r);
+    assert.equal(answer.ok, false);
+    assert.equal(answer.dispatches, 0);
+    assert.equal(answer.providerContact, 'NO');
+  }
+});
+
+test('preview does not echo or persist objective text and is deterministic', () => {
+  const request = { objective: 'implement parser rare-objective-marker-9d13' };
+  const a = previewObjective(request);
+  const b = previewObjective(request);
+  assert.deepEqual(a, b);
+  assert.match(a.objectiveDigest, /^[a-f0-9]{64}$/);
+  assert.equal(JSON.stringify(a).includes('rare-objective-marker-9d13'), false);
+});
+
+test('plugin status distinguishes offline preview from operational acceptance', () => {
+  const status = pluginStatus();
+  assert.equal(status.execution, 'DISABLED');
+  assert.equal(status.nativeHostQualification, 'NOT_VERIFIED');
+  assert.equal(status.acceptance, 'NOT_EVALUATED');
+  assert.equal(status.zeroCostCeilingUsd, 0);
+});
+
+test('native-shaped hooks expose only namespaced explicit offline tools', async () => {
+  const { createHooks } = await import('../plugins/kilo/hooks.js');
+  const schema = { describe() { return this; } };
+  const tool = Object.assign(def => def, { schema: { string: () => schema } });
+  const hooks = createHooks(tool);
+  assert.deepEqual(Object.keys(hooks), ['tool']);
+  assert.deepEqual(Object.keys(hooks.tool), ['conductor_status', 'conductor_preview']);
+  const status = JSON.parse(await hooks.tool.conductor_status.execute({}));
+  const preview = JSON.parse(await hooks.tool.conductor_preview.execute({ objective: 'implement a parser' }));
+  assert.equal(status.execution, 'DISABLED');
+  assert.equal(preview.ok, true);
+  assert.equal(preview.dispatches, 0);
+  assert.equal(JSON.parse(await hooks.tool.conductor_status.execute({ live: true })).ok, false);
+});
+
+test('native entry point declares only server hook and no automatic installation', async () => {
+  const { default: entry } = await import('../plugins/kilo/conductor.js');
+  assert.equal(entry.id, 'conductor');
+  assert.equal(typeof entry.server, 'function');
+  assert.deepEqual(Object.keys(entry), ['id', 'server']);
+});
