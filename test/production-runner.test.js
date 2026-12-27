@@ -33,7 +33,11 @@ const TEXT = 'implement a small parser function';
 const CANDIDATE = sha256('candidate-A');
 const WORKSPACE = 'beta-0.2a/synthetic';
 const NOW = Date.parse('2026-12-26T13:00:00.000Z');
-const DEADLINE = '2026-12-27T00:00:00.000Z';
+// Far-future synthetic deadline. The adapter compares deadlineAt against the
+// wall clock, so a near-term constant silently expires and turns every dispatch
+// into budget_exceeded. Expiry itself stays covered by test 5, which uses an
+// explicitly past timestamp.
+const DEADLINE = '2099-12-31T23:59:59.000Z';
 
 const OK_EVENTS = [
   { type: 'tool_use', part: { tool: 'bash', state: { input: { command: 'npm test' }, output: 'ok 12 tests passed' } }, timestamp: 1 },
@@ -818,25 +822,32 @@ describe('trust-root OS evidence', () => {
   }
 
   function evidence(over = {}, key = OPERATOR_KEY) {
-    const roots = [
-      path.join(ROOT_DIR, 'keys', 'engineering-authorization.key'),
-      path.join(ROOT_DIR, 'keys', 'containment-attestation.key'),
-      path.join(ROOT_DIR, 'verifier-registry-anchor.json')
-    ];
+    const roots = trustRootsModule.MANDATORY_TRUST_ROOTS.map((rel) => path.join(ROOT_DIR, rel));
+    const directories = trustRootsModule.MANDATORY_TRUST_DIRECTORIES
+      .map((rel) => (rel === '.' ? ROOT_DIR : path.join(ROOT_DIR, rel)));
     const denied = { Write: 'denied', Delete: 'denied', ChangePermissions: 'denied', TakeOwnership: 'denied' };
     const base = {
       schema: osEvidenceModule.OS_EVIDENCE_SCHEMA,
       rootDir: ROOT_DIR,
       probeSid: PROBE_SID,
+      probeIdentity: 'CONDUCTOR-CTRL$',
       controllerIdentity: 'CONDUCTOR-CTRL$',
+      controllerSid: PROBE_SID,
       agentIdentity: 'CONDUCTOR-AGENT$',
       agentSid: AGENT_SID,
+      agentGroupSids: ['S-1-5-32-545'],
+      agentGroupsEstablished: true,
       ownerSid: PROBE_SID,
       aclDigest: 'a'.repeat(64),
+      policyDigest: trustRootsModule.trustRootPolicyDigest(ROOT_DIR),
+      instanceId: 'instance-0001',
+      runId: RUN_ID,
+      nonce: 'nonce-0123456789abcdef',
       observedAt: '2026-12-26T12:00:00.000Z',
       expiresAt: '2026-12-27T12:00:00.000Z',
       roots,
-      agentRights: Object.fromEntries(roots.map((r) => [r, { ...denied }])),
+      directories,
+      agentRights: Object.fromEntries([...roots, ...directories].map((r) => [r, { ...denied }])),
       ...over
     };
     base.signature = osEvidenceModule.signEvidence(base, key);
@@ -934,7 +945,9 @@ describe('trust-root OS evidence', () => {
   // both records.
   function fabricatedPair() {
     const attackerKey = crypto.randomBytes(32);
-    const roots = evidence().roots;
+    const roots = trustRootsModule.MANDATORY_TRUST_ROOTS.map((rel) => path.join(ROOT_DIR, rel));
+    const directories = trustRootsModule.MANDATORY_TRUST_DIRECTORIES
+      .map((rel) => (rel === '.' ? ROOT_DIR : path.join(ROOT_DIR, rel)));
     const denied = { Write: 'denied', Delete: 'denied', ChangePermissions: 'denied', TakeOwnership: 'denied' };
     const prot = {
       schema: protectionModule.PROTECTION_SCHEMA,
@@ -952,15 +965,24 @@ describe('trust-root OS evidence', () => {
       schema: osEvidenceModule.OS_EVIDENCE_SCHEMA,
       rootDir: ROOT_DIR,
       probeSid: PROBE_SID,
+      probeIdentity: 'CONDUCTOR-CTRL$',
       controllerIdentity: 'CONDUCTOR-CTRL$',
+      controllerSid: PROBE_SID,
       agentIdentity: 'CONDUCTOR-AGENT$',
       agentSid: AGENT_SID,
+      agentGroupSids: ['S-1-5-32-545'],
+      agentGroupsEstablished: true,
       ownerSid: PROBE_SID,
       aclDigest: 'a'.repeat(64),
+      policyDigest: trustRootsModule.trustRootPolicyDigest(ROOT_DIR),
+      instanceId: 'instance-0001',
+      runId: RUN_ID,
+      nonce: 'nonce-0123456789abcdef',
       observedAt: '2026-12-26T12:00:00.000Z',
       expiresAt: '2026-12-27T12:00:00.000Z',
       roots,
-      agentRights: Object.fromEntries(roots.map((r) => [r, { ...denied }]))
+      directories,
+      agentRights: Object.fromEntries([...roots, ...directories].map((r) => [r, { ...denied }]))
     };
     ev.signature = osEvidenceModule.signEvidence(ev, attackerKey);
     return { prot, ev, attackerKey };
