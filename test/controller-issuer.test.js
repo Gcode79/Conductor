@@ -571,3 +571,19 @@ test('39 descriptor v2 verifies with the operator public key only', () => {
   assert.strictEqual(verifyDescriptorSignature(d, { operatorPublicKey: OPERATOR_PUBLIC }).ok, true);
   assert.strictEqual(verifyDescriptorSignature(d, { operatorPublicKey: crypto.generateKeyPairSync('ed25519').publicKey }).code, 'CONTROLLER_DESCRIPTOR_UNSIGNED');
 });
+
+test('signed maxDispatches cannot be bypassed by rotating the nonce across restart', () => {
+  const store = tmpStore();
+  assert.equal(issuer({ replayStore: store }).handleRequest(request()).ok, true);
+  const restarted = issuer({ replayStore: createReplayStore({ storePath: store.storePath, nowMs: NOW }) });
+  const changedNonce = request({ requestId: 'req-2', nonce: 'nonce-2222222222222222' });
+  assert.equal(restarted.handleRequest(changedNonce).code, 'AUTHORIZATION_DISPATCH_LIMIT_REACHED');
+});
+
+test('fractional dispatch ceilings and future-dated requests refuse before consumption', () => {
+  const store = tmpStore();
+  const instance = issuer({ replayStore: store });
+  assert.equal(instance.handleRequest(request({ authorization: authorization({ maxDispatches: 1.5 }) })).code, 'AUTHORIZATION_INVALID');
+  assert.equal(instance.handleRequest(request({ requestedAt: '2026-12-26T20:03:00.000Z' })).code, 'CONTROLLER_REQUEST_FUTURE');
+  assert.equal(store.size(), 0);
+});
