@@ -1,125 +1,68 @@
 #!/usr/bin/env node
 'use strict';
 
-// Contained-agent launch entry point.
-//
-// Composes the existing pieces rather than introducing a parallel containment
-// framework: createContainedLauncher for policy and broker gating, the
-// AppContainer identity verifier for the security context, and the existing
-// appcontainer launch probe for the actual profile creation.
-//
-// The launch is refused unless the observed AppContainer identity matches
-// protected policy. Integrity level alone never authorizes a launch.
-//
-// Exit codes:
-//   0  launched
-//   3  refused (fail-closed, reason on stdout)
-//   4  policy or trust material unavailable
-//
-// Usage:
-//   node scripts/contained-agent-launch.js --request <launch.json> [--out <result.json>]
-//        [--controller-dir <dir>] [--dry-run]
-
+// The previous composition supplied ordinary child_process.spawn to the
+// simulated launcher and accepted request.observed. Its current policy gate
+// refused spawning, but neither could establish a Windows AppContainer.
+// Do not provide an unrestricted fallback or treat dry-run observations as
+// authoritative. A separately qualified native launcher must replace this
+// refusal before operational execution can be considered.
 const fs = require('node:fs');
-const path = require('node:path');
-const { spawn } = require('node:child_process');
-
-const { createContainedLauncher } = require('../src/harness/appcontainer-launcher');
 const { verifyContainedIdentity } = require('../src/harness/contained-agent');
-const { loadControllerPolicy, PROTECTED_CONTROLLER_ROOT } = require('../src/harness/controller-policy');
+const { loadControllerPolicy } = require('../src/harness/controller-policy');
+
+function argumentError() {
+  return Object.assign(new Error('LAUNCH_ARGUMENTS_REFUSED'), { code: 'LAUNCH_ARGUMENTS_REFUSED' });
+}
 
 function parseArgs(argv) {
-  const out = { controllerDir: PROTECTED_CONTROLLER_ROOT, dryRun: false };
+  const out = { dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--request') out.request = argv[++i];
-    else if (arg === '--out') out.out = argv[++i];
-    else if (arg === '--controller-dir') out.controllerDir = argv[++i];
-    else if (arg === '--dry-run') out.dryRun = true;
+    if (arg === '--request' && out.request === undefined && typeof argv[i + 1] === 'string' &&
+        argv[i + 1] && !argv[i + 1].startsWith('--')) out.request = argv[++i];
+    else if (arg === '--dry-run' && !out.dryRun) out.dryRun = true;
+    else throw argumentError();
   }
+  if (!out.request) throw argumentError();
   return out;
 }
 
-function emit(payload, outPath) {
-  const body = `${JSON.stringify(payload, null, 2)}\n`;
-  if (outPath) fs.writeFileSync(outPath, body, 'utf8');
-  else process.stdout.write(body);
+function deny(code) {
+  return { ok: false, code, launched: false, containmentVerified: false };
 }
 
-function defaultSpawn({ command, args, env, cwd }) {
-  return spawn(command, args, { env, cwd, windowsHide: true, stdio: 'ignore', detached: false });
+function readFixture(filename) {
+  const stat = fs.lstatSync(filename);
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 65536) throw Error('invalid fixture');
+  const bytes = fs.readFileSync(filename);
+  if (bytes.length > 65536) throw Error('invalid fixture');
+  return JSON.parse(bytes.toString('utf8'));
 }
 
-function main() {
-  const args = parseArgs(process.argv.slice(2));
-  if (!args.request) {
-    emit({ ok: false, code: 'LAUNCH_REQUEST_INVALID', detail: '--request is required' }, args.out);
-    return 3;
-  }
-
-  const policyResult = loadControllerPolicy({ controllerDir: args.controllerDir });
-  if (!policyResult.ok) {
-    emit({ ok: false, code: policyResult.code, detail: policyResult.detail }, args.out);
-    return 4;
-  }
-  const policy = policyResult.policy;
-
+function evaluateLaunchArgs(argv, { loadPolicy = loadControllerPolicy, readRequest = readFixture } = {}) {
+  const args = parseArgs(argv);
+  if (!args.dryRun) return deny('NATIVE_CONTAINMENT_LAUNCH_UNAVAILABLE');
+  const policyResult = loadPolicy();
+  if (!policyResult.ok) return deny(policyResult.code);
   let request;
-  try {
-    request = JSON.parse(fs.readFileSync(args.request, 'utf8'));
-  } catch (err) {
-    emit({ ok: false, code: 'LAUNCH_REQUEST_INVALID', detail: String(err && err.message) }, args.out);
-    return 3;
-  }
-
-  const identity = verifyContainedIdentity({
-    policy,
-    observed: request.observed,
-    runId: request.runId,
-    instanceId: request.instanceId
-  });
-  if (!identity.ok) {
-    emit({ ok: false, code: identity.code, detail: identity.detail }, args.out);
-    return 3;
-  }
-
-  const launcher = createContainedLauncher({
-    mode: 'OPERATIONAL',
-    containment: { required: true, verified: true, launcherId: policy.containment.launcherId },
-    testMode: false,
-    allowedModels: request.allowedModels || [],
-    allowedPurposes: request.allowedPurposes || [],
-    spawnImpl: args.dryRun ? null : defaultSpawn,
-    parentEnv: process.env
-  });
-
-  if (args.dryRun) {
-    emit({
-      ok: true,
-      code: 'LAUNCH_DRY_RUN',
-      detail: null,
-      containment: identity,
-      decision: launcher.decision,
-      command: request.command || null,
-      args: request.args || []
-    }, args.out);
-    return 0;
-  }
-
-  const result = launcher.launch({
-    command: request.command,
-    args: request.args || [],
-    purpose: request.purpose,
-    model: request.model,
-    cwd: request.cwd
-  });
-
-  emit({ ...result, containment: identity, decision: launcher.decision }, args.out);
-  return result.ok ? 0 : 3;
+  try { request = readRequest(args.request); }
+  catch { return deny('LAUNCH_REQUEST_INVALID'); }
+  if (!request || typeof request !== 'object') return deny('LAUNCH_REQUEST_INVALID');
+  const identity = verifyContainedIdentity({ policy: policyResult.policy,
+    observed: request.observed, runId: request.runId, instanceId: request.instanceId });
+  if (!identity.ok) return deny(identity.code);
+  return { ok: true, code: 'LAUNCH_DRY_RUN', observationSource: 'CALLER_FIXTURE',
+    launched: false, containmentVerified: false, operationalQualification: false };
 }
 
-if (require.main === module) {
-  process.exitCode = main();
+function main(argv = process.argv.slice(2)) {
+  let result;
+  try { result = evaluateLaunchArgs(argv); }
+  catch (error) { result = deny(error.code || 'LAUNCH_REQUEST_INVALID'); }
+  process.stdout.write(JSON.stringify(result) + '\n');
+  return result.ok ? 0 : result.code === 'CONTROLLER_POLICY_UNAVAILABLE' ? 4 : 3;
 }
 
-module.exports = { parseArgs, main };
+if (require.main === module) process.exitCode = main();
+module.exports = { parseArgs, evaluateLaunchArgs, main };

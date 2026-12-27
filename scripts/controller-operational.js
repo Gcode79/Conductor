@@ -1,144 +1,167 @@
 #!/usr/bin/env node
 'use strict';
 
-// Operational composition entry point for the protected controller.
-//
-// This is the wiring that was missing: the issuer's `observe` hook is bound to
-// the genuine Windows observation provider, and the provider's probe path,
-// digest and timeout come from protected controller policy rather than from the
-// caller. There is no synthetic path here at all — `--allow-synthetic` is
-// deliberately absent, so an operational invocation cannot be downgraded to a
-// fixture.
-//
-// Exit codes:
-//   0  decision issued
-//   3  request refused (fail-closed, reason on stdout)
-//   4  controller not provisioned, policy unavailable, or trust material absent
-//
-// Usage:
-//   node scripts/controller-operational.js --request <req.json> [--out <decision.json>]
-//        [--controller-dir <dir>] [--init-replay]
-
+// Protected Windows issuer composition. Request and decision are fixed local
+// files; neither command-line flags nor request contents can select arbitrary
+// privileged read/write destinations. Replay initialization is a separate
+// operator provisioning operation. No synthetic route is available here.
 const fs = require('node:fs');
 const path = require('node:path');
-
+const crypto = require('node:crypto');
 const { createIssuer } = require('../src/harness/controller-issuer');
 const { createReplayStore } = require('../src/harness/replay-store');
 const { createWindowsObservationProvider } = require('../src/harness/windows-observation-provider');
 const { loadControllerPolicy, PROTECTED_CONTROLLER_ROOT } = require('../src/harness/controller-policy');
 const { createProbeRunner } = require('./probe-runner');
-const { DESCRIPTOR_FILE } = require('../src/harness/trusted-controller');
+const { DESCRIPTOR_FILE, DECISION_FILE } = require('../src/harness/trusted-controller');
 
+const REQUEST_PATH = path.win32.join(PROTECTED_CONTROLLER_ROOT, 'controller-request.json');
+const DECISION_PATH = path.win32.join(PROTECTED_CONTROLLER_ROOT, DECISION_FILE);
+const REPLAY_PATH = path.win32.join(PROTECTED_CONTROLLER_ROOT, 'replay-state.json');
+const POLICY_PATH = path.win32.join(PROTECTED_CONTROLLER_ROOT, 'controller-policy.json');
+const PROBE_PATH = path.win32.join(PROTECTED_CONTROLLER_ROOT, 'probe', 'trust-root-observation-probe.ps1');
+const KEY_PATH = path.win32.join(PROTECTED_CONTROLLER_ROOT, 'channel.key');
+const PUBLIC_PATH = path.win32.join(PROTECTED_CONTROLLER_ROOT, '..', 'keys', 'engineering-authorization.pub.pem');
+
+function refused(code) { return Object.assign(new Error(code), { code }); }
+function sameWindowsPath(value, expected) {
+  return typeof value === 'string' && value.replace(/\//g, '\\').toLowerCase() === expected.toLowerCase();
+}
 function parseArgs(argv) {
-  const out = { controllerDir: PROTECTED_CONTROLLER_ROOT, initReplay: false };
+  const out = {};
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === '--request') out.request = argv[++i];
-    else if (arg === '--out') out.out = argv[++i];
-    else if (arg === '--controller-dir') out.controllerDir = argv[++i];
-    else if (arg === '--init-replay') out.initReplay = true;
+    if (argv[i] === '--request' && !out.request && sameWindowsPath(argv[i + 1], REQUEST_PATH)) {
+      out.request = REQUEST_PATH; i += 1;
+    } else if (argv[i] === '--out' && !out.out && sameWindowsPath(argv[i + 1], DECISION_PATH)) {
+      out.out = DECISION_PATH; i += 1;
+    } else throw refused('CONTROLLER_ARGUMENTS_REFUSED');
   }
-  return out;
+  if (!out.request) throw refused('CONTROLLER_ARGUMENTS_REFUSED');
+  return { ...out, out: DECISION_PATH };
 }
 
-function emit(payload, outPath) {
-  const body = `${JSON.stringify(payload, null, 2)}\n`;
-  if (outPath) fs.writeFileSync(outPath, body, 'utf8');
-  else process.stdout.write(body);
+function canonicalLocal(value) {
+  return process.platform === 'win32' ? value.toLowerCase() : value;
+}
+function sameLocalPath(a, b) { return canonicalLocal(a) === canonicalLocal(b); }
+function canonicalParent(filePath) {
+  if (!sameLocalPath(filePath, path.resolve(filePath))) throw refused('CONTROLLER_FILE_UNTRUSTED');
+  const parent = path.dirname(filePath);
+  if (!sameLocalPath(fs.realpathSync(parent), parent)) throw refused('CONTROLLER_FILE_UNTRUSTED');
 }
 
-function readKey(filePath) {
-  const raw = fs.readFileSync(filePath);
-  return raw.length >= 32 ? raw : null;
-}
-
-function main() {
-  const args = parseArgs(process.argv.slice(2));
-  if (!args.request) {
-    emit({ ok: false, code: 'CONTROLLER_REQUEST_INVALID', detail: '--request is required' }, args.out);
-    return 3;
-  }
-
-  // Policy first: without it there is no provider, no probe and no containment
-  // expectation, so nothing downstream can be trusted.
-  const policyResult = loadControllerPolicy({ controllerDir: args.controllerDir });
-  if (!policyResult.ok) {
-    emit({ ok: false, code: policyResult.code, detail: policyResult.detail }, args.out);
-    return 4;
-  }
-  const policy = policyResult.policy;
-
-  const descriptorPath = path.join(args.controllerDir, DESCRIPTOR_FILE);
-  const channelKeyPath = path.join(args.controllerDir, 'channel.key');
-  const operatorPublicKeyPath = path.join(args.controllerDir, '..', 'keys', 'engineering-authorization.pub.pem');
-
-  let descriptor;
-  let channelKeyBytes;
-  let operatorPublicKey;
+// Bounds the actual bytes and rejects link/reparse aliases. Real Windows ACL
+// and identity protection are still prerequisites; this is not an OS boundary.
+function readProtectedFile(filePath, maxBytes) {
+  let fd;
   try {
-    descriptor = JSON.parse(fs.readFileSync(descriptorPath, 'utf8'));
-    channelKeyBytes = readKey(channelKeyPath);
-    operatorPublicKey = fs.readFileSync(operatorPublicKeyPath);
-  } catch (err) {
-    emit({ ok: false, code: 'CONTROLLER_UNPROVISIONED', detail: String(err && err.message) }, args.out);
-    return 4;
-  }
-  if (!channelKeyBytes || !operatorPublicKey || operatorPublicKey.length === 0) {
-    emit({ ok: false, code: 'CONTROLLER_UNPROVISIONED', detail: 'trust material is missing or too short' }, args.out);
-    return 4;
-  }
-
-  const replayStore = createReplayStore({ storePath: policy.replay.storePath });
-  if (args.initReplay) {
-    try {
-      replayStore.initialize();
-    } catch (err) {
-      if (!err || err.code !== 'REPLAY_STATE_EXISTS') {
-        emit({ ok: false, code: (err && err.code) || 'REPLAY_STATE_UNAVAILABLE', detail: String(err && err.message) }, args.out);
-        return 4;
-      }
+    canonicalParent(filePath);
+    const stat = fs.lstatSync(filePath);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || stat.size > maxBytes ||
+        !sameLocalPath(fs.realpathSync(filePath), filePath)) throw refused('CONTROLLER_FILE_UNTRUSTED');
+    fd = fs.openSync(filePath, 'r');
+    const opened = fs.fstatSync(fd);
+    if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino || opened.nlink !== 1 ||
+        opened.size !== stat.size) throw refused('CONTROLLER_FILE_UNTRUSTED');
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const count = fs.readSync(fd, buffer, length, buffer.length - length, null);
+      if (!count) break;
+      length += count;
     }
-  }
-
-  let request;
-  try {
-    request = JSON.parse(fs.readFileSync(args.request, 'utf8'));
-  } catch (err) {
-    emit({ ok: false, code: 'CONTROLLER_REQUEST_INVALID', detail: String(err && err.message) }, args.out);
-    return 3;
-  }
-
-  // The provider is constructed from policy, never from the request.
-  let provider;
-  try {
-    provider = createWindowsObservationProvider({
-      probePath: policy.probe.path,
-      probeDigest: policy.probe.digest,
-      channelKeyBytes,
-      timeoutMs: policy.probe.timeoutMs,
-      runProbe: createProbeRunner()
-    });
-  } catch (err) {
-    emit({ ok: false, code: 'OBSERVATION_PROVIDER_UNAVAILABLE', detail: String(err && err.message) }, args.out);
-    return 4;
-  }
-
-  const issuer = createIssuer({
-    descriptor,
-    channelKeyBytes,
-    operatorPublicKey,
-    replayStore,
-    allowSynthetic: false,
-    observe: provider.observe
-  });
-
-  const result = issuer.handleRequest(request);
-  emit({ ...result, provider: { schema: provider.schema, protectedPath: provider.protectedPath } }, args.out);
-  return result.ok ? 0 : 3;
+    if (length !== stat.size || length > maxBytes || fs.fstatSync(fd).size !== stat.size) {
+      throw refused('CONTROLLER_FILE_UNTRUSTED');
+    }
+    return buffer.subarray(0, length);
+  } catch { throw refused('CONTROLLER_FILE_UNTRUSTED'); }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 
-if (require.main === module) {
-  process.exitCode = main();
+function publishDecision(target, decision) {
+  let temp, fd, ownsTemp = false;
+  try {
+    canonicalParent(target);
+    if (fs.existsSync(target)) {
+      const stat = fs.lstatSync(target);
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 ||
+          !sameLocalPath(fs.realpathSync(target), target)) throw refused('CONTROLLER_DECISION_PATH_UNTRUSTED');
+    } else {
+      // existsSync returns false for dangling symlinks.
+      try { fs.lstatSync(target); throw refused('CONTROLLER_DECISION_PATH_UNTRUSTED'); }
+      catch (error) { if (error.code !== 'ENOENT') throw error; }
+    }
+    const body = JSON.stringify(decision) + '\n';
+    if (Buffer.byteLength(body) > 65536) throw refused('CONTROLLER_DECISION_PATH_UNTRUSTED');
+    temp = path.join(path.dirname(target), '.decision-' + crypto.randomUUID() + '.tmp');
+    fd = fs.openSync(temp, 'wx', 0o600);
+    ownsTemp = true;
+    fs.writeFileSync(fd, body, 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd); fd = undefined;
+    fs.renameSync(temp, target);
+    temp = undefined;
+  } catch (error) {
+    throw refused(error.code === 'CONTROLLER_DECISION_PATH_UNTRUSTED' || error.code === 'CONTROLLER_FILE_UNTRUSTED'
+      ? 'CONTROLLER_DECISION_PATH_UNTRUSTED' : 'CONTROLLER_DECISION_PUBLICATION_FAILED');
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    if (temp !== undefined && ownsTemp) { try { fs.unlinkSync(temp); } catch { /* fail closed */ } }
+  }
 }
 
-module.exports = { parseArgs, main };
+function emit(code, detail = {}) {
+  process.stdout.write(JSON.stringify({ code, ...detail }) + '\n');
+}
+
+function main(argv = process.argv.slice(2)) {
+  let args;
+  try { args = parseArgs(argv); }
+  catch (error) { emit(error.code, { ok: false }); return 3; }
+  if (process.platform !== 'win32') { emit('CONTROLLER_PLATFORM_UNSUPPORTED', { ok: false }); return 4; }
+
+  // Explicit checks before opening any keys or spawning a probe.
+  let policyResult;
+  try {
+    readProtectedFile(POLICY_PATH, 65536);
+    policyResult = loadControllerPolicy();
+  } catch { emit('CONTROLLER_POLICY_UNAVAILABLE', { ok: false }); return 4; }
+  if (!policyResult.ok) { emit(policyResult.code, { ok: false }); return 4; }
+  const policy = policyResult.policy;
+  if (!sameWindowsPath(policy.rootDir, path.win32.dirname(PROTECTED_CONTROLLER_ROOT)) ||
+      !sameWindowsPath(policy.replay.storePath, REPLAY_PATH) ||
+      !sameWindowsPath(policy.probe.path, PROBE_PATH) ||
+      !Number.isSafeInteger(policy.probe.timeoutMs) || policy.probe.timeoutMs < 1 || policy.probe.timeoutMs > 20000) {
+    emit('CONTROLLER_POLICY_SCOPE_REFUSED', { ok: false }); return 4;
+  }
+  let descriptor, channelKeyBytes, operatorPublicKey, request;
+  try {
+    descriptor = JSON.parse(readProtectedFile(path.join(PROTECTED_CONTROLLER_ROOT, DESCRIPTOR_FILE), 65536).toString('utf8'));
+    channelKeyBytes = readProtectedFile(KEY_PATH, 4096);
+    operatorPublicKey = readProtectedFile(PUBLIC_PATH, 4096);
+    if (channelKeyBytes.length < 32 || !operatorPublicKey.length) throw Error('invalid key');
+    readProtectedFile(REPLAY_PATH, 8 * 1024 * 1024);
+  } catch { emit('CONTROLLER_UNPROVISIONED', { ok: false }); return 4; }
+  try { request = JSON.parse(readProtectedFile(args.request, 65536).toString('utf8')); }
+  catch { emit('CONTROLLER_REQUEST_INVALID', { ok: false }); return 3; }
+  let result;
+  try {
+    const provider = createWindowsObservationProvider({ probePath: policy.probe.path,
+      probeDigest: policy.probe.digest, channelKeyBytes, timeoutMs: policy.probe.timeoutMs,
+      runProbe: createProbeRunner() });
+    const issuer = createIssuer({ descriptor, channelKeyBytes, operatorPublicKey,
+      replayStore: createReplayStore({ storePath: REPLAY_PATH }), allowSynthetic: false,
+      observe: provider.observe });
+    result = issuer.handleRequest(request);
+  } catch { emit('OBSERVATION_PROVIDER_UNAVAILABLE', { ok: false }); return 4; }
+  if (!result.ok) { emit(result.code, { ok: false }); return 3; }
+  // Never overwrite the previous decision on a refusal. Failure after replay
+  // consumption requires operator recovery, not automatic retry or reset.
+  try { publishDecision(args.out, result.decision); }
+  catch (error) { emit(error.code, { ok: false }); return 4; }
+  emit('CONTROLLER_DECISION_ISSUED', { ok: true, synthetic: result.synthetic });
+  return 0;
+}
+
+if (require.main === module) process.exitCode = main();
+module.exports = { parseArgs, main, readProtectedFile, publishDecision };

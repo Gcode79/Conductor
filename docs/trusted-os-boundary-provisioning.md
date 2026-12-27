@@ -584,3 +584,35 @@ engineering-authorization/protection-record trust migration, actual probe
 execution, and local containment evidence still require independent
 qualification. The interlock is unchanged; do not provision or activate on
 the strength of these offline tests.
+
+### 11.2 Fixed controller entry-point scope and native launch refusal
+
+This section supersedes the CLI examples in §10.1 and §10.3. The operational
+controller now reads only the fixed protected
+`C:\ProgramData\Conductor\controller\controller-request.json` and atomically
+publishes an authenticated successful decision to
+`C:\ProgramData\Conductor\controller\controller-decision.json`.
+Example syntax (for a separately provisioned, qualified controller only):
+
+    node scripts/controller-operational.js --request C:\ProgramData\Conductor\controller\controller-request.json
+
+`--out`, if present, must name the exact fixed decision path. Unknown,
+duplicate, aliased or redirected options refuse before privileged reads.
+`--controller-dir` and `--init-replay` are not supported by the operational
+issuer. Initialize replay only through separate authorized protected
+provisioning; no running issuer may reset it. Existing decision bytes are not
+overwritten on refusal. If durable publication fails after nonce consumption,
+operator recovery is required (no automatic replay). The Windows CLI has not
+been executed against real protected infrastructure.
+
+The earlier contained launch script accepted a caller-supplied observation
+and wired an ordinary Node child-process spawn as if it could create an
+AppContainer. The current policy gate refused real launches (no enabled
+containment); that does not prove the implementation was a native launcher.
+The ordinary spawn fallback is now removed. A dry run is only a caller
+fixture, and reports `launched:false`, `containmentVerified:false`. Any real
+launch refuses at `NATIVE_CONTAINMENT_LAUNCH_UNAVAILABLE` before reading a
+request. A native OS launch under the separate authorized identity, verified
+through an independently protected process handle/start identity and actual
+AppContainer token, is still needed. Do not interpret this refusal as
+qualification or lift the interlock.
