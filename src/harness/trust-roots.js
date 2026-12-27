@@ -270,7 +270,8 @@ function resolveTrustRoots(input = {}) {
     mode,
     synthetic: false,
     rootDir,
-    operatorKeyPath,
+    operatorKeyPath, // historical protection-record verification only
+    operatorPublicKey,
     attestationKeyPath,
     verifierAnchorPath,
     protectionPath,

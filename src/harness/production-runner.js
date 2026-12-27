@@ -209,8 +209,10 @@ async function runProductionWorkflow(input = {}) {
     provider: input.provider,
     endpoint: input.endpoint,
     maxDispatches: budgets.calls,
+    mode: roots.mode,
     operatorKeyBytes: roots.synthetic ? operatorKeyBytes : undefined,
-    operatorKeyPath: roots.synthetic ? operatorKeyPath : roots.operatorKeyPath
+    operatorKeyPath: roots.synthetic ? operatorKeyPath : undefined,
+    operatorPublicKey: roots.synthetic ? undefined : roots.operatorPublicKey
   });
   if (!authorized.ok) {
     return { ...authorized, transportRequests: [], dispatches: 0, authorizationDigest: authorization && authorization.digest };

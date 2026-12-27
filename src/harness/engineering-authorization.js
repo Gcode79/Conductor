@@ -24,10 +24,12 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { canonical, sha256 } = require('../core/canonical');
+const { toPublicKey } = require('./operator-authority');
 
 const ROOT = path.resolve(__dirname, '../..');
 
-const SCHEMA = 'conductor.engineering-authorization/1';
+const SCHEMA = 'conductor.engineering-authorization/1'; // legacy synthetic fixtures only
+const SCHEMA_V2 = 'conductor.engineering-authorization/2';
 
 // The authoritative aggregate dispatch ceiling. A caller-supplied larger value
 // is refused rather than clamped silently, so an attempt to widen the budget is
@@ -60,11 +62,9 @@ const PRICING_EVIDENCE_MAX_AGE_MS = 86400000;
 const PRICING_EVIDENCE_EXPIRES_AT = '2026-12-27T12:35:02.505Z';
 const PRICING_EVIDENCE_PATH = 'evidence/kilo-anonymous-catalog-2026-12-26T123502505Z.json';
 
-// Operator authority. A caller-computed digest proves only that a document is
-// internally consistent; it says nothing about who approved it. Operator
-// approval is an HMAC over the canonical contract, keyed by a file the operator
-// provisions at a FIXED path. No path is ever taken from the request, so a
-// caller cannot point verification at a key it controls.
+// Legacy synthetic fixture authority. Operational engineering authorization
+// uses Ed25519 verification-only material, separate from the issuer's channel
+// and from the historical HMAC-format protection/attestation records.
 const OPERATOR_KEY_PATH = 'evidence/engineering-authorization.key';
 const OPERATOR_KEY_MIN_BYTES = 32;
 
@@ -142,6 +142,60 @@ function verifyOperatorMac(auth, keyBytes) {
   return crypto.timingSafeEqual(a, b);
 }
 
+// The whole engineering contract (not just its routing or controller fields)
+// is signed. The private key is available only to operator-side tooling or
+// disposable test fixtures. The record digest includes the signature, so the
+// controller's separately signed authorizationId binds this exact envelope.
+function engineeringMessage(record) {
+  const { digest, operatorSignature, ...body } = record;
+  return Buffer.from(canonical(body), 'utf8');
+}
+
+function publicKeyId(key) {
+  return crypto.createHash('sha256').update(key.export({ type: 'spki', format: 'der' })).digest('hex');
+}
+
+function signAuthorizationV2(record, privateMaterial) {
+  if (!isPlainObject(record)) throw new TypeError('engineering authorization required');
+  const key = privateMaterial instanceof crypto.KeyObject
+    ? privateMaterial : crypto.createPrivateKey(privateMaterial);
+  if (key.type !== 'private' || key.asymmetricKeyType !== 'ed25519') {
+    throw new TypeError('Ed25519 operator private key required');
+  }
+  const { digest, operatorMac, operatorSignature, ...body } = record;
+  const signed = { ...body, schema: SCHEMA_V2, alg: 'ed25519',
+    keyId: publicKeyId(crypto.createPublicKey(key)) };
+  signed.operatorSignature = crypto.sign(null, engineeringMessage(signed), key).toString('base64url');
+  signed.digest = authorizationDigest(signed);
+  return signed;
+}
+
+function verifyEngineeringAuthorityV2(record, options) {
+  if (Object.prototype.hasOwnProperty.call(record, 'operatorMac')) {
+    return deny('AUTH_SYMMETRIC_AUTHORITY_REFUSED', 'legacy symmetric field in asymmetric authorization');
+  }
+  if (options.operatorKeyBytes != null || options.operatorKeyPath != null) {
+    return deny('AUTH_KEY_OVERRIDE_REFUSED', 'asymmetric authority refuses symmetric key overrides');
+  }
+  const key = toPublicKey(options.operatorPublicKey);
+  if (!key) return deny('AUTH_OPERATOR_PUBLIC_KEY_UNAVAILABLE', 'operator Ed25519 public key required');
+  if (record.alg !== 'ed25519' || record.keyId !== publicKeyId(key) ||
+      typeof record.operatorSignature !== 'string' ||
+      !/^[A-Za-z0-9_-]{86}$/.test(record.operatorSignature)) {
+    return deny('AUTH_OPERATOR_SIGNATURE', 'operator signature or key identity invalid');
+  }
+  try {
+    const signature = Buffer.from(record.operatorSignature, 'base64url');
+    if (signature.toString('base64url') !== record.operatorSignature ||
+        !crypto.verify(null, engineeringMessage(record), key, signature)) {
+      return deny('AUTH_OPERATOR_SIGNATURE', 'operator signature does not verify');
+    }
+  } catch {
+    return deny('AUTH_OPERATOR_SIGNATURE', 'operator signature does not verify');
+  }
+  return { ok: true };
+}
+
 function defaultPricing(over = {}) {
   return {
     evidenceId: PRICING_EVIDENCE_ID,
@@ -158,7 +212,12 @@ function validateAuthorization(auth, expectations = {}) {
 
   if (auth === undefined || auth === null) return deny('AUTH_MISSING', 'no engineering authorization supplied');
   if (!isPlainObject(auth)) return deny('AUTH_MALFORMED', 'authorization is not an object');
-  if (auth.schema !== SCHEMA) return deny('AUTH_SCHEMA', `expected ${SCHEMA}, got ${String(auth.schema)}`);
+  const mode = expectations.mode === undefined ? 'SYNTHETIC' : expectations.mode;
+  if (!['SYNTHETIC', 'OPERATIONAL'].includes(mode)) return deny('AUTH_MODE_INVALID', 'unknown authorization mode');
+  if (mode === 'OPERATIONAL' && auth.schema === SCHEMA) {
+    return deny('AUTH_SYMMETRIC_AUTHORITY_REFUSED', 'legacy symmetric approval cannot authorize operational execution');
+  }
+  if (![SCHEMA, SCHEMA_V2].includes(auth.schema)) return deny('AUTH_SCHEMA', 'unsupported engineering authorization schema');
 
   const recomputed = authorizationDigest(auth);
   if (typeof auth.digest !== 'string' || !SHA256_HEX.test(auth.digest)) {
@@ -168,31 +227,34 @@ function validateAuthorization(auth, expectations = {}) {
     return deny('AUTH_DIGEST_MISMATCH', 'authorization content does not match its digest');
   }
 
-  // Operator authority. The digest above proves only that the document is
-  // internally consistent; it says nothing about who approved it. Approval is an
-  // HMAC keyed by a file the operator provisions at a fixed path, so a caller
-  // that recomputes the digest still cannot manufacture authority.
-  if (typeof auth.operatorMac !== 'string' || !SHA256_HEX.test(auth.operatorMac)) {
-    return deny('AUTH_OPERATOR_MAC_MISSING', 'operator approval signature missing or malformed');
-  }
-  let operatorKey;
-  if (Buffer.isBuffer(expectations.operatorKeyBytes)) {
-    operatorKey = expectations.operatorKeyBytes;
+  // Operational execution cannot take the synthetic HMAC path.
+  const authorityMode = auth.schema === SCHEMA_V2 ? 'asymmetric' : 'synthetic-symmetric';
+  if (auth.schema === SCHEMA_V2) {
+    const verified = verifyEngineeringAuthorityV2(auth, expectations);
+    if (!verified.ok) return verified;
   } else {
-    const keyPath = typeof expectations.operatorKeyPath === 'string'
-      ? expectations.operatorKeyPath
-      : path.join(ROOT, OPERATOR_KEY_PATH);
-    try {
-      operatorKey = fs.readFileSync(keyPath);
-    } catch {
-      return deny('AUTH_OPERATOR_KEY_UNAVAILABLE', 'operator authorization key is not provisioned');
+    if (typeof auth.operatorMac !== 'string' || !SHA256_HEX.test(auth.operatorMac)) {
+      return deny('AUTH_OPERATOR_MAC_MISSING', 'operator approval signature missing or malformed');
     }
-  }
-  if (operatorKey.length < OPERATOR_KEY_MIN_BYTES) {
-    return deny('AUTH_OPERATOR_KEY_WEAK', `operator key must be at least ${OPERATOR_KEY_MIN_BYTES} bytes`);
-  }
-  if (!verifyOperatorMac(auth, operatorKey)) {
-    return deny('AUTH_OPERATOR_MAC', 'operator approval signature does not verify');
+    let operatorKey;
+    if (Buffer.isBuffer(expectations.operatorKeyBytes)) {
+      operatorKey = expectations.operatorKeyBytes;
+    } else {
+      const keyPath = typeof expectations.operatorKeyPath === 'string'
+        ? expectations.operatorKeyPath
+        : path.join(ROOT, OPERATOR_KEY_PATH);
+      try {
+        operatorKey = fs.readFileSync(keyPath);
+      } catch {
+        return deny('AUTH_OPERATOR_KEY_UNAVAILABLE', 'operator authorization key is not provisioned');
+      }
+    }
+    if (operatorKey.length < OPERATOR_KEY_MIN_BYTES) {
+      return deny('AUTH_OPERATOR_KEY_WEAK', `operator key must be at least ${OPERATOR_KEY_MIN_BYTES} bytes`);
+    }
+    if (!verifyOperatorMac(auth, operatorKey)) {
+      return deny('AUTH_OPERATOR_MAC', 'operator approval signature does not verify');
+    }
   }
 
   // Run binding. A contract issued for another run is a substitution, not a
@@ -323,11 +385,14 @@ function validateAuthorization(auth, expectations = {}) {
   if (!Number.isInteger(auth.pricing.maxAgeMs) || auth.pricing.maxAgeMs <= 0) {
     return deny('AUTH_PRICING_STALE', 'pricing evidence maxAgeMs missing or invalid');
   }
-  // Identity, retrieval instant, maximum age and expiry are one binding: expiry
-  // must be exactly retrieval + maximum age. An older catalog identity carrying
-  // a newer expiry timestamp fails here rather than passing as fresh.
-  if (expiresMs !== retrievedMs + auth.pricing.maxAgeMs) {
-    return deny('AUTH_PRICING_STALE', 'pricing expiry does not equal retrieval instant + maximum age');
+  // The recorded catalog identity and digest have ONE retrieval timestamp,
+  // maximum age and expiry. Checking arithmetic alone lets even a correctly
+  // signed contract extend evidence that was never refreshed.
+  if (auth.pricing.retrievedAt !== PRICING_EVIDENCE_RETRIEVED_AT ||
+      auth.pricing.maxAgeMs !== PRICING_EVIDENCE_MAX_AGE_MS ||
+      auth.pricing.expiresAt !== PRICING_EVIDENCE_EXPIRES_AT ||
+      expiresMs !== retrievedMs + auth.pricing.maxAgeMs) {
+    return deny('AUTH_PRICING_STALE', 'pricing timestamps or validity window differ from the pinned catalog');
   }
   if (nowMs < retrievedMs) return deny('AUTH_PRICING_STALE', 'pricing evidence is future-dated');
   // The authoritative freshness boundary is the recorded expiry instant. The
@@ -361,12 +426,14 @@ function validateAuthorization(auth, expectations = {}) {
     maxDispatches: auth.maxDispatches,
     deadlineAt: auth.deadlineAt,
     deadlineMs,
-    digest: auth.digest
+    digest: auth.digest,
+    authorityMode
   };
 }
 
 module.exports = {
   SCHEMA,
+  SCHEMA_V2,
   MAX_DISPATCH_CEILING,
   AUTH_MODES,
   ROUTE_ID,
@@ -385,6 +452,7 @@ module.exports = {
   authorizationDigest,
   createAuthorization,
   signAuthorization,
+  signAuthorizationV2,
   verifyOperatorMac,
   defaultPricing,
   validateAuthorization
