@@ -243,7 +243,7 @@ test('16 interrupted replay-state persistence leaves no partial state', () => {
   fs.writeFileSync(path.join(dir, '.replay-state.json.999.1.tmp'), '{"partial":', 'utf8');
   assert.strictEqual(store.consume({ authorizationId: 'a', runId: 'r', instanceId: 'i', nonce: 'n-0123456789abcdef' }), true);
   const parsed = JSON.parse(fs.readFileSync(store.storePath, 'utf8'));
-  assert.strictEqual(parsed.schema, 'conductor.replay-store/1');
+  assert.strictEqual(parsed.schema, 'conductor.replay-store/2');
 });
 
 test('17 stale controller decisions are refused by the consumer', () => {

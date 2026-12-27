@@ -22,7 +22,7 @@
 
 const crypto = require('node:crypto');
 const { signDecision, decisionFields } = require('./trusted-controller');
-const { verifyAuthorization } = require('./operator-authority');
+const { verifyAuthorization, authorizationFieldsV1, authorizationFieldsV2, AUTHORIZATION_SCHEMA_V2 } = require('./operator-authority');
 const { verifyObservationsMac } = require('./windows-observation-provider');
 
 const REQUEST_SCHEMA = 'conductor.controller-request/1';
@@ -161,6 +161,7 @@ function createIssuer(options = {}) {
     if (!Number.isFinite(requested) || !Number.isFinite(requestExpires)) {
       return deny('CONTROLLER_REQUEST_INVALID', 'requestedAt and expiresAt must be ISO timestamps');
     }
+    if (requested > nowMs) return deny('CONTROLLER_REQUEST_FUTURE', 'request is future-dated');
     if (nowMs >= requestExpires) return deny('CONTROLLER_REQUEST_EXPIRED', `request expired at ${request.expiresAt}`);
     if (nowMs - requested > MAX_REQUEST_AGE_MS) return deny('CONTROLLER_REQUEST_STALE', 'request is older than the channel window');
 
@@ -180,11 +181,16 @@ function createIssuer(options = {}) {
     if (!authCheck.ok) return deny(authCheck.code, authCheck.detail);
     const authExpires = Date.parse(authorization.expiresAt);
     for (const field of ['runId', 'instanceId', 'agentSid', 'policyDigest']) {
-      if (String(authorization[field]).toLowerCase() !== String(request[field]).toLowerCase()) {
+      const normalize = (v) => ['agentSid', 'policyDigest'].includes(field) ? String(v).toLowerCase() : v;
+      if (normalize(authorization[field]) !== normalize(request[field])) {
         return deny('AUTHORIZATION_MISMATCH', `authorization ${field} does not match the request`);
       }
     }
-    if (!Number.isFinite(authorization.maxDispatches) || authorization.maxDispatches < 1) {
+    const authIssued = Date.parse(authorization.issuedAt);
+    if (!Number.isFinite(authIssued) || authIssued > nowMs || authIssued >= authExpires) {
+      return deny('AUTHORIZATION_INVALID', 'invalid or future-dated issue time');
+    }
+    if (!Number.isSafeInteger(authorization.maxDispatches) || authorization.maxDispatches < 1) {
       return deny('AUTHORIZATION_INVALID', 'maxDispatches must be a positive integer');
     }
 
@@ -258,6 +264,12 @@ function createIssuer(options = {}) {
         runId: request.runId,
         instanceId: request.instanceId,
         nonce: request.nonce
+      }, {
+        digest: crypto.createHash('sha256').update(JSON.stringify(
+          authorization.schema === AUTHORIZATION_SCHEMA_V2 ? authorizationFieldsV2(authorization) : authorizationFieldsV1(authorization)
+        ), 'utf8').digest('hex'),
+        expiresAt: authExpires,
+        maxDispatches: authorization.maxDispatches
       });
     } catch (err) {
       return deny(err && err.code ? err.code : 'REPLAY_STATE_UNAVAILABLE', String(err && err.message));

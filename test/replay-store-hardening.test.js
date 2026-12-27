@@ -84,3 +84,29 @@ test('legacy state never migrates or resets implicitly', () => {
   assert.equal(fs.readFileSync(storePath, 'utf8'), legacy);
   assert.throws(() => store.initialize(), { code: 'REPLAY_STATE_EXISTS' });
 });
+
+test('the same authorization ID cannot bind a different grant', () => {
+  const { store, storePath } = fixture();
+  const grant = { digest: 'a'.repeat(64), expiresAt: NOW + 1000, maxDispatches: 2 };
+  assert.equal(store.consume(binding('first'), grant), true);
+  const before = fs.readFileSync(storePath, 'utf8');
+  for (const altered of [
+    { ...grant, digest: 'b'.repeat(64) },
+    { ...grant, expiresAt: NOW + 2000 },
+    { ...grant, maxDispatches: 3 }
+  ]) {
+    assert.throws(() => store.consume(binding('second'), altered), { code: 'AUTHORIZATION_BINDING_MISMATCH' });
+    assert.equal(fs.readFileSync(storePath, 'utf8'), before);
+  }
+  assert.equal(store.consume(binding('second'), grant), true);
+  assert.throws(() => store.consume(binding('third'), grant), { code: 'AUTHORIZATION_DISPATCH_LIMIT_REACHED' });
+});
+
+test('signed grant retention survives a shorter nonce window and reopening', () => {
+  const { store, storePath } = fixture({ windowMs: 10 });
+  const grant = { digest: 'a'.repeat(64), expiresAt: NOW + 1000, maxDispatches: 1 };
+  assert.equal(store.consume(binding('first'), grant), true);
+  const reopened = createReplayStore({ storePath, nowMs: NOW + 500, windowMs: 1 });
+  assert.equal(reopened.consume(binding('first'), grant), false);
+  assert.throws(() => reopened.consume(binding('second'), grant), { code: 'AUTHORIZATION_DISPATCH_LIMIT_REACHED' });
+});
