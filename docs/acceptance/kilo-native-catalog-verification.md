@@ -347,8 +347,8 @@ an installation parent directory, or a credential/configuration directory.
      extension package including its bundled server. No package manager.
    - `payload/node/node.exe`: existing Windows Node v26+ executable.
    - `payload/git/cmd/git.exe`: existing Git for Windows with required
-     runtime files (the `cmd`, `mingw64/bin`, `mingw64/libexec/git-core`
-     and `usr/bin` directories). Do not copy host Git configuration,
+     runtime files (`cmd` and `mingw64/bin` are required;
+     `mingw64/libexec/git-core` and `usr/bin` are copied only if installed). Do not copy host Git configuration,
      credential stores, config-bearing home directories, SSH material,
      or helper state. A Git executable copy that fails its local check
      is a refusal, not permission to install Git.
@@ -498,3 +498,26 @@ runner: 238/238 total, zero failures/skips/cancellations/TODOs, exit 0
 archive argument form. Host file copying and actual Windows execution
 have not been performed by this environment. No native acceptance or
 operational authorization is asserted.
+
+
+### Observed Windows Git layout correction
+
+The operator's verified preparer execution refused before fixture
+creation, with `ENOENT` on
+`C:\Program Files\Git\mingw64\libexec\git-core` during a
+read-only `lstat`. The actual Git installation has a verified
+`cmd/git.exe` path. This is a host layout assumption in the preparer,
+not a Kilo loading or authorization failure. The preparer now copies
+optional helper directories if present, and records absent optional
+directories in its output and digest manifest. Missing mandatory
+directories, access-denied errors, and links still refuse; no missing
+component is downloaded, installed or reconstructed. The guest must
+still execute the bundled Git's real local init, empty commit, and
+rev-parse commands successfully before editor launch. OS failure
+results now include the actual sanitized path and syscall instead of
+only the error code.
+
+Two additional focused negative/positive tests passed with the
+restricted diagnostic runner: 240/240 total, zero failures/skips/
+cancellations/TODOs, exit 0 (Linux Node v24.24.0). Actual subsequent
+Windows preparation and the three native catalog phases remain pending.

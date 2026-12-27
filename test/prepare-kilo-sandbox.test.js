@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { safeRelative, parseTree, profileLike, editorExclude, checkInventory, localEnv, prepare, SOURCE } =
+const { safeRelative, parseTree, profileLike, editorExclude, checkInventory, localEnv, prepare, gitComponents, SOURCE } =
   require('../scripts/qualification/prepare-kilo-sandbox.js');
 
 const hash = 'a'.repeat(40);
@@ -60,4 +60,31 @@ test('local Git subprocess environment excludes ambient credentials and config',
 
 test('host preparer refuses malformed args before accessing any path', () => {
   assert.throws(() => prepare([]), /HOST_PREPARATION_ARGUMENTS_REFUSED/);
+});
+
+
+test('host preparer allows the observed Git install without optional git-core directory', () => {
+  const root = require('node:path').resolve('git-fixture');
+  const missing = Object.assign(new Error('not found'), {code:'ENOENT'});
+  const directory = {isDirectory:()=>true,isSymbolicLink:()=>false};
+  const result = gitComponents(root, p => {
+    if (p.replace(/\\/g,'/').endsWith('/mingw64/libexec/git-core')) throw missing;
+    return directory;
+  });
+  assert.deepEqual(result.present,['cmd','mingw64/bin','usr/bin']);
+  assert.deepEqual(result.absent,['mingw64/libexec/git-core']);
+});
+
+test('Git component preflight never masks mandatory, permission or link errors', () => {
+  const root = require('node:path').resolve('git-fixture');
+  const directory = {isDirectory:()=>true,isSymbolicLink:()=>false};
+  const missing = Object.assign(new Error('mandatory missing'), {code:'ENOENT'});
+  assert.throws(() => gitComponents(root, () => {throw missing;}), /mandatory missing/);
+  const denied = Object.assign(new Error('denied'), {code:'EACCES'});
+  assert.throws(() => gitComponents(root, p => {
+    if (p.replace(/\\/g,'/').endsWith('/usr/bin')) throw denied;
+    return directory;
+  }), /denied/);
+  assert.throws(() => gitComponents(root, () => ({isDirectory:()=>true,isSymbolicLink:()=>true})),
+    /HOST_GIT_COMPONENT_REFUSED/);
 });

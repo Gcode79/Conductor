@@ -130,6 +130,25 @@ function checkInventory(files) {
   if (!files.length || files.length > MAX_FILES || total > MAX_BYTES) refuse('HOST_PAYLOAD_LIMIT');
   return total;
 }
+// Git for Windows distributions vary: the commands this fixture needs are
+// builtins. Copy the helper/shell directories only when they're installed.
+// Permission or link errors are never equivalent to an absent optional dir.
+function gitComponents(root, stat = fs.lstatSync) {
+  const present = [], absent = [];
+  for (const part of ['cmd','mingw64/bin','mingw64/libexec/git-core','usr/bin']) {
+    const required = part === 'cmd' || part === 'mingw64/bin';
+    let entry;
+    try { entry = stat(path.join(root,...part.split('/'))); }
+    catch (e) {
+      if (e.code !== 'ENOENT' || required) throw e;
+      absent.push(part);
+      continue;
+    }
+    if (!entry.isDirectory() || entry.isSymbolicLink()) refuse('HOST_GIT_COMPONENT_REFUSED',part);
+    present.push(part);
+  }
+  return { present, absent };
+}
 function localEnv(systemRoot, gitRoot) {
   return {
     SystemRoot: systemRoot, WINDIR: systemRoot,
@@ -192,7 +211,8 @@ function prepare(args) {
   distribution(path.dirname(codeExe),'vscode',editorExclude);
   distribution(extension,EXTENSION,undefined,true);
   inventory.push({ source: process.execPath, size: fs.statSync(process.execPath).size, dest: 'node/node.exe' });
-  for (const part of ['cmd','mingw64/bin','mingw64/libexec/git-core','usr/bin']) {
+  const components = gitComponents(gitRoot);
+  for (const part of components.present) {
     distribution(path.join(gitRoot,...part.split('/')),'git/' + part);
   }
   const bytes = checkInventory(inventory);
@@ -233,7 +253,8 @@ function prepare(args) {
   const manifest = {
     code:'HOST_FIXTURE_PREPARED', commit, tree, sourceCount:sources.size,
     sourceArchiveSha256:digest(archive,'sha256'), sourceBlobs:Object.fromEntries(sources),
-    payloadBytes:bytes, payloadFiles:hashes, excludedDistributionPaths:excluded, configurationHash,
+    payloadBytes:bytes, payloadFiles:hashes, excludedDistributionPaths:excluded,
+    optionalGitDirectoriesAbsent:components.absent, configurationHash,
     configurationPath:plan.configurationPath, isolationVerified:false, qualification:false,
     operationalReady:false
   };
@@ -243,12 +264,13 @@ function prepare(args) {
   return {
     code:manifest.code, commit, tree, sourceCount:sources.size, payloadFiles:hashes.length,
     configurationHash, configurationPath:plan.configurationPath,
+    optionalGitDirectoriesAbsent:components.absent,
     isolationVerified:false, qualification:false, operationalReady:false
   };
 }
 
 if (require.main === module) {
   try { console.log(JSON.stringify(prepare(process.argv.slice(2)),null,2)); }
-  catch(e) { console.error(JSON.stringify({code:e.code ?? 'HOST_PREPARATION_REFUSED',detail:e.detail ?? null,qualification:false})); process.exitCode=1; }
+  catch(e) { console.error(JSON.stringify({code:e.code ?? 'HOST_PREPARATION_REFUSED',detail:e.detail ?? null,path:e.path ?? null,syscall:e.syscall ?? null,qualification:false})); process.exitCode=1; }
 }
-module.exports = { safeRelative, parseTree, profileLike, editorExclude, checkInventory, localEnv, prepare, SOURCE };
+module.exports = { safeRelative, parseTree, profileLike, editorExclude, checkInventory, localEnv, prepare, gitComponents, SOURCE };
