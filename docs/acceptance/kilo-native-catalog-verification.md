@@ -88,3 +88,74 @@ delta exit 0; synthetic missing-tool delta exit 1. No native host process,
 real catalog, network connection, hosted CI, provider contact, configuration
 mutation or operational authorization was involved. The canonical Windows
 regression and actual host qualification remain pending.
+
+## Fixture-only witness for an otherwise inaccessible extension client
+
+Development addition after `6eb60fdfe79ac2ec8797dc70762bd6a8f8bf6d6d`.
+The exact release
+[generated client](https://github.com/Kilo-Org/kilocode/blob/aa27ed15d30ed35ef30056381b4cb3090ad472f3/packages/sdk/js/src/v2/gen/sdk.gen.ts)
+exposes `client.tool.ids(parameters, options)`. Its Tool class is identical
+in v7.11.2 and v7.11.3, although other generated API members differ. The
+[plugin service](https://github.com/Kilo-Org/kilocode/blob/aa27ed15d30ed35ef30056381b4cb3090ad472f3/packages/opencode/src/plugin/index.ts)
+injects an authenticated client for the current workspace and delivers
+session events. The generated event types include `session.created`.
+No extraction of server authentication material is necessary.
+
+The new `scripts/qualification/kilo-catalog-witness.mjs` is a separate
+**test-only** plugin, not part of the normal Conductor entry. If the operator
+has explicitly authorized a disposable, externally network-isolated VS Code
+extension fixture, this provides a native catalog observation even when
+there is no exposed editor UI for the experimental tool catalog route.
+
+- Establish an independent disposable workspace under the candidate
+  checkout: `evidence/reconciliation/kilo-native-<fixtureId>/workspace`.
+  It must be the extension's actual directory **and** worktree, not the
+  production checkout. Verify the effective host's config/data/cache/profile
+  and workspace discovery cannot reach existing configuration or credentials.
+  No existing worktree, profile, firewall or trust boundary may be modified.
+- Supply the witness as an inline-only local plugin in each of the three
+  authorized disposable sessions, with options
+  `{"fixtureId":"<fixtureId>","phase":"baseline"}` (or `loaded` / `removed`).
+  Activate the witness only with process-local
+  `CONDUCTOR_NATIVE_WITNESS=1`; do not set any persistent environment variable.
+  The witness requires an exact project-local regular directory, local server
+  URL, host-provided client and unused phase output. It refuses otherwise.
+  The option and flag are not authorization or proof of isolation.
+- Baseline: witness and the approved unchanged fixture baseline only.
+  Loaded: same baseline plus the exact published Conductor entry. Removed:
+  same baseline without Conductor. The witness itself registers no tools.
+  Use the source-reviewed inline-only config route only within this disposable
+  session, after authorization and independent isolation. Do not allow any
+  dependency installation or provider contact. If ECC's actual safe offline
+  fixture is not available, report ECC coexistence as unverified.
+- Start the existing editor/Kilo extension normally within that fixture,
+  never its bundled binary as a standalone CLI. Create one empty session
+  via the editor; do not send a message or select or call a model. The witness
+  reacts only once to `session.created`, calls the host-injected
+  `client.tool.ids({ directory }, { signal, throwOnError: true })`, and writes
+  only `witness-<phase>.json` in the fixture parent with exclusive creation.
+  The local client call is limited by a five-second abort deadline. It
+  does not prove the session was empty; that remains an operator check.
+  A code of `WITNESS_CATALOG_CAPTURED` includes the actual IDs; other codes
+  are refusals, not success. Shutdown aborts pending witness work.
+- After each phase, shut down the disposable extension and verify its host
+  lifecycle using real host evidence. The witness itself does not attest to
+  Conductor's disposal hook, native origin, external isolation or host write
+  boundaries. Gather actual process/configuration evidence separately.
+  Review the three JSON files and feed their `ids` arrays as baseline, loaded,
+  and removed to the existing offline comparator. Retain raw phase evidence
+  and reviewed hashes in the project-local ignored reconciliation directory.
+  Do not transmit credentials or raw host logs.
+
+Stop before activation if isolation, supported editor startup, or operator
+authorization is unavailable. A copied SDK package or CLI is not a substitute.
+Do not claim native acceptance based on the witness's local unit tests.
+
+### Development verification of the witness
+
+Five focused fixture tests exercise opt-in and path/loopback refusals,
+one catalog call using a synthetic client, invalid and failed responses,
+exclusive output and cancellation. The real host, client or network was
+not exercised. Node v24.24.0 restricted diagnostic: 220/220 passing, zero
+failures/cancellations/skips/TODOs, exit 0. Native qualification and canonical
+Windows full regression remain pending.

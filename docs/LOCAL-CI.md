@@ -14,7 +14,7 @@ From the checkout root:
     node scripts/ci/local-quality.js --plan
     node scripts/ci/local-quality.js --diagnostic
 
-The plan is read-only. Diagnostic mode runs fourteen fixed offline suites under the
+The plan is read-only. Diagnostic mode runs fifteen fixed offline suites under the
 Node permission model, with writable paths limited to checkout-local evidence
 and test fixtures. The tests use repository skill instructions rather than the
 installed Kilo/ECC environment. It excludes the Windows-dependent production
