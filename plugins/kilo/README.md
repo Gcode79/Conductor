@@ -3,19 +3,19 @@
 This is the initial native-shaped Kilo integration, not an installed or
 operational plugin. The reported installed host is now Kilo 7.11.3. The exact
 7.11.2 and 7.11.3 release sources have been reviewed; neither is native-qualified.
-The installed plugin SDK and native loading must be qualified on the actual version before
-installation. The sole authorized host is the existing Kilo Code VS Code
+Native loading must be qualified on the actual installed version before installation. The sole authorized host is the existing Kilo Code VS Code
 extension inside Abacus. A standalone Kilo CLI is neither required nor
 an authorized target. Do not install it, run it, or use its absence as a
 qualification failure. Do not broaden the host matrix until the extension
 works end to end.
 
-The entry point is `conductor.js` (server export). It uses the host-provided
-`@kilocode/plugin/tool` helper if available; absence is an explicit refusal.
-There are no package dependencies or installation scripts. The adapter follows
-the documented local JavaScript server plugin and custom tool interfaces:
-https://kilo.ai/docs/automate/extending/plugins (reviewed 2026-12-26).
-The documentation is current, not evidence for the installed version.
+The entry point is `conductor.js` (server export). The exact reviewed release
+tool registries accept plain JSON Schema property definitions without the
+`@kilocode/plugin/tool` helper. Conductor now returns those definitions directly
+and validates arguments itself. It imports no SDK and has no package dependencies
+or installation scripts. See the
+[SDK-free source reconciliation](../../docs/acceptance/kilo-sdk-free-reconciliation.md).
+Host-initiated dependency installation is a separate unresolved loading concern.
 
 - `conductor_status` returns explicit offline status.
 - `conductor_preview` invokes the existing intent classifier, capability
@@ -60,7 +60,7 @@ and also shows that local plugin discovery can request SDK dependency
 installation. See [source contract and lifecycle evidence](../../docs/acceptance/kilo-extension-source-contract-20261226.md) and
 [7.11.3 source reconciliation](../../docs/acceptance/kilo-extension-7.11.3-reconciliation.md).
 A separately authorized, isolated host fixture must first validate the exact
-SDK API, no implicit package installation/network access, engine compatibility,
+JSON Schema registry path, no implicit package installation/network access, engine compatibility,
 tool registration and namespacing, ECC coexistence, and removal without changing
 existing configuration. Native host qualification is not possible in the
 current Linux partial checkout. A native load is not an operational run.

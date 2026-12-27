@@ -5,12 +5,6 @@ import { createHooks } from './hooks.js';
 export default {
   id: 'conductor',
   async server() {
-    let sdk;
-    try {
-      sdk = await import('@kilocode/plugin/tool');
-    } catch {
-      throw new Error('KILO_PLUGIN_SDK_UNAVAILABLE');
-    }
-    return createHooks(sdk.tool);
+    return createHooks();
   }
 };

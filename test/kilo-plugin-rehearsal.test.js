@@ -116,22 +116,20 @@ test('pre-aborted requests refuse without an evidence directory', async () => {
 });
 
 test('native-shaped rehearsal tool calls the real engine only on explicit opt-in', async () => {
-  const { createHooks } = await import('../plugins/kilo/hooks.js');
-  const schema = { describe() { return this; } };
-  const tool = Object.assign(def => def, { schema: { string: () => schema } });
-  const execute = createHooks(tool).tool.conductor_rehearse.execute;
+  const { default: entry } = await import('../plugins/kilo/conductor.js');
+  const hooks = await entry.server();
+  const execute = hooks.tool.conductor_rehearse.execute;
   const denied = JSON.parse(await withMode(undefined, () => execute({ objective: 'implement parser' }, {})));
   assert.equal(denied.code, 'REHEARSAL_MODE_REQUIRED');
   const result = JSON.parse(await withMode('1', () => execute({ objective: 'implement parser' }, {})));
   assert.equal(result.code, 'REHEARSAL_ACCEPTED');
   assert.equal(result.providerContact, 'NO');
+  await hooks.dispose();
 });
 
 test('native-shaped disposal cancels active mock work and refuses new calls', async () => {
   const { createHooks } = await import('../plugins/kilo/hooks.js');
-  const schema = { describe() { return this; } };
-  const tool = Object.assign(def => def, { schema: { string: () => schema } });
-  const hooks = createHooks(tool);
+  const hooks = createHooks();
   await withMode('1', async () => {
     const running = hooks.tool.conductor_rehearse.execute({ objective: 'implement parser' }, {});
     await hooks.dispose();
@@ -148,9 +146,7 @@ test('native-shaped disposal cancels active mock work and refuses new calls', as
 
 test('native-shaped tool honours host cancellation and refuses malformed abort input', async () => {
   const { createHooks } = await import('../plugins/kilo/hooks.js');
-  const schema = { describe() { return this; } };
-  const tool = Object.assign(def => def, { schema: { string: () => schema } });
-  const hooks = createHooks(tool);
+  const hooks = createHooks();
   await withMode('1', async () => {
     const before = snapshot();
     const abort = new AbortController();

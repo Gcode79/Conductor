@@ -1,6 +1,6 @@
 'use strict';
 
-// Offline contract tests. The SDK helper is a fixture, not a native Kilo load.
+// Offline contract tests against the dependency-free server export, not a native Kilo load.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { classifyIntent } = require('../src/core/intent');
@@ -69,9 +69,7 @@ test('plugin status distinguishes offline preview from operational acceptance', 
 
 test('native-shaped hooks expose only namespaced explicit offline tools', async () => {
   const { createHooks } = await import('../plugins/kilo/hooks.js');
-  const schema = { describe() { return this; } };
-  const tool = Object.assign(def => def, { schema: { string: () => schema } });
-  const hooks = createHooks(tool);
+  const hooks = createHooks();
   assert.deepEqual(Object.keys(hooks), ['dispose', 'tool']);
   assert.deepEqual(Object.keys(hooks.tool), ['conductor_status', 'conductor_preview', 'conductor_rehearse']);
   const status = JSON.parse(await hooks.tool.conductor_status.execute({}));
@@ -87,14 +85,30 @@ test('native entry point declares only server hook and no automatic installation
   assert.equal(entry.id, 'conductor');
   assert.equal(typeof entry.server, 'function');
   assert.deepEqual(Object.keys(entry), ['id', 'server']);
+  // Start the actual entry without a host SDK or context dependency. A native
+  // host registration/validation test remains separate.
+  const context = new Proxy({}, { get() { throw new Error('unexpected host access'); } });
+  const hooks = await entry.server(context);
+  assert.deepEqual(hooks.tool.conductor_status.args, {});
+  for (const name of ['conductor_preview', 'conductor_rehearse']) {
+    const definition = hooks.tool[name];
+    assert.deepEqual(Object.keys(definition).sort(), ['args', 'description', 'execute']);
+    assert.deepEqual(Object.keys(definition.args), ['objective']);
+    const field = definition.args.objective;
+    assert.equal(field.type, 'string');
+    assert.equal(typeof field.description, 'string');
+    assert.equal('_zod' in field, false);
+    assert.deepEqual(JSON.parse(JSON.stringify(definition.args)), definition.args);
+  }
+  assert.equal(JSON.parse(await hooks.tool.conductor_status.execute({})).execution, 'DISABLED');
+  assert.equal(JSON.parse(await hooks.tool.conductor_preview.execute({ objective: 'implement parser' })).ok, true);
+  await hooks.dispose();
 });
 
 test('disposing the native-shaped hook instance closes all tools, and is idempotent', async () => {
   const { createHooks } = await import('../plugins/kilo/hooks.js');
-  const schema = { describe() { return this; } };
-  const tool = Object.assign(def => def, { schema: { string: () => schema } });
-  const first = createHooks(tool);
-  const second = createHooks(tool);
+  const first = createHooks();
+  const second = createHooks();
   await first.dispose();
   await first.dispose();
   for (const [name, definition] of Object.entries(first.tool)) {
@@ -107,4 +121,25 @@ test('disposing the native-shaped hook instance closes all tools, and is idempot
   }
   assert.equal(JSON.parse(await second.tool.conductor_preview.execute({ objective: 'implement a parser' })).ok, true);
   await second.dispose();
+});
+
+test('plain JSON Schema tools enforce input contracts without host schema validation', async () => {
+  const { default: entry } = await import('../plugins/kilo/conductor.js');
+  const hooks = await entry.server();
+  const accessor = {};
+  Object.defineProperty(accessor, 'objective', { get() { throw new Error('unexpected getter'); } });
+  for (const args of [null, [], {}, { objective: 42 }, { objective: ' ' },
+    { objective: 'é'.repeat(8193) }, { objective: 'implement parser', model: 'paid' }, accessor,
+    Object.create({ objective: 'implement parser' })]) {
+    const result = JSON.parse(await hooks.tool.conductor_preview.execute(args));
+    assert.equal(result.ok, false);
+    assert.equal(result.dispatches, 0);
+    assert.equal(result.providerContact, 'NO');
+  }
+  for (const args of [null, [], { enabled: true }, { [Symbol('unexpected')]: true }]) {
+    const result = JSON.parse(await hooks.tool.conductor_status.execute(args));
+    assert.equal(result.code, 'PLUGIN_REQUEST_FIELD_REFUSED');
+    assert.equal(result.dispatches, 0);
+  }
+  await hooks.dispose();
 });
