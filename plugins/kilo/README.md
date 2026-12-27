@@ -64,6 +64,10 @@ JSON Schema registry path, no implicit package installation/network access, engi
 tool registration and namespacing, ECC coexistence, and removal without changing
 existing configuration. Native host qualification is not possible in the
 current Linux partial checkout. A native load is not an operational run.
+The pinned host exposes a no-inference tool-ID catalog route; see
+[the native catalog qualification procedure](../../docs/acceptance/kilo-native-catalog-verification.md)
+for an isolated three-snapshot registration/removal comparison. The offline
+comparison checks supplied IDs only and cannot establish their provenance.
 
 The offline rehearsal now invokes the existing core engine. The next functional
 increment must connect an independently protected operational invocation
