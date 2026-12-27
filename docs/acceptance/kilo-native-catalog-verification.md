@@ -159,3 +159,126 @@ exclusive output and cancellation. The real host, client or network was
 not exercised. Node v24.24.0 restricted diagnostic: 220/220 passing, zero
 failures/cancellations/skips/TODOs, exit 0. Native qualification and canonical
 Windows full regression remain pending.
+
+## Authorized Windows handoff: editor launch, not standalone CLI
+
+The local qualification report for checkpoint `52908059` executed the five
+witness unit tests and three synthetic comparison cases, but did not start
+the editor or capture a native catalog. Its claimed GUI launch impossibility
+was not accompanied by a failed process-creation result. VS Code documents
+[separate instance environments and extension directories](https://code.visualstudio.com/docs/configure/command-line#_isolating-vs-code-instances).
+The exact Kilo 7.11.3
+[server manager](https://github.com/Kilo-Org/kilocode/blob/aa27ed15d30ed35ef30056381b4cb3090ad472f3/packages/kilo-vscode/src/services/cli-backend/server-manager.ts#L105-L184)
+uses the opened workspace as its server working directory and inherits
+process environment values when starting its own bundled server. The
+[plugin spec schema](https://github.com/Kilo-Org/kilocode/blob/aa27ed15d30ed35ef30056381b4cb3090ad472f3/packages/core/src/v1/config/plugin.ts)
+accepts a tuple of local file specifier and options. The
+[global paths](https://github.com/Kilo-Org/kilocode/blob/aa27ed15d30ed35ef30056381b4cb3090ad472f3/packages/core/src/global.ts)
+and [flags](https://github.com/Kilo-Org/kilocode/blob/aa27ed15d30ed35ef30056381b4cb3090ad472f3/packages/core/src/flag/flag.ts)
+support redirected XDG paths and disabling default plugins, model fetching,
+updates and project config. These controls reduce accidental discovery and
+network access; they do not constitute a sandbox or prove the effective
+environment. The operator has authorized only the isolated qualification.
+
+### Project-local preparation
+
+- From the existing project, verify and materialize the current published
+  development commit as a separate disposable checkout inside the project's
+  ignored reconciliation area; do not switch the active checkout or change
+  any existing worktree. Verify the commit/tree and ignore status. The
+  previously extracted scripts under `C:\tmp\checkpoint-5290805` must be
+  relocated into the project-local evidence area after byte/hash checks;
+  remove only the verified redundant originals, never the parent temp
+  directory. Do not execute the witness from the temp extraction.
+- Run `node scripts/qualification/kilo-native-launch-plan.js --plan native-01 baseline`
+  from that candidate checkout. It is a read-only plan generator. Its
+  `workspace` and `output` paths match the witness module's own source root.
+  Repeat with `loaded` and `removed` only after each prior phase is closed.
+  Each phase has a distinct profile, home, XDG roots, tmp and extensions
+  directory. Use a fresh fixture ID if any output exists.
+- Initialize the empty workspace as an independent local Git repository
+  with a single inert empty commit, using fixture-only Git identity,
+  empty global config, no system config, no templates, signing, hooks,
+  remotes or network. Confirm `git rev-parse --show-toplevel` and
+  `--show-prefix` identify that exact workspace root without an ancestor
+  checkout. Kilo's [project resolution](https://github.com/Kilo-Org/kilocode/blob/aa27ed15d30ed35ef30056381b4cb3090ad472f3/packages/opencode/src/project/project.ts#L215-L240)
+  derives its worktree from detected repository identity; an ordinary
+  nested empty directory is insufficient. Verify all fixture paths are
+  exact local directories, not junctions, reparse points or symlinks.
+- Prepare only fresh phase directories named in the plan. Copy the already
+  installed exact-version Kilo extension to that phase's extensions
+  directory (verify source and copy file/tree digests, no installer or
+  package manager). Write only the plan's settings to the disposable
+  `vscode-data/User/settings.json`. Do not copy user profiles, tokens, auth
+  databases, extension caches, ECC configuration or provider settings.
+  This plan deliberately establishes a clean Kilo baseline without ECC;
+  ECC coexistence requires its own separately reviewed offline fixture.
+
+### Launch and witness
+
+First independently establish and document an already-available externally
+network-isolated environment that also prevents access to real credentials,
+configuration and non-fixture application writes. Verify any system-managed
+configuration and background services cannot escape the fixture. Do not
+weaken the OS trust boundary, modify a firewall or elevate privileges.
+If isolation cannot be established, stop before process launch. The plan
+does not check or attest this requirement.
+
+From an interactive Windows desktop PowerShell 7 session, after the
+preflight above, create a child process using the plan. For example (the
+operator must supply the verified existing Code.exe absolute path and a
+minimal verified PATH containing only required system/Git executable
+directories; no ambient user PATH or environment copy):
+
+```powershell
+# $plan is the parsed JSON result of the command above.
+# $codeExe and $verifiedMinimalPath were independently verified.
+$start = [System.Diagnostics.ProcessStartInfo]::new($codeExe)
+$start.UseShellExecute = $false
+$start.WorkingDirectory = $plan.workspace
+$start.Environment.Clear()
+foreach ($key in @('SystemRoot','WINDIR','ComSpec','PATHEXT')) {
+    $value = [Environment]::GetEnvironmentVariable($key)
+    if ($value) { $start.Environment[$key] = $value }
+}
+$start.Environment['PATH'] = $verifiedMinimalPath
+foreach ($entry in $plan.env.PSObject.Properties) {
+    $start.Environment[$entry.Name] = [string]$entry.Value
+}
+foreach ($arg in $plan.args) { $start.ArgumentList.Add([string]$arg) }
+$editor = [System.Diagnostics.Process]::Start($start)
+$editor.Id
+```
+
+Record the actual result, window/workspace identity and attributable
+extension host/server process IDs (without raw command-line secrets).
+A successful process creation is not proof of native activation. If the
+terminal runs outside the interactive desktop, the operator may run this
+same prepared launch from their interactive terminal. Never change
+persistent environment variables or reuse the normal editor window.
+
+Confirm the local extension actually activates with the expected version
+and fixture configuration, including the exclusive witness output path.
+In the isolated window create one empty Kilo session, with no message,
+model selection, sign-in, inference, MCP request or tool execution. If
+editor interaction isn't automatable, request only this operator click.
+Wait for the witness output and inspect its code. Stop immediately on any
+install attempt, forbidden access or outbound activity (including a blocked
+attempt); keep only sanitized project-local evidence. Close only the
+fixture window, verify attributable processes stop, and inspect write
+scope before advancing. Never stop unrelated VS Code/Kilo processes.
+
+Run the identical procedure for loaded and removed. Compare only the
+actual three witness arrays. Confirm native origin and shutdown evidence
+independently; verify original configuration inventories and zero-cost
+restrictions. The clean fixture cannot establish ECC coexistence.
+A catalog delta or a successful plan cannot establish operational readiness,
+authorization, native disposal-hook execution or independent acceptance.
+
+### Verification of the launch planner
+
+Five new dependency-free tests plus the prior diagnostic suites passed:
+225/225, zero failures/skips/cancellations/TODOs, exit 0 (Linux,
+Node v24.24.0, partial checkout). No editor process was launched in this
+environment; no Windows execution, real catalog capture, isolation,
+canonical regression, ECC coexistence or operational readiness is claimed.

@@ -16,7 +16,7 @@ const FOCUSED = Object.freeze([
   'replay-store-hardening', 'kilo-plugin-preview', 'execution-contract-hardening',
   'professional-execution', 'handoff-contract', 'kilo-plugin-rehearsal', 'local-ci-quality',
   'engineering-authority-v2', 'protected-entrypoints', 'kilo-extension-inspection',
-  'kilo-tool-catalog', 'kilo-catalog-witness',
+  'kilo-tool-catalog', 'kilo-catalog-witness', 'kilo-native-launch-plan',
 ]);
 const EXPECTED_SKIP = /^\s*ok \d+ - shim: stamps the trusted run id and refuses a caller-supplied mismatch # SKIP suite runs under --permission without --allow-net\s*$/m;
 
