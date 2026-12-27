@@ -363,28 +363,97 @@ function Get-DaclBytes {
   return $bytes
 }
 
-# Evaluates the DACL against the SID of the current execution token.
+# Evaluates the DACL against a named SID. OS-01: the previous revision always
+# evaluated the SID of the current execution token, so a probe that resolved the
+# agent identity still reported the *controller's* rights and labelled them the
+# agent's. The SID is now a parameter; omitting it evaluates the current token and
+# says so in the result rather than pretending the two are the same.
 function Get-NativeEffectiveRights {
-  param([string]$Path, [string[]]$Rights)
+  param([string]$Path, [string[]]$Rights, [string]$Sid)
   Initialize-NativeAccessCheck
   $dacl = Get-DaclBytes -Path $Path
   if (-not $dacl) {
-    return [ordered]@{ path = $Path; ok = $false; error = 'no DACL'; rights = 0; map = @{}; sid = $null }
+    return [ordered]@{ path = $Path; ok = $false; error = 'no DACL'; rights = 0; map = @{}; sid = $null; evaluatedCurrentToken = $false }
   }
-  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
-  $sidBytes = New-Object byte[] $sid.BinaryLength
-  $sid.GetBinaryForm($sidBytes, 0)
+  if ($Sid) {
+    try {
+      $sidValue = New-Object System.Security.Principal.SecurityIdentifier($Sid)
+    } catch {
+      return [ordered]@{ path = $Path; ok = $false; error = "unresolvable SID $Sid"; rights = 0; map = @{}; sid = $Sid; evaluatedCurrentToken = $false }
+    }
+    $evaluatedCurrentToken = $false
+  } else {
+    $sidValue = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $evaluatedCurrentToken = $true
+  }
+  $sidBytes = New-Object byte[] $sidValue.BinaryLength
+  $sidValue.GetBinaryForm($sidBytes, 0)
   $rightsValue = [uint32]0
   $rc = [ConductorNativeAcl]::EffectiveRightsForSid($dacl, $sidBytes, [ref]$rightsValue)
   if ($rc -ne 0) {
-    return [ordered]@{ path = $Path; ok = $false; error = "GetEffectiveRightsFromAclW rc=$rc"; rights = 0; map = @{}; sid = $sid.Value }
+    return [ordered]@{ path = $Path; ok = $false; error = "GetEffectiveRightsFromAclW rc=$rc"; rights = 0; map = @{}; sid = $sidValue.Value; evaluatedCurrentToken = $evaluatedCurrentToken }
   }
   $map = @{}
   foreach ($r in $Rights) {
     $bit = $script:RightBits[$r]
     $map[$r] = if (($rightsValue -band $bit) -eq $bit) { 'allowed' } else { 'denied' }
   }
-  return [ordered]@{ path = $Path; ok = $true; error = $null; rights = $rightsValue; map = $map; sid = $sid.Value }
+  return [ordered]@{ path = $Path; ok = $true; error = $null; rights = $rightsValue; map = $map; sid = $sidValue.Value; evaluatedCurrentToken = $evaluatedCurrentToken }
+}
+
+# Resolves an account name to a SID string, or $null when it cannot be resolved.
+function Resolve-IdentitySid {
+  param([Parameter(Mandatory)][string]$Identity)
+  try {
+    return (New-Object System.Security.Principal.NTAccount($Identity)).Translate(
+      [System.Security.Principal.SecurityIdentifier]).Value
+  } catch {
+    return $null
+  }
+}
+
+# Group SIDs of a token. Real for the current process token; a foreign identity's
+# token cannot be enumerated without impersonation, so callers must supply the
+# group SIDs they observed and say whether the membership was established.
+function Get-TokenGroupSids {
+  param([System.Security.Principal.WindowsIdentity]$Identity)
+  $id = if ($Identity) { $Identity } else { [Security.Principal.WindowsIdentity]::GetCurrent() }
+  return @($id.Groups | ForEach-Object { $_.Value })
+}
+
+# Effective rights for an identity, merged across the identity's own SID and its
+# group SIDs. GetEffectiveRightsFromAclW answers for one trustee at a time, so a
+# group-granted right is invisible to a single-SID query; the union across the
+# observed SID set is what the agent actually holds. When the group membership was
+# not established the result is marked incomplete and the caller must fail closed.
+function Get-EffectiveRightsForIdentity {
+  param(
+    [Parameter(Mandatory)][string]$Path,
+    [Parameter(Mandatory)][string]$Identity,
+    [string[]]$Rights,
+    [string[]]$GroupSids = @(),
+    [bool]$GroupsEstablished = $false
+  )
+  $sid = Resolve-IdentitySid $Identity
+  if (-not $sid) {
+    return [ordered]@{ path = $Path; ok = $false; complete = $false; error = "cannot resolve identity $Identity"; map = @{}; evaluatedSid = $null; groupSids = @() }
+  }
+  if (-not $GroupsEstablished) {
+    return [ordered]@{ path = $Path; ok = $false; complete = $false; error = "group membership for $Identity was not established"; map = @{}; evaluatedSid = $sid; groupSids = @() }
+  }
+  $sids = @($sid) + @($GroupSids | Where-Object { $_ })
+  $map = @{}
+  foreach ($r in $Rights) { $map[$r] = 'denied' }
+  foreach ($s in $sids) {
+    $native = Get-NativeEffectiveRights -Path $Path -Rights $Rights -Sid $s
+    if (-not $native.ok) {
+      return [ordered]@{ path = $Path; ok = $false; complete = $false; error = $native.error; map = @{}; evaluatedSid = $sid; groupSids = $sids }
+    }
+    foreach ($r in $Rights) {
+      if ($native.map[$r] -eq 'allowed') { $map[$r] = 'allowed' }
+    }
+  }
+  return [ordered]@{ path = $Path; ok = $true; complete = $true; error = $null; map = $map; evaluatedSid = $sid; groupSids = $sids }
 }
 
 # Compares the hand-rolled walk against the native check bit by bit. Any

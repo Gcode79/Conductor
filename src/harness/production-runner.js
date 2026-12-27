@@ -28,6 +28,7 @@ const runtime = require('../core/runtime');
 const authorizationContract = require('./engineering-authorization');
 const containmentAttestation = require('./containment-attestation');
 const trustRoots = require('./trust-roots');
+const dispatchAccounting = require('./dispatch-accounting');
 const verifierModule = require('../core/verifier');
 const { createKiloAdapter } = require('../adapters/kilo-adapter');
 
@@ -129,14 +130,30 @@ async function runProductionWorkflow(input = {}) {
   // synthetic run may use disposable fixtures but can never yield operational
   // authority. Resolving them here means a substituted key or anchor is refused
   // on its own terms rather than being masked by a later gate.
-  const resolvedMode = trustRoots.TRUST_MODES.includes(trustMode)
-    ? trustMode
-    : (transportMode.mode === 'LIVE' ? 'OPERATIONAL' : 'SYNTHETIC');
+  //
+  // OS-04: the mode is derived from the transport, never from the caller. A
+  // caller that declares SYNTHETIC while supplying a LIVE transport is asking
+  // for live dispatch under synthetic trust, which is the exact confusion this
+  // boundary exists to prevent. The declaration is checked against the derived
+  // mode below and a contradiction is refused.
+  const derivedMode = transportMode.mode === 'LIVE' ? 'OPERATIONAL' : 'SYNTHETIC';
+  const declaredMode = trustRoots.TRUST_MODES.includes(trustMode) ? trustMode : null;
+  // A declared OPERATIONAL mode resolves operational roots, so an override or a
+  // missing provisioning is refused on its own terms rather than being masked by
+  // the contradiction check. A declared SYNTHETIC mode never resolves operational
+  // roots; it is refused below when the transport is live.
+  const resolvedMode = declaredMode === 'OPERATIONAL'
+    ? 'OPERATIONAL'
+    : (declaredMode === 'SYNTHETIC' ? 'SYNTHETIC' : derivedMode);
   const roots = trustRoots.resolveTrustRoots({
     mode: resolvedMode,
     env,
     nowMs,
-    operatorKeyBytes,
+    runId: input.runId,
+    instanceId: input.containmentInstanceId,
+    seenNonces: input.seenNonces,
+    controllerNonce: input.controllerNonce,
+    replayCache: input.replayCache,
     overrides: {
       operatorKeyPath,
       operatorKeyBytes,
@@ -148,6 +165,34 @@ async function runProductionWorkflow(input = {}) {
   });
   if (!roots.ok) {
     return { ...roots, transportRequests: [], dispatches: 0, trustMode: resolvedMode };
+  }
+
+  // 2c. A caller declaration that contradicts the transport is refused rather
+  // than silently overridden: the attempt to obtain one trust class while
+  // executing in another must be visible in the result.
+  if (trustMode !== undefined && trustMode !== null && trustMode !== derivedMode) {
+    return {
+      ok: false,
+      code: 'TRUST_MODE_CONTRADICTION',
+      detail: `declared trust mode ${trustMode} contradicts the ${transportMode.mode} transport, which resolves ${derivedMode}`,
+      transportRequests: [],
+      dispatches: 0,
+      trustMode: derivedMode
+    };
+  }
+
+  // 2d. An operational run cannot be given a caller clock. A supplied clock can
+  // make stale evidence and expired authorizations look current, so the wall
+  // clock is used and the override is refused.
+  if (!roots.synthetic && Number.isFinite(nowMs)) {
+    return {
+      ok: false,
+      code: 'CLOCK_OVERRIDE_REFUSED',
+      detail: 'operational execution resolves time from the system clock, not from a caller-supplied nowMs',
+      transportRequests: [],
+      dispatches: 0,
+      trustMode: derivedMode
+    };
   }
 
   // 3. Run-bound authorization, before any adapter or transport call exists.
@@ -270,7 +315,10 @@ async function runProductionWorkflow(input = {}) {
   };
 
   const deadlineMs = authorized.deadlineMs;
-  const adapterFactory = input.adapterFactory || (() => createKiloAdapter({
+  // OS-04: the adapter is constructed here and never injected. A caller-supplied
+  // factory could return an adapter that bypasses the recording transport and the
+  // broker binding, so the injection point is removed rather than validated.
+  const adapterFactory = () => createKiloAdapter({
     transport: recordingTransport,
     model: authorization.model.providerModelId,
     provider: authorization.model.provider,
@@ -286,7 +334,7 @@ async function runProductionWorkflow(input = {}) {
     deadlineAt: deadlineMs,
     env: { CONDUCTOR_BACKEND: 'kilo' },
     allowSynthetic: transportMode.mode !== 'LIVE'
-  }));
+  });
 
   const result = await runtime.runWorkflow({
     runId: authorization.runId,
@@ -320,6 +368,17 @@ async function runProductionWorkflow(input = {}) {
     : 'OFFLINE_QUALIFICATION';
   const succeeded = result.outcome === 'accepted' || result.outcome === 'succeeded';
 
+  // OS-05: contact is accounted from what happened, not asserted. A live
+  // transport that was invoked is UNKNOWN contact, never zero, and unknown
+  // contact is never reported as zero cost.
+  const accounting = dispatchAccounting.accountDispatch({
+    requested: ceiling,
+    requests: transportRequests,
+    mode: transportMode.mode,
+    responseReceived: dispatches > 0 && succeeded,
+    contactReported: typeof transport.contactReported === 'boolean' ? transport.contactReported : undefined
+  });
+
   return {
     ok: succeeded,
     code: succeeded ? 'WORKFLOW_ACCEPTED' : `WORKFLOW_${String(result.outcome).toUpperCase()}`,
@@ -327,7 +386,7 @@ async function runProductionWorkflow(input = {}) {
     executionClass,
     trustMode: roots.mode,
     qualified: false,
-    providerContacted: false,
+    ...accounting,
     authorizationDigest: authorization.digest,
     ceiling,
     dispatches,

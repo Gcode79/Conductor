@@ -27,6 +27,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const protection = require('./trust-root-protection');
 const osEvidence = require('./trust-root-os-evidence');
+const inventory = require('./trust-root-inventory');
+const trustedController = require('./trusted-controller');
 
 const ROOT = path.resolve(__dirname, '../..');
 
@@ -195,6 +197,10 @@ function resolveTrustRoots(input = {}) {
     rootDir,
     operatorKeyBytes,
     protection: protectionRecord,
+    policyDigest: inventory.policyDigest(rootDir),
+    runId: input.runId,
+    instanceId: input.instanceId,
+    seenNonces: input.seenNonces,
     nowMs: input.nowMs
   });
   if (!observed.ok) {
@@ -213,6 +219,34 @@ function resolveTrustRoots(input = {}) {
       osEvidence.TRUSTED_OS_BOUNDARY_REASON.code,
       osEvidence.TRUSTED_OS_BOUNDARY_REASON.detail
     );
+  }
+
+  // The controller gate. It is positioned after the interlock because the
+  // interlock is the final refusal: with the interlock false this check is
+  // unreachable in operational resolution by design, and it is qualified by
+  // direct tests. When independent acceptance lifts the interlock this is the
+  // next check on the only path to TRUST_ROOTS_OPERATIONAL, and it is already
+  // wired. The channel key is read from the protected directory, never supplied
+  // by the caller.
+  let channelKeyBytes = null;
+  try {
+    channelKeyBytes = fs.readFileSync(path.join(rootDir, 'controller', 'channel.key'));
+  } catch {
+    channelKeyBytes = null;
+  }
+  const controller = trustedController.resolveController({
+    operatorKeyBytes,
+    channelKeyBytes,
+    policyDigest: observed.policyDigest,
+    agentSid: observed.agentSid,
+    runId: input.runId,
+    instanceId: input.instanceId,
+    nonce: input.controllerNonce,
+    replayCache: input.replayCache,
+    nowMs: input.nowMs
+  });
+  if (!controller.ok) {
+    return { ...controller, detail: `trusted controller: ${controller.detail}` };
   }
 
   const attestationKey = inspectRoot(attestationKeyPath);
@@ -235,7 +269,12 @@ function resolveTrustRoots(input = {}) {
     ownerSid: observed.ownerSid,
     aclDigest: observed.aclDigest,
     probeSid: observed.probeSid,
+    controllerSid: observed.controllerSid,
     agentSid: observed.agentSid,
+    instanceId: observed.instanceId,
+    policyDigest: observed.policyDigest,
+    controllerId: controller.controllerId,
+    controllerNonce: controller.nonce,
     osVerified: true
   };
 }
@@ -245,5 +284,8 @@ module.exports = {
   OPERATIONAL_TRUST_ROOTS,
   OPERATIONAL_TRUST_ROOT_DIR: protection.OPERATIONAL_TRUST_ROOT_DIR,
   TRUST_ROOT_ENV,
+  MANDATORY_TRUST_ROOTS: inventory.MANDATORY_ARTIFACTS,
+  MANDATORY_TRUST_DIRECTORIES: inventory.MANDATORY_DIRECTORIES,
+  trustRootPolicyDigest: inventory.policyDigest,
   resolveTrustRoots
 };
