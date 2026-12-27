@@ -22,7 +22,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const OBSERVATION_SCHEMA = 'conductor.controller-observations/1';
+const OBSERVATION_SCHEMA = 'conductor.controller-observations/2';
 const PROBE_SCHEMA = 'conductor.trust-root-os-observations/1';
 const PROTECTED_PROBE_ROOT = 'C:\\ProgramData\\Conductor\\controller\\probe';
 const PROBE_FILENAME = 'trust-root-observation-probe.ps1';
@@ -51,7 +51,10 @@ function observationFields(o) {
     ['containmentRestricted', o.containmentRestricted],
     ['trustRootPolicyDigest', o.trustRootPolicyDigest],
     ['trustRootIntact', o.trustRootIntact],
-    ['observedAt', o.observedAt]
+    ['observedAt', o.observedAt],
+    ['runId', o.runId],
+    ['nonce', o.nonce],
+    ['agentProcessId', o.agentProcessId]
   ];
 }
 
@@ -117,6 +120,9 @@ function createWindowsObservationProvider(options = {}) {
       }
     }
 
+    if (!Number.isSafeInteger(request.agentProcessId) || request.agentProcessId < 1) {
+      return deny('OBSERVATION_BINDING_MISMATCH', 'signed process identity is invalid');
+    }
     const args = [
       '-NoProfile',
       '-NonInteractive',
@@ -127,7 +133,7 @@ function createWindowsObservationProvider(options = {}) {
       '-RunId', request.runId,
       '-Nonce', request.nonce,
       '-PolicyDigest', descriptor.policyDigest,
-      '-RootDir', descriptor.rootDir || ''
+      '-RootDir', 'C:\\ProgramData\\Conductor'
     ];
 
     let result;
@@ -187,6 +193,9 @@ function createWindowsObservationProvider(options = {}) {
       return deny('OBSERVATION_BINDING_MISMATCH', 'probe observed a different policy digest');
     }
 
+    if (parsed.agent.pid !== request.agentProcessId) {
+      return deny('OBSERVATION_BINDING_MISMATCH', 'probe observed a different process');
+    }
     const observations = {
       ok: true,
       schema: OBSERVATION_SCHEMA,
@@ -195,6 +204,9 @@ function createWindowsObservationProvider(options = {}) {
       agentSid: parsed.agent.sid,
       agentTokenValid: true,
       containmentInstanceId: binding.instanceId,
+      runId: binding.runId,
+      nonce: binding.nonce,
+      agentProcessId: Number(parsed.agent.pid),
       containmentRestricted: parsed.containment.restricted === true,
       trustRootPolicyDigest: binding.policyDigest,
       trustRootIntact: parsed.trustRootIntact === true,

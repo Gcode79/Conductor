@@ -228,22 +228,31 @@ function resolveTrustRoots(input = {}) {
   // next check on the only path to TRUST_ROOTS_OPERATIONAL, and it is already
   // wired. The channel key is read from the protected directory, never supplied
   // by the caller.
+  const channelPath = path.join(rootDir, 'controller', 'channel.key');
+  if (!inspectRoot(channelPath).ok) return deny('CONTROLLER_CHANNEL_KEY_UNPROVISIONED', null);
   let channelKeyBytes = null;
   try {
-    channelKeyBytes = fs.readFileSync(path.join(rootDir, 'controller', 'channel.key'));
+    channelKeyBytes = fs.readFileSync(channelPath);
   } catch {
     channelKeyBytes = null;
   }
+  const operatorPublicKeyPath = path.join(rootDir, 'keys', 'engineering-authorization.pub.pem');
+  const publicRoot = inspectRoot(operatorPublicKeyPath);
+  if (!publicRoot.ok) return deny('CONTROLLER_PUBLIC_KEY_UNPROVISIONED', null);
+  let operatorPublicKey;
+  try { operatorPublicKey = fs.readFileSync(operatorPublicKeyPath); }
+  catch { return deny('CONTROLLER_PUBLIC_KEY_UNPROVISIONED', null); }
   const controller = trustedController.resolveController({
-    operatorKeyBytes,
+    operational: true,
+    operatorPublicKey,
     channelKeyBytes,
     policyDigest: observed.policyDigest,
     agentSid: observed.agentSid,
+    agentProcessId: input.agentProcessId,
     runId: input.runId,
     instanceId: input.instanceId,
     nonce: input.controllerNonce,
-    replayCache: input.replayCache,
-    nowMs: input.nowMs
+    authorizationId: input.authorizationId
   });
   if (!controller.ok) {
     return { ...controller, detail: `trusted controller: ${controller.detail}` };

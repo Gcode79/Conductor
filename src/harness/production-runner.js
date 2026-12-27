@@ -151,9 +151,12 @@ async function runProductionWorkflow(input = {}) {
     nowMs,
     runId: input.runId,
     instanceId: input.containmentInstanceId,
+    agentProcessId: input.containmentAgentProcessId,
     seenNonces: input.seenNonces,
     controllerNonce: input.controllerNonce,
-    replayCache: input.replayCache,
+    // The decision must bind the exact engineering authorization digest;
+    // the record itself is validated by the runner below.
+    authorizationId: authorization && authorization.digest,
     overrides: {
       operatorKeyPath,
       operatorKeyBytes,

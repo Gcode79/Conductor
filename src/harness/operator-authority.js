@@ -106,29 +106,35 @@ function message(fields) {
 // Accepts a KeyObject, PEM/DER Buffer, or base64url raw 32-byte public key.
 function toPublicKey(material) {
   if (!material) return null;
+  const acceptable = key => key && key.type === 'public' && key.asymmetricKeyType === 'ed25519';
   if (material instanceof crypto.KeyObject) {
-    return material.type === 'public' ? material : null;
+    return acceptable(material) ? material : null;
   }
   if (Buffer.isBuffer(material) || typeof material === 'string') {
+    // createPublicKey accepts private PEMs and derives a public key. Reject
+    // private material rather than silently holding broader signing authority.
+    if (/PRIVATE KEY/i.test(String(material))) return null;
     try {
       const key = crypto.createPublicKey(material);
-      return key.type === 'public' ? key : null;
+      return acceptable(key) ? key : null;
     } catch {
       try {
         const raw = Buffer.from(String(material), 'base64url');
         if (raw.length !== 32) return null;
-        return crypto.createPublicKey({
+        const key = crypto.createPublicKey({
           key: { kty: 'OKP', crv: 'Ed25519', x: raw.toString('base64url') },
           format: 'jwk'
         });
+        return acceptable(key) ? key : null;
       } catch {
         return null;
       }
     }
   }
-  if (isPlainObject(material) && material.kty === 'OKP') {
+  if (isPlainObject(material) && material.kty === 'OKP' && material.crv === 'Ed25519' && !Object.prototype.hasOwnProperty.call(material, 'd')) {
     try {
-      return crypto.createPublicKey({ key: material, format: 'jwk' });
+      const key = crypto.createPublicKey({ key: material, format: 'jwk' });
+      return acceptable(key) ? key : null;
     } catch {
       return null;
     }

@@ -555,3 +555,32 @@ fixture diagnostics, not the canonical Node >=26 Windows full regression.
 Full regression, independent acceptance and actual Windows qualification
 remain pending. No provider call, operational key, host provisioning, or
 runtime interlock change was made.
+
+### 11.1 — Decision protocol hardening (development, not provisioning)
+
+The issuer now verifies the signed controller descriptor before observing
+the host. Operational descriptors use Ed25519 public verification material;
+legacy symmetric descriptors remain synthetic only. Controller requests bind
+the target process ID. Observation envelopes use
+`conductor.controller-observations/2` and MAC the observed run, nonce, PID and
+freshness along with the existing containment and trust-root observations. The
+protected probe root argument is fixed to `C:\ProgramData\Conductor`.
+Decisions use `conductor.controller-decision/2`; the signed fields include
+synthetic disposition, authorization and request IDs, observation digest and
+process ID. A former /1 decision is historical/synthetic, never operational.
+
+Operational consumer resolution requires the independently protected operator
+public verification file and channel key, the engineering authorization digest
+as the controller authorization ID, exact run/instance/nonce/PID bindings, and
+a separately initialized protected `controller\consumer-replay-state.json`
+using replay-store /2. Issuer and consumer state must remain separate: issuance
+does not equal consumption. No implicit creation, migration/reset or caller
+replay cache may confer operational authority.
+
+This is a protocol implementation, not an established host boundary. The
+Windows controller/agent identities, launcher-to-PID binding, complete
+directory/key/consumer-state access denial, fixed installation and bootstrap,
+engineering-authorization/protection-record trust migration, actual probe
+execution, and local containment evidence still require independent
+qualification. The interlock is unchanged; do not provision or activate on
+the strength of these offline tests.

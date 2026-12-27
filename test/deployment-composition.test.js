@@ -61,7 +61,7 @@ function probeOutput(over = {}) {
     ok: true,
     schema: PROBE_SCHEMA,
     controller: { sid: CONTROLLER_SID },
-    agent: { sid: AGENT_SID },
+    agent: { sid: AGENT_SID, pid: 4242 },
     containment: { restricted: true },
     trustRootIntact: true,
     binding: { instanceId: 'inst-1', runId: 'run-1', nonce: 'nonce-0123456789abcdef', policyDigest: POLICY_DIGEST },

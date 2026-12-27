@@ -30,9 +30,12 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const authority = require('./operator-authority');
+const { createReplayStore } = require('./replay-store');
 
 const CONTROLLER_SCHEMA = 'conductor.trusted-controller/1';
-const DECISION_SCHEMA = 'conductor.controller-decision/1';
+const DECISION_SCHEMA = 'conductor.controller-decision/1'; // historical synthetic format
+const DECISION_SCHEMA_V2 = 'conductor.controller-decision/2';
 
 // Fixed location, outside the workspace, alongside the trust roots it protects.
 const CONTROLLER_DIRECTORY = 'C:\\ProgramData\\Conductor\\controller';
@@ -83,7 +86,14 @@ function decisionFields(record) {
     ['agentSid', record.agentSid],
     ['containmentVerified', record.containmentVerified],
     ['observedAt', record.observedAt],
-    ['expiresAt', record.expiresAt]
+    ['expiresAt', record.expiresAt],
+    ...(record.schema === DECISION_SCHEMA_V2 ? [
+      ['synthetic', record.synthetic],
+      ['authorizationId', record.authorizationId],
+      ['requestId', record.requestId],
+      ['observationDigest', record.observationDigest],
+      ['agentProcessId', record.agentProcessId]
+    ] : [])
   ];
 }
 
@@ -124,7 +134,7 @@ function validateControllerDescriptor(descriptor, options = {}) {
   if (!isPlainObject(descriptor)) {
     return deny('CONTROLLER_UNPROVISIONED', 'no controller descriptor');
   }
-  if (descriptor.schema !== CONTROLLER_SCHEMA) {
+  if (descriptor.schema !== CONTROLLER_SCHEMA && descriptor.schema !== authority.DESCRIPTOR_SCHEMA_V2) {
     return deny('CONTROLLER_DESCRIPTOR_INVALID', `schema must be ${CONTROLLER_SCHEMA}`);
   }
   for (const field of ['controllerId', 'controllerIdentity', 'channelKeyId']) {
@@ -160,12 +170,13 @@ function validateControllerDescriptor(descriptor, options = {}) {
   if (nowMs >= expires) {
     return deny('CONTROLLER_DESCRIPTOR_EXPIRED', `controller descriptor expired at ${descriptor.expiresAt}`);
   }
-  if (!keyBytes || keyBytes.length < 32) {
-    return deny('CONTROLLER_DESCRIPTOR_UNSIGNED', 'operator key is required to verify the controller descriptor');
-  }
-  if (!verifyMac(descriptorFields(descriptor), descriptor.signature, keyBytes)) {
-    return deny('CONTROLLER_DESCRIPTOR_UNSIGNED', 'controller descriptor signature does not verify');
-  }
+  if (issued > nowMs || issued >= expires) return deny('CONTROLLER_DESCRIPTOR_INVALID', 'invalid descriptor issue time');
+  const signature = authority.verifyDescriptorSignature(descriptor, {
+    operatorPublicKey: options.operatorPublicKey,
+    symmetricKeyBytes: keyBytes,
+    allowSynthetic: options.operational !== true
+  });
+  if (!signature.ok) return signature;
   return {
     ok: true,
     code: 'CONTROLLER_DESCRIPTOR_VERIFIED',
@@ -209,8 +220,28 @@ function validateControllerDecision(decision, options = {}) {
   if (!isPlainObject(decision)) {
     return deny('CONTROLLER_DECISION_MISSING', 'no controller decision for this run');
   }
-  if (decision.schema !== DECISION_SCHEMA) {
+  if (decision.schema !== DECISION_SCHEMA && decision.schema !== DECISION_SCHEMA_V2) {
     return deny('CONTROLLER_DECISION_INVALID', `schema must be ${DECISION_SCHEMA}`);
+  }
+  if (options.operational === true && (decision.schema !== DECISION_SCHEMA_V2 || decision.synthetic !== false)) {
+    return deny('CONTROLLER_SYNTHETIC_DECISION_REFUSED', 'only a signed operational decision is accepted');
+  }
+  if (decision.schema === DECISION_SCHEMA_V2 &&
+      (typeof decision.synthetic !== 'boolean' || !isNonEmptyString(decision.authorizationId) ||
+       !isNonEmptyString(decision.requestId) || typeof decision.observationDigest !== 'string' ||
+       !HEX64.test(decision.observationDigest))) {
+    return deny('CONTROLLER_DECISION_INVALID', 'signed provenance is required');
+  }
+  if (options.operational === true) {
+    for (const field of ['controllerId', 'controllerSid', 'agentSid', 'policyDigest', 'runId', 'instanceId', 'nonce', 'authorizationId']) {
+      if (!isNonEmptyString(options[field])) return deny('CONTROLLER_BINDING_REQUIRED', field);
+    }
+    if (!Number.isSafeInteger(decision.agentProcessId) || decision.agentProcessId < 1 ||
+        !Number.isSafeInteger(options.agentProcessId) || options.agentProcessId < 1) return deny('CONTROLLER_BINDING_REQUIRED', 'process identity');
+    if (decision.agentProcessId !== options.agentProcessId) return deny('CONTROLLER_DECISION_INSTANCE_MISMATCH', 'process identity');
+    if (decision.authorizationId !== options.authorizationId) return deny('CONTROLLER_DECISION_AUTHORIZATION_MISMATCH', null);
+    if (String(decision.agentSid).toLowerCase() !== options.agentSid.toLowerCase()) return deny('CONTROLLER_AGENT_MISMATCH', null);
+    if (!options.replayStore || typeof options.replayStore.consume !== 'function') return deny('CONTROLLER_REPLAY_STORE_REQUIRED', null);
   }
   if (!isNonEmptyString(decision.controllerId) || !isNonEmptyString(decision.controllerSid)) {
     return deny('CONTROLLER_DECISION_INVALID', 'controllerId and controllerSid are required');
@@ -255,7 +286,8 @@ function validateControllerDecision(decision, options = {}) {
   if (nowMs - observed > MAX_DECISION_AGE_MS) {
     return deny('CONTROLLER_DECISION_STALE', `decision observed ${nowMs - observed}ms ago`);
   }
-  if (observed - nowMs > MAX_DECISION_AGE_MS) {
+  if (decision.schema === DECISION_SCHEMA_V2 && (observed >= expires || expires - observed > MAX_DECISION_AGE_MS)) return deny('CONTROLLER_DECISION_INVALID', 'invalid validity window');
+  if (observed > nowMs) {
     return deny('CONTROLLER_DECISION_FUTURE', 'decision is future-dated');
   }
   if (!keyBytes || keyBytes.length < 32) {
@@ -263,6 +295,15 @@ function validateControllerDecision(decision, options = {}) {
   }
   if (!verifyMac(decisionFields(decision), decision.signature, keyBytes)) {
     return deny('CONTROLLER_DECISION_UNSIGNED', 'controller decision signature does not verify');
+  }
+  if (options.operational === true) {
+    try {
+      const consumed = options.replayStore.consume({ authorizationId: decision.authorizationId, runId: decision.runId,
+        instanceId: decision.instanceId, nonce: decision.nonce });
+      if (consumed !== true) return deny('CONTROLLER_DECISION_REPLAY', null);
+    } catch (err) {
+      return deny(err && err.code ? err.code : 'REPLAY_STATE_UNAVAILABLE', null);
+    }
   }
   if (options.replayCache && typeof options.replayCache.consume === 'function'
       && options.replayCache.consume(decision.nonce) !== true) {
@@ -285,6 +326,9 @@ function validateControllerDecision(decision, options = {}) {
 // unprovisioned, which is the actual host state, not a configured constant.
 function resolveController(options = {}) {
   const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
+  if (options.operational === true && (options.controllerDirectory !== undefined || options.replayCache !== undefined || options.nowMs !== undefined || options.operatorKeyBytes !== undefined)) {
+    return deny('CONTROLLER_OVERRIDE_REFUSED', 'operational controller resolution uses fixed protected inputs');
+  }
   const controllerDir = isNonEmptyString(options.controllerDirectory)
     ? options.controllerDirectory
     : CONTROLLER_DIRECTORY;
@@ -297,6 +341,8 @@ function resolveController(options = {}) {
   }
   const descriptorCheck = validateControllerDescriptor(descriptor, {
     operatorKeyBytes: options.operatorKeyBytes,
+    operatorPublicKey: options.operatorPublicKey,
+    operational: options.operational,
     policyDigest: options.policyDigest,
     agentSid: options.agentSid,
     nowMs
@@ -318,6 +364,11 @@ function resolveController(options = {}) {
     nonce: options.nonce,
     policyDigest: descriptorCheck.policyDigest,
     replayCache: options.replayCache,
+    operational: options.operational,
+    agentSid: options.agentSid,
+    agentProcessId: options.agentProcessId,
+    authorizationId: options.authorizationId,
+    replayStore: options.operational === true ? createReplayStore({ storePath: path.join(controllerDir, 'consumer-replay-state.json') }) : undefined,
     nowMs
   });
   if (!decisionCheck.ok) return decisionCheck;
@@ -337,6 +388,7 @@ function resolveController(options = {}) {
 module.exports = {
   CONTROLLER_SCHEMA,
   DECISION_SCHEMA,
+  DECISION_SCHEMA_V2,
   CONTROLLER_DIRECTORY,
   DESCRIPTOR_FILE,
   DECISION_FILE,

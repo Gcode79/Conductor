@@ -105,6 +105,10 @@ function observations(overrides = {}) {
     containmentRestricted: true,
     trustRootPolicyDigest: POLICY,
     trustRootIntact: true,
+    runId: 'run-1',
+    nonce: 'nonce-0123456789abcdef',
+    agentProcessId: 20,
+    observedAt: new Date(NOW).toISOString(),
     ...overrides
   };
 }
@@ -362,13 +366,19 @@ function requestV2(overrides = {}) {
     requestedAt: '2026-12-26T19:59:00.000Z',
     expiresAt: '2026-12-26T20:04:00.000Z',
     authorization: authorizationV2(),
+    agentProcessId: 20,
     ...overrides
   }, CHANNEL_KEY);
 }
 
+function descriptorV2(overrides = {}) {
+  const { signature, ...base } = descriptor();
+  return signDescriptorV2({ ...base, schema: DESCRIPTOR_SCHEMA_V2, alg: 'ed25519', keyId: 'operator-1', ...overrides }, OPERATOR.privateKey);
+}
+
 function issuerV2(overrides = {}) {
   return createIssuer({
-    descriptor: descriptor(),
+    descriptor: descriptorV2(),
     channelKeyBytes: CHANNEL_KEY,
     operatorPublicKey: OPERATOR_PUBLIC,
     replayStore: tmpStore(),
@@ -586,4 +596,94 @@ test('fractional dispatch ceilings and future-dated requests refuse before consu
   assert.equal(instance.handleRequest(request({ authorization: authorization({ maxDispatches: 1.5 }) })).code, 'AUTHORIZATION_INVALID');
   assert.equal(instance.handleRequest(request({ requestedAt: '2026-12-26T20:03:00.000Z' })).code, 'CONTROLLER_REQUEST_FUTURE');
   assert.equal(store.size(), 0);
+});
+
+function authenticatedObservation(overrides = {}) {
+  const o = observations({ source: 'os', ...overrides });
+  o.observationsMac = macObservations(o, CHANNEL_KEY);
+  return o;
+}
+
+test('issuer rejects forged, expired and symmetric operational descriptor authority', () => {
+  for (const [bad, code] of [
+    [{ ...descriptorV2(), signature: 'forged' }, 'CONTROLLER_DESCRIPTOR_UNSIGNED'],
+    [descriptorV2({ expiresAt: new Date(NOW - 1).toISOString() }), 'CONTROLLER_DESCRIPTOR_EXPIRED'],
+    [descriptor(), 'SYMMETRIC_AUTHORITY_REFUSED']
+  ]) {
+    const store = tmpStore();
+    const result = issuerV2({ descriptor: bad, replayStore: store, observe: () => authenticatedObservation() }).handleRequest(requestV2());
+    assert.equal(result.code, code);
+    assert.equal(store.size(), 0);
+  }
+});
+
+test('OS observation MAC cannot be replayed across run, nonce, PID or stale time', () => {
+  for (const [fields, code] of [
+    [{ runId: 'foreign-run' }, 'OBSERVATION_BINDING_MISMATCH'],
+    [{ nonce: 'foreign-nonce-123456' }, 'OBSERVATION_BINDING_MISMATCH'],
+    [{ agentProcessId: 999 }, 'OBSERVATION_BINDING_MISMATCH'],
+    [{ observedAt: new Date(NOW - 600000).toISOString() }, 'OBSERVATION_STALE']
+  ]) {
+    const store = tmpStore();
+    const result = issuerV2({ replayStore: store, observe: () => authenticatedObservation(fields) }).handleRequest(requestV2());
+    assert.equal(result.code, code);
+    assert.equal(store.size(), 0);
+  }
+});
+
+test('agent process substitution invalidates signed controller request', () => {
+  const req = { ...requestV2(), agentProcessId: 999 };
+  const result = issuerV2({ observe: () => authenticatedObservation() }).handleRequest(req);
+  assert.equal(result.code, 'CONTROLLER_REQUEST_UNAUTHENTICATED');
+});
+
+test('synthetic disposition is inside the decision MAC and cannot be stripped or changed', () => {
+  const issued = issuer().handleRequest(request());
+  assert.equal(issued.decision.synthetic, true);
+  assert.equal(issued.decision.schema, 'conductor.controller-decision/2');
+  const options = { channelKeyBytes: CHANNEL_KEY, nowMs: NOW };
+  assert.equal(validateControllerDecision({ ...issued.decision, synthetic: false }, options).ok, false);
+  const { synthetic, ...stripped } = issued.decision;
+  assert.equal(validateControllerDecision(stripped, options).ok, false);
+});
+
+test('operational decisions require signed authorization and observation bindings and durable consumption', () => {
+  const issued = issuerV2({ observe: () => authenticatedObservation() }).handleRequest(requestV2());
+  assert.equal(issued.ok, true);
+  assert.equal(issued.decision.synthetic, false);
+  assert.equal(issued.decision.authorizationId, 'auth-1');
+  assert.match(issued.decision.observationDigest, /^[a-f0-9]{64}$/);
+  const options = {
+    operational: true, channelKeyBytes: CHANNEL_KEY, nowMs: NOW,
+    controllerId: 'conductor-controller', controllerSid: CONTROLLER_SID, agentSid: AGENT_SID,
+    policyDigest: POLICY, runId: 'run-1', instanceId: 'inst-1', nonce: 'nonce-0123456789abcdef',
+    authorizationId: 'auth-1', agentProcessId: 20
+  };
+  assert.equal(validateControllerDecision(issued.decision, options).code, 'CONTROLLER_REPLAY_STORE_REQUIRED');
+  const store = tmpStore();
+  const bind = { ...options, replayStore: store };
+  assert.equal(validateControllerDecision(issued.decision, { ...bind, agentProcessId: 999 }).code, 'CONTROLLER_DECISION_INSTANCE_MISMATCH');
+  assert.equal(validateControllerDecision(issued.decision, { ...bind, authorizationId: 'other-auth' }).code, 'CONTROLLER_DECISION_AUTHORIZATION_MISMATCH');
+  assert.equal(validateControllerDecision(issued.decision, bind).ok, true);
+  const reopened = createReplayStore({ storePath: store.storePath, nowMs: NOW });
+  assert.equal(validateControllerDecision(issued.decision, { ...bind, replayStore: reopened }).code, 'CONTROLLER_DECISION_REPLAY');
+});
+
+test('operator verifier refuses private PEM, private JWK and non-Ed25519 material', () => {
+  const { toPublicKey } = require('../src/harness/operator-authority');
+  assert.equal(toPublicKey(OPERATOR.privateKey), null);
+  assert.equal(toPublicKey(OPERATOR.privateKey.export({ type: 'pkcs8', format: 'pem' })), null);
+  assert.equal(toPublicKey(OPERATOR.privateKey.export({ format: 'jwk' })), null);
+  assert.equal(toPublicKey(crypto.generateKeyPairSync('x25519').publicKey), null);
+  assert.equal(toPublicKey(OPERATOR.publicKey).asymmetricKeyType, 'ed25519');
+});
+
+test('probe receives fixed protected root and rejects substituted PID', () => {
+  let received;
+  const p = provider({ runProbe: input => { received = input.args; return fakeProbe(probeOutput())(); } });
+  const result = p.observe({ request: providerRequest, descriptor: { ...descriptor(), rootDir: 'caller-root' }, nowMs: NOW });
+  assert.equal(result.ok, true);
+  assert.equal(received[received.indexOf('-RootDir') + 1], 'C:\\ProgramData\\Conductor');
+  const wrong = provider({ runProbe: fakeProbe(probeOutput({ agent: { sid: AGENT_SID, pid: 999 } })) });
+  assert.equal(wrong.observe({ request: providerRequest, descriptor: descriptor(), nowMs: NOW }).code, 'OBSERVATION_BINDING_MISMATCH');
 });

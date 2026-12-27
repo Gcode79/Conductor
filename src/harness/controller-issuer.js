@@ -21,13 +21,12 @@
 // only verifies an authorization the operator already signed.
 
 const crypto = require('node:crypto');
-const { signDecision, decisionFields } = require('./trusted-controller');
+const { signDecision, decisionFields, validateControllerDescriptor, DECISION_SCHEMA_V2 } = require('./trusted-controller');
 const { verifyAuthorization, authorizationFieldsV1, authorizationFieldsV2, AUTHORIZATION_SCHEMA_V2 } = require('./operator-authority');
-const { verifyObservationsMac } = require('./windows-observation-provider');
+const { verifyObservationsMac, observationFields, OBSERVATION_SCHEMA } = require('./windows-observation-provider');
 
 const REQUEST_SCHEMA = 'conductor.controller-request/1';
 const AUTHORIZATION_SCHEMA = 'conductor.operator-authorization/1';
-const OBSERVATION_SCHEMA = 'conductor.controller-observations/1';
 const ISSUER_SCHEMA = 'conductor.controller-issuer/1';
 
 const MAX_REQUEST_AGE_MS = 5 * 60 * 1000;
@@ -58,7 +57,8 @@ function requestFields(r) {
     ['policyDigest', r.policyDigest],
     ['authorizationId', r.authorizationId],
     ['requestedAt', r.requestedAt],
-    ['expiresAt', r.expiresAt]
+    ['expiresAt', r.expiresAt],
+    ['agentProcessId', r.agentProcessId]
   ];
 }
 
@@ -194,6 +194,15 @@ function createIssuer(options = {}) {
       return deny('AUTHORIZATION_INVALID', 'maxDispatches must be a positive integer');
     }
 
+    const descriptorCheck = validateControllerDescriptor(descriptor, {
+      operatorKeyBytes, operatorPublicKey, operational: !allowSynthetic,
+      policyDigest: request.policyDigest, agentSid: request.agentSid, nowMs
+    });
+    if (!descriptorCheck.ok) return deny(descriptorCheck.code, descriptorCheck.detail);
+    if (!allowSynthetic && (!Number.isSafeInteger(request.agentProcessId) || request.agentProcessId < 1)) {
+      return deny('CONTROLLER_REQUEST_INVALID', 'a signed process identity is required');
+    }
+
     // Independent OS observations.
     let observations;
     try {
@@ -221,6 +230,17 @@ function createIssuer(options = {}) {
     }
     if (source === 'synthetic' && allowSynthetic !== true) {
       return deny('SYNTHETIC_OBSERVATION_REFUSED', 'synthetic observations cannot issue an operational decision');
+    }
+
+    if (source === 'os') {
+      if (observations.runId !== request.runId || observations.nonce !== request.nonce ||
+          observations.agentProcessId !== request.agentProcessId) {
+        return deny('OBSERVATION_BINDING_MISMATCH', 'authenticated observations do not bind this request');
+      }
+      const observed = Date.parse(observations.observedAt);
+      if (!Number.isFinite(observed) || observed > nowMs || nowMs - observed > MAX_REQUEST_AGE_MS || observed < requested) {
+        return deny('OBSERVATION_STALE', 'observations are outside the request freshness window');
+      }
     }
 
     // Executing-agent security context.
@@ -280,8 +300,14 @@ function createIssuer(options = {}) {
 
     const observedAt = new Date(nowMs).toISOString();
     const expiresAt = new Date(Math.min(nowMs + MAX_REQUEST_AGE_MS, requestExpires, authExpires)).toISOString();
+    const synthetic = allowSynthetic || source === 'synthetic' || authCheck.mode !== 'asymmetric';
     const decision = signDecision({
-      schema: 'conductor.controller-decision/1',
+      schema: DECISION_SCHEMA_V2,
+      synthetic,
+      authorizationId: request.authorizationId,
+      requestId: request.requestId,
+      observationDigest: crypto.createHash('sha256').update(JSON.stringify(observationFields(observations)), 'utf8').digest('hex'),
+      agentProcessId: request.agentProcessId ?? null,
       controllerId: descriptor.controllerId,
       controllerSid: descriptor.controllerSid,
       instanceId: request.instanceId,
@@ -298,7 +324,7 @@ function createIssuer(options = {}) {
       ok: true,
       code: 'CONTROLLER_DECISION_ISSUED',
       detail: null,
-      synthetic: source === 'synthetic',
+      synthetic,
       decision,
       signedFields: decisionFields(decision).map(([name]) => name)
     };
