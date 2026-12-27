@@ -282,3 +282,153 @@ Five new dependency-free tests plus the prior diagnostic suites passed:
 Node v24.24.0, partial checkout). No editor process was launched in this
 environment; no Windows execution, real catalog capture, isolation,
 canonical regression, ECC coexistence or operational readiness is claimed.
+
+## Windows Sandbox option — no host provisioning
+
+The operator confirmed that `WindowsSandbox.exe` is already present on
+their Windows machine. Presence is only a capability signal: startup and
+effective isolation still require observation. Do not enable optional
+features, elevate, install a VM/editor/CLI/dependency, or start the default
+network-enabled Sandbox. Use only the existing Windows Sandbox feature
+if the protected, network-disabled smoke session succeeds.
+
+Microsoft documents [Windows Sandbox configuration and mapped-folder
+semantics](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file).
+The separate `scripts/qualification/kilo-windows-sandbox.js` produces a
+configuration with networking, clipboard, GPU, microphone, camera and
+printer sharing disabled, Protected Client enabled, and exactly two
+dedicated project-local mappings. There is no logon command. The payload
+mapping is read-only; the candidate mapping is writable and disposable.
+Never map the project root, a profile, a production repository/worktree,
+an installation parent directory, or a credential/configuration directory.
+
+### Host preparation
+
+1. Verify the published checkpoint (commit and tree). Use an already
+   fetched exact local object, or fetch only the authorized development
+   ref before isolation. Do not switch or repair the existing checkout,
+   remove Git lock files, or create a linked worktree. The earlier partial
+   clone is not qualification evidence.
+2. In the verified project root's ignored `evidence/reconciliation`
+   directory create one *fresh* `kilo-sandbox-native-01` directory with
+   two new subdirectories `candidate` and `payload`. Refuse existing
+   destinations, aliases, links, junctions, unexpected reparse points, or
+   an unverified storage scope. All persistent artifacts, including the
+   .wsb file, remain in this directory.
+3. Materialize only the necessary tracked source from the exact commit in
+   the candidate directory using local `git archive` and existing
+   `tar.exe`, not a checkout. The source archive has no Git history,
+   remote configuration, local modifications, production evidence or keys.
+   Example PowerShell commands (run separately; check every exit code):
+   
+   ```powershell
+   # $project, $commit and $base were verified in steps 1 and 2.
+   # $base/candidate is a new empty directory, $base is ignored.
+   $archive = Join-Path $base 'native-source.tar'
+   git -C $project archive --format=tar "--output=$archive" $commit src plugins/kilo skills scripts/qualification/kilo-catalog-witness.mjs scripts/qualification/kilo-native-launch-plan.js scripts/qualification/kilo-windows-sandbox.js scripts/verify-kilo-tool-catalog.js
+   if ($LASTEXITCODE -ne 0) { throw 'Source archive refused' }
+   tar.exe -xf $archive -C (Join-Path $base 'candidate')
+   if ($LASTEXITCODE -ne 0) { throw 'Source extraction refused' }
+   ```
+
+   Before extraction verify the selected Git tree has only safe regular
+   file paths (no links, gitlinks, traversal, alternate streams, reserved
+   Windows paths or case-folding collisions). After extraction verify
+   every file and its Git blob ID against that exact commit, and retain
+   digest-only evidence. A source subset is **not** a complete repository
+   checkout or an executed canonical regression. The canonical Windows
+   runner still needs a separate complete verified disposable checkout.
+4. Place verified copies of only existing executable distributions in
+   the read-only payload:
+   - `payload/vscode/Code.exe` and its required VS Code installation files;
+     never copy a portable `data` folder, user-data directory, profiles,
+     user extensions, global storage or credentials.
+   - `payload/kilocode.kilo-code-7.11.3-win32-x64/`: the exact installed
+     extension package including its bundled server. No package manager.
+   - `payload/node/node.exe`: existing Windows Node v26+ executable.
+   - `payload/git/cmd/git.exe`: existing Git for Windows with required
+     runtime files (the `cmd`, `mingw64/bin`, `mingw64/libexec/git-core`
+     and `usr/bin` directories). Do not copy host Git configuration,
+     credential stores, config-bearing home directories, SSH material,
+     or helper state. A Git executable copy that fails its local check
+     is a refusal, not permission to install Git.
+   
+   Check space, exact executable provenance, package version, source
+   inventory and per-file hashes; reject links/reparse points and any
+   unreviewed profile/secret material. Only application distribution
+   files may be copied. No download, installer, signing, elevation or
+   production app modification is permitted.
+5. Generate the configuration with:
+   
+   ```powershell
+   $script = Join-Path $base 'candidate/scripts/qualification/kilo-windows-sandbox.js'
+   $plan = node $script --plan $project native-01 | ConvertFrom-Json
+   if ($LASTEXITCODE -ne 0 -or $plan.code -ne 'SANDBOX_PLAN_ONLY') { throw 'Sandbox plan refused' }
+   if (Test-Path -LiteralPath $plan.configurationPath) { throw 'Configuration already exists' }
+   $plan.configuration | Set-Content -LiteralPath $plan.configurationPath -Encoding utf8
+   ```
+
+   Verify the exact two mappings and their real host paths, the
+   configuration digest, source/payload inventories, and the protected
+   host configuration/provider/ECC digests before starting. Verify the
+   protected offline smoke session can boot. Double-click only this
+   generated `.wsb` (or start its path from the interactive desktop).
+   If Sandbox refuses or needs elevation, stop. Do not relax isolation.
+
+### Guest execution
+
+In the Sandbox window, check that no real host profile/credential
+directory is mapped, only the dedicated fixture is writable, protected
+client is active and networking is actually disabled. Record observed
+adapter/default-route state and verify isolation independently; do not
+make external connection tests. Verify the precise payload and candidate
+paths. Open guest PowerShell and execute the following **inside the
+Sandbox**, after external isolation is established:
+
+```powershell
+& 'C:\ConductorQualification\payload\node\node.exe' 'C:\ConductorQualification\candidate\scripts\qualification\kilo-windows-sandbox.js' --guest-launch native-01 baseline --confirm-isolated
+```
+
+The script refuses outside its designated Windows guest/source/runtime
+identity, or if a usable network adapter, default route or running
+Code/Kilo process is observed. These checks and the assertion are not
+attestation of containment. It creates a fresh phase profile, initializes
+a standalone empty Git workspace on baseline, copies the verified Kilo
+extension to the phase-specific extensions directory, writes only
+disposable VS Code settings, and starts the existing editor with the
+previously reviewed launch plan. It passes only guest system variables,
+a minimal runtime PATH and redirected fixture paths. It never invokes
+Kilo as a standalone CLI. The host editor and Kilo sessions remain
+untouched. The editor process-created result is not native activation.
+
+In the isolated editor open Kilo and create an empty session, without
+sending a message, choosing a model, signing in, or invoking a tool.
+Inspect the actual witness file in the candidate's
+`evidence/reconciliation/kilo-native-native-01/` directory. Close only
+the fixture editor and confirm its attributable processes exited.
+Verify bounded write scope and the absence of installation, forbidden
+access, outbound attempts and inference from actual reviewed evidence;
+a disconnected network alone establishes no external connectivity, not
+absence of attempted activity. If prohibited activity is observed or
+evidence is missing, refuse qualification. Repeat the same guest command
+with `loaded` then `removed` in place of `baseline`. Prior phase
+catalog files are required; reruns require a new fixture ID. The
+workspace must remain empty apart from its own Git metadata.
+
+Compare the three actual arrays using the existing comparator. Preserve
+native origin, exact delta and lifecycle evidence; separately compare
+all host protected configuration and payload/source digests after
+Sandbox disposal. No acceptance or operational authorization changes
+follow from this test. A clean Kilo fixture cannot qualify ECC
+coexistence, and the catalog cannot prove the dispose hook ran.
+
+### Sandbox helper validation
+
+Seven new local diagnostic tests passed (plan, restricted mapping,
+malformed inputs, guest identity, network/process checks, environment
+allowlist, explicit launch opt-in). Total diagnostic: 232/232, zero
+failures/cancellations/skips/TODOs, exit 0 on Linux Node v24.24.0;
+an attempted launch outside Windows refused before any process or
+fixture creation. Windows Sandbox startup, guest executable behavior,
+native catalog, containment evidence, canonical regression and ECC
+coexistence remain unverified at this checkpoint.

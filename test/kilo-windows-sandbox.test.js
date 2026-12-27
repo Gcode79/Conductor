@@ -1,0 +1,75 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { sandboxPlan, guestIdentity, preflightResult, systemEnv, main } = require('../scripts/qualification/kilo-windows-sandbox.js');
+
+const root = 'C:\\Users\\josho\\Conductor\\Beta-0.2A';
+const p = sandboxPlan(root, 'native-01');
+
+test('sandbox plan is offline, not an isolation attestation or launch', () => {
+  assert.equal(p.code, 'SANDBOX_PLAN_ONLY');
+  for (const key of ['qualification', 'isolationVerified', 'operationalReady']) assert.equal(p[key], false);
+  for (const tag of ['Networking','VGpu','ClipboardRedirection','AudioInput','VideoInput','PrinterRedirection']) {
+    assert.ok(p.configuration.includes('<' + tag + '>Disable</' + tag + '>'));
+  }
+  assert.ok(p.configuration.includes('<ProtectedClient>Enable</ProtectedClient>'));
+  assert.doesNotMatch(p.configuration, /<LogonCommand>/);
+});
+
+test('sandbox plan maps only two disposable project-local folders', () => {
+  assert.equal(p.base, root + '\\evidence\\reconciliation\\kilo-sandbox-native-01');
+  assert.equal(p.candidate, p.base + '\\candidate');
+  assert.equal(p.payload, p.base + '\\payload');
+  assert.match(p.configuration, /<ReadOnly>true<\/ReadOnly>/);
+  assert.match(p.configuration, /<ReadOnly>false<\/ReadOnly>/);
+  assert.equal((p.configuration.match(/<MappedFolder>/g) || []).length, 2);
+  assert.ok(p.configuration.includes('<HostFolder>' + p.payload + '</HostFolder>'));
+  assert.ok(p.configuration.includes('<HostFolder>' + p.candidate + '</HostFolder>'));
+  assert.doesNotMatch(p.configuration, /<HostFolder>C:\\Users\\josho<\/HostFolder>/);
+});
+
+test('sandbox plan rejects traversal, UNC, environment substitution, and invalid fixture IDs', () => {
+  for (const project of ['C:\\', 'C:relative', 'C:\\repo\\..\\outside', '\\\\server\\repo',
+    'C:\\Users\\%USERNAME%\\repo','C:\\repo:alternate','C:\\repo\\aux','C:\\repo.']) {
+    assert.throws(() => sandboxPlan(project, 'a'), /SANDBOX_PLAN_PATH_REFUSED/);
+  }
+  for (const id of ['../bad', 'a\\b', '', 'A', 'a'.repeat(65)]) {
+    assert.throws(() => sandboxPlan(root, id), /SANDBOX_PLAN_PATH_REFUSED/);
+  }
+  assert.ok(sandboxPlan('D:\\Work & Test', 'a').configuration.includes('Work &amp; Test'));
+});
+
+test('guest launcher refuses host, wrong account, runtime or source root', () => {
+  const expected = ['win32', p.guestCandidate, 'WDAGUtilityAccount', p.guestPayload + '\\node\\node.exe'];
+  assert.doesNotThrow(() => guestIdentity(...expected));
+  for (const [i, alternate] of [[0,'linux'],[1,root],[2,'josho'],[3,'C:\\node.exe']]) {
+    const args = [...expected]; args[i] = alternate;
+    assert.throws(() => guestIdentity(...args), /SANDBOX_GUEST_IDENTITY_REFUSED/);
+  }
+});
+
+test('guest preflight fails closed if adapter, default route or editor process is present', () => {
+  const good = { activeAdapters: 0, defaultRoutes: 0, editorProcesses: 0 };
+  assert.doesNotThrow(() => preflightResult(good));
+  for (const key of Object.keys(good)) {
+    assert.throws(() => preflightResult({ ...good, [key]: 1 }), /SANDBOX_PREFLIGHT_REFUSED/);
+    assert.throws(() => preflightResult({ ...good, [key]: '0' }), /SANDBOX_PREFLIGHT_REFUSED/);
+  }
+  assert.throws(() => preflightResult(null), /SANDBOX_PREFLIGHT_REFUSED/);
+});
+
+test('guest environment excludes ambient provider credentials and user PATH', () => {
+  const env = systemEnv({ SYSTEMROOT: 'C:\\Windows', PATH: 'C:\\Users\\josho', OPENROUTER_API_KEY: 'fake',
+    KILO_CONFIG_CONTENT: 'real-config', USERPROFILE: 'C:\\Users\\josho' }, 'C:\\Windows',
+    { USERPROFILE: 'C:\\ConductorQualification\\candidate\\home', KILO_CONFIG_CONTENT: 'fixture' });
+  assert.equal(env.OPENROUTER_API_KEY, undefined);
+  assert.doesNotMatch(env.PATH, /josho/);
+  assert.equal(env.KILO_CONFIG_CONTENT, 'fixture');
+  assert.equal(env.SystemRoot, 'C:\\Windows');
+});
+
+test('entry point only plans or explicitly asserted guest launches', async () => {
+  assert.deepEqual(await main(['--plan', root, 'native-01']), p);
+  await assert.rejects(main(['--guest-launch','native-01','baseline']), /SANDBOX_ARGUMENTS_REFUSED/);
+  await assert.rejects(main(['--guest-launch','native-01','bad','--confirm-isolated']), /SANDBOX_ARGUMENTS_REFUSED/);
+});
