@@ -3,7 +3,11 @@
 This is the initial native-shaped Kilo integration, not an installed or
 operational plugin. The target is the previously identified Kilo 7.11.2 host;
 its plugin SDK and native loading must be qualified on that version before
-installation. Do not broaden the host matrix until Kilo works end to end.
+installation. The sole authorized host is the existing Kilo Code VS Code
+extension inside Abacus. A standalone Kilo CLI is neither required nor
+an authorized target. Do not install it, run it, or use its absence as a
+qualification failure. Do not broaden the host matrix until the extension
+works end to end.
 
 The entry point is `conductor.js` (server export). It uses the host-provided
 `@kilocode/plugin/tool` helper if available; absence is an explicit refusal.
@@ -41,7 +45,11 @@ select a tool.
 
 ## Qualification and eventual installation
 
-Do not add the plugin to existing Kilo configuration or run `kilo plugin` yet.
+Do not add the plugin to existing Kilo configuration or invoke `kilo plugin`.
+The explicit read-only extension inspection described in
+[the extension inspection procedure](../../docs/acceptance/kilo-extension-inspection-20261226.md)
+can identify the selected installed extension without executing it or reading
+its configuration. It is not a native plugin load or operational authority.
 A separately authorized, isolated host fixture must first validate the exact
 SDK API, no implicit package installation/network access, engine compatibility,
 tool registration and namespacing, ECC coexistence, and removal without changing

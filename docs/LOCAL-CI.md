@@ -14,7 +14,7 @@ From the checkout root:
     node scripts/ci/local-quality.js --plan
     node scripts/ci/local-quality.js --diagnostic
 
-The plan is read-only. Diagnostic mode runs ten fixed offline suites under the
+The plan is read-only. Diagnostic mode runs thirteen fixed offline suites under the
 Node permission model, with writable paths limited to checkout-local evidence
 and test fixtures. The tests use repository skill instructions rather than the
 installed Kilo/ECC environment. It excludes the Windows-dependent production
@@ -64,7 +64,7 @@ gates. Coverage and type-check gates are not claimed. The runner does not
 grant benchmark or operational authorization, toggle the trust interlock,
 approve a checkpoint, publish, or contact a model.
 
-## Verification of this implementation
+## Historical verification of the initial implementation
 
 Linux Node v24.24.0, partial checkout: eight CI control tests passed, ten
 focused suites reported **176/176 passed**, zero failed/skipped, exit 0.
