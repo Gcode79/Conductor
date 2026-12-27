@@ -13,10 +13,28 @@
 // remains the authorization boundary the policy engine evaluates.
 
 const crypto = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
 const leadership = require('./leadership');
 const roles = require('./roles');
 const sopRegistry = require('./sop-registry');
 const skillActivation = require('./skill-activation');
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function sopSnapshot(sop) {
+  return {
+    id: sop.id,
+    version: sop.version,
+    ...Object.fromEntries(sopRegistry.MANDATORY_FIELDS.map(field =>
+      [field, Array.isArray(sop[field]) ? [...sop[field]] : sop[field]]))
+  };
+}
 
 function digestOf(value) {
   return crypto.createHash('sha256').update(JSON.stringify(value), 'utf8').digest('hex');
@@ -103,7 +121,13 @@ function optimizeContext({ mandatory, optional, budgetBytes } = {}) {
   const kept = [...mandatoryList];
   const dropped = [];
   let used = kept.reduce((a, s) => a + Buffer.byteLength(String(s), 'utf8'), 0);
-  const budget = Number.isInteger(budgetBytes) && budgetBytes > 0 ? budgetBytes : Infinity;
+  if (budgetBytes !== undefined && (!Number.isSafeInteger(budgetBytes) || budgetBytes <= 0)) {
+    return { ok: false, code: 'CONTEXT_BUDGET_INVALID', context: kept, dropped: [...optionalList], bytes: used, mandatoryRetained: mandatoryList.length };
+  }
+  const budget = budgetBytes === undefined ? Infinity : budgetBytes;
+  if (used > budget) {
+    return { ok: false, code: 'MANDATORY_CONTEXT_BUDGET_EXCEEDED', context: kept, dropped: [...optionalList], bytes: used, mandatoryRetained: mandatoryList.length };
+  }
   for (const item of optionalList) {
     const size = Buffer.byteLength(String(item), 'utf8');
     if (used + size > budget) {
@@ -131,21 +155,28 @@ function assembleContract({ runId, stepId, attempt, invocationId, baseRole, kind
   if (!leadershipRoleId) {
     return { ok: false, code: 'LEADERSHIP_ROLE_UNKNOWN', detail: classified.kind, contract: null };
   }
-  const inherited = leadership.resolveInheritance({ roleId: leadershipRoleId, policy });
+  const inherited = leadership.resolveInheritance({ roleId: leadershipRoleId });
   if (!inherited.ok) {
     return { ok: false, code: inherited.code, detail: inherited.detail, contract: null };
   }
-  // The leadership role must never widen the permission boundary the policy
-  // authorized. Its own base-role subset is enforced at construction and in
-  // resolveInheritance; here the guard is that no leadership role may claim an
-  // operation the policy prohibits, and the dispatch action itself is still
-  // authorized separately by the policy engine on the base role.
+  // Professional discipline carries expertise, not another logical role's
+  // authority. Scout/Conductor may inherit product leadership, for example,
+  // without acquiring Architect operations. Use the actual dispatch role and
+  // its policy grant, never the specialization's logical authority.
   const dispatchRole = roles.ROLES[baseRole];
   if (!dispatchRole) {
     return { ok: false, code: 'LEADERSHIP_BASE_ROLE_UNKNOWN', detail: String(baseRole), contract: null };
   }
+  const granted = policy && policy.roleAuthority ? policy.roleAuthority[baseRole] : dispatchRole.permittedOperations;
+  if (!Array.isArray(granted)) {
+    return { ok: false, code: 'LEADERSHIP_BASE_ROLE_UNGRANTED', detail: baseRole, contract: null };
+  }
+  const dispatchOperations = dispatchRole.permittedOperations.filter(op => granted.includes(op));
+  if (!dispatchOperations.length) {
+    return { ok: false, code: 'LEADERSHIP_BASE_ROLE_UNGRANTED', detail: baseRole, contract: null };
+  }
   const prohibited = Array.isArray(policy && policy.prohibitedOperations) ? policy.prohibitedOperations : [];
-  const claimedProhibited = inherited.permittedOperations.filter((op) => prohibited.includes(op));
+  const claimedProhibited = dispatchOperations.filter(op => prohibited.includes(op));
   if (claimedProhibited.length > 0) {
     return {
       ok: false,
@@ -154,12 +185,14 @@ function assembleContract({ runId, stepId, attempt, invocationId, baseRole, kind
       contract: null
     };
   }
-  if (!sop) {
-    sop = sopRegistry.getSop(inherited.role.sopId);
-  }
-  if (!sop) {
+  const registeredSop = sopRegistry.getSop(inherited.role.sopId);
+  if (!registeredSop) {
     return { ok: false, code: 'SOP_MISSING', detail: leadershipRoleId, contract: null };
   }
+  if (sop !== undefined && !isDeepStrictEqual(sop, registeredSop)) {
+    return { ok: false, code: 'SOP_CONTRACT_MISMATCH', detail: leadershipRoleId, contract: null };
+  }
+  sop = registeredSop;
   const activation = skillActivation.activateSkills(sop.mandatorySkills);
   if (!activation.ok) {
     return { ok: false, code: activation.code, detail: activation.detail, contract: null, missing: activation.missing };
@@ -169,13 +202,14 @@ function assembleContract({ runId, stepId, attempt, invocationId, baseRole, kind
     ...sop.executionStages.map((s) => `STAGE ${s}`),
     ...sop.qualityRequirements.map((q) => `QUALITY ${q}`),
     ...sop.acceptanceCriteria.map((a) => `ACCEPT ${a}`),
-    ...sop.handoffRequirements.map((h) => `HANDOFF ${h}`)
-  ];
-  const optionalContext = [
-    ...inherited.role.repositoryContext.map((r) => `REPO ${r}`),
+    ...sop.handoffRequirements.map((h) => `HANDOFF ${h}`),
     ...inherited.role.architecturalConstraints.map((c) => `CONSTRAINT ${c}`)
   ];
+  const optionalContext = [
+    ...inherited.role.repositoryContext.map((r) => `REPO ${r}`)
+  ];
   const optimized = optimizeContext({ mandatory: mandatoryContext, optional: optionalContext, budgetBytes });
+  if (!optimized.ok) return { ok: false, code: optimized.code, detail: String(optimized.bytes), contract: null };
 
   const body = {
     runId,
@@ -194,29 +228,15 @@ function assembleContract({ runId, stepId, attempt, invocationId, baseRole, kind
       acceptanceCriteria: [...inherited.role.acceptanceCriteria],
       correctionResponsibilities: [...inherited.role.correctionResponsibilities],
       authorizedTools: [...inherited.role.authorizedTools],
-      permittedOperations: [...inherited.permittedOperations]
+      permittedOperations: [...dispatchOperations]
     },
-    sop: {
-      id: sop.id,
-      version: sop.version,
-      requiredInputs: [...sop.requiredInputs],
-      prerequisiteChecks: [...sop.prerequisiteChecks],
-      executionStages: [...sop.executionStages],
-      qualityRequirements: [...sop.qualityRequirements],
-      requiredArtifacts: [...sop.requiredArtifacts],
-      verificationMechanisms: [...sop.verificationMechanisms],
-      acceptanceCriteria: [...sop.acceptanceCriteria],
-      failureClassifications: [...sop.failureClassifications],
-      correctionProcedures: [...sop.correctionProcedures],
-      escalationConditions: [...sop.escalationConditions],
-      handoffRequirements: [...sop.handoffRequirements]
-    },
+    sop: sopSnapshot(sop),
     skills: activation.activated.map((s) => ({ name: s.requestedAs, digest: s.digest, bytes: s.bytes })),
     skillActivationDigest: skillActivation.activationDigest(activation.activated),
     context: optimized.context,
     contextDropped: optimized.dropped.length
   };
-  const contract = Object.freeze({ ...body, digest: digestOf(body) });
+  const contract = deepFreeze({ ...body, digest: digestOf(body) });
   return { ok: true, code: 'CONTRACT_ASSEMBLED', detail: null, contract, skills: activation.activated };
 }
 
@@ -236,6 +256,19 @@ function verifyContract({ contract, runId, stepId, attempt } = {}) {
   if (digestOf(body) !== digest) {
     return { ok: false, code: 'CONTRACT_DIGEST_MISMATCH', detail: null };
   }
+  const role = leadership.getLeadershipRole(leadership.leadershipForTask(contract.taskKind));
+  const dispatch = roles.ROLES[contract.baseRole];
+  if (!role || !dispatch || !contract.leadershipRole || contract.leadershipRole.id !== role.id
+      || !Array.isArray(contract.leadershipRole.permittedOperations)
+      || contract.leadershipRole.permittedOperations.some(op => !dispatch.permittedOperations.includes(op))) {
+    return { ok: false, code: 'CONTRACT_ROLE_MISMATCH', detail: null };
+  }
+  const registeredSop = sopRegistry.getSop(role.sopId);
+  if (!registeredSop || !isDeepStrictEqual(contract.sop, sopSnapshot(registeredSop))) {
+    return { ok: false, code: 'SOP_CONTRACT_MISMATCH', detail: null };
+  }
+  // This is structural integrity and registry consistency, not a signature or
+  // authentication of an attacker-generated digest.
   return { ok: true, code: 'CONTRACT_VERIFIED', detail: null };
 }
 
