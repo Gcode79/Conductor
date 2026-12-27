@@ -432,3 +432,69 @@ an attempted launch outside Windows refused before any process or
 fixture creation. Windows Sandbox startup, guest executable behavior,
 native catalog, containment evidence, canonical regression and ECC
 coexistence remain unverified at this checkpoint.
+
+## One-pass host preparation (after successful offline Sandbox smoke test)
+
+The operator observed an actual protected Windows Sandbox desktop
+startup. Subsequent Kilo reports did not create a verified qualification
+.wsb or copy the required payload; a terminal GUI limitation is not a
+reason to skip non-GUI preparation. The new
+`scripts/qualification/prepare-kilo-sandbox.js` is a non-launching
+host preparer. Run it from the actual host's PowerShell 7, not from
+Kilo chat or inside the Sandbox. It uses only the existing Node, Git,
+tar, editor and Kilo distributions; no package manager, network call,
+repository fetch, process launch of an editor, installation, elevation,
+configuration repair or deletion is performed.
+
+Use a new fixture ID (`native-02` after the earlier partial
+`native-01` preparation). Verify the original repository root and
+exact fetched commit/tree first. Extract the standalone preparer from
+that exact Git object into a **new** ignored project-local bootstrap
+directory, verify its Git blob, and run:
+
+```powershell
+# $project, $commit, $tree and $bootstrap are exact verified paths/IDs.
+# $bootstrap is the preparer file materialized under evidence/reconciliation.
+$git = (Get-Command git.exe -ErrorAction Stop).Source
+$tar = Join-Path $env:SystemRoot 'System32/tar.exe'
+$code = 'C:\Users\josho\AppData\Local\Programs\Microsoft VS Code\Code.exe'
+$extension = 'C:\Users\josho\.vscode\extensions\kilocode.kilo-code-7.11.3-win32-x64'
+& (Get-Command node.exe -ErrorAction Stop).Source $bootstrap --prepare $project native-02 $commit $tree $git $tar $code $extension
+```
+
+Use the actual verified installation paths if they differ. The script
+refuses an incomplete/existing output directory rather than overwriting
+it. It creates a fixture-local ignore file (no change to an existing
+ignore file or Git configuration), verifies ignore status, archives the
+limited exact source tree, verifies every archived blob, checks space
+and copies only distribution files. It refuses unsafe paths, links,
+profile/credential-like paths, an unexpected extension version, source
+or payload digest mismatch, and non-Windows execution. It explicitly
+excludes recognized non-distribution/profile material from the editor
+and Git copies, records exclusions, and refuses such material in the
+extension package rather than reading/copying it. File-name screening
+is not a proof that arbitrary installed distributions contain no
+secrets: only verified application distribution roots may be supplied.
+Do not point it at a user profile, credentials, custom portable runtime
+state or an unreviewed directory.
+
+Review the generated `preparation.json` digest manifest and actual
+mapping configuration. The `qualification.wsb` file is written last,
+only after preparation checks pass. The output
+`HOST_FIXTURE_PREPARED` is preparation evidence, not actual isolation or
+native qualification. If preparation refuses, retain the sanitized
+error and partial fixture; do not delete lock files or reuse the fixture.
+Report the specific refusal rather than another simulated test result.
+
+The operator can then start the verified .wsb from the desktop, subject
+to the prior isolation prerequisites. Follow the existing guest procedure
+using `native-02` consistently instead of `native-01`. No change to
+the three-phase evidence requirements, ECC verification or operational
+trust interlock is implied.
+
+Six new host-preparation tests passed using the restricted diagnostic
+runner: 238/238 total, zero failures/skips/cancellations/TODOs, exit 0
+(Linux Node v24.24.0). A local temporary Git archive smoke verified the
+archive argument form. Host file copying and actual Windows execution
+have not been performed by this environment. No native acceptance or
+operational authorization is asserted.
