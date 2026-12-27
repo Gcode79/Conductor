@@ -3,6 +3,6 @@
   "version": "0.2.0-alpha",
   "private": true,
   "type": "module",
-  "engines": { "opencode": "7.11.2" },
+  "engines": { "opencode": "7.11.2 || 7.11.3" },
   "exports": { "./server": "./conductor.js" }
 }

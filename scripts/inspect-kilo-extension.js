@@ -7,7 +7,12 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const EXTENSION_ID = 'kilocode.kilo-code';
-const CANDIDATE_VERSION = '7.11.2';
+// Exact release tags whose source contract has been reviewed. No range or
+// native acceptance is implied by being on this list.
+const SOURCE_CANDIDATES = Object.freeze({
+  '7.11.2': '162fb5f87d7eae6a20ab92a45e65e8c0d4420633',
+  '7.11.3': 'aa27ed15d30ed35ef30056381b4cb3090ad472f3'
+});
 const MANIFEST_LIMIT = 2 * 1024 * 1024;
 const ENTRY_LIMIT = 64 * 1024 * 1024;
 
@@ -106,7 +111,9 @@ function inspectExtension(root) {
         typeof manifest.engines?.vscode !== 'string' || !manifest.engines.vscode.trim()) {
       return result('EXTENSION_IDENTITY_REFUSED');
     }
-    if (manifest.version !== CANDIDATE_VERSION) return result('EXTENSION_VERSION_UNQUALIFIED');
+    if (typeof manifest.version !== 'string' || !Object.hasOwn(SOURCE_CANDIDATES, manifest.version)) {
+      return result('EXTENSION_VERSION_UNQUALIFIED');
+    }
     const main = readFile(root, entryParts(manifest.main), ENTRY_LIMIT);
     // A static snapshot does not prove a live extension or trusted OS identity.
     // Read the manifest again so an ordinary concurrent update is detected.
@@ -115,7 +122,8 @@ function inspectExtension(root) {
     }
     return result('EXTENSION_CANDIDATE_IDENTIFIED', {
       extensionId: EXTENSION_ID,
-      version: CANDIDATE_VERSION,
+      version: manifest.version,
+      reviewedSourceCommit: SOURCE_CANDIDATES[manifest.version],
       manifestSha256: sha256(manifestBytes),
       entrySha256: sha256(main)
     });

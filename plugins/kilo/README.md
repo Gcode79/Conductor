@@ -1,8 +1,9 @@
 # Conductor Kilo plugin — offline rehearsal checkpoint
 
 This is the initial native-shaped Kilo integration, not an installed or
-operational plugin. The target is the previously identified Kilo 7.11.2 host;
-its plugin SDK and native loading must be qualified on that version before
+operational plugin. The reported installed host is now Kilo 7.11.3. The exact
+7.11.2 and 7.11.3 release sources have been reviewed; neither is native-qualified.
+The installed plugin SDK and native loading must be qualified on the actual version before
 installation. The sole authorized host is the existing Kilo Code VS Code
 extension inside Abacus. A standalone Kilo CLI is neither required nor
 an authorized target. Do not install it, run it, or use its absence as a
@@ -52,9 +53,10 @@ The explicit read-only extension inspection described in
 [the extension inspection procedure](../../docs/acceptance/kilo-extension-inspection-20261226.md)
 can identify the selected installed extension without executing it or reading
 its configuration. It is not a native plugin load or operational authority.
-The exact v7.11.2 upstream source confirms the server/tool/dispose interfaces
+The exact v7.11.2 and v7.11.3 upstream sources confirm the server/tool/dispose interfaces
 and also shows that local plugin discovery can request SDK dependency
-installation. See [source contract and lifecycle evidence](../../docs/acceptance/kilo-extension-source-contract-20261226.md).
+installation. See [source contract and lifecycle evidence](../../docs/acceptance/kilo-extension-source-contract-20261226.md) and
+[7.11.3 source reconciliation](../../docs/acceptance/kilo-extension-7.11.3-reconciliation.md).
 A separately authorized, isolated host fixture must first validate the exact
 SDK API, no implicit package installation/network access, engine compatibility,
 tool registration and namespacing, ECC coexistence, and removal without changing

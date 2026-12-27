@@ -41,6 +41,7 @@ test('extension candidate identification hashes exact bytes without loading the 
   assert.equal(report.target, 'VSCODE_EXTENSION');
   assert.equal(report.extensionId, 'kilocode.kilo-code');
   assert.equal(report.version, '7.11.2');
+  assert.equal(report.reviewedSourceCommit, '162fb5f87d7eae6a20ab92a45e65e8c0d4420633');
   assert.equal(report.manifestSha256, digest(bytes));
   assert.equal(report.entrySha256, digest(entry));
   assert.equal(report.nativeHostQualification, 'NOT_VERIFIED');
@@ -56,7 +57,7 @@ test('extension candidate identification hashes exact bytes without loading the 
 });
 
 test('version and extension identity must match the actual selected manifest', t => {
-  for (const version of ['7.10.0', '7.11.3', '8.0.0', '7.11.2-snapshot', 7.11]) {
+  for (const version of ['7.10.0', '7.11.4', '8.0.0', '7.11.2-snapshot', '7.11.3-snapshot', 'constructor', 7.11]) {
     denied(inspectExtension(fixture(t, { version }).root), 'EXTENSION_VERSION_UNQUALIFIED');
   }
   for (const overrides of [{ publisher: 'other' }, { name: 'kilo-code-v2' },
@@ -132,4 +133,19 @@ test('only the explicit extension-root command is accepted; no install or CLI op
     ['--extension-root', '/tmp', '--live'], ['--extension-root', '/tmp', '--allow-net']]) {
     denied(inspectArgs(args), 'EXTENSION_ARGUMENTS_REFUSED');
   }
+});
+
+test('the reported 7.11.3 extension is an explicit source-reviewed candidate, not a qualified host', t => {
+  const { root, bytes, entry } = fixture(t, { version: '7.11.3',
+    publisher: 'kilocode', engines: { vscode: '^1.105.1' } });
+  const report = inspectExtension(root);
+  assert.equal(report.code, 'EXTENSION_CANDIDATE_IDENTIFIED');
+  assert.equal(report.version, '7.11.3');
+  assert.equal(report.reviewedSourceCommit, 'aa27ed15d30ed35ef30056381b4cb3090ad472f3');
+  assert.equal(report.manifestSha256, digest(bytes));
+  assert.equal(report.entrySha256, digest(entry));
+  assert.equal(report.nativeHostQualification, 'NOT_VERIFIED');
+  assert.equal(report.operationalReady, false);
+  assert.equal(report.execution, 'DISABLED');
+  assert.equal(report.authorization, 'NONE');
 });
