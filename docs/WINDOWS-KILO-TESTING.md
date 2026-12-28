@@ -231,7 +231,11 @@ untested prime suspect. Operator confirms Atomic Chat is unused and
 discardable; its plugin lines appeared in every hanging manual run
 whether or not its provider block had been removed, so causation is
 unproven either way. Sequence: apply the MCP-disable edit (verify count
-0), manual check; only then vary the atomic-chat provider.
+0), manual check; only then vary the atomic-chat provider. The edit then landed in the wrong file: `.kilo\kilo.jsonc` counts 0
+while `.config\kilo\kilo.jsonc` (the full global config the CLI reads)
+still counts 12, and the manual check still hung — so the decisive MCP
+test is applying the replace to `.config\kilo\kilo.jsonc` and verifying
+count 0 there before re-running.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
