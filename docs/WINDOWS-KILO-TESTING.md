@@ -171,9 +171,11 @@ Each run appends one JSON line to
 prints the protocol x arm x task x model table (runs, ok, verified
 negative controls, avg events, total cost, avg duration). Entries carry
 `protocolVersion`; older rows summarize separately, so the pre-`--auto`
-combined failures, the pre-verification ecc-only row, and the protocol-2
+combined failures, the pre-verification ecc-only row, the protocol-2
 slugify rows (whose valid Node string-diff evidence was misclassified by a
-numeric-style snippet check) are not averaged into the current cohort.
+numeric-style snippet check), and the protocol-3 slugify rows (prompt
+precision failures — omitted diff, missing final newline; clarified in
+protocol 4) are not averaged into the current cohort.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

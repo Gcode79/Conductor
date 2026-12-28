@@ -63,15 +63,16 @@ const DEFAULT_HOME = path.join(ROOT, 'sandbox/generated/conductor-only-home');
 const DEFAULT_WORKSPACE = path.join(ROOT, 'sandbox/generated/conductor-only-workspace');
 const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/conductor-comparison-results.jsonl');
 const ARMS = Object.freeze(['conductor-only', 'ecc-only', 'combined']);
-// Protocol 3 is the first comparison cohort with both live fixes included:
-// real-home combined dispatch passes --auto, and ok requires the exact
-// negative-control mismatch in the final text. (Protocol 2 expected a
-// numeric-style "'hello-world' !== 'wrong'" snippet for slugify, but Node's
-// string assertion emits a diff -- "+ 'hello-world' - 'wrong'" -- so valid
-// slugify evidence was misclassified; protocol 3 recognizes the actual Node
-// output for both tasks.) Entries written before the protocolVersion field
-// existed summarize as "legacy" and are never averaged into later cohorts.
-const PROTOCOL_VERSION = 3;
+// Protocol 4 clarifies the task prompt after two live protocol-3 slugify
+// failures with distinct strictness modes: (a) byte-exact files but the
+// negative-control diff omitted/paraphrased, and (b) verbatim diff reported
+// but both files one byte short (missing final newline). The prompt now
+// states the final-newline requirement and demands verbatim diff lines.
+// Protocol 3 recognized Node's actual numeric/string-diff output after
+// protocol 2's numeric-style snippet misclassified valid slugify evidence.
+// Entries written before the protocolVersion field existed summarize as
+// "legacy" and are never averaged into later cohorts.
+const PROTOCOL_VERSION = 4;
 
 const MEDIAN3_JS = `'use strict';
 
@@ -181,15 +182,15 @@ function buildTaskPrompt(taskId = 'median3', audience = 'conductor') {
     'Act as Conductor and run this as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel.',
     '',
     conductor
-      ? 'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then create these two files with EXACTLY this content, byte for byte:'
-      : 'Step 1 — Create these two files with EXACTLY this content, byte for byte:',
+      ? 'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then create these two files with EXACTLY this content, byte for byte, including the final newline at end of each file (do not add or omit trailing whitespace):'
+      : 'Step 1 — Create these two files with EXACTLY this content, byte for byte, including the final newline at end of each file (do not add or omit trailing whitespace):',
     '',
     ...fileBlocks,
     conductor
       ? 'Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then:'
       : 'Step 2 — Verify, then:',
     `- run: node --test ${t.testFile}`,
-    `- run this negative control exactly: ${t.negativeControl} and record its exit code and the AssertionError lines.`,
+    `- run this negative control exactly: ${t.negativeControl} and paste its exit code and the AssertionError mismatch/diff lines VERBATIM into the final block (no paraphrase, no ellipsis).`,
     `- compute cases by running node -e over ${t.casesExpr} mapping each input to [input, ${t.fnName}(input)], JSON-encoded.`,
     '- compute SHA-256 of both files (Get-FileHash -Algorithm SHA256).',
     '',

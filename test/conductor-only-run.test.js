@@ -59,6 +59,8 @@ describe('pinned median3 references', () => {
     assert.ok(prompt.includes('conductor-capability-implementation'));
     assert.ok(prompt.includes('conductor-capability-verification'));
     assert.ok(prompt.includes('SEQUENTIALLY'));
+    assert.ok(prompt.includes('including the final newline'), 'final-newline requirement is explicit (protocol 4)');
+    assert.ok(prompt.includes('VERBATIM'), 'verbatim AssertionError diff required (protocol 4)');
     assert.deepEqual(TASKS.median3.negativeEvidence, ['2 !== 999']);
     assert.ok(TASKS.slugify.negativeEvidence.includes("+ 'hello-world' - 'wrong'"));
   });
