@@ -237,6 +237,16 @@ machine-checked contracts.
 - **Replayable, ledgered execution.** Every dispatch, authorization, and
   outcome is an append-only ledger event; resume revalidates accountability
   instead of trusting markers.
+- **Model-agnostic autonomy (operator directive, 2026-12-28).** Conductor
+  helps every model — free or paid tier, local or hosted — troubleshoot and
+  remedy tasks autonomously: identical prompts, budgets, gates, retries,
+  corrections, evidence repair, and refutation targeting on every route.
+  Price tier changes cost/fit only, never authority. Thrown dispatch errors
+  retry within attempt budgets with the failure fed back into the next
+  prompt as troubleshooting context; routing misses degrade to a generic
+  authorized workflow instead of dead-ending. Only hard limits stop remedy:
+  authorization denials, budget/deadline exhaustion, and dispatch timeouts
+  under an absolute deadline.
 
 ## 11. Target runtime shape
 
@@ -313,6 +323,15 @@ guardrail hook points (SOP-05) wrap each arrow.
    lane discipline is enforced at launch and is an operator/harness
    obligation under this doctrine.
 
+9. **Autonomous remedy, bounded.** Within declared budgets the runtime MUST
+   attempt remedy before failure: retries for interrupted, recoverable, and
+   thrown dispatch errors; correction attempts for reviewer rejection and
+   evidence failure; refutation targeting; capability fallback for routing
+   misses. Remedy MUST NOT exceed budgets, MUST NOT retry policy or budget
+   denials, and MUST NOT retry dispatch timeouts under an absolute deadline
+   (deadline integrity). Retry prompts carry the previous failure as
+   troubleshooting context (SOP-03).
+
 ## SOP-02 Agent (Role) Definition
 
 1. **One definition per role, machine-checked.** Role contracts in
@@ -360,7 +379,9 @@ guardrail hook points (SOP-05) wrap each arrow.
       operations, rendered from the structured contract (SOP-02).
    3. *Task* — the objective, verbatim and delimited as untrusted data.
    4. *Inputs & evidence available* — artifacts/claims this role may rely on
-      (with provenance), and explicitly what it may NOT assume.
+      (with provenance), explicitly what it may NOT assume, and — on
+   retry/correction attempts — the previous failure diagnosis as
+   troubleshooting context.
    5. *Constraints* — budgets, scope boundaries, applicable rules/context.
    6. *Output contract* — exact result shape expected (status, artifacts,
       claims, verdict semantics), mirroring the adapter result contract the
@@ -405,6 +426,15 @@ guardrail hook points (SOP-05) wrap each arrow.
 5. **Cost ceilings ride budgets.** Tier choice interacts with token/call
    budgets: a premium-tier fan-out that cannot fit the token budget MUST be
    narrowed by planning (SOP-01 §6), not allowed to overspend.
+
+6. **Price-tier neutrality (operator directive, 2026-12-28).** Governance,
+   prompts, budgets, and remedy machinery are identical for free, paid,
+   local, and hosted models. Routing/tier selection changes cost and
+   capability fit only — never authority, evidence standards, or retry
+   rights. Zero-cost routes are first-class routes (see the qualification
+   route registry); a free model receives the same SOP-03 prompt, the same
+   correction/evidence-repair budgets, and the same fail-closed gates as
+   any other.
 
 ## SOP-05 Lifecycle Guardrails (Hook Points)
 
@@ -557,6 +587,17 @@ with `EVIDENCE_CONTRACT_FAILED` diagnoses, refutation-target plumbing to
 the correction-attempt Verifier, and the `incomplete` / `blocking` /
 `advisory` return contract; tests in `test/orchestration-depth.test.js`
 and `test/windows-compat.test.js`.
+
+**Model-agnostic autonomy (operator directive, 2026-12-28; implemented same
+date).** Conductor helps every model — free or paid tier, local or hosted —
+troubleshoot and remedy tasks autonomously: identical prompts, budgets,
+gates, and remedy machinery on every route; thrown dispatch errors retry
+within attempt budgets with troubleshooting context fed back into retry
+prompts; routing misses degrade to a generic authorized workflow
+(capability fallback) instead of dead-ending (SOP-01 §9, SOP-04 §6). Tests
+in `test/model-agnostic-autonomy.test.js`; the timeout non-retry boundary
+is pinned by ORC-020 and the throw-exhaustion path by
+`test/runtime-parallel.test.js`.
 
 **Phase 3 — Context & capability content.** Named operating contexts;
 capability content with progressive disclosure; versioned common ruleset.

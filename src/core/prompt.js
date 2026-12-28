@@ -32,7 +32,7 @@ const RESULT_SHAPE = [
   'Completion claims without supporting artifacts are rejected by the evidence gate.'
 ];
 
-function assemblePrompt({ role, stepId, taskText, capability = null, candidateHash = null, workspace = null, allowedResources = [], priorArtifacts = [], refuteTargets = [] }) {
+function assemblePrompt({ role, stepId, taskText, capability = null, candidateHash = null, workspace = null, allowedResources = [], priorArtifacts = [], refuteTargets = [], previousAttempt = null }) {
   const contract = ROLES[role];
   if (!contract) throw new TypeError(`assemblePrompt: unknown role "${role}"`);
 
@@ -76,6 +76,9 @@ function assemblePrompt({ role, stepId, taskText, capability = null, candidateHa
       `Artifacts completed before this dispatch: ${priorRefs.length ? priorRefs.join(', ') : 'none yet'}` +
       (refuteTargets && refuteTargets.length
         ? `\nRejection grounds to refute or confirm with evidence: ${refuteTargets.join('; ')}`
+        : '') +
+      (previousAttempt
+        ? `\nPrevious attempt outcome: ${previousAttempt.code} — ${previousAttempt.message}. Diagnose the cause; do not repeat the failing approach.`
         : ''),
     '[CONSTRAINTS]\n' +
       `Role resource limits: ${limits}\n` +
@@ -86,7 +89,7 @@ function assemblePrompt({ role, stepId, taskText, capability = null, candidateHa
   ];
 
   const prompt = blocks.join('\n\n');
-  return { prompt, provisioned, refuteTargets: [...(refuteTargets || [])], promptChars: prompt.length, version: PROMPT_VERSION };
+  return { prompt, provisioned, refuteTargets: [...(refuteTargets || [])], previousAttempt: previousAttempt ? { ...previousAttempt } : null, promptChars: prompt.length, version: PROMPT_VERSION };
 }
 
 module.exports = { assemblePrompt, PROMPT_VERSION };

@@ -349,8 +349,15 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const match = capability.matchCapabilities({ text });
   const direct = classification.verificationDepth === 'none';
   if (match.selected.length === 0 && !direct) {
-    reasons.push(match.rejectReason || 'no capability satisfies intent');
-    return finish('blocked');
+    // Autonomous remedy (operator directive 2026-12-28): a routing miss is
+    // not a dead end. Proceed with a generic workflow composed from the
+    // classification-required roles; every step remains individually
+    // policy-authorized at dispatch, so the fallback widens nothing. The
+    // evidence gate then rests on accountability + reviewer success (no
+    // capability contracts selected), which is recorded here for audit.
+    const why = match.rejectReason || 'no capability satisfies intent';
+    reasons.push(`${why} - capability fallback: proceeding with generic workflow under per-step authorization`);
+    diagnoses.push(diagnoseFailure({ code: 'CAPABILITY_FALLBACK', stepId: 'plan', role: 'Conductor', retryable: false }));
   }
 
   // 3. Team composition: union of intent roles + capability roles, deduplicated.
@@ -553,6 +560,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       }
 
       let result = null;
+      let lastStepFailure = null; // troubleshooting context fed into retry prompts
       let dispatchAttempt = 1;
       let stepConsumptionMs = 0;
       let stepConsumptionTokens = 0;
@@ -616,7 +624,8 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           workspace,
           allowedResources: Array.isArray(policy?.allowedResources) ? policy.allowedResources : [],
           priorArtifacts: attemptArtifacts,
-          refuteTargets: role === 'Verifier' && lastRejectionGrounds ? lastRejectionGrounds.findings : []
+          refuteTargets: role === 'Verifier' && lastRejectionGrounds ? lastRejectionGrounds.findings : [],
+          previousAttempt: tryNo === 0 ? null : lastStepFailure
         });
         try {
           inFlightDispatches += 1;
@@ -626,20 +635,32 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
               invocationId: `${stepId}-try${dispatchAttempt}`,
               identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
               capabilityId: planned.capabilityId || 'direct',
-              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned, refuteTargets: assembled.refuteTargets }
+              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt }
             }, budgets.deadlineMs);
           } finally {
             inFlightDispatches -= 1;
           }
         } catch (error) {
-          // A throwing/rejecting/hanging adapter fails this step closed
-          // with a terminal ledger event. It must never propagate out of
-          // runWorkflow or strand the step in `running`.
+          // A throwing/rejecting/hanging adapter must never propagate out of
+          // runWorkflow or strand the step in `running`. Thrown dispatch
+          // errors are transient until proven otherwise: retry within
+          // maxAttempts (each try budget-reserved like every dispatch),
+          // feeding the failure into the next prompt as troubleshooting
+          // context. Timeouts are NOT retried: a hanging dispatch would
+          // multiply against the absolute deadline (deadline integrity).
           const timedOut = Boolean(error && error.code === 'DISPATCH_TIMEOUT');
           const message = error && error.message ? error.message : String(error);
-          ap({ type: timedOut ? 'step_blocked' : 'step_failed', stepId, error: message, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
-          reasons.push(`step ${stepId} (${role}) dispatch failed: ${message}`);
-          diagnoses.push(diagnoseFailure({ code: timedOut ? 'DISPATCH_TIMEOUT' : 'ADAPTER_EXECUTION_FAILED', stepId, role, retryable: false }));
+          const canRetry = !timedOut && tryNo + 1 < maxAttempts;
+          const ev = { type: canRetry ? 'step_interrupted' : timedOut ? 'step_blocked' : 'step_failed', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens };
+          if (!canRetry) ev.error = message;
+          ap(ev);
+          reasons.push(`step ${stepId} (${role}) dispatch failed: ${message}${canRetry ? ' - retrying within attempt budget' : ''}`);
+          diagnoses.push(diagnoseFailure({ code: timedOut ? 'DISPATCH_TIMEOUT' : 'ADAPTER_EXECUTION_FAILED', stepId, role, retryable: canRetry }));
+          if (canRetry) {
+            metrics.recoveryAttempts += 1;
+            lastStepFailure = { code: timedOut ? 'DISPATCH_TIMEOUT' : 'ADAPTER_EXECUTION_FAILED', message };
+            continue;
+          }
           return { terminal: timedOut ? 'blocked' : 'failed' };
         }
         const normalized = normalizeAdapterResult(result);
@@ -670,6 +691,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         if (result.status === 'interrupted' || (result.status === 'failed' && result.recoverable)) {
           if (tryNo + 1 < maxAttempts) metrics.recoveryAttempts += 1;
           ap({ type: 'step_interrupted', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          lastStepFailure = { code: result.status === 'interrupted' ? 'INTERRUPTED' : 'RECOVERABLE_FAILURE', message: result.error || result.status };
           continue;
         }
         break;

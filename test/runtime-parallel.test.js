@@ -140,7 +140,7 @@ describe('parallel wave execution', () => {
     assert.ok(r.diagnoses.some((d) => d.code === 'STEP_FAILED' && d.stepId === 's1'), JSON.stringify(r.diagnoses));
   });
 
-  it('a throwing adapter fails closed with a structured diagnosis', async () => {
+  it('a throwing adapter exhausts bounded retries, then fails closed with diagnoses', async () => {
     let calls = 0;
     const r = await runtime.runWorkflow(RUN({
       adapterFactory: () => ({
@@ -148,12 +148,12 @@ describe('parallel wave execution', () => {
       })
     }));
     assert.equal(r.outcome, 'failed');
-    assert.equal(calls, 1);
-    const d = r.diagnoses.find((x) => x.stepId === 's1');
-    assert.ok(d, 'a diagnosis must be recorded for the failed step');
-    assert.equal(d.code, 'ADAPTER_EXECUTION_FAILED');
-    assert.equal(d.role, 'Builder');
-    assert.equal(d.retryable, false);
+    assert.equal(calls, 2, 'RUN budgets cap maxAttempts at 2');
+    const ds = r.diagnoses.filter((x) => x.stepId === 's1' && x.code === 'ADAPTER_EXECUTION_FAILED');
+    assert.equal(ds.length, 2);
+    assert.equal(ds[0].retryable, true, 'first throw is retryable within budget');
+    assert.equal(ds[1].retryable, false, 'final throw is terminal');
+    assert.equal(ds[1].role, 'Builder');
   });
 
   it('reviewer rejection records a retryable diagnosis and correction can accept', async () => {
