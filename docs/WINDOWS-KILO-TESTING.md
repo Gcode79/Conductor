@@ -367,7 +367,11 @@ both config dirs (parse-ok, 12 `enabled: true`), original 664 MB
 `kilo.db`/`storage`/`snapshot` renamed back (bisect-era replacements
 discarded), `atomic-chat` provider permanently removed by script.
 Remaining: delete `kilo.jsonc.bak-bisect1` backups, then combined
-probe6 once the omniroute Gemini credentials clear cooldown.
+probe6 once the omniroute Gemini credentials clear cooldown. Probe6
+(120 s) executed immediately after cleanup still showed 0 events —
+credentials still cooling at probe time (Kilo retry backoff exceeds the
+window); combined arm remains quota-blocked pending omniroute reset.
+No further diagnosis indicated.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
