@@ -382,7 +382,12 @@ attempts until omniroute reports the credentials healthy (daily reset).
 Retry4 (900 s) again produced 0 events; next discriminator is the latest
 Kilo log line (still-cooling vs. a new error class) plus, only if needed,
 a 120 s conductor-only probe to separate credential health from
-combined-arm specificity.
+combined-arm specificity. Discriminator resolved: retry4's Kilo log
+(2026-12-28T18:02Z) shows the identical `cooling down` stream error —
+no new error class, no combined-arm specificity. Still Dec 28 Pacific
+day at that point; daily free-tier reset (midnight Pacific) had not yet
+occurred. Next combined attempt only after the reset (omniroute panel
+confirms credential health).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
