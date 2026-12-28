@@ -63,12 +63,15 @@ const DEFAULT_HOME = path.join(ROOT, 'sandbox/generated/conductor-only-home');
 const DEFAULT_WORKSPACE = path.join(ROOT, 'sandbox/generated/conductor-only-workspace');
 const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/conductor-comparison-results.jsonl');
 const ARMS = Object.freeze(['conductor-only', 'ecc-only', 'combined']);
-// Protocol 2 is the first comparison cohort with both live fixes included:
+// Protocol 3 is the first comparison cohort with both live fixes included:
 // real-home combined dispatch passes --auto, and ok requires the exact
-// negative-control mismatch in the final text. Entries written before this
-// field existed summarize as protocolVersion "legacy" and are never averaged
-// into protocol-2 groups.
-const PROTOCOL_VERSION = 2;
+// negative-control mismatch in the final text. (Protocol 2 expected a
+// numeric-style "'hello-world' !== 'wrong'" snippet for slugify, but Node's
+// string assertion emits a diff -- "+ 'hello-world' - 'wrong'" -- so valid
+// slugify evidence was misclassified; protocol 3 recognizes the actual Node
+// output for both tasks.) Entries written before the protocolVersion field
+// existed summarize as "legacy" and are never averaged into later cohorts.
+const PROTOCOL_VERSION = 3;
 
 const MEDIAN3_JS = `'use strict';
 
@@ -144,7 +147,7 @@ const TASKS = Object.freeze({
     fnName: 'median3',
     casesExpr: "const inputs=[[3,1,2],[4,1,3,2],[7],[10,2],[-5,5,0],[]]",
     negativeControl: "node -e \"const assert=require('node:assert/strict'); const {median3}=require('./median3.js'); assert.equal(median3([1,2,100]), 999);\"",
-    negativeSnippet: '2 !== 999',
+    negativeEvidence: Object.freeze(['2 !== 999']),
     marker: '===CONDUCTOR-TEST-RESULT-2==='
   }),
   slugify: Object.freeze({
@@ -158,7 +161,10 @@ const TASKS = Object.freeze({
     fnName: 'slugify',
     casesExpr: "const inputs=['Hello World','  Multiple   Spaces  ','Node.js 26 -- Rocks!','']",
     negativeControl: "node -e \"const assert=require('node:assert/strict'); const {slugify}=require('./slugify.js'); assert.equal(slugify('Hello World'), 'wrong');\"",
-    negativeSnippet: "'hello-world' !== 'wrong'",
+    negativeEvidence: Object.freeze([
+      "+ actual - expected + 'hello-world' - 'wrong'",
+      "+ 'hello-world' - 'wrong'"
+    ]),
     marker: '===CONDUCTOR-TEST-RESULT==='
   })
 });
@@ -479,6 +485,17 @@ function summarizeResults(entries) {
   }));
 }
 
+// Negative-control evidence check. Node prints numeric mismatches inline
+// ('2 !== 999') but string mismatches as a +/- diff
+// ("+ actual - expected" then "+ 'hello-world'" / "- 'wrong'" lines). Normalize
+// whitespace runs to single spaces, then require one of the task's actual
+// output fragments. Merely knowing the expected/actual values separately
+// (e.g. from the cases list) does not satisfy this check.
+function negativeControlMatches(finalText, task) {
+  const normalized = String(finalText || '').replace(/\s+/g, ' ');
+  return (task.negativeEvidence || []).some((snippet) => normalized.includes(snippet));
+}
+
 function runSummarize(resultsPath) {
   if (!fs.existsSync(resultsPath)) {
     console.error(JSON.stringify({ ok: false, error: `results ledger not found: ${resultsPath} (run an arm first)` }));
@@ -642,9 +659,10 @@ async function main(argv = process.argv.slice(2)) {
   const resultBlockPresent = finalText.includes(task.marker);
   // Evidence integrity: the reported negative control must carry the exact
   // mismatch from actually executing it (median3([1,2,100]) is 2, so
-  // '2 !== 999'; a paraphrased or miscomputed control fails ok even when
-  // the produced files are byte-exact).
-  const negativeControlVerified = finalText.includes(task.negativeSnippet);
+  // '2 !== 999'; slugify's Node diff is "+ 'hello-world' - 'wrong'"). A
+  // paraphrased or miscomputed control fails ok even when the produced
+  // files are byte-exact.
+  const negativeControlVerified = negativeControlMatches(finalText, task);
   const quotesPresent = audience === 'conductor'
     ? (finalText.includes('Implement in the smallest verifiable increments') && finalText.includes('Attempt negative controls explicitly'))
     : null;
@@ -728,5 +746,6 @@ module.exports = {
   buildLedgerEntry,
   summarizeResults,
   collectDiagnostics,
+  negativeControlMatches,
   main
 };

@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const {
   MEDIAN3_JS, MEDIAN3_TEST, SLUGIFY_JS, SLUGIFY_TEST, TASKS, EXPECTED_SHA256, buildTaskPrompt,
   scanForEcc, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig,
-  parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, main, PROTOCOL_VERSION
+  parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, negativeControlMatches, main, PROTOCOL_VERSION
 } = require('../scripts/iso/conductor-only-run');
 
 const TMP = path.join(__dirname, 'fixtures', `tmp-conductor-only-${process.pid}`);
@@ -59,8 +59,8 @@ describe('pinned median3 references', () => {
     assert.ok(prompt.includes('conductor-capability-implementation'));
     assert.ok(prompt.includes('conductor-capability-verification'));
     assert.ok(prompt.includes('SEQUENTIALLY'));
-    assert.equal(TASKS.median3.negativeSnippet, '2 !== 999');
-    assert.equal(TASKS.slugify.negativeSnippet, "'hello-world' !== 'wrong'");
+    assert.deepEqual(TASKS.median3.negativeEvidence, ['2 !== 999']);
+    assert.ok(TASKS.slugify.negativeEvidence.includes("+ 'hello-world' - 'wrong'"));
   });
 });
 
@@ -202,6 +202,15 @@ describe('stream diagnostics', () => {
     assert.equal(d.finalText, 'second and final');
     assert.equal(d.finalTextTail, 'second and final');
     assert.deepEqual(collectDiagnostics([]).errors, []);
+  });
+
+  it('negativeControlMatches recognizes Node numeric and string-diff output, rejects paraphrases', () => {
+    assert.equal(negativeControlMatches('negative_control: exit=1 :: AssertionError: Expected values to be strictly equal: 2 !== 999', TASKS.median3), true);
+    assert.equal(negativeControlMatches('negative_control: exit=1 :: 1 !== 999', TASKS.median3), false, 'miscomputed median control rejected');
+    assert.equal(negativeControlMatches("negative_control: exit=1 :: AssertionError: Expected values to be strictly equal: + actual - expected + 'hello-world' - 'wrong'", TASKS.slugify), true, 'compact Node string diff accepted');
+    assert.equal(negativeControlMatches("Expected values to be strictly equal:\n+ actual - expected\n\n+ 'hello-world'\n- 'wrong'", TASKS.slugify), true, 'multiline Node string diff accepted');
+    assert.equal(negativeControlMatches('cases: [["Hello World","hello-world"]] expected wrong', TASKS.slugify), false, 'values known separately from cases do not count');
+    assert.equal(negativeControlMatches("'hello-world' !== 'wrong'", TASKS.slugify), false, 'paraphrased mismatch is not Node output');
   });
 });
 

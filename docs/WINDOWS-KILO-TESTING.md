@@ -166,9 +166,10 @@ Each run appends one JSON line to
 `sandbox/generated/conductor-comparison-results.jsonl`; `--summarize`
 prints the protocol x arm x task x model table (runs, ok, verified
 negative controls, avg events, total cost, avg duration). Entries carry
-`protocolVersion`; rows written before protocol 2 summarize separately as
-`legacy`, so the pre-`--auto` combined failures and the pre-verification
-ecc-only row are not averaged into the current comparison cohort.
+`protocolVersion`; older rows summarize separately, so the pre-`--auto`
+combined failures, the pre-verification ecc-only row, and the protocol-2
+slugify rows (whose valid Node string-diff evidence was misclassified by a
+numeric-style snippet check) are not averaged into the current cohort.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
