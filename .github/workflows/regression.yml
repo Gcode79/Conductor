@@ -50,6 +50,27 @@ jobs:
           node --version
           npm --version
 
+      - name: Capture contained-launch diagnose (windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set +e
+          node scripts/run-contained.js --diagnose 2>&1 | tee diagnose.txt
+          {
+            echo '## Windows contained-launch diagnose'
+            echo '```text'
+            cat diagnose.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload diagnose evidence (windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-diagnose-${{ github.run_id }}
+          path: diagnose.txt
+          if-no-files-found: ignore
+
       - name: Run suite (ubuntu, contained)
         if: runner.os != 'Windows'
         shell: bash
