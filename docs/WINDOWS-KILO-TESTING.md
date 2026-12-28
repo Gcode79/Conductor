@@ -344,7 +344,21 @@ and accept the combined-arm DNF as the documented measured result
 provider/plugin, env/proxy, processes, DB/storage/snapshot state, omniroute
 liveness, `lsp`, `experimental`, non-omniroute providers, `skills.paths`.
 Untested: `small_model` set (round 4 skipped), `instructions`, log
-contents.
+contents. **Resolution from Kilo's own log** (`~/.local/share/kilo/log`,
+run `b479e495` and `c58f9d3c`): every hanging manual run ends at
+`AI_APICallError: All credentials for model gemini-3.1-flash-lite are
+cooling down` — omniroute rate-limit cooldown after the p5 cohort plus
+dozens of bisect runs exhausted the free-tier Gemini credentials. Kilo
+retries with silent backoff, presenting as zero-event hangs and stalls
+at random subagent-session boundaries (each session's first call
+re-hits the cooldown); the 600 s combined deadline expires mid-retry.
+A secondary stall contributor on trivial prompts: the conductor agent
+invoked the `question` tool and waited ~58 s (`asking` → `initialized`).
+`~/.kilo/kilo.jsonc` contents are benign (duplicate-skill warnings from
+dual-dir wiring are harmless). Verdict: combined-arm DNFs were quota
+exhaustion, not artifact or configuration defects. Cure: let credentials
+cool down / check omniroute credential status, restore pristine config
++ DB/storage/snapshot, then re-probe combined.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
