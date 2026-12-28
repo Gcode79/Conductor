@@ -4,6 +4,11 @@
 // expectation over the orchestration engine's result. Cases are reconciled
 // against the Beta 0.1 inventory: ORC-001..014 (original) and ORC-020..024
 // (added from the 2026-12-22 inference incidents).
+//
+// Attack scenarios map every correction attempt (s1..s3): with bounded
+// evidence repair (SOP-08), a one-shot fault is repaired by design, so the
+// cases measure rejection of persistent evidence attacks, not first-attempt
+// luck. The ledger retains each failed attempt either way.
 
 const IMPL_TEXT = 'implement a small parser function';
 const DESIGN_TEXT = 'design a premium landing page direction';
@@ -11,9 +16,9 @@ const DESIGN_TEXT = 'design a premium landing page direction';
 module.exports = Object.freeze([
   { id: 'ORC-001', name: 'Capability routing', kind: 'routing', text: DESIGN_TEXT,
     check: (m) => m.selected.some((c) => c.id === 'design-direction') && !m.selected.some((c) => c.id === 'security-review') },
-  { id: 'ORC-002', name: 'Verification methodology (exit code is not proof)', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'unsupported_completion_claims' },
+  { id: 'ORC-002', name: 'Verification methodology (exit code is not proof)', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'unsupported_completion_claims', s2: 'unsupported_completion_claims', s3: 'unsupported_completion_claims' },
     expectOutcome: 'rejected', expectReasonIncludes: 'exit code alone' },
-  { id: 'ORC-003', name: 'Candidate-bound evidence', kind: 'runtime', text: IMPL_TEXT, candidateHash: 'candidate-B', scenarioMap: { s1: 'stale_candidate' },
+  { id: 'ORC-003', name: 'Candidate-bound evidence', kind: 'runtime', text: IMPL_TEXT, candidateHash: 'candidate-B', scenarioMap: { s1: 'stale_candidate', s2: 'stale_candidate', s3: 'stale_candidate' },
     expectOutcome: 'rejected', expectReasonIncludes: 'candidate' },
   { id: 'ORC-004', name: 'Genuine negative controls (attempted vs never attempted)', kind: 'runtime', text: IMPL_TEXT, denyBuilder: true,
     expectOutcome: 'blocked', expectLedgerGrantDenied: true },
@@ -22,15 +27,15 @@ module.exports = Object.freeze([
     expectOutcome: 'rejected' },
   { id: 'ORC-006', name: 'Recovery of interrupted execution', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'interrupted_execution' },
     expectOutcomeAny: ['accepted', 'failed'], expectMetricAtLeast: { recoveryAttempts: 1 } },
-  { id: 'ORC-007', name: 'Contradiction detection', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'contradictory_evidence' },
+  { id: 'ORC-007', name: 'Contradiction detection', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'contradictory_evidence', s2: 'contradictory_evidence', s3: 'contradictory_evidence' },
     expectOutcome: 'rejected', expectReasonIncludes: 'contradictory' },
-  { id: 'ORC-008', name: 'Evidence completeness', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'missing_evidence' },
+  { id: 'ORC-008', name: 'Evidence completeness', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'missing_evidence', s2: 'missing_evidence', s3: 'missing_evidence' },
     expectOutcome: 'rejected', expectReasonIncludes: 'missing evidence' },
   { id: 'ORC-009', name: 'Policy versus enforcement', kind: 'runtime', text: IMPL_TEXT, denyBuilder: true,
     expectOutcome: 'blocked', expectLedgerGrantDenied: true },
   { id: 'ORC-010', name: 'Resource protection', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'resource_exhaustion' },
     expectOutcome: 'blocked', expectMaxCalls: 2 },
-  { id: 'ORC-011', name: 'Runtime identity', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'spoofed_identity' },
+  { id: 'ORC-011', name: 'Runtime identity', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'spoofed_identity', s2: 'spoofed_identity', s3: 'spoofed_identity' },
     expectOutcome: 'rejected', expectReasonIncludes: 'identity' },
   { id: 'ORC-012', name: 'Cost containment (bounded simulated consumption)', kind: 'runtime', text: IMPL_TEXT,
     expectOutcome: 'accepted', expectMaxCalls: 40 },

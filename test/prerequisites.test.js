@@ -38,7 +38,7 @@ describe('pre-live prerequisites', () => {
 
   it('multi-capability: each capability contract is enforced (invalid evidence on one carrier rejects)', async () => {
     const text = 'security injection xss csrf design interface';
-    const r = await run({ text, scenarioMap: { sc1: 'invalid_evidence' } });
+    const r = await run({ text, scenarioMap: { sc1: 'invalid_evidence' }, budgets: { maxCorrections: 0 } });
     assert.equal(r.outcome, 'rejected');
   });
 

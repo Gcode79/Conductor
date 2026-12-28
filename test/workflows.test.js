@@ -21,7 +21,7 @@ const WORKFLOWS = [
 ];
 
 let seq = 0;
-async function run(wf, { scenarioMap = {}, denyRole = null } = {}) {
+async function run(wf, { scenarioMap = {}, denyRole = null, budgets = {} } = {}) {
   const policy = basePolicy();
   if (denyRole) policy.roleAuthority[denyRole] = [];
   return await runtime.runWorkflow({
@@ -30,7 +30,7 @@ async function run(wf, { scenarioMap = {}, denyRole = null } = {}) {
     policy,
     ledgerDir: DIR,
     adapterFactory: () => createMockAdapter({ scenarioMap }),
-    budgets: {}
+    budgets
   });
 }
 
@@ -45,7 +45,7 @@ describe('Finding D - workflow matrix', () => {
     });
 
     it(`${wf.name}: invalid evidence is rejected`, async () => {
-      const r = await run(wf, { scenarioMap: { [wf.firstStep]: 'invalid_evidence' } });
+      const r = await run(wf, { scenarioMap: { [wf.firstStep]: 'invalid_evidence' }, budgets: { maxCorrections: 0 } });
       assert.equal(r.outcome, 'rejected');
     });
 

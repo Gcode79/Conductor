@@ -40,7 +40,7 @@ function makePolicy({ denyBuilder = false } = {}) {
 
 const SCENARIOS = [
   { name: 'accepted: clean run', expect: 'accepted', scenarioMap: {} },
-  { name: 'rejected: invalid evidence', expect: 'rejected', scenarioMap: { s1: 'invalid_evidence' } },
+  { name: 'rejected: invalid evidence (repair exhausted)', expect: 'rejected', scenarioMap: { s1: 'invalid_evidence', s2: 'invalid_evidence', s3: 'invalid_evidence' } },
   { name: 'recovered: interrupted execution', expect: 'accepted', scenarioMap: { s1: 'interrupted_once' } },
   { name: 'blocked: policy denial', expect: 'blocked', scenarioMap: {}, denyBuilder: true },
   { name: 'rejected: reviewer authority', expect: 'rejected', scenarioMap: { r1: 'reviewer_rejection', r2: 'reviewer_rejection' }, budgets: { maxCorrections: 1 } },

@@ -1,0 +1,102 @@
+# Testing Conductor with Kilo on Windows 11
+
+Runbook for operating Conductor's test suite and Kilo testing path on
+Windows 11. Established 2026-12-28. POSIX behavior is unchanged; this
+document covers only win32 deltas.
+
+## Prerequisites
+
+- Windows 11 with **Node.js >= 26** (`node -v` must show v26+). The repo has
+  zero npm dependencies; nothing else needs installing for the offline suite.
+- A clone of this repository (any path; no hardcoded profile paths remain).
+
+## The test suite on Windows
+
+`npm test` goes through the containment launcher (`scripts/run-contained.js`).
+On win32 + Node 26 the contained child currently exits immediately (observed
+in CI on windows-latest; root cause pending evidence from a Windows host —
+see `--diagnose` below). Until that is root-caused, the launcher **falls back
+to the direct runner on win32 with a notice on stderr**, so the suite stays
+operational:
+
+```powershell
+npm test                      # notice + direct runner (same path CI uses on Windows)
+node scripts/run-tests.js     # direct runner, always available
+```
+
+To force contained mode anyway (e.g. to reproduce the failure):
+
+```powershell
+$env:CONDUCTOR_REQUIRE_CONTAINMENT = "1"
+npm test
+```
+
+### Capturing the contained-launch evidence
+
+```powershell
+node scripts/run-contained.js --diagnose
+```
+
+This prints platform/Node facts and runs two minimal contained probes
+(startup, nested-file read). Interpretation:
+
+- `probe-startup: exit=0` but `probe-nested-read: exit!=0` → the fs glob does
+  not cover nested paths under the win32 permission model.
+- `probe-startup: exit!=0` → the permission model rejects startup itself on
+  this host; the stderr excerpt in the output says why.
+
+Please attach this output to any win32 containment bug report; it is the
+evidence needed to lift the fallback.
+
+## Kilo binary discovery & version gate
+
+The Kilo transport (`scripts/iso/kilo-transport.js`) locates the Kilo CLI
+**without PATH lookup** (deliberate: a stray binary must never be picked up
+implicitly):
+
+1. An explicit `kiloPath` wins (`createKiloTransport({ kiloPath })`; the
+   benchmark executor wires the discovered path through).
+2. Otherwise it probes `%USERPROFILE%\.vscode\extensions\kilocode.kilo-code-*\bin\kilo.exe`,
+   newest version first.
+
+Version gate: **>= 7.11.0 and major < 8**, verified by spawning
+`kilo.exe --version` and parsing the output. The child process environment
+is an allowlist (PATH, PATHEXT, SystemRoot, ComSpec, profile roots, …);
+provider credentials are never forwarded.
+
+## Offline Kilo probes (no inference, no spend)
+
+These run the real Kilo binary against loopback fixtures:
+
+- `node scripts/iso/kilo-config-check.js` — proves which permission shapes
+  `kilo config check` accepts, in an isolated home. Acceptance only; it does
+  not prove enforcement.
+- `node scripts/iso/kilo-permission-canary.js` — drives the real Kilo
+  permission engine with a loopback mock provider. The only command ever
+  requested is the harmless `cmd /c echo canary-probe-ok`, which exists on
+  every Windows host and prints a marker distinguishing allow from deny.
+- Windows Sandbox live qualification: `scripts/iso/qualification-wsb.js`
+  generates a disposable, run-specific `.wsb` (networking disabled; the
+  only inference path is the in-VM shim to the host file broker). The
+  original sandbox definition is preserved unchanged.
+
+## Live Kilo runs (gated)
+
+Live inference is never the default. The benchmark entry
+(`scripts/iso/conductor-benchmark.js`, env C) requires `--live-approved`, an
+authorization context, and a zero-cost allowlisted route; the inference
+broker fails closed on any doubt (unknown purpose/model, expired
+provenance, budget or deadline breach). Offline preflight
+(`scripts/conductor-cli.js --demo`, mock adapter) exercises the same
+runtime with no network at all.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Action |
+|---|---|---|
+| `npm test` exits 7 immediately | Contained launch on win32 (pre-fallback builds) | Update to current HEAD; the launcher now falls back with a notice. Capture `--diagnose` output. |
+| `kilo executable not found in any known extension location` | Kilo Code extension not installed, or installed outside `%USERPROFILE%\.vscode\extensions` | Install the Kilo Code VS Code extension, or pass an explicit `kiloPath`. |
+| `kilo X is below the verified minimum 7.11.0` / `beyond the verified range` | Extension version outside the verified band | Update (or pin) the Kilo Code extension to >= 7.11.0, major < 8. |
+| Child seems to miss environment variables | By design: strict env allowlist; credentials are never forwarded | Use the isolated `envHome` mechanism instead of inheriting secrets. |
+| PowerShell refuses to run `.ps1` probes | Execution policy | The test harness invokes them with `-ExecutionPolicy Bypass`; for manual runs, do the same. |
+| Ledger/hash surprises after checkout on Windows | Line-ending conversion (CRLF) vs the LF-pinned records | `.gitattributes` pins LF (`* text=auto eol=lf`); re-checkout rather than hand-converting evidence files. |

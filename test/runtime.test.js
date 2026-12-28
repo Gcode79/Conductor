@@ -98,12 +98,12 @@ describe('orchestration runtime', () => {
   });
 
   it('invalid evidence prevents acceptance', async () => {
-    const r = await runtime.runWorkflow(RUN({ scenarioMap: { s1: 'invalid_evidence' } }));
+    const r = await runtime.runWorkflow(RUN({ scenarioMap: { s1: 'invalid_evidence' }, budgets: { maxCorrections: 0 } }));
     assert.notEqual(r.outcome, 'accepted');
   });
 
   it('missing evidence prevents acceptance', async () => {
-    const r = await runtime.runWorkflow(RUN({ scenarioMap: { s1: 'missing_evidence' } }));
+    const r = await runtime.runWorkflow(RUN({ scenarioMap: { s1: 'missing_evidence' }, budgets: { maxCorrections: 0 } }));
     assert.notEqual(r.outcome, 'accepted');
   });
 

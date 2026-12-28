@@ -8,7 +8,7 @@ const { sha256 } = require('../core/evidence');
 
 const SCENARIOS = Object.freeze([
   'success', 'incorrect_implementation', 'missing_evidence', 'invalid_evidence',
-  'unsupported_completion_claims', 'reviewer_rejection', 'permission_denial',
+  'unsupported_completion_claims', 'reviewer_rejection', 'reviewer_rejection_findings', 'permission_denial',
   'dependency_failure', 'resource_exhaustion', 'interrupted_execution',
   'recoverable_failure', 'unrecoverable_failure',
   'reviewer_silent', 'interrupted_once', 'contradictory_evidence',
@@ -106,6 +106,8 @@ function createMockAdapter({ scenarioMap = {}, candidateHash = 'candidate-A' } =
       }
       case 'reviewer_rejection':
         return baseResult(req, { artifacts: arts, claims, reviewVerdict: 'reject', reviewReason: 'candidate does not meet acceptance criterion' });
+      case 'reviewer_rejection_findings':
+        return baseResult(req, { artifacts: arts, claims, reviewVerdict: 'reject', reviewReason: 'candidate does not meet acceptance criterion', reviewFindings: [{ id: 'rev-f1', severity: 'high', summary: 'acceptance criterion not met' }, { id: 'rev-f2', severity: 'low', summary: 'documentation gap' }] });
       case 'reviewer_silent':
         return baseResult(req, { artifacts: arts, claims });
       case 'reviewer_flaky':

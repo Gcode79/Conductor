@@ -305,6 +305,14 @@ guardrail hook points (SOP-05) wrap each arrow.
    rejection escalate to `blocked`/`rejected` with diagnoses — the runtime
    MUST NOT improvise around its own limits.
 
+8. **Lane isolation.** Parallel executors (concurrent runs, worktrees, or
+   sessions) MUST NOT share a workspace or a ledger directory: each lane
+   owns its (`ledgerDir`, `runId`) pair and its workspace. Two lanes
+   appending one ledger corrupt its hash chain; two lanes in one workspace
+   collide on writes. The runtime keys ledgers by (`ledgerDir`, `runId`);
+   lane discipline is enforced at launch and is an operator/harness
+   obligation under this doctrine.
+
 ## SOP-02 Agent (Role) Definition
 
 1. **One definition per role, machine-checked.** Role contracts in
@@ -481,7 +489,11 @@ implemented at the named seam — never scattered ad hoc through step bodies.
 4. **Adversarial pattern (from Part I §5).** Where a plan fans out review
    dimensions, CRITICAL/HIGH findings SHOULD pass a refutation pass before
    they block; refuted findings downgrade to advisory with the refutation
-   recorded. Unverifiable findings remain blocking (P-07).
+   recorded. Unverifiable findings remain blocking (P-07). Implemented (Phase 2):
+   blocking (critical/high) reviewer findings become `refuteTargets`
+   delivered to the correction-attempt Verifier (prompt Inputs block +
+   structured `inputs.refuteTargets`); the Verifier re-checks them with
+   negative controls and the Reviewer re-decides on the fuller evidence.
 5. **Reviewer authority.** The reviewer gate fires before success is
    recorded; rejection is persisted (`step_rejected`) and drives bounded
    correction. A missing verdict defaults to reject — approval must be
@@ -539,7 +551,12 @@ it converts Conductor from contract-only to contract+content.*
 **Phase 2 — Orchestration depth.** Conditional dimensions and the
 adversarial-verify pattern in planning; workflow return-contract semantics
 (incomplete ≠ approved) unified with diagnoses; lane discipline documented
-for parallel executors.
+for parallel executors. **Status: implemented 2026-12-28** —
+risk-triggered security dimension in `planSteps`, bounded evidence repair
+with `EVIDENCE_CONTRACT_FAILED` diagnoses, refutation-target plumbing to
+the correction-attempt Verifier, and the `incomplete` / `blocking` /
+`advisory` return contract; tests in `test/orchestration-depth.test.js`
+and `test/windows-compat.test.js`.
 
 **Phase 3 — Context & capability content.** Named operating contexts;
 capability content with progressive disclosure; versioned common ruleset.

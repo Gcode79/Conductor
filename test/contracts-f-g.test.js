@@ -106,7 +106,7 @@ describe('Finding G - capability registry completeness (registry-derived)', () =
     it(`G[${cap.id}]: invalid evidence rejected`, async () => {
       const first = await run({ text });
       const firstStepId = first.steps[0].id;
-      const bad = await run({ text, scenarioMap: { [firstStepId]: 'invalid_evidence' } });
+      const bad = await run({ text, scenarioMap: { [firstStepId]: 'invalid_evidence' }, budgets: { maxCorrections: 0 } });
       assert.equal(bad.outcome, 'rejected');
     });
 

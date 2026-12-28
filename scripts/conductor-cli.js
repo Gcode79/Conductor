@@ -91,7 +91,7 @@ async function main() {
   if (args.demo) {
     const scenarios = [
       { name: 'accepted: clean run', expect: 'accepted', scenarioMap: {} },
-      { name: 'rejected: invalid evidence', expect: 'rejected', scenarioMap: { s1: 'invalid_evidence' } },
+      { name: 'rejected: invalid evidence (repair exhausted)', expect: 'rejected', scenarioMap: { s1: 'invalid_evidence', s2: 'invalid_evidence', s3: 'invalid_evidence' } },
       { name: 'recovered: interrupted once', expect: 'accepted', scenarioMap: { s1: 'interrupted_once' } },
       { name: 'blocked: absolute deadline', expect: 'blocked', scenarioMap: { s1: 'slow' }, budgets: { deadlineMs: 1 } },
       { name: 'rejected: reviewer authority', expect: 'rejected', scenarioMap: { r1: 'reviewer_rejection', r2: 'reviewer_rejection' }, budgets: { maxCorrections: 1 } },

@@ -48,7 +48,7 @@ function emptyMetrics() {
 const ROLE_ORDER = ['Scout', 'Architect', 'Security', 'Builder', 'Verifier', 'Reviewer'];
 const ROLE_STEP_ID = { Scout: 'sc1', Architect: 'ar1', Security: 'sec1', Builder: 's1', Verifier: 'v1', Reviewer: 'r1' };
 
-function planSteps({ classification, capabilities }) {
+function planSteps({ classification, capabilities, text = '' }) {
   const caps = (capabilities || []).filter(Boolean);
   const anyOps = (op) => caps.some((c) => (c.permittedOperations || []).includes(op));
   const cat = classification.category;
@@ -58,6 +58,14 @@ function planSteps({ classification, capabilities }) {
   if ((cat === 'design' || cat === 'research') && anyOps('discover')) wanted.add('Scout');
   if (cat === 'design' && anyOps('plan')) wanted.add('Architect');
   if (cat === 'security' || ['high', 'critical'].includes(classification.riskLevel)) wanted.add('Security');
+  // Conditional security dimension (SOP-01 §4): risk signals in the task
+  // text, or a high-risk capability, force the Security consultation step
+  // even when classification scored the risk lower. Deterministic
+  // word-boundary patterns; a false positive costs one parallel step, a
+  // false negative would skip boundary review entirely - err to inclusion.
+  const RISK_TEXT_PATTERN = /\b(auth|authentication|authorization|login|password|passwd|secret|secrets|credential|credentials|api[_-]?key|jwt|oauth|session|cookie|crypto|cipher|encrypt|decrypt|hash|hmac|sql|query|eval|exec|child[_-]?process|subprocess|spawn|socket|network|readfile|writefile|fs\.)\b/i;
+  const riskTriggered = RISK_TEXT_PATTERN.test(String(text || '')) || caps.some((c) => (c.riskTags || []).some((tag) => tag === 'high' || tag === 'critical'));
+  if (riskTriggered) wanted.add('Security');
   // Classification-required roles must participate (NEW-2).
   for (const role of classification.requiredRoles || []) if (ROLE_STEP_ID[role]) wanted.add(role);
   // Every role required by EVERY selected capability must participate (NEW-1).
@@ -138,6 +146,9 @@ function normalizeAdapterResult(result) {
   if (result.claims !== undefined && !Array.isArray(result.claims)) {
     return { ok: false, reason: 'adapter result claims is not an array' };
   }
+  if (result.reviewFindings !== undefined && !Array.isArray(result.reviewFindings)) {
+    return { ok: false, reason: 'adapter result reviewFindings is not an array' };
+  }
   const rawConsumption = result.consumption === undefined ? {} : result.consumption;
   if (!rawConsumption || typeof rawConsumption !== 'object' || Array.isArray(rawConsumption)) {
     return { ok: false, reason: 'adapter result consumption is not an object' };
@@ -198,7 +209,7 @@ async function dispatchWithDeadline(adapter, req, timeoutMs) {
 async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment }) {
   const budgetError = validateBudgets(budgets);
   if (budgetError) {
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`], diagnoses: [] };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
   }
   // Execution mode is resolved once, fail-closed. Test mode requires the
   // environment opt-in AND the absence of an explicit opt-out, so a caller
@@ -217,6 +228,9 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const metrics = emptyMetrics();
   const reasons = [];
   const diagnoses = [];
+  let lastRejectionGrounds = null; // SOP-08 refutation targets from the latest reviewer rejection
+  let dispatchedPlanned = new Set(); // planned ids dispatched in the current attempt (incompleteness accounting)
+  let currentPlannedCount = 0;
   let inFlightDispatches = 0;
   const executed = [];
   let plannedWaves = [];
@@ -231,11 +245,11 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   // belong to another run).
   if (!preState) {
     reasons.push('orphan ledger: existing events do not form a valid runtime-written ledger - refusing to adopt or replay');
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
   }
   if (!preState.runCreated && preEvents.length > 0) {
     reasons.push('orphan ledger: events exist without run_created - refusing to adopt or replay');
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
   }
   let runMeta;
   try {
@@ -251,7 +265,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     // Dates, circular data, ...) has no trustworthy identity to bind a run
     // to. Refuse before anything is persisted or dispatched.
     reasons.push(`run identity cannot be established: ${error.message}`);
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
   }
   if (preState && preState.runCreated) {
     // Finding A: a resumed run is bound to its original execution identity.
@@ -261,13 +275,13 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     const mismatched = Object.keys(runMeta).filter((k) => recorded[k] !== runMeta[k]);
     if (mismatched.length > 0) {
       reasons.push(`run identity mismatch: ${mismatched.join(', ')} differ(s) from the recorded run - refusing to resume or accept`);
-      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses };
+      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
     }
   } else {
     const created = ledger.append({ type: 'run_created', ...runMeta });
     if (!created.ok) {
       reasons.push(`ledger refused run_created: ${created.reason}`);
-      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses };
+      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
     }
   }
   const ap = (ev) => {
@@ -288,7 +302,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const containmentGate = resolveContainment(containment, testModeActive);
   if (!containmentGate.ok) {
     reasons.push(`containment refused: ${containmentGate.code}${containmentGate.detail ? ` (${containmentGate.detail})` : ''}`);
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
   }
   const finish = (outcome) => {
     try {
@@ -297,7 +311,13 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       reasons.push(`ledger refused run_finished: ${error.message}`);
     }
     metrics.acceptanceOutcomes[outcome] += 1;
-    return { runId, outcome, steps: executed, waves: plannedWaves, metrics, reasons, diagnoses };
+    // Workflow return contract (SOP-01 §5): incomplete when planned steps
+    // never dispatched; blocking diagnoses are terminal (non-retryable)
+    // failures, advisory ones were overcome within budget.
+    const incomplete = outcome !== 'accepted' && (currentPlannedCount === 0 || dispatchedPlanned.size < currentPlannedCount);
+    const blocking = outcome === 'accepted' ? [] : diagnoses.filter((d) => !d.retryable);
+    const advisory = outcome === 'accepted' ? diagnoses.filter((d) => d.retryable) : [];
+    return { runId, outcome, steps: executed, waves: plannedWaves, metrics, reasons, diagnoses, incomplete, blocking, advisory };
   };
 
   // Adapter construction is caller code and can throw; that is a blocked
@@ -337,7 +357,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const team = [...new Set([...classification.requiredRoles, ...match.selected.flatMap((c) => c.requiredRoles)])].sort();
 
   // 4. Plan and schedule.
-  const steps = planSteps({ classification, capabilities: match.selected });
+  const steps = planSteps({ classification, capabilities: match.selected, text });
   metrics.workflowSteps = steps.length;
   const dag = scheduler.buildDag(steps);
   if (!dag.ok) {
@@ -449,6 +469,8 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     const attemptArtifacts = [];
     const attemptClaims = [];
     const plannedCount = dag.waves.flat().length;
+    dispatchedPlanned = new Set();
+    currentPlannedCount = plannedCount;
 
     const executeStep = async (plannedId) => {
       const planned = stepById.get(plannedId);
@@ -484,6 +506,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       if (ledger.hasCompleted(key) || (prior && ['succeeded', 'rejected', 'blocked', 'failed', 'budget_exceeded'].includes(prior))) {
         metrics.duplicateExecutionsPrevented += 1;
         skipped += 1;
+        dispatchedPlanned.add(plannedId);
         if (prior === 'rejected') attemptRejected = true;
         if (['failed', 'blocked', 'budget_exceeded'].includes(prior)) {
           // A previously failed attempt is not silently resumed into acceptance.
@@ -575,6 +598,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           }
         }
         roleUsage[role] = (roleUsage[role] || 0) + 1;
+        dispatchedPlanned.add(plannedId);
         metrics.simulatedExecutionCalls += 1; // call reservation: counted before dispatch so parallel steps cannot overshoot budgets.calls
         dispatchAttempt = tryNo + 1;
         if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor) })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
@@ -591,7 +615,8 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           candidateHash,
           workspace,
           allowedResources: Array.isArray(policy?.allowedResources) ? policy.allowedResources : [],
-          priorArtifacts: attemptArtifacts
+          priorArtifacts: attemptArtifacts,
+          refuteTargets: role === 'Verifier' && lastRejectionGrounds ? lastRejectionGrounds.findings : []
         });
         try {
           inFlightDispatches += 1;
@@ -601,7 +626,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
               invocationId: `${stepId}-try${dispatchAttempt}`,
               identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
               capabilityId: planned.capabilityId || 'direct',
-              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned }
+              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned, refuteTargets: assembled.refuteTargets }
             }, budgets.deadlineMs);
           } finally {
             inFlightDispatches -= 1;
@@ -706,6 +731,16 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         if (!disposition.accepted) {
           if (!ap({ type: 'step_rejected', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
           attemptRejected = true;
+          // SOP-08 adversarial verify: blocking findings (critical/high)
+          // become refutation targets for the Verifier in the correction
+          // attempt; lower severities do not drive re-verification.
+          const findings = Array.isArray(result.reviewFindings) ? result.reviewFindings : [];
+          lastRejectionGrounds = {
+            reason: result.reviewReason || disposition.reason,
+            findings: findings
+              .filter((f) => f && ['critical', 'high'].includes(String(f.severity || '').toLowerCase()))
+              .map((f) => String(f.summary || f.id || f.severity))
+          };
           reasons.push(`reviewer rejected attempt ${attempt}: ${result.reviewReason || disposition.reason}`);
           diagnoses.push(diagnoseFailure({ code: 'REVIEW_REJECTED', stepId, role, retryable: true }));
           return { status: 'rejected' };
@@ -814,6 +849,18 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       }
       if (!combined.accepted) {
         reasons.push(...combined.reasons.map((x) => x.reason));
+        // Bounded evidence repair (SOP-08): a failed evidence contract
+        // drives a correction attempt within budget instead of ending the
+        // run outright; only the final attempt rejects. The diagnosis is
+        // retryable exactly while a repair attempt remains.
+        const canRepair = attempt < maxCorrections + 1;
+        diagnoses.push(diagnoseFailure({
+          code: 'EVIDENCE_CONTRACT_FAILED',
+          stepId: stepIdFor(dag.waves.flat().at(-1)),
+          role: 'Conductor',
+          retryable: canRepair
+        }));
+        if (canRepair) { metrics.correctionAttempts += 1; continue; }
         finalOutcome = 'rejected';
         continue;
       }
