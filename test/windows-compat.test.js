@@ -26,15 +26,14 @@ describe('contained launcher plan (scripts/run-contained.js)', () => {
     assert.equal(containedLaunchPlan({ platform: 'linux', target: 'demo', nodeMajor: 26 }).allowChildProcess, false);
   });
 
-  it('win32 defaults to the direct runner (contained child exits immediately on win32 Node 26)', () => {
+  it('win32 launches contained like every platform (direct fallback retired 2026-12-28)', () => {
     for (const target of ['test', 'demo', 'benchmark', 'containment', 'cli']) {
       const plan = containedLaunchPlan({ platform: 'win32', target, nodeMajor: 26 });
-      assert.equal(plan.mode, 'direct', target);
-      assert.equal(plan.reason, 'win32-containment-unavailable');
+      assert.equal(plan.mode, 'contained', target);
     }
   });
 
-  it('CONDUCTOR_REQUIRE_CONTAINMENT forces contained mode on win32', () => {
+  it('CONDUCTOR_REQUIRE_CONTAINMENT remains accepted on win32 (no-op)', () => {
     const plan = containedLaunchPlan({ platform: 'win32', target: 'test', requireContainment: true, nodeMajor: 26 });
     assert.equal(plan.mode, 'contained');
   });

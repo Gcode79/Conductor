@@ -21,11 +21,17 @@
 // Extra arguments after the target are passed through to the target script
 // (a leading `--` separator, as used by `npm run cli -- ...`, is stripped).
 //
-// Windows note (2026-12-28): on win32 with Node 26 the contained child exits
-// immediately (observed in CI; the direct runner is green there). Until the
-// root cause is captured from a Windows host via --diagnose, win32 defaults
-// to the direct runner with a notice, so `npm test` stays operational on
-// Windows 11. Set CONDUCTOR_REQUIRE_CONTAINMENT=1 to force contained mode.
+// Windows note (2026-12-28, resolved): the instant contained-child death on
+// win32 was NOT a permission-model failure. --diagnose evidence from
+// windows-latest Node 26.15.1 shows every grant spelling passes startup,
+// nested read, and real file entrypoint; the contained full suite then died
+// at LOAD time because test modules probed ~/.config/kilo/kilo.jsonc with an
+// unguarded existsSync, which throws ERR_ACCESS_DENIED under --permission on
+// win32 (extended-path resource form) instead of returning false. Those
+// probes are now denial-safe (safeExists), and the contained suite passes on
+// windows-latest (695 tests, 0 fail). Contained mode therefore runs on every
+// platform; CONDUCTOR_REQUIRE_CONTAINMENT is accepted as a no-op for
+// backward compatibility.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -48,16 +54,15 @@ function usage() {
 }
 
 // Pure launch decision (unit-tested with injected platform): contained mode
-// everywhere except win32, where contained mode is unavailable on Node 26
-// (see header) unless the operator forces it.
+// on every platform. (The win32 direct fallback was retired 2026-12-28 once
+// --diagnose evidence showed the permission model itself was healthy and the
+// load-time test probes were the failure - see header.)
 function containedLaunchPlan({ platform, target, requireContainment = false, nodeMajor }) {
   if (!target || !TARGETS[target]) return { mode: 'error', reason: 'unknown-target' };
   if (!Number.isInteger(nodeMajor) || nodeMajor < 26) return { mode: 'error', reason: 'node>=26-required' };
   const script = TARGETS[target].script;
   const allowChildProcess = TARGETS[target].allowChildProcess;
-  if (platform === 'win32' && !requireContainment) {
-    return { mode: 'direct', script, allowChildProcess, reason: 'win32-containment-unavailable' };
-  }
+  void platform; void requireContainment; // contained on win32 too (see header)
   return { mode: 'contained', script, allowChildProcess };
 }
 
@@ -110,11 +115,11 @@ function runDiagnose() {
   const grants = (read, write) => ['--permission', `--allow-fs-read=${read}`, `--allow-fs-write=${write}`];
   const nested = path.join(ROOT, 'package.json');
   const readCode = `console.log(require('fs').readFileSync(${JSON.stringify(nested)}).length)`;
-  // Grant-form matrix: the win32 contained child exits immediately (code 7)
-  // under the production root-glob form. These probes separate startup
-  // failure from nested-read failure and pin which grant spelling (native
-  // wildcard, bare directory, forward-slash wildcard, or unrestricted)
-  // the win32 permission model actually honors.
+  // Grant-form matrix: separates startup failure from nested-read failure
+  // and records which grant spelling (native wildcard, bare directory,
+  // forward-slash wildcard, or unrestricted) the host permission model
+  // honors. On windows-latest Node 26.15.1 (2026-12-28) every spelling
+  // passed; see the header for the actual load-time root cause.
   probe('probe-startup', [...grants(rootGlob, rootGlob), '-e', "console.log('contained-probe-ok')"]);
   probe('probe-nested-read', [...grants(rootGlob, rootGlob), '-e', readCode]);
   probe('probe-startup-rootdir', [...grants(ROOT, ROOT), '-e', "console.log('contained-probe-ok')"]);
@@ -162,17 +167,7 @@ function main(argv) {
   }
 
   const scriptPath = path.join(ROOT, plan.script);
-  let result;
-  if (plan.mode === 'direct') {
-    console.error(
-      `note: Windows (win32) detected - containment (--permission) is unavailable on win32 Node 26 ` +
-      `(contained child exits immediately; observed in CI 2026-12-28, root cause pending --diagnose evidence). ` +
-      `Running "${target}" directly. Set CONDUCTOR_REQUIRE_CONTAINMENT=1 to force contained mode.`
-    );
-    result = spawnSync(process.execPath, [scriptPath, ...args], { stdio: 'inherit', env: process.env });
-  } else {
-    result = spawnSync(process.execPath, [...containedFlags(target), scriptPath, ...args], { stdio: 'inherit', env: process.env });
-  }
+  const result = spawnSync(process.execPath, [...containedFlags(target), scriptPath, ...args], { stdio: 'inherit', env: process.env });
 
   if (result.error) {
     console.error(`error: failed to start contained process: ${result.error.message}`);

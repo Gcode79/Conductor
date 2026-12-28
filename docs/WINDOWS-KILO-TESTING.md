@@ -12,24 +12,30 @@ document covers only win32 deltas.
 
 ## The test suite on Windows
 
-`npm test` goes through the containment launcher (`scripts/run-contained.js`).
-On win32 + Node 26 the contained child currently exits immediately (observed
-in CI on windows-latest; root cause pending evidence from a Windows host —
-see `--diagnose` below). Until that is root-caused, the launcher **falls back
-to the direct runner on win32 with a notice on stderr**, so the suite stays
-operational:
+`npm test` goes through the containment launcher (`scripts/run-contained.js`)
+in contained mode on Windows too — same as POSIX. (A win32 direct-runner
+fallback existed briefly on 2026-12-28 while the instant contained-child
+death was investigated; it was retired the same day once root-caused — see
+“Capturing the contained-launch evidence” below.)
 
 ```powershell
-npm test                      # notice + direct runner (same path CI uses on Windows)
-node scripts/run-tests.js     # direct runner, always available
+npm test                      # contained (Node --permission), all platforms
+node scripts/run-tests.js     # direct runner, always available for debugging
 ```
 
-To force contained mode anyway (e.g. to reproduce the failure):
-
-```powershell
-$env:CONDUCTOR_REQUIRE_CONTAINMENT = "1"
-npm test
-```
+Root cause of the historical instant death (exit 7 class): NOT the
+permission model. `--diagnose` evidence from windows-latest Node 26.15.1
+showed every grant spelling passing startup, nested read, and real file
+entrypoint. The contained suite actually died at **load time**:
+`test/adversarial-accountability.test.js` probed
+`~/.config/kilo/kilo.jsonc` with an unguarded `fs.existsSync` at module
+scope, which under `--permission` on win32 *throws* `ERR_ACCESS_DENIED`
+(extended-path `\\?\\` resource form) instead of returning false — killing
+the in-process suite during `require`, before any test ran, whenever the
+runner image carried a Kilo config. The probes are now denial-safe
+(`safeExists`: denial ⇒ skip). With that fix the contained full suite passes
+on windows-latest (695 tests, 692 pass, 0 fail, 3 skipped), and CI runs it
+as the authoritative Windows step.
 
 ### Capturing the contained-launch evidence
 
@@ -104,7 +110,7 @@ runtime with no network at all.
 
 | Symptom | Likely cause | Action |
 |---|---|---|
-| `npm test` exits 7 immediately | Contained launch on win32 (pre-fallback builds) | Update to current HEAD; the launcher now falls back with a notice. Capture `--diagnose` output. |
+| `npm test` exits 7 immediately | Pre-fix builds: a test module's unguarded load-time `existsSync` outside the granted roots threw under `--permission` on win32 | Update to current HEAD (denial-safe `safeExists` probes). Capture `--diagnose` output if it recurs. |
 | `kilo executable not found in any known extension location` | Kilo Code extension not installed, or installed outside `%USERPROFILE%\.vscode\extensions` | Install the Kilo Code VS Code extension, or pass an explicit `kiloPath`. |
 | `kilo X is below the verified minimum 7.11.0` / `beyond the verified range` | Extension version outside the verified band | Update (or pin) the Kilo Code extension to >= 7.11.0, major < 8. |
 | Child seems to miss environment variables | By design: strict env allowlist; credentials are never forwarded | Use the isolated `envHome` mechanism instead of inheriting secrets. |

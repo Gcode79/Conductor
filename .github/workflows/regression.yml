@@ -1,11 +1,11 @@
 name: regression
 
 # Regression suite. Runs the full in-process suite through the portable
-# containment launcher (scripts/run-contained.js), so the ubuntu job exercises
-# the same Node --permission containment as a local `npm test`. The windows
-# job runs the direct in-process runner instead: under windows-latest Node 26
-# the contained child exits instantly (exit 7) before any test runs — see the
-# Run suite step.
+# containment launcher (scripts/run-contained.js) on every OS, so both jobs
+# exercise the same Node --permission containment as a local `npm test`.
+# (The historical instant contained-child death on windows-latest was a
+# load-time test-probe crash, not a permission-model failure; root-caused
+# 2026-12-28 via the diagnose step below - see scripts/run-contained.js.)
 # Zero-spend by construction: no secrets, `contents: read` token, no installs
 # (zero npm dependencies), no provider contact. Push/pull_request triggers were
 # enabled 2026-12-28 once containment became portable and the suite passed
@@ -79,31 +79,10 @@ jobs:
         shell: bash
         run: node scripts/run-contained.js test
 
-      - name: Run suite (windows, contained, diagnostic)
+      - name: Run suite (windows, contained)
         if: runner.os == 'Windows'
         shell: bash
-        continue-on-error: true
-        env:
-          CONDUCTOR_REQUIRE_CONTAINMENT: '1'
-        run: |
-          set +e
-          node scripts/run-contained.js test > suite-out.txt 2>&1
-          rc=$?
-          echo "contained suite exit=$rc"
-          tail -n 80 suite-out.txt
-          enc() { sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}'; }
-          tail -n 80 suite-out.txt > suite-tail.txt
-          for start in 1 11 21 31 41 51 61 71; do
-            end=$((start + 9))
-            msg=$(sed -n "${start},${end}p" suite-tail.txt | enc)
-            if [ -n "$msg" ]; then echo "::notice title=win-suite-$start::$msg"; fi
-          done
-          exit $rc
-
-      - name: Run suite (windows, direct runner)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: node scripts/run-tests.js test/roles.test.js test/runtime.test.js test/scheduler.test.js test/session-a.test.js test/workflows.test.js
+        run: node scripts/run-contained.js test
 
   syntax:
     name: syntax and configuration validation
