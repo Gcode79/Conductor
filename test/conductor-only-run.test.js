@@ -13,8 +13,9 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const {
-  MEDIAN3_JS, MEDIAN3_TEST, EXPECTED_SHA256, buildTaskPrompt,
-  scanForEcc, provisionConductorOnlyHome, extractProviderConfig, parseArgs, main
+  MEDIAN3_JS, MEDIAN3_TEST, SLUGIFY_JS, SLUGIFY_TEST, TASKS, EXPECTED_SHA256, buildTaskPrompt,
+  scanForEcc, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig,
+  parseArgs, buildLedgerEntry, summarizeResults, main
 } = require('../scripts/iso/conductor-only-run');
 
 const TMP = path.join(__dirname, 'fixtures', `tmp-conductor-only-${process.pid}`);
@@ -26,6 +27,28 @@ describe('pinned median3 references', () => {
       const h = crypto.createHash('sha256').update(content).digest('hex');
       assert.equal(h, EXPECTED_SHA256[name], name);
     }
+  });
+
+  it('slugify task is pinned identically and its conductor prompt carries the playbook fields', () => {
+    for (const [name, content] of [['slugify.js', SLUGIFY_JS], ['slugify.test.js', SLUGIFY_TEST]]) {
+      const h = crypto.createHash('sha256').update(content).digest('hex');
+      assert.equal(h, TASKS.slugify.expectedSha256[name], name);
+    }
+    const prompt = buildTaskPrompt('slugify', 'conductor');
+    assert.ok(prompt.includes(SLUGIFY_JS));
+    assert.ok(prompt.includes('===CONDUCTOR-TEST-RESULT==='));
+    assert.ok(prompt.includes('playbook_quote_verification'));
+    assert.equal(TASKS.slugify.expectedPass, 4);
+  });
+
+  it('generic (ecc-only) prompts never reference Conductor playbooks', () => {
+    for (const taskId of ['median3', 'slugify']) {
+      const prompt = buildTaskPrompt(taskId, 'generic');
+      assert.ok(!prompt.includes('conductor-capability'), taskId);
+      assert.ok(!prompt.includes('playbook_quote'), taskId);
+      assert.ok(prompt.includes(TASKS[taskId].marker), taskId);
+    }
+    assert.throws(() => buildTaskPrompt('nope'), /unknown task/);
   });
 
   it('task prompt embeds the exact files and the result-block contract', () => {
@@ -92,6 +115,52 @@ describe('isolated home provisioning', () => {
   });
 });
 
+describe('ecc-only arm provisioning', () => {
+  beforeEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
+  afterEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
+
+  it('copies ECC assets, excludes every conductor-* asset, writes no Conductor wiring', () => {
+    const src = path.join(TMP, 'ecc-src');
+    fs.mkdirSync(path.join(src, 'agents'), { recursive: true });
+    fs.mkdirSync(path.join(src, 'skills', 'ecc-skill'), { recursive: true });
+    fs.mkdirSync(path.join(src, 'skills', 'conductor-capability-implementation'), { recursive: true });
+    fs.writeFileSync(path.join(src, 'agents', 'ecc-main.md'), '# ECC main');
+    fs.writeFileSync(path.join(src, 'agents', 'conductor-builder.md'), '# conductor');
+    fs.writeFileSync(path.join(src, 'skills', 'ecc-skill', 'SKILL.md'), 'ecc skill');
+    fs.writeFileSync(path.join(src, 'skills', 'conductor-capability-implementation', 'SKILL.md'), 'conductor pb');
+    const prov = provisionEccHome({ home: home(), model: 'prov/m:free', eccFroms: [src] });
+    assert.deepEqual(prov.conductorNameHits, []);
+    for (const dir of prov.dirs) {
+      assert.deepEqual(fs.readdirSync(path.join(dir, 'agents')), ['ecc-main.md']);
+      assert.deepEqual(fs.readdirSync(path.join(dir, 'skills')), ['ecc-skill']);
+      assert.equal(fs.existsSync(path.join(dir, 'agents', 'conductor.md')), false, 'no Conductor wiring');
+      assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'kilo.jsonc'), 'utf8')).model, 'prov/m:free');
+    }
+  });
+
+  it('requires --ecc-from sources', () => {
+    assert.throws(() => provisionEccHome({ home: home(), model: 'p/m' }), /--ecc-from/);
+  });
+});
+
+describe('comparison ledger and summary', () => {
+  it('buildLedgerEntry shapes one run; summarizeResults groups by arm|task|model', () => {
+    const e1 = buildLedgerEntry({ label: 'c1', arm: 'conductor-only', task: 'median3', model: 'p/m', tier: 'free', ok: true, durationMs: 1000, exitCode: 0, events: 19, cost: 0, costKnown: true, dispatchOrder: ['conductor-builder'], eccHitsInHome: 0, eccInEventStream: false, filesOk: true, tests: { pass: 6, fail: 0 }, resultBlockPresent: true, quotesPresent: true });
+    assert.equal(e1.label, 'c1');
+    assert.equal(e1.arm, 'conductor-only');
+    const e2 = buildLedgerEntry({ label: 'c2', arm: 'conductor-only', task: 'median3', model: 'p/m', tier: 'free', ok: false, durationMs: 3000, exitCode: 1, events: 21, cost: 0, costKnown: true, filesOk: false, tests: { pass: 5, fail: 1 }, resultBlockPresent: false, quotesPresent: false });
+    const e3 = buildLedgerEntry({ label: 'e1', arm: 'ecc-only', task: 'median3', model: 'p/m', tier: 'free', ok: true, durationMs: 2000, exitCode: 0, events: 30, cost: null, costKnown: false, filesOk: true, tests: { pass: 6, fail: 0 }, resultBlockPresent: true, quotesPresent: null });
+    const summary = summarizeResults([e1, e2, e3]);
+    assert.equal(summary.length, 2);
+    const c = summary.find((x) => x.arm === 'conductor-only');
+    assert.deepEqual({ runs: c.runs, okRuns: c.okRuns, avgEvents: c.avgEvents, totalCost: c.totalCost, avgDurationMs: c.avgDurationMs }, { runs: 2, okRuns: 1, avgEvents: 20, totalCost: 0, avgDurationMs: 2000 });
+    const e = summary.find((x) => x.arm === 'ecc-only');
+    assert.equal(e.totalCost, null, 'unknown-cost runs poison the group total to null');
+    assert.equal(e.unknownCostRuns, 1);
+    assert.equal(e3.quotesPresent, null, 'generic arm has no quote check');
+  });
+});
+
 describe('ECC scan', () => {
   beforeEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
   afterEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
@@ -135,6 +204,12 @@ describe('argument validation (no dispatch without explicit route)', () => {
 
   it('main refuses two provider sources at once', async () => {
     assert.equal(await main(['--model', 'a/b', '--provider-config', 'x.json', '--import-provider-from', 'y.jsonc']), 2);
+  });
+
+  it('main refuses ecc-only without --agent and rejects unknown arms/tasks', async () => {
+    assert.equal(await main(['--arm', 'ecc-only', '--model', 'a/b']), 2);
+    assert.equal(await main(['--arm', 'bogus', '--model', 'a/b']), 2);
+    assert.equal(await main(['--model', 'a/b', '--task', 'bogus']), 2);
   });
 
   it('main refuses paid tier without a positive max-cost', async () => {

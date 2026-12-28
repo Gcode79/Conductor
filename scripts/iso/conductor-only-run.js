@@ -1,28 +1,40 @@
 'use strict';
 
-// Conductor-only live run (ECC-absent ablation).
+// Conductor-only live run + ECC comparison mode (ablation arms).
 //
 // Why: ECC assets are in Kilo's line of sight by directory convention (the
 // shared ~/.config/kilo and ~/.kilo scan roots), so "not selecting ECC" in
-// the operator's real config is not an ablation. This runner instead
-// provisions an ISOLATED Kilo home (gitignored generated state) containing
-// only Conductor wiring — no ECC agents, skills, hooks, plugins, or
-// instructions — and redirects every home variable (USERPROFILE/HOME/
-// XDG_*) there via the standard transport, so Kilo's default discovery
-// roots point only at Conductor assets. The same mechanism carried the
-// --real-kilo benchmark rehearsal (52/52) on the operator machine.
+// the operator's real config is not an ablation. This runner can place
+// Kilo in three arms, all through the real kilo.exe with harness-verified
+// evidence (pinned file hashes, harness re-run of the test suite, observed
+// dispatch order from the event stream, cost accounting):
 //
-// Evidence is harness-verified, not self-reported: the script scans the
-// provisioned home for any ECC trace before dispatch (fail closed), scans
-// the raw event stream after, hashes the produced workspace files against
-// the pinned references, re-runs the test suite itself, and reports the
-// observed subagent dispatch order from the event stream.
+//   --arm conductor-only  ISOLATED home with only Conductor wiring.
+//                         ECC-absent by construction; any ECC trace in the
+//                         home fails closed before dispatch, and the raw
+//                         event stream is scanned after the run.
+//   --arm ecc-only        ISOLATED home with ECC asset dirs copied from
+//                         --ecc-from (conductor-* excluded), no Conductor
+//                         wiring. Requires --agent <ECC primary agent>.
+//   --arm combined        The operator's REAL home (no env redirection):
+//                         ECC and Conductor both in line of sight, agent
+//                         conductor. This is the pre-ablation status quo.
+//
+// Every run appends one JSON line to the comparison ledger
+// (sandbox/generated/conductor-comparison-results.jsonl, gitignored):
+// label/arm/task/model/ok/duration/events/cost/dispatch order/file and
+// test verdicts. `--summarize` prints the grouped table. "Better than
+// ECC" is then a measurement across arms x tasks x models, not a claim.
 //
 // Usage (operator machine, live model — explicit route only):
-//   node scripts/iso/conductor-only-run.js --model <provider/model> \
-//     [--provider-config <file.json>] [--import-provider-from <kilo.jsonc>] \
-//     [--copy-auth-from <configDir>] \
-//     [--tier free|local|paid] [--max-cost <n>] [--timeout-ms <n>]
+//   node scripts/iso/conductor-only-run.js --arm conductor-only \
+//     --model <provider/model> [--import-provider-from <kilo.jsonc>] \
+//     [--copy-auth-from <configDir>] [--task median3|slugify] \
+//     [--label <name>] [--tier free|paid|local] [--max-cost <n>]
+//   node scripts/iso/conductor-only-run.js --arm ecc-only --agent <name> \
+//     --ecc-from <configDir> --model <provider/model> ...
+//   node scripts/iso/conductor-only-run.js --arm combined --model <provider/model> ...
+//   node scripts/iso/conductor-only-run.js --summarize [results.jsonl]
 //
 // Provider auth: isolated spawns inherit no credential env vars (transport
 // allowlist). Supply auth inside the home: either --provider-config a JSON
@@ -31,18 +43,20 @@
 // just your model's provider object from an existing config (the fragment
 // lands in the gitignored isolated home; its contents are never printed),
 // or --copy-auth-from <dir> to copy an existing auth.json into the
-// isolated home. Paid tier
-// requires --tier paid plus a positive --max-cost; there is no implicit
-// route or fallback.
+// isolated home. Paid tier requires --tier paid plus a positive
+// --max-cost; there is no implicit route or fallback.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '../..');
 const DEFAULT_HOME = path.join(ROOT, 'sandbox/generated/conductor-only-home');
 const DEFAULT_WORKSPACE = path.join(ROOT, 'sandbox/generated/conductor-only-workspace');
+const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/conductor-comparison-results.jsonl');
+const ARMS = Object.freeze(['conductor-only', 'ecc-only', 'combined']);
 
 const MEDIAN3_JS = `'use strict';
 
@@ -69,47 +83,119 @@ test('negatives and zero', () => assert.equal(median3([-5, 5, 0]), 0));
 test('empty is NaN', () => assert.ok(Number.isNaN(median3([]))));
 `;
 
-// Pinned references for the exact byte contents above (LF form).
-const EXPECTED_SHA256 = Object.freeze({
-  'median3.js': 'fb072b784a332d0b591aab5c8e27c3d5f853b2e03e2d8af59a304a376c35228a',
-  'median3.test.js': '606d32b8685a9795d011a552e01abf3ab02b516ed8d0a9e8e6c96f085eaa97cf'
+const SLUGIFY_JS = `'use strict';
+
+function slugify(text) {
+  return String(text)
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+module.exports = { slugify };
+`;
+
+const SLUGIFY_TEST = `'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { slugify } = require('./slugify.js');
+
+test('basic', () => assert.equal(slugify('Hello World'), 'hello-world'));
+test('spaces', () => assert.equal(slugify('  Multiple   Spaces  '), 'multiple-spaces'));
+test('punctuation', () => assert.equal(slugify('Node.js 26 -- Rocks!'), 'node-js-26-rocks'));
+test('empty', () => assert.equal(slugify(''), ''));
+`;
+
+function sha256Hex(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+function sha256LfNormalized(bytes) {
+  const text = Buffer.isBuffer(bytes) ? bytes.toString('utf8') : String(bytes);
+  return sha256Hex(text.replace(/\r\n/g, '\n'));
+}
+
+// Task registry: exact file contents (the prompt embeds them byte-for-byte),
+// pinned SHA-256 references (LF form), harness test expectations, the live
+// negative-control command, and the cases input set.
+const TASKS = Object.freeze({
+  median3: Object.freeze({
+    files: Object.freeze({ 'median3.js': MEDIAN3_JS, 'median3.test.js': MEDIAN3_TEST }),
+    expectedSha256: Object.freeze({
+      'median3.js': 'fb072b784a332d0b591aab5c8e27c3d5f853b2e03e2d8af59a304a376c35228a',
+      'median3.test.js': '606d32b8685a9795d011a552e01abf3ab02b516ed8d0a9e8e6c96f085eaa97cf'
+    }),
+    testFile: 'median3.test.js',
+    expectedPass: 6,
+    fnName: 'median3',
+    casesExpr: "const inputs=[[3,1,2],[4,1,3,2],[7],[10,2],[-5,5,0],[]]",
+    negativeControl: "node -e \"const assert=require('node:assert/strict'); const {median3}=require('./median3.js'); assert.equal(median3([1,2,100]), 999);\"",
+    marker: '===CONDUCTOR-TEST-RESULT-2==='
+  }),
+  slugify: Object.freeze({
+    files: Object.freeze({ 'slugify.js': SLUGIFY_JS, 'slugify.test.js': SLUGIFY_TEST }),
+    expectedSha256: Object.freeze({
+      'slugify.js': '14e72c4d1bbb0834e04e1ca19b5846b594b08e71e5e5732c0b106b9d079cb389',
+      'slugify.test.js': '97f68d2b143e0571823e4c4a439b56e03668276f0f50533de2e24f9506dac982'
+    }),
+    testFile: 'slugify.test.js',
+    expectedPass: 4,
+    fnName: 'slugify',
+    casesExpr: "const inputs=['Hello World','  Multiple   Spaces  ','Node.js 26 -- Rocks!','']",
+    negativeControl: "node -e \"const assert=require('node:assert/strict'); const {slugify}=require('./slugify.js'); assert.equal(slugify('Hello World'), 'wrong');\"",
+    marker: '===CONDUCTOR-TEST-RESULT==='
+  })
 });
 
-function buildTaskPrompt() {
-  return [
+// Back-compat aliases (median3 was the original single-task runner).
+const EXPECTED_SHA256 = TASKS.median3.expectedSha256;
+
+function buildTaskPrompt(taskId = 'median3', audience = 'conductor') {
+  const t = TASKS[taskId];
+  if (!t) throw new Error(`buildTaskPrompt: unknown task "${taskId}" (known: ${Object.keys(TASKS).join(', ')})`);
+  const conductor = audience === 'conductor';
+  const fileBlocks = Object.entries(t.files).map(([name, content]) => `File \`${name}\`:\n${content}`);
+  const lines = [
     'Act as Conductor and run this as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel.',
     '',
-    'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then create these two files with EXACTLY this content, byte for byte:',
+    conductor
+      ? 'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then create these two files with EXACTLY this content, byte for byte:'
+      : 'Step 1 — Create these two files with EXACTLY this content, byte for byte:',
     '',
-    'File `median3.js`:',
-    MEDIAN3_JS,
-    'File `median3.test.js`:',
-    MEDIAN3_TEST,
-    'Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then:',
-    '- run: node --test median3.test.js',
-    "- run this negative control exactly: node -e \"const assert=require('node:assert/strict'); const {median3}=require('./median3.js'); assert.equal(median3([1,2,100]), 999);\" and record its exit code and the AssertionError lines.",
-    '- compute cases by running node -e over inputs [[3,1,2],[4,1,3,2],[7],[10,2],[-5,5,0],[]] mapping each to [input, median3(input)], JSON-encoded.',
+    ...fileBlocks,
+    conductor
+      ? 'Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then:'
+      : 'Step 2 — Verify, then:',
+    `- run: node --test ${t.testFile}`,
+    `- run this negative control exactly: ${t.negativeControl} and record its exit code and the AssertionError lines.`,
+    `- compute cases by running node -e over ${t.casesExpr} mapping each input to [input, ${t.fnName}(input)], JSON-encoded.`,
     '- compute SHA-256 of both files (Get-FileHash -Algorithm SHA256).',
     '',
-    'Step 3 — Have conductor-reviewer load conductor-capability-verification, check the quotes in Step 4 against the loaded skills character-for-character, confirm the negative control was actually caught (non-zero exit), confirm hashes/tests, and give the verdict.',
+    conductor
+      ? 'Step 3 — Have conductor-reviewer load conductor-capability-verification, check the quotes in Step 4 against the loaded skills character-for-character, confirm the negative control was actually caught (non-zero exit), confirm hashes/tests, and give the verdict.'
+      : 'Step 3 — Review the evidence above: confirm the negative control was actually caught (non-zero exit), confirm hashes/tests, and give the verdict.',
     '',
     'Your final message must end with exactly this block (fill real values; if a skill did not actually load, write NONE_LOADED — never invent a quote):',
     '',
-    '===CONDUCTOR-TEST-RESULT-2===',
+    t.marker,
     'dispatch_order: <roles in actual execution order>',
     'node: <node --version output>',
-    'median3.js sha256: <hash>',
-    'median3.test.js sha256: <hash>',
+    ...Object.keys(t.files).map((name) => `${name} sha256: <hash>`),
     'tests: <pass/fail counts from node --test>',
     'cases: <JSON from step 2>',
     'negative_control: exit=<code> :: <the AssertionError headline and mismatch line>',
-    'playbook_quote_implementation: <character-for-character copy of best-practices bullet #2 from the loaded implementation skill>',
-    'playbook_quote_verification: <character-for-character copy of best-practices bullet #3 from the loaded verification skill>',
+    ...(conductor ? [
+      'playbook_quote_implementation: <character-for-character copy of best-practices bullet #2 from the loaded implementation skill>',
+      'playbook_quote_verification: <character-for-character copy of best-practices bullet #3 from the loaded verification skill>'
+    ] : []),
     'methodology: <one line: what the verifier checked, how, and what was not covered>',
-    'skills_loaded: implementation=<exact skill name or NONE_LOADED> verification=<exact skill name or NONE_LOADED>',
+    ...(conductor ? ['skills_loaded: implementation=<exact skill name or NONE_LOADED> verification=<exact skill name or NONE_LOADED>'] : []),
     'REVIEW: <ACCEPT or REJECT + reason>',
     '===END==='
-  ].join('\n');
+  ];
+  return lines.join('\n');
 }
 
 // ECC traces in file CONTENT: word-ish occurrences (path segments, names),
@@ -140,13 +226,37 @@ function scanForEcc(rootDir) {
   return hits;
 }
 
-function sha256Hex(bytes) {
-  return crypto.createHash('sha256').update(bytes).digest('hex');
+function assertScratchHome(resolvedHome) {
+  const parsed = path.parse(resolvedHome);
+  if (resolvedHome === parsed.root || resolvedHome === ROOT || resolvedHome === os.homedir()) {
+    throw new Error(`refusing to use "${resolvedHome}" as a scratch home`);
+  }
 }
 
-function sha256LfNormalized(bytes) {
-  const text = Buffer.isBuffer(bytes) ? bytes.toString('utf8') : String(bytes);
-  return sha256Hex(text.replace(/\r\n/g, '\n'));
+function copyAuthInto(dirs, copyAuthFrom) {
+  if (!copyAuthFrom) return false;
+  const candidates = [
+    path.join(copyAuthFrom, 'auth.json'),
+    path.join(copyAuthFrom, '.config', 'kilo', 'auth.json'),
+    path.join(copyAuthFrom, '.kilo', 'auth.json')
+  ];
+  const src = candidates.find((c) => fs.existsSync(c));
+  if (!src) return false;
+  for (const dir of dirs) fs.copyFileSync(src, path.join(dir, 'auth.json'));
+  return true;
+}
+
+function baseConfigFor(model, providerConfig) {
+  let provider = null;
+  if (providerConfig) {
+    provider = providerConfig.provider && typeof providerConfig.provider === 'object'
+      ? providerConfig.provider
+      : providerConfig;
+    if (!provider || typeof provider !== 'object' || Array.isArray(provider)) {
+      throw new Error('provider config must be a JSON object ({"provider": {...}} or a provider map)');
+    }
+  }
+  return { model, ...(provider ? { provider } : {}) };
 }
 
 // Provision the isolated, ECC-free Kilo home: fresh config dirs, explicit
@@ -158,41 +268,17 @@ function provisionConductorOnlyHome({ home = DEFAULT_HOME, model, providerConfig
     throw new Error('provisionConductorOnlyHome: --model <provider/model> is required (no implicit route)');
   }
   const resolvedHome = path.resolve(home);
-  const parsed = path.parse(resolvedHome);
-  if (resolvedHome === parsed.root || resolvedHome === ROOT || resolvedHome === require('node:os').homedir()) {
-    throw new Error(`provisionConductorOnlyHome: refusing to use "${resolvedHome}" as a scratch home`);
-  }
-  let provider = null;
-  if (providerConfig) {
-    provider = providerConfig.provider && typeof providerConfig.provider === 'object'
-      ? providerConfig.provider
-      : providerConfig;
-    if (!provider || typeof provider !== 'object' || Array.isArray(provider)) {
-      throw new Error('provisionConductorOnlyHome: provider config must be a JSON object ({"provider": {...}} or a provider map)');
-    }
-  }
+  assertScratchHome(resolvedHome);
+  const baseConfig = baseConfigFor(model, providerConfig);
   const { applyWiring } = require('../wire-kilo');
 
   fs.rmSync(resolvedHome, { recursive: true, force: true });
   const dirs = [path.join(resolvedHome, '.config', 'kilo'), path.join(resolvedHome, '.kilo')];
-  const baseConfig = { model, ...(provider ? { provider } : {}) };
-  let authCopied = false;
   for (const dir of dirs) {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'kilo.jsonc'), JSON.stringify(baseConfig, null, 2) + '\n');
   }
-  if (copyAuthFrom) {
-    const candidates = [
-      path.join(copyAuthFrom, 'auth.json'),
-      path.join(copyAuthFrom, '.config', 'kilo', 'auth.json'),
-      path.join(copyAuthFrom, '.kilo', 'auth.json')
-    ];
-    const src = candidates.find((c) => fs.existsSync(c));
-    if (src) {
-      for (const dir of dirs) fs.copyFileSync(src, path.join(dir, 'auth.json'));
-      authCopied = true;
-    }
-  }
+  const authCopied = copyAuthInto(dirs, copyAuthFrom);
   for (const dir of dirs) applyWiring({ configDir: dir, apply: true });
 
   const eccHits = scanForEcc(resolvedHome);
@@ -200,6 +286,62 @@ function provisionConductorOnlyHome({ home = DEFAULT_HOME, model, providerConfig
     throw new Error(`provisionConductorOnlyHome: ECC trace survived provisioning (refusing to dispatch): ${JSON.stringify(eccHits)}`);
   }
   return { home: resolvedHome, dirs, authCopied, eccHits };
+}
+
+// Provision the ecc-only arm home: ECC asset dirs copied from the operator
+// config (every conductor-* asset excluded), fresh kilo.jsonc with the
+// explicit model (+ optional provider fragment/auth), NO Conductor wiring.
+// Fails closed if any conductor-named asset survives the exclusion.
+const ECC_ASSET_SUBDIRS = Object.freeze(['agents', 'skills', 'hooks', 'plugins', 'commands', 'instructions', 'prompts']);
+
+function provisionEccHome({ home = DEFAULT_HOME, model, providerConfig = null, eccFroms = [], copyAuthFrom = null } = {}) {
+  if (!model || !String(model).includes('/')) {
+    throw new Error('provisionEccHome: --model <provider/model> is required (no implicit route)');
+  }
+  if (!Array.isArray(eccFroms) || eccFroms.length === 0) {
+    throw new Error('provisionEccHome: --ecc-from <configDir> is required (repeatable) to source ECC assets');
+  }
+  const resolvedHome = path.resolve(home);
+  assertScratchHome(resolvedHome);
+  const baseConfig = baseConfigFor(model, providerConfig);
+
+  fs.rmSync(resolvedHome, { recursive: true, force: true });
+  const dirs = [path.join(resolvedHome, '.config', 'kilo'), path.join(resolvedHome, '.kilo')];
+  for (const dir of dirs) fs.mkdirSync(dir, { recursive: true });
+
+  for (const srcRoot of eccFroms) {
+    for (const sub of ECC_ASSET_SUBDIRS) {
+      const srcDir = path.join(srcRoot, sub);
+      if (!fs.existsSync(srcDir)) continue;
+      for (const dir of dirs) {
+        fs.cpSync(srcDir, path.join(dir, sub), {
+          recursive: true,
+          filter: (src) => !/conductor/i.test(path.basename(src))
+        });
+      }
+    }
+  }
+  for (const dir of dirs) {
+    fs.writeFileSync(path.join(dir, 'kilo.jsonc'), JSON.stringify(baseConfig, null, 2) + '\n');
+  }
+  const authCopied = copyAuthInto(dirs, copyAuthFrom);
+
+  const conductorNameHits = [];
+  const walk = (dir) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      const rel = path.relative(resolvedHome, full);
+      if (/conductor/i.test(rel)) conductorNameHits.push(rel);
+      if (e.isDirectory()) walk(full);
+    }
+  };
+  walk(resolvedHome);
+  if (conductorNameHits.length > 0) {
+    throw new Error(`provisionEccHome: conductor assets survived exclusion (refusing dispatch): ${JSON.stringify(conductorNameHits)}`);
+  }
+  return { home: resolvedHome, dirs, authCopied, conductorNameHits };
 }
 
 // Extract one provider object (the model's prefix) from a parsed Kilo
@@ -216,7 +358,13 @@ function extractProviderConfig(configJson, model) {
 }
 
 function parseArgs(argv = []) {
-  const out = { model: null, providerConfigPath: null, importProviderFrom: null, copyAuthFrom: null, home: DEFAULT_HOME, workspace: DEFAULT_WORKSPACE, tier: 'free', maxCost: null, timeoutMs: 600000, help: false };
+  const out = {
+    model: null, providerConfigPath: null, importProviderFrom: null, copyAuthFrom: null,
+    home: DEFAULT_HOME, workspace: DEFAULT_WORKSPACE, tier: 'free', maxCost: null,
+    timeoutMs: 600000, help: false,
+    arm: 'conductor-only', agent: null, label: null, task: 'median3',
+    resultsPath: null, eccFroms: [], summarize: false
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--model') out.model = argv[++i];
@@ -228,10 +376,95 @@ function parseArgs(argv = []) {
     else if (a === '--tier') out.tier = argv[++i];
     else if (a === '--max-cost') out.maxCost = Number(argv[++i]);
     else if (a === '--timeout-ms') out.timeoutMs = Number(argv[++i]);
+    else if (a === '--arm') out.arm = argv[++i];
+    else if (a === '--agent') out.agent = argv[++i];
+    else if (a === '--label') out.label = argv[++i];
+    else if (a === '--task') out.task = argv[++i];
+    else if (a === '--results') out.resultsPath = argv[++i];
+    else if (a === '--ecc-from') out.eccFroms.push(argv[++i]);
+    else if (a === '--summarize') {
+      out.summarize = true;
+      if (argv[i + 1] && !String(argv[i + 1]).startsWith('--')) out.resultsPath = argv[++i];
+    }
     else if (a === '-h' || a === '--help') out.help = true;
     else throw new Error(`unknown argument "${a}"`);
   }
   return out;
+}
+
+// One ledger entry per run (comparison table source). Pure: the caller
+// supplies the observed verdict fields.
+function buildLedgerEntry(f) {
+  return {
+    label: f.label,
+    arm: f.arm,
+    task: f.task,
+    model: f.model,
+    tier: f.tier,
+    ok: Boolean(f.ok),
+    durationMs: f.durationMs ?? null,
+    exitCode: f.exitCode ?? null,
+    killed: f.killed ?? null,
+    events: f.events ?? null,
+    cost: f.cost ?? null,
+    costKnown: Boolean(f.costKnown),
+    dispatchOrder: f.dispatchOrder || [],
+    eccHitsInHome: f.eccHitsInHome ?? null,
+    eccInEventStream: f.eccInEventStream ?? null,
+    filesOk: Boolean(f.filesOk),
+    tests: f.tests || { pass: null, fail: null },
+    resultBlockPresent: Boolean(f.resultBlockPresent),
+    quotesPresent: f.quotesPresent ?? null
+  };
+}
+
+// Group ledger entries by arm|task|model for the comparison table.
+function summarizeResults(entries) {
+  const groups = new Map();
+  for (const e of entries || []) {
+    const key = `${e.arm}|${e.task}|${e.model}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        arm: e.arm, task: e.task, model: e.model, runs: 0, okRuns: 0,
+        totalEvents: 0, totalCost: 0, unknownCostRuns: 0, totalDurationMs: 0, durationRuns: 0
+      });
+    }
+    const g = groups.get(key);
+    g.runs += 1;
+    if (e.ok) g.okRuns += 1;
+    if (Number.isFinite(e.events)) g.totalEvents += e.events;
+    if (e.costKnown && Number.isFinite(e.cost)) g.totalCost += e.cost;
+    else g.unknownCostRuns += 1;
+    if (Number.isFinite(e.durationMs)) { g.totalDurationMs += e.durationMs; g.durationRuns += 1; }
+  }
+  return [...groups.values()].sort((a, b) => `${a.arm}|${a.task}|${a.model}`.localeCompare(`${b.arm}|${b.task}|${b.model}`)).map((g) => ({
+    arm: g.arm,
+    task: g.task,
+    model: g.model,
+    runs: g.runs,
+    okRuns: g.okRuns,
+    avgEvents: g.runs ? Math.round((g.totalEvents / g.runs) * 10) / 10 : null,
+    totalCost: g.unknownCostRuns ? null : Math.round(g.totalCost * 10000) / 10000,
+    unknownCostRuns: g.unknownCostRuns,
+    avgDurationMs: g.durationRuns ? Math.round(g.totalDurationMs / g.durationRuns) : null
+  }));
+}
+
+function runSummarize(resultsPath) {
+  if (!fs.existsSync(resultsPath)) {
+    console.error(JSON.stringify({ ok: false, error: `results ledger not found: ${resultsPath} (run an arm first)` }));
+    return 1;
+  }
+  const entries = fs.readFileSync(resultsPath, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
+  const summary = summarizeResults(entries);
+  const lines = [
+    '| arm | task | model | runs | ok | avg events | total cost | avg duration ms |',
+    '|---|---|---|---|---|---|---|---|',
+    ...summary.map((s) => `| ${s.arm} | ${s.task} | ${s.model} | ${s.runs} | ${s.okRuns} | ${s.avgEvents} | ${s.totalCost === null ? 'unknown' : s.totalCost} | ${s.avgDurationMs} |`)
+  ];
+  console.log(lines.join('\n'));
+  console.log(JSON.stringify({ ok: true, resultsPath, entries: entries.length, summary }, null, 2));
+  return 0;
 }
 
 async function main(argv = process.argv.slice(2)) {
@@ -241,26 +474,25 @@ async function main(argv = process.argv.slice(2)) {
     return 2;
   }
   if (args.help) {
-    console.log('usage: node scripts/iso/conductor-only-run.js --model <provider/model> [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>]');
+    console.log('usage: node scripts/iso/conductor-only-run.js --arm conductor-only|ecc-only|combined --model <provider/model> [--agent <name>] [--ecc-from <dir>] [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--task median3|slugify] [--label <name>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>] [--results <path>]');
+    console.log('       node scripts/iso/conductor-only-run.js --summarize [results.jsonl]');
     return 0;
   }
-  if (!args.model) {
-    console.error(JSON.stringify({ ok: false, error: '--model <provider/model> is required — no implicit route (see header for auth options)' }));
-    return 2;
-  }
-  if (!['free', 'paid', 'local'].includes(args.tier)) {
-    console.error(JSON.stringify({ ok: false, error: `--tier must be free|paid|local, got "${args.tier}"` }));
-    return 2;
-  }
+  if (args.summarize) return runSummarize(args.resultsPath || DEFAULT_RESULTS);
+
+  const usage = (msg) => { console.error(JSON.stringify({ ok: false, error: msg })); return 2; };
+  if (!ARMS.includes(args.arm)) return usage(`--arm must be one of ${ARMS.join('|')}, got "${args.arm}"`);
+  if (!TASKS[args.task]) return usage(`--task must be one of ${Object.keys(TASKS).join('|')}, got "${args.task}"`);
+  if (args.arm === 'ecc-only' && !args.agent) return usage('--arm ecc-only requires --agent <ECC primary agent name> (see `kilo agent list`)');
+  if (!args.model) return usage('--model <provider/model> is required — no implicit route (see header for auth options)');
+  if (!['free', 'paid', 'local'].includes(args.tier)) return usage(`--tier must be free|paid|local, got "${args.tier}"`);
   if (args.tier === 'paid' && !(Number.isFinite(args.maxCost) && args.maxCost > 0)) {
-    console.error(JSON.stringify({ ok: false, error: 'paid tier requires --max-cost <positive number> (spend cap; no silent fallback)' }));
-    return 2;
+    return usage('paid tier requires --max-cost <positive number> (spend cap; no silent fallback)');
   }
 
   let providerConfig = null;
   if (args.providerConfigPath && args.importProviderFrom) {
-    console.error(JSON.stringify({ ok: false, error: 'pass only one provider source: --provider-config XOR --import-provider-from' }));
-    return 2;
+    return usage('pass only one provider source: --provider-config XOR --import-provider-from');
   }
   if (args.importProviderFrom) {
     try {
@@ -279,29 +511,45 @@ async function main(argv = process.argv.slice(2)) {
     }
   }
 
-  let provisioned;
+  const task = TASKS[args.task];
+  const audience = args.arm === 'ecc-only' ? 'generic' : 'conductor';
+  const agent = args.agent || 'conductor';
+  const label = args.label || args.arm;
+
+  let provisioned = null;
+  let envHome = null;
   try {
-    provisioned = provisionConductorOnlyHome({ home: args.home, model: args.model, providerConfig, copyAuthFrom: args.copyAuthFrom });
+    if (args.arm === 'conductor-only') {
+      provisioned = provisionConductorOnlyHome({ home: args.home, model: args.model, providerConfig, copyAuthFrom: args.copyAuthFrom });
+      envHome = provisioned.home;
+    } else if (args.arm === 'ecc-only') {
+      provisioned = provisionEccHome({ home: args.home, model: args.model, providerConfig, eccFroms: args.eccFroms, copyAuthFrom: args.copyAuthFrom });
+      envHome = provisioned.home;
+    }
   } catch (e) {
-    console.error(JSON.stringify({ ok: false, stage: 'provision', error: e.message }));
+    console.error(JSON.stringify({ ok: false, stage: 'provision', arm: args.arm, error: e.message }));
     return 1;
   }
 
   const workspace = path.resolve(args.workspace);
   fs.mkdirSync(workspace, { recursive: true });
-  for (const f of Object.keys(EXPECTED_SHA256)) fs.rmSync(path.join(workspace, f), { force: true });
+  for (const t of Object.values(TASKS)) {
+    for (const f of Object.keys(t.files)) fs.rmSync(path.join(workspace, f), { force: true });
+  }
 
   const { createKiloTransport } = require('./kilo-transport');
-  const transport = createKiloTransport({ envHome: provisioned.home });
+  const transport = createKiloTransport(envHome ? { envHome } : {});
+  const startedAt = Date.now();
   const raw = await transport.run({
     model: args.model,
-    agent: 'conductor',
-    task: buildTaskPrompt(),
+    agent,
+    task: buildTaskPrompt(args.task, audience),
     workspace,
     timeoutMs: args.timeoutMs,
     tier: args.tier,
     maxCost: args.tier === 'paid' ? args.maxCost : undefined
   });
+  const durationMs = Date.now() - startedAt;
 
   const events = Array.isArray(raw.events) ? raw.events : [];
   const dispatchOrder = [];
@@ -316,7 +564,7 @@ async function main(argv = process.argv.slice(2)) {
 
   const files = {};
   let filesOk = true;
-  for (const [name, expected] of Object.entries(EXPECTED_SHA256)) {
+  for (const [name, expected] of Object.entries(task.expectedSha256)) {
     const file = path.join(workspace, name);
     let entry = { exists: false, match: false };
     if (fs.existsSync(file)) {
@@ -328,30 +576,58 @@ async function main(argv = process.argv.slice(2)) {
   }
 
   let tests = { pass: null, fail: null };
-  const testRun = spawnSync(process.execPath, ['--test', 'median3.test.js'], { cwd: workspace, encoding: 'utf8', timeout: 120000 });
+  const testRun = spawnSync(process.execPath, ['--test', task.testFile], { cwd: workspace, encoding: 'utf8', timeout: 120000 });
   const testOut = `${testRun.stdout || ''}\n${testRun.stderr || ''}`;
   const passM = testOut.match(/\bpass\s+(\d+)/);
   const failM = testOut.match(/\bfail\s+(\d+)/);
   if (passM) tests.pass = Number(passM[1]);
   if (failM) tests.fail = Number(failM[1]);
 
-  const resultBlockPresent = finalText.includes('===CONDUCTOR-TEST-RESULT-2===');
-  const quotesPresent = finalText.includes('Implement in the smallest verifiable increments')
-    && finalText.includes('Attempt negative controls explicitly');
+  const resultBlockPresent = finalText.includes(task.marker);
+  const quotesPresent = audience === 'conductor'
+    ? (finalText.includes('Implement in the smallest verifiable increments') && finalText.includes('Attempt negative controls explicitly'))
+    : null;
 
-  const ok = raw.exitCode === 0 && !raw.killed && !eccInStream && filesOk
-    && tests.pass === 6 && tests.fail === 0 && resultBlockPresent && quotesPresent;
+  const eccOk = args.arm === 'conductor-only' ? !eccInStream : true;
+  const ok = raw.exitCode === 0 && !raw.killed && eccOk && filesOk
+    && tests.pass === task.expectedPass && tests.fail === 0
+    && resultBlockPresent && quotesPresent !== false;
+
+  const entry = buildLedgerEntry({
+    label, arm: args.arm, task: args.task, model: args.model, tier: args.tier,
+    ok, durationMs, exitCode: raw.exitCode, killed: raw.killed || null,
+    events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null,
+    dispatchOrder, eccHitsInHome: provisioned ? (provisioned.eccHits ? provisioned.eccHits.length : null) : null,
+    eccInEventStream: eccInStream, filesOk, tests, resultBlockPresent, quotesPresent
+  });
+  const resultsPath = path.resolve(args.resultsPath || DEFAULT_RESULTS);
+  let ledgerError = null;
+  try {
+    fs.mkdirSync(path.dirname(resultsPath), { recursive: true });
+    fs.appendFileSync(resultsPath, JSON.stringify(entry) + '\n');
+  } catch (e) { ledgerError = e.message; }
 
   console.log(JSON.stringify({
     ok,
     stage: 'complete',
-    isolation: { home: provisioned.home, eccHitsInHome: provisioned.eccHits, eccInEventStream: eccInStream, authCopied: provisioned.authCopied },
-    run: { exitCode: raw.exitCode, killed: raw.killed || null, events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null },
+    label,
+    arm: args.arm,
+    task: args.task,
+    audience,
+    agent,
+    isolation: {
+      home: provisioned ? provisioned.home : null,
+      eccHitsInHome: provisioned ? (provisioned.eccHits || null) : null,
+      eccInEventStream: eccInStream,
+      authCopied: provisioned ? provisioned.authCopied : null
+    },
+    run: { exitCode: raw.exitCode, killed: raw.killed || null, events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null, durationMs },
     dispatchOrderObserved: dispatchOrder,
     files,
     tests,
     resultBlockPresent,
     quotesPresent,
+    ledger: { path: resultsPath, appended: !ledgerError, error: ledgerError },
     workspace
   }, null, 2));
   return ok ? 0 : 1;
@@ -367,16 +643,24 @@ if (require.main === module) {
 module.exports = {
   MEDIAN3_JS,
   MEDIAN3_TEST,
+  SLUGIFY_JS,
+  SLUGIFY_TEST,
+  TASKS,
   EXPECTED_SHA256,
   DEFAULT_HOME,
   DEFAULT_WORKSPACE,
+  DEFAULT_RESULTS,
+  ARMS,
   ECC_CONTENT_RE,
   buildTaskPrompt,
   scanForEcc,
   sha256Hex,
   sha256LfNormalized,
   provisionConductorOnlyHome,
+  provisionEccHome,
   extractProviderConfig,
   parseArgs,
+  buildLedgerEntry,
+  summarizeResults,
   main
 };

@@ -146,6 +146,24 @@ node scripts/iso/conductor-only-run.js --model "omniroute/gemini/gemini-3.1-flas
 your existing config into the gitignored isolated home (contents never
 printed); swap in your own model id if it differs.
 
+Comparison mode runs the same harness-verified tasks (`--task median3|slugify`)
+across three arms — `conductor-only` (above), `combined` (real home, both
+present), and `ecc-only` (isolated home, ECC assets copied from
+`--ecc-from`, Conductor excluded; needs the ECC primary agent name, see
+`kilo agent list`):
+
+```powershell
+node scripts/iso/conductor-only-run.js --arm conductor-only --task slugify --label conductor-only-slugify --model "omniroute/gemini/gemini-3.1-flash-lite" --import-provider-from "$env:USERPROFILE\.config\kilo\kilo.jsonc" --copy-auth-from "$env:USERPROFILE\.config\kilo"
+node scripts/iso/conductor-only-run.js --arm combined --task median3 --label combined-median3 --model "omniroute/gemini/gemini-3.1-flash-lite"
+node scripts/iso/conductor-only-run.js --arm ecc-only --agent <ecc-primary-agent> --ecc-from "$env:USERPROFILE\.config\kilo" --task median3 --label ecc-only-median3 --model "omniroute/gemini/gemini-3.1-flash-lite" --import-provider-from "$env:USERPROFILE\.config\kilo\kilo.jsonc"
+node scripts/iso/conductor-only-run.js --summarize
+```
+
+Each run appends one JSON line to
+`sandbox/generated/conductor-comparison-results.jsonl`; `--summarize`
+prints the arm x task x model table (runs, ok, avg events, total cost,
+avg duration).
+
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
 `--copy-auth-from <dir>` for an existing `auth.json`. `--tier paid`
