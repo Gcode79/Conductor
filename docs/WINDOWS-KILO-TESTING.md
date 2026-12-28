@@ -210,8 +210,14 @@ returned a completion when captured. That plugin ships in the real-home
 Kilo config only (isolated homes lack it; the repo has no such
 dependency), and per-session plugin init against an unreachable local
 API fits the stall-at-random-session-boundary pattern across all combined
-attempts. Leading suspect; bisect by disabling the plugin (config backed
-up first) and re-probing.
+attempts. Correction from the real-home config itself: the `plugin`
+array is empty — the plugin is auto-loaded in the presence of the
+`atomic-chat` provider block, so there is no plugin entry to remove. The
+same config also enables eleven remote MCP servers (several OAuth-bound)
+at session scope, likewise absent from isolated homes — now co-prime
+suspect for session-init hangs. Bisect (single-variable, config backed
+up): disable all eleven MCPs and re-probe; if still stalling, remove the
+`atomic-chat` provider block next.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
