@@ -323,7 +323,18 @@ Node JSON editing (deterministic; PowerShell round-trips retired),
 cumulative removals with manual+exit-code check after each, stopping at
 first cure: `lsp` → `experimental` → all providers except `omniroute`
 (provider npm-package resolution at startup is isolated-home-absent) →
-`small_model`/`subagent_model`/`agent` → `skills.paths` = [].
+`small_model`/`subagent_model`/`agent` → `skills.paths` = []. Node rounds
+executed (manual+exit captured, Ctrl+C = `0xC000013A`): `lsp` removed →
+hang; `experimental` removed → hang; providers reduced to `omniroute`
+only → hang (zero output); `skills.paths` = [] → hang. **Round 4 was
+skipped** by the operator, so `small_model`/`subagent_model`/`agent`
+remain untested; cumulative config currently lacks `lsp`, `experimental`,
+non-omniroute providers, and skill paths, with fresh DB and
+storage/snapshot still aside. Also never inspected: `~/.kilo/kilo.jsonc`
+contents (manual runs launch from home, so project config merges) and
+whether running from a neutral cwd changes anything. Next: read that
+file, redo round 4, remove `instructions`, neutral-cwd manual run, and
+if still hanging read the latest Kilo log tail.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
