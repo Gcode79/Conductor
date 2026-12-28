@@ -93,19 +93,38 @@ function containedFlags(target) {
 // exit codes/stderr identify where the permission model breaks.
 function runDiagnose() {
   const rootGlob = ROOT + path.sep + '*';
+  const rootFwdGlob = ROOT.replace(/\\/g, '/') + '/*';
   const lines = [];
   lines.push(`platform=${process.platform} arch=${process.arch} node=${process.version}`);
+  lines.push(`cwd=${process.cwd()}`);
   lines.push(`root=${ROOT}`);
   lines.push(`rootGlob=${rootGlob}`);
+  lines.push(`rootFwdGlob=${rootFwdGlob}`);
   lines.push(`CONDUCTOR_REQUIRE_CONTAINMENT=${process.env.CONDUCTOR_REQUIRE_CONTAINMENT || '(unset)'}`);
-  const probe = (label, code) => {
-    const r = spawnSync(process.execPath, ['--permission', `--allow-fs-read=${rootGlob}`, `--allow-fs-write=${rootGlob}`, '-e', code], { encoding: 'utf8', timeout: 30000 });
+  const probe = (label, args) => {
+    const r = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 15000 });
     const errText = (r.stderr || '').trim().replace(/\s+/g, ' ').slice(0, 600);
-    lines.push(`${label}: exit=${r.status} stdout=${(r.stdout || '').trim()}${r.error ? ` error=${r.error.message}` : ''}${errText ? ` stderr=${errText}` : ''}`);
+    const outText = (r.stdout || '').trim().replace(/\s+/g, ' ').slice(0, 200);
+    lines.push(`${label}: exit=${r.status} stdout=${outText}${r.error ? ` error=${r.error.message}` : ''}${errText ? ` stderr=${errText}` : ''}`);
   };
-  probe('probe-startup', "console.log('contained-probe-ok')");
+  const grants = (read, write) => ['--permission', `--allow-fs-read=${read}`, `--allow-fs-write=${write}`];
   const nested = path.join(ROOT, 'package.json');
-  probe('probe-nested-read', `console.log(require('fs').readFileSync(${JSON.stringify(nested)}).length)`);
+  const readCode = `console.log(require('fs').readFileSync(${JSON.stringify(nested)}).length)`;
+  // Grant-form matrix: the win32 contained child exits immediately (code 7)
+  // under the production root-glob form. These probes separate startup
+  // failure from nested-read failure and pin which grant spelling (native
+  // wildcard, bare directory, forward-slash wildcard, or unrestricted)
+  // the win32 permission model actually honors.
+  probe('probe-startup', [...grants(rootGlob, rootGlob), '-e', "console.log('contained-probe-ok')"]);
+  probe('probe-nested-read', [...grants(rootGlob, rootGlob), '-e', readCode]);
+  probe('probe-startup-rootdir', [...grants(ROOT, ROOT), '-e', "console.log('contained-probe-ok')"]);
+  probe('probe-nested-read-rootdir', [...grants(ROOT, ROOT), '-e', readCode]);
+  probe('probe-startup-fwdglob', [...grants(rootFwdGlob, rootFwdGlob), '-e', "console.log('contained-probe-ok')"]);
+  probe('probe-nested-read-fwdglob', [...grants(rootFwdGlob, rootFwdGlob), '-e', readCode]);
+  probe('probe-startup-starall', [...grants('*', '*'), '-e', "console.log('contained-probe-ok')"]);
+  // Real entrypoint shape: a contained file script under the production flags.
+  const entry = path.join(ROOT, TARGETS.containment.script);
+  probe('probe-entrypoint-file', [...grants(rootGlob, rootGlob), entry]);
   console.log(lines.join('\n'));
   return 0;
 }

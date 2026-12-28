@@ -40,7 +40,7 @@ function emptyMetrics() {
     unnecessaryDelegations: 0,
     durationMs: 0,
     maxConcurrentDispatches: 0,
-    simulatedResourceConsumption: { calls: 0, tokens: 0, bytes: 0 },
+    simulatedResourceConsumption: { calls: 0, tokens: 0, bytes: 0, cost: 0 },
     acceptanceOutcomes: { accepted: 0, rejected: 0, blocked: 0, failed: 0 }
   };
 }
@@ -109,7 +109,7 @@ function planSteps({ classification, capabilities, text = '' }) {
   return steps;
 }
 
-const SUPPORTED_BUDGETS = ['maxAttempts', 'maxCorrections', 'deadlineMs', 'calls', 'steps', 'tokens', 'maxParallel'];
+const SUPPORTED_BUDGETS = ['maxAttempts', 'maxCorrections', 'deadlineMs', 'calls', 'steps', 'tokens', 'maxParallel', 'cost'];
 
 // Validate caller-supplied budgets explicitly: unsupported or malformed
 // parameters are rejected, never silently ignored.
@@ -118,6 +118,13 @@ function validateBudgets(b) {
   if (b === null || typeof b !== 'object' || Array.isArray(b)) return 'budgets must be an object';
   for (const [k, v] of Object.entries(b)) {
     if (!SUPPORTED_BUDGETS.includes(k)) return `unsupported budget parameter "${k}" (supported: ${SUPPORTED_BUDGETS.join(', ')})`;
+    // cost is the paid-tier spend dimension: fractional currency units are
+    // legitimate, so it is validated as a finite non-negative number rather
+    // than an integer count.
+    if (k === 'cost') {
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return `budget "cost" must be a finite non-negative number, got ${JSON.stringify(v)}`;
+      continue;
+    }
     if (!Number.isInteger(v) || v < 0) return `budget "${k}" must be a non-negative integer, got ${JSON.stringify(v)}`;
   }
   if (b.deadlineMs !== undefined && b.deadlineMs === 0) return 'budget "deadlineMs" must be positive when provided';
@@ -125,7 +132,7 @@ function validateBudgets(b) {
   return null;
 }
 
-const CONSUMPTION_FIELDS = ['calls', 'tokens', 'bytes', 'durationMs'];
+const CONSUMPTION_FIELDS = ['calls', 'tokens', 'bytes', 'durationMs', 'cost'];
 
 // The adapter is the untrusted boundary: anything it returns is validated
 // before the runtime touches it. A result that is not an object, has no
@@ -408,10 +415,11 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const roleUsage = {};
   // Cumulative workflow accounting, separate from session-local reporting:
   // prior consumption recorded in the ledger counts against every budget.
-  const cumulative = { calls: 0, steps: 0, durationMs: 0, durationUnknown: false, tokens: 0, tokensUnknown: false };
+  const cumulative = { calls: 0, steps: 0, durationMs: 0, durationUnknown: false, tokens: 0, tokensUnknown: false, cost: 0, costUnknown: false };
   const CONSUMING = new Set(['succeeded', 'rejected', 'blocked', 'failed', 'budget_exceeded', 'interrupted']);
   const perStepMs = new Map();
   const perStepTokens = new Map();
+  const perStepCost = new Map();
   const perStepTerminals = new Map();
   const openSteps = new Set();
   for (const prior of preEvents) {
@@ -429,7 +437,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       // silently dropping an earlier segment (NEW-F).
       const terminals = (perStepTerminals.get(ev.stepId) || 0) + 1;
       perStepTerminals.set(ev.stepId, terminals);
-      if (terminals > 1) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; }
+      if (terminals > 1) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; cumulative.costUnknown = true; }
       // Per-step latest value, but never credit a LOWER later value (cross-session
       // resume): that would silently drop a prior segment - fail closed instead.
       if (typeof ev.consumptionMs === 'number' && Number.isFinite(ev.consumptionMs) && ev.consumptionMs >= 0) {
@@ -442,12 +450,18 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         if (prevT !== undefined && ev.consumptionTokens < prevT) cumulative.tokensUnknown = true;
         else perStepTokens.set(ev.stepId, ev.consumptionTokens);
       } else cumulative.tokensUnknown = true;
+      if (typeof ev.consumptionCost === 'number' && Number.isFinite(ev.consumptionCost) && ev.consumptionCost >= 0) {
+        const prevC = perStepCost.get(ev.stepId);
+        if (prevC !== undefined && ev.consumptionCost < prevC) cumulative.costUnknown = true;
+        else perStepCost.set(ev.stepId, ev.consumptionCost);
+      } else cumulative.costUnknown = true;
     }
   }
   // A started-but-never-terminal step (crash) has unrecorded duration.
-  if (openSteps.size > 0) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; }
+  if (openSteps.size > 0) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; cumulative.costUnknown = true; }
   for (const ms of perStepMs.values()) cumulative.durationMs += ms;
   for (const tk of perStepTokens.values()) cumulative.tokens += tk;
+  for (const c of perStepCost.values()) cumulative.cost += c;
   const roleBudgetExhausted = (role) => {
     const limit = roles.ROLES[role]?.resourceLimits?.maxCalls;
     return limit !== undefined && (roleUsage[role] || 0) >= limit;
@@ -564,6 +578,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       let dispatchAttempt = 1;
       let stepConsumptionMs = 0;
       let stepConsumptionTokens = 0;
+      let stepConsumptionCost = 0;
       for (let tryNo = 0; tryNo < maxAttempts; tryNo++) {
         // Enforce declared role and workflow budgets BEFORE dispatch.
         if (roleBudgetExhausted(role)) {
@@ -580,6 +595,22 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           if (cumulative.tokens + metrics.simulatedResourceConsumption.tokens >= budgets.tokens) {
             reasons.push(`token budget exhausted: ${cumulative.tokens + metrics.simulatedResourceConsumption.tokens} of ${budgets.tokens} tokens used (cumulative)`);
             diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
+          }
+        }
+        if (budgets.cost !== undefined) {
+          if (cumulative.costUnknown && cumulative.calls > 0) {
+            reasons.push('cannot establish remaining cost budget: prior consumption is not recorded in the ledger - failing closed');
+            diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
+          }
+          const costUsed = cumulative.cost + metrics.simulatedResourceConsumption.cost;
+          // A zero cost budget means "zero-cost routes only": it blocks only
+          // once spend is observed (enforced again post-dispatch), whereas a
+          // positive exhausted cap blocks the next dispatch outright.
+          if (costUsed > budgets.cost || (budgets.cost > 0 && costUsed >= budgets.cost)) {
+            reasons.push(`cost budget exhausted: ${costUsed} of ${budgets.cost} used (cumulative)`);
+            diagnoses.push(diagnoseFailure({ code: 'COST_BUDGET_EXHAUSTED', stepId, role, retryable: false }));
             return { terminal: 'blocked' };
           }
         }
@@ -651,7 +682,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           const timedOut = Boolean(error && error.code === 'DISPATCH_TIMEOUT');
           const message = error && error.message ? error.message : String(error);
           const canRetry = !timedOut && tryNo + 1 < maxAttempts;
-          const ev = { type: canRetry ? 'step_interrupted' : timedOut ? 'step_blocked' : 'step_failed', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens };
+          const ev = { type: canRetry ? 'step_interrupted' : timedOut ? 'step_blocked' : 'step_failed', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost };
           if (!canRetry) ev.error = message;
           ap(ev);
           reasons.push(`step ${stepId} (${role}) dispatch failed: ${message}${canRetry ? ' - retrying within attempt budget' : ''}`);
@@ -665,7 +696,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         }
         const normalized = normalizeAdapterResult(result);
         if (!normalized.ok) {
-          ap({ type: 'step_failed', stepId, error: normalized.reason, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          ap({ type: 'step_failed', stepId, error: normalized.reason, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
           reasons.push(`step ${stepId} (${role}) malformed adapter result: ${normalized.reason}`);
           diagnoses.push(diagnoseFailure({ code: 'ADAPTER_CONTRACT_VIOLATION', stepId, role, retryable: false }));
           return { terminal: 'failed' };
@@ -674,23 +705,36 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         metrics.simulatedResourceConsumption.calls += result.consumption.calls;
         metrics.simulatedResourceConsumption.tokens += result.consumption.tokens;
         metrics.simulatedResourceConsumption.bytes += result.consumption.bytes;
+        metrics.simulatedResourceConsumption.cost += result.consumption.cost;
         metrics.durationMs += result.consumption.durationMs;
         stepConsumptionMs += result.consumption.durationMs;
         stepConsumptionTokens += result.consumption.tokens;
+        stepConsumptionCost += result.consumption.cost;
 
         // Absolute execution deadline: bounds the WHOLE lifecycle, including
         // retries and backoff - distinct from any per-request timeout.
         if (budgets.deadlineMs !== undefined && cumulative.durationMs + metrics.durationMs > budgets.deadlineMs) {
-          ap({ type: 'step_blocked', stepId, error: 'deadline exceeded', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          ap({ type: 'step_blocked', stepId, error: 'deadline exceeded', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
           reasons.push(`absolute deadline exceeded: simulated duration ${cumulative.durationMs + metrics.durationMs}ms > ${budgets.deadlineMs}ms - execution stopped`);
           diagnoses.push(diagnoseFailure({ code: 'DEADLINE_EXHAUSTED', stepId, role, retryable: false }));
+          return { terminal: 'blocked' };
+        }
+
+        // Cost budget (paid-tier spend cap): enforced on observed spend,
+        // mirroring the deadline check above. A zero cap therefore still
+        // permits genuinely zero-cost dispatches and blocks the first
+        // dispatch that reports any spend.
+        if (budgets.cost !== undefined && cumulative.cost + metrics.simulatedResourceConsumption.cost > budgets.cost) {
+          ap({ type: 'step_blocked', stepId, error: 'cost budget exceeded', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
+          reasons.push(`cost budget exceeded: ${cumulative.cost + metrics.simulatedResourceConsumption.cost} of ${budgets.cost} used (cumulative) - execution stopped`);
+          diagnoses.push(diagnoseFailure({ code: 'COST_BUDGET_EXHAUSTED', stepId, role, retryable: false }));
           return { terminal: 'blocked' };
         }
 
         if (result.status === 'completed') break;
         if (result.status === 'interrupted' || (result.status === 'failed' && result.recoverable)) {
           if (tryNo + 1 < maxAttempts) metrics.recoveryAttempts += 1;
-          ap({ type: 'step_interrupted', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          ap({ type: 'step_interrupted', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
           lastStepFailure = { code: result.status === 'interrupted' ? 'INTERRUPTED' : 'RECOVERABLE_FAILURE', message: result.error || result.status };
           continue;
         }
@@ -700,7 +744,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       if (!result || result.status !== 'completed') {
         const status = result?.status || 'failed';
         const terminal = status === 'denied' || status === 'budget_exceeded' ? 'blocked' : 'failed';
-        ap({ type: `step_${terminal}`, stepId, error: result?.error, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+        ap({ type: `step_${terminal}`, stepId, error: result?.error, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
         reasons.push(`step ${stepId} (${role}) ended ${status}: ${result?.error || 'unknown'}`);
         diagnoses.push(diagnoseFailure({ code: status === 'denied' ? 'STEP_DENIED' : status === 'budget_exceeded' ? 'BUDGET_EXHAUSTED' : 'STEP_FAILED', stepId, role, retryable: false }));
         return { terminal };
@@ -717,7 +761,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       // blocks the step. Only an explicit test-mode opt-in may omit it.
       if (!accountability) {
         if (!testModeActive) {
-          ap({ type: 'step_blocked', stepId, error: 'accountability: ACCOUNTABILITY_CONTEXT_REQUIRED', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          ap({ type: 'step_blocked', stepId, error: 'accountability: ACCOUNTABILITY_CONTEXT_REQUIRED', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
           reasons.push(`step ${stepId} (${role}) failed accountability (ACCOUNTABILITY_CONTEXT_REQUIRED): production execution requires an accountability context`);
           diagnoses.push(diagnoseFailure({ code: 'ACCOUNTABILITY_FAILED', stepId, role, retryable: false }));
           return { terminal: 'blocked' };
@@ -733,7 +777,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           requireManifest: !testModeActive
         });
         if (!verdict.ok) {
-          ap({ type: 'step_blocked', stepId, error: `accountability: ${verdict.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+          ap({ type: 'step_blocked', stepId, error: `accountability: ${verdict.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
           reasons.push(`step ${stepId} (${role}) failed accountability (${verdict.code}): ${verdict.reason}`);
           diagnoses.push(diagnoseFailure({ code: 'ACCOUNTABILITY_FAILED', stepId, role, retryable: false }));
           return { terminal: 'blocked' };
@@ -751,7 +795,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           verdict: result.reviewVerdict || 'reject'
         });
         if (!disposition.accepted) {
-          if (!ap({ type: 'step_rejected', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
+          if (!ap({ type: 'step_rejected', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
           attemptRejected = true;
           // SOP-08 adversarial verify: blocking findings (critical/high)
           // become refutation targets for the Verifier in the correction
@@ -769,7 +813,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         }
       }
 
-      if (!ap({ type: 'step_succeeded', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
+      if (!ap({ type: 'step_succeeded', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
       const marked = ledger.markCompleted(key, { stepId, dispatchAttempt, artifacts: result.artifacts, claims: result.claims });
       if (!marked.ok) {
         reasons.push(`ledger refused completion marker: ${marked.reason}`);
@@ -833,6 +877,11 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       if (budgets.tokens !== undefined && cumulative.tokens + metrics.simulatedResourceConsumption.tokens > budgets.tokens) {
         reasons.push(`token budget exhausted: ${cumulative.tokens + metrics.simulatedResourceConsumption.tokens} of ${budgets.tokens} tokens used (cumulative)`);
         diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId: stepIdFor(wave[wave.length - 1]), role: 'Conductor', retryable: false }));
+        return finish('blocked');
+      }
+      if (budgets.cost !== undefined && cumulative.cost + metrics.simulatedResourceConsumption.cost > budgets.cost) {
+        reasons.push(`cost budget exhausted: ${cumulative.cost + metrics.simulatedResourceConsumption.cost} of ${budgets.cost} used (cumulative)`);
+        diagnoses.push(diagnoseFailure({ code: 'COST_BUDGET_EXHAUSTED', stepId: stepIdFor(wave[wave.length - 1]), role: 'Conductor', retryable: false }));
         return finish('blocked');
       }
       // Step-budget barrier: executed.length only grows at this barrier, so

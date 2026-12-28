@@ -9,9 +9,15 @@
 //     implicit default and no fallback to another backend or provider;
 //   - the financial gate runs BEFORE any process is created;
 //   - synthetic (test-only) route approvals are refused in production mode.
+//   - when `tierRoutes` is supplied, route authorization comes from the model
+//     tier registry instead: free/local routes stay zero-spend fail-closed,
+//     while an explicitly registered paid route with spendAuthorized and a
+//     maxCost cap completes within its cumulative spend budget. There is no
+//     implicit tier fallback in either mode.
 
 const { sha256 } = require('../core/canonical');
 const { evaluateBudget, canDispatch } = require('../harness/budget-enforcement');
+const { resolveTierRoute, effectiveRouteLimits, summarizeRoute } = require('../harness/model-tier-registry');
 const { ROLE_INSTRUCTIONS } = require('./opencode-adapter');
 
 const BACKENDS = Object.freeze(['kilo', 'opencode', 'mock']);
@@ -57,7 +63,7 @@ function identityHash(req) {
 
 function createKiloAdapter({
   transport, backend, model, provider, agent, zeroCostModels = [], zeroCostProvenance,
-  limits = {}, deadlineAt, env = process.env, allowSynthetic = false
+  limits = {}, deadlineAt, env = process.env, allowSynthetic = false, tierRoutes
 } = {}) {
   if (!transport || typeof transport.run !== 'function') throw new Error('kilo adapter requires a transport');
   const invocations = [];
@@ -75,6 +81,16 @@ function createKiloAdapter({
     throw new Error(`model "${model}" does not belong to provider "${provider}"`);
   }
   const production = isProduction({ env }) && !allowSynthetic;
+  // Tier-registry authorization (when supplied) replaces the legacy zero-cost
+  // allowlist as the route gate. Resolution failure is reported per-dispatch
+  // as denied (same fail-closed posture as the allowlist), never at dispatch
+  // time after a process exists. Without tierRoutes the adapter behaves
+  // exactly as before (legacy zero-cost mode, tier 'free').
+  const tierResolution = tierRoutes ? resolveTierRoute({ routes: tierRoutes, backend: 'kilo', model, provider }) : null;
+  const tierRoute = tierResolution && tierResolution.ok ? tierResolution.route : null;
+  const tier = tierRoute ? tierRoute.tier : (tierRoutes ? null : 'free');
+  const effLimits = tierRoutes ? effectiveRouteLimits({ limits, route: tierRoute }) : limits;
+  const spend = { cost: 0, tokens: 0, durationMs: 0 }; // cumulative across dispatches on this adapter
 
   async function execute(req) {
     const base = {
@@ -82,21 +98,32 @@ function createKiloAdapter({
       identityHash: identityHash(req),
       artifacts: [],
       claims: [],
-      consumption: { dispatches: 0, modelRequests: 0, toolCalls: 0, tokens: 0, durationMs: 0, bytes: 0 }
+      consumption: { dispatches: 0, modelRequests: 0, toolCalls: 0, tokens: 0, durationMs: 0, bytes: 0, cost: 0 }
     };
 
-    // 1. Financial gate - before any process exists.
-    if (!zeroCostModels.includes(model)) {
-      return { ...base, status: 'denied', error: `model ${model} is not in the verified zero-cost allowlist` };
+    // 1. Tier/financial gate - before any process exists.
+    if (tierRoutes) {
+      if (!tierResolution.ok) return { ...base, status: 'denied', error: tierResolution.reason };
+      if (tier === 'free' || tier === 'local') {
+        const prov = provenanceUsable({ provenance: zeroCostProvenance, production });
+        if (!prov.ok) return { ...base, status: 'denied', error: prov.reason };
+      }
+      // paid: the registry record itself is the authorization (spendAuthorized
+      // + positive maxCost were validated at resolution); zero-cost
+      // provenance does not apply to an explicitly capped paid route.
+    } else {
+      if (!zeroCostModels.includes(model)) {
+        return { ...base, status: 'denied', error: `model ${model} is not in the verified zero-cost allowlist` };
+      }
+      const prov = provenanceUsable({ provenance: zeroCostProvenance, production });
+      if (!prov.ok) return { ...base, status: 'denied', error: prov.reason };
     }
-    const prov = provenanceUsable({ provenance: zeroCostProvenance, production });
-    if (!prov.ok) return { ...base, status: 'denied', error: prov.reason };
 
     // 2. Deadline and call budget - still before dispatch.
     if (deadlineAt !== undefined && Date.now() >= deadlineAt) {
       return { ...base, status: 'budget_exceeded', error: 'trial-wide absolute deadline exceeded before dispatch' };
     }
-    const pre = canDispatch({ limits, consumed: { calls: invocations.length } });
+    const pre = canDispatch({ limits: effLimits, consumed: { calls: invocations.length } });
     if (!pre.ok) return { ...base, status: 'budget_exceeded', error: pre.reason };
 
     const roleAgent = agent || req.identity.roleId;
@@ -113,7 +140,9 @@ function createKiloAdapter({
       role: req.identity.roleId,
       workspace: req.inputs?.workspace,
       deadlineAt,
-      timeoutMs: limits.durationMs
+      timeoutMs: effLimits.durationMs,
+      tier,
+      maxCost: tierResolution && tierResolution.ok ? tierResolution.budget.cost : undefined
     });
     base.consumption.modelRequests = 1;
 
@@ -152,6 +181,10 @@ function createKiloAdapter({
     base.consumption.tokens = tokens;
     base.consumption.durationMs = firstTs !== undefined && lastTs !== undefined ? Math.max(0, lastTs - firstTs) : 0;
     base.consumption.bytes = finalText.length;
+    base.consumption.cost = cost;
+    if (costKnown) spend.cost += cost;
+    spend.tokens += tokens;
+    spend.durationMs += base.consumption.durationMs;
 
     if (error) {
       const type = String(error.type || 'unknown');
@@ -161,9 +194,15 @@ function createKiloAdapter({
     }
     if (!completed) return { ...base, status: 'interrupted', error: 'no completion accounting (no step_finish) - failing closed' };
     if (!costKnown) return { ...base, status: 'failed', error: 'cost accounting unavailable - failing closed' };
-    if (cost > 0) return { ...base, status: 'failed', error: `non-zero cost observed (${cost}) - paid fallback refused` };
+    if (tier === 'paid') {
+      if (spend.cost > tierResolution.budget.cost) {
+        return { ...base, status: 'budget_exceeded', error: `paid route spend budget exceeded: cumulative cost ${spend.cost} > maxCost ${tierResolution.budget.cost}` };
+      }
+      // Within the registered cap: an authorized paid dispatch completes and
+      // its evidence is judged exactly like a free/local dispatch.
+    } else if (cost > 0) return { ...base, status: 'failed', error: `non-zero cost observed (${cost}) - paid fallback refused` };
     if (!tokensKnown) return { ...base, status: 'budget_exceeded', error: 'token accounting unavailable - failing closed' };
-    const post = evaluateBudget({ limits, consumed: { calls: invocations.length, tokens, durationMs: base.consumption.durationMs } });
+    const post = evaluateBudget({ limits: effLimits, consumed: { calls: invocations.length, tokens: spend.tokens, durationMs: spend.durationMs, cost: spend.cost } });
     if (!post.ok) return { ...base, status: 'budget_exceeded', error: `budget exceeded during execution: ${post.violations.join('; ')}` };
 
     const artifacts = [];
@@ -200,6 +239,9 @@ function createKiloAdapter({
     capabilities: () => ['artifact_produced', 'test_executed', 'tool_executed'],
     execute,
     invocations: () => [...invocations],
+    tier: () => tier,
+    tierRoute: () => summarizeRoute(tierRoute),
+    spend: () => ({ ...spend }),
     cancel: () => transport.cancel?.()
   };
 }

@@ -2,12 +2,13 @@
 
 // Shared benchmark budget enforcement (pure). Used at every dispatch boundary
 // by the Conductor adapter AND by the live transport, so A, B and C are subject
-// to equivalent controls: calls, tokens, absolute duration.
+// to equivalent controls: calls, tokens, absolute duration, and cost (the
+// paid-tier spend dimension; absent unless a registered route declares it).
 //
 // Recording consumption after execution is NOT enforcement: callers must check
 // BEFORE dispatch (calls) and abort mid-stream (live transport) when exceeded.
 
-const DIMENSIONS = ['calls', 'tokens', 'durationMs'];
+const DIMENSIONS = ['calls', 'tokens', 'durationMs', 'cost'];
 
 function evaluateBudget({ limits = {}, consumed = {} }) {
   const violations = [];

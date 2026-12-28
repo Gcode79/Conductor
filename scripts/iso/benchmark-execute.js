@@ -175,11 +175,22 @@ async function main() {
   record('C6.3', rolesCovered && policy.denyByDefault === true && policy.immutable === true, 'policy is deny-by-default, immutable, and grants every contracted role');
   record('C6.4', policy.allowedResources[0] === 'beta-0.2a/synthetic/**', `workspace scope ${policy.allowedResources[0]}`);
 
+  // Tier-registry binding shared by every Kilo adapter below: the pinned
+  // session route registered as a free route with the contract budget as its
+  // per-route budget. Authorization flows through the same tier gate as the
+  // live paths; the legacy zero-cost parameters are retained alongside.
+  const benchmarkTierRoutes = [{
+    backend: 'kilo', model: route, provider: session.modelBinding.provider,
+    tier: 'free', noPaidFallback: true,
+    budget: { calls: contract.budgets.calls, durationMs: contract.budgets.deadlineMs }
+  }];
+
   const adapter = createKiloAdapter({
     transport: offlineTransport,
     backend: 'kilo',
     model: route,
     provider: session.modelBinding.provider,
+    tierRoutes: benchmarkTierRoutes,
     zeroCostModels: [route],
     zeroCostProvenance: {
       source: 'fixture/benchmark-offline',
@@ -269,6 +280,7 @@ async function main() {
     backend: 'kilo',
     model: route,
     provider: session.modelBinding.provider,
+    tierRoutes: benchmarkTierRoutes,
     zeroCostModels: [route],
     zeroCostProvenance: { source: 'fixture/benchmark-offline', verifiedAt: new Date().toISOString(), maxAgeMs: 3600000 },
     limits: { calls: contract.budgets.calls, durationMs: contract.budgets.deadlineMs },
@@ -408,6 +420,7 @@ async function main() {
       backend: 'kilo',
       model: route,
       provider: session.modelBinding.provider,
+      tierRoutes: benchmarkTierRoutes,
       zeroCostModels: [route],
       zeroCostProvenance: { source: 'fixture/benchmark-offline', verifiedAt: new Date().toISOString(), maxAgeMs: 3600000 },
       limits: { calls: contract.budgets.calls, durationMs: contract.budgets.deadlineMs },

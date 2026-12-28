@@ -12,9 +12,17 @@
 // An empty/missing output never becomes evidence, and no claim is created
 // merely because a role is named Verifier.
 // Accounting is fail-closed: missing completion, cost or token data is refused.
+//
+// Tier registry: when `tierRoutes` is supplied, route authorization comes
+// from the model tier registry (see src/harness/model-tier-registry.js).
+// free/local routes stay zero-spend fail-closed; an explicitly registered
+// paid route (spendAuthorized + maxCost cap) completes within its cumulative
+// spend budget and is judged on evidence exactly like any other dispatch.
+// Without tierRoutes the historical verified-zero-cost mode applies.
 
 const { sha256 } = require('../core/canonical');
 const { evaluateBudget, canDispatch } = require('../harness/budget-enforcement');
+const { resolveTierRoute, effectiveRouteLimits, summarizeRoute } = require('../harness/model-tier-registry');
 const { checkProvenance, TRUSTED_PROVENANCE_SOURCES } = require('../harness/route-eligibility');
 
 const ROLE_INSTRUCTIONS = Object.freeze({
@@ -31,9 +39,14 @@ function identityHash(req) {
   return `${req.identity.roleId}:${req.identity.stepId}:${req.identity.attempt}`;
 }
 
-function createOpenCodeAdapter({ transport, model, zeroCostModels = [], zeroCostProvenance, limits = {}, deadlineAt, nowMs, trustedSources = TRUSTED_PROVENANCE_SOURCES }) {
+function createOpenCodeAdapter({ transport, model, provider, zeroCostModels = [], zeroCostProvenance, limits = {}, deadlineAt, nowMs, trustedSources = TRUSTED_PROVENANCE_SOURCES, tierRoutes }) {
   if (!transport || typeof transport.run !== 'function') throw new Error('opencode adapter requires a transport');
   const invocations = [];
+  const tierResolution = tierRoutes ? resolveTierRoute({ routes: tierRoutes, backend: 'opencode', model, provider }) : null;
+  const tierRoute = tierResolution && tierResolution.ok ? tierResolution.route : null;
+  const tier = tierRoute ? tierRoute.tier : (tierRoutes ? null : 'free');
+  const effLimits = tierRoutes ? effectiveRouteLimits({ limits, route: tierRoute }) : limits;
+  const spend = { cost: 0, tokens: 0, durationMs: 0 }; // cumulative across dispatches on this adapter
 
   async function execute(req) {
     const base = {
@@ -41,23 +54,38 @@ function createOpenCodeAdapter({ transport, model, zeroCostModels = [], zeroCost
       identityHash: identityHash(req),
       artifacts: [],
       claims: [],
-      consumption: { dispatches: 0, modelRequests: 0, toolCalls: 0, tokens: 0, durationMs: 0, bytes: 0 }
+      consumption: { dispatches: 0, modelRequests: 0, toolCalls: 0, tokens: 0, durationMs: 0, bytes: 0, cost: 0 }
     };
 
-    // Preventive zero-cost safeguard: a CURRENTLY verified route - not a
-    // historical ledger entry, not the model's name.
-    if (!zeroCostModels.includes(model)) {
-      return { ...base, status: 'denied', error: `model ${model} is not in the verified zero-cost allowlist` };
-    }
-    const prov = checkProvenance(zeroCostProvenance, nowMs ?? Date.now(), trustedSources);
-    if (!prov.ok) {
-      return { ...base, status: 'denied', error: `zero-cost provenance rejected (${prov.classification}): ${prov.reason} - refusing dispatch` };
+    // Route authorization - before any process exists.
+    // Tier-registry mode: the registered record is the allowlist; free/local
+    // tiers additionally require fresh trusted zero-cost provenance. Paid
+    // tiers are authorized by the record itself (spendAuthorized + maxCost
+    // validated at resolution) and need no zero-cost provenance.
+    // Legacy mode (no tierRoutes): a CURRENTLY verified zero-cost route -
+    // not a historical ledger entry, not the model's name.
+    if (tierRoutes) {
+      if (!tierResolution.ok) return { ...base, status: 'denied', error: tierResolution.reason };
+      if (tier === 'free' || tier === 'local') {
+        const prov = checkProvenance(zeroCostProvenance, nowMs ?? Date.now(), trustedSources);
+        if (!prov.ok) {
+          return { ...base, status: 'denied', error: `zero-cost provenance rejected (${prov.classification}): ${prov.reason} - refusing dispatch` };
+        }
+      }
+    } else {
+      if (!zeroCostModels.includes(model)) {
+        return { ...base, status: 'denied', error: `model ${model} is not in the verified zero-cost allowlist` };
+      }
+      const prov = checkProvenance(zeroCostProvenance, nowMs ?? Date.now(), trustedSources);
+      if (!prov.ok) {
+        return { ...base, status: 'denied', error: `zero-cost provenance rejected (${prov.classification}): ${prov.reason} - refusing dispatch` };
+      }
     }
     // Trial-wide absolute deadline: never restarted per dispatch.
     if (deadlineAt !== undefined && Date.now() >= deadlineAt) {
       return { ...base, status: 'budget_exceeded', error: 'trial-wide absolute deadline exceeded before dispatch' };
     }
-    const pre = canDispatch({ limits, consumed: { calls: invocations.length } });
+    const pre = canDispatch({ limits: effLimits, consumed: { calls: invocations.length } });
     if (!pre.ok) return { ...base, status: 'budget_exceeded', error: pre.reason };
 
     invocations.push({ stepId: req.identity.stepId, attempt: req.identity.attempt, role: req.identity.roleId });
@@ -72,7 +100,9 @@ function createOpenCodeAdapter({ transport, model, zeroCostModels = [], zeroCost
       role: req.identity.roleId,
       workspace: req.inputs?.workspace,
       deadlineAt,
-      limits
+      limits: effLimits,
+      tier,
+      maxCost: tierResolution && tierResolution.ok ? tierResolution.budget.cost : undefined
     });
     base.consumption.modelRequests = 1;
 
@@ -114,6 +144,10 @@ function createOpenCodeAdapter({ transport, model, zeroCostModels = [], zeroCost
     base.consumption.tokens = tokens;
     base.consumption.durationMs = firstTs !== undefined && lastTs !== undefined ? Math.max(0, lastTs - firstTs) : 0;
     base.consumption.bytes = finalText.length;
+    base.consumption.cost = cost;
+    if (costKnown) spend.cost += cost;
+    spend.tokens += tokens;
+    spend.durationMs += base.consumption.durationMs;
 
     // Fail-closed classification, in authority order.
     if (error) {
@@ -124,9 +158,14 @@ function createOpenCodeAdapter({ transport, model, zeroCostModels = [], zeroCost
     }
     if (!completed) return { ...base, status: 'interrupted', error: 'no completion accounting (no step_finish) - failing closed' };
     if (!costKnown) return { ...base, status: 'failed', error: 'cost accounting unavailable - failing closed' };
-    if (cost > 0) return { ...base, status: 'failed', error: `non-zero cost observed (${cost}) - paid fallback refused` };
+    if (tier === 'paid') {
+      if (spend.cost > tierResolution.budget.cost) {
+        return { ...base, status: 'budget_exceeded', error: `paid route spend budget exceeded: cumulative cost ${spend.cost} > maxCost ${tierResolution.budget.cost}` };
+      }
+      // Within the registered cap: judged on evidence like any other tier.
+    } else if (cost > 0) return { ...base, status: 'failed', error: `non-zero cost observed (${cost}) - paid fallback refused` };
     if (!tokensKnown) return { ...base, status: 'budget_exceeded', error: 'token accounting unavailable - failing closed' };
-    const post = evaluateBudget({ limits, consumed: { calls: invocations.length, tokens, durationMs: base.consumption.durationMs } });
+    const post = evaluateBudget({ limits: effLimits, consumed: { calls: invocations.length, tokens: spend.tokens, durationMs: spend.durationMs, cost: spend.cost } });
     if (!post.ok) return { ...base, status: 'budget_exceeded', error: `budget exceeded during execution: ${post.violations.join('; ')}` };
 
     // Evidence from facts only.
@@ -158,7 +197,13 @@ function createOpenCodeAdapter({ transport, model, zeroCostModels = [], zeroCost
     };
   }
 
-  return { id: 'opencode', capabilities: () => ['artifact_produced', 'test_executed', 'tool_executed'], execute, invocations: () => [...invocations] };
+  return {
+    id: 'opencode', capabilities: () => ['artifact_produced', 'test_executed', 'tool_executed'], execute,
+    invocations: () => [...invocations],
+    tier: () => tier,
+    tierRoute: () => summarizeRoute(tierRoute),
+    spend: () => ({ ...spend })
+  };
 }
 
 module.exports = { createOpenCodeAdapter, ROLE_INSTRUCTIONS };

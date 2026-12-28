@@ -88,6 +88,9 @@ function versionCompatible(v) {
 function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, verifyImpl, timeoutGraceMs = 5000 } = {}) {
   const cache = { version: null, checked: false };
   let active = null;
+  // Cumulative observed spend across dispatches (paid-tier cap accounting).
+  // Unknown accounting poisons the total to +Infinity (fail closed).
+  let cumulativeCost = 0;
 
   function verify() {
     if (cache.checked) return cache.result;
@@ -116,11 +119,14 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
     if (active) { active.cancelled = true; killTree(active.pid); }
   }
 
-  async function run({ model, agent, task, workspace, deadlineAt, timeoutMs }) {
+  async function run({ model, agent, task, workspace, deadlineAt, timeoutMs, tier = 'free', maxCost }) {
     const verified = verify();
     if (!verified.ok) return { exitCode: null, events: [], killed: `kilo unavailable: ${verified.reason}`, unavailable: true };
     if (!agent) return { exitCode: null, events: [], killed: 'no agent selected - refusing dispatch', unavailable: true };
     if (!model) return { exitCode: null, events: [], killed: 'no model selected - refusing dispatch', unavailable: true };
+    if (tier === 'paid' && !(Number.isFinite(maxCost) && maxCost > 0)) {
+      return { exitCode: null, events: [], killed: 'paid route without a registered spend cap - refusing dispatch', unavailable: true };
+    }
 
     const env = childEnv(process.env, envHome);
     const leaked = leakedSecrets(env);
@@ -161,12 +167,28 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
       if (!line.trim()) continue;
       try { events.push(JSON.parse(line)); } catch { /* non-JSON diagnostic line */ }
     }
+    // Paid-tier spend accounting: fold this dispatch into the cumulative
+    // total and enforce the registered cap. The Kilo stream is buffered
+    // whole-process (the adapter applies the same cumulative gate before
+    // accepting evidence), so cap breach reports as killed here and the
+    // adapter maps it to budget_exceeded with no evidence accepted.
+    const finishes = events.filter((e) => e.type === 'step_finish');
+    const costKnown = finishes.length > 0 && finishes.every((e) => Number.isFinite(e.part?.cost));
+    const dispatchCost = costKnown ? finishes.reduce((sum, e) => sum + e.part.cost, 0) : 0;
+    cumulativeCost = costKnown ? cumulativeCost + dispatchCost : Number.POSITIVE_INFINITY;
+    let spendKilled = null;
+    if (tier === 'paid' && cumulativeCost > maxCost) {
+      spendKilled = `paid route spend budget exceeded (${cumulativeCost} > ${maxCost})`;
+    }
     return {
       exitCode,
       events,
-      killed: killed || (cancelled ? 'cancelled by operator' : null),
+      killed: killed || spendKilled || (cancelled ? 'cancelled by operator' : null),
       cancelled,
-      rawBytes: raw.length
+      rawBytes: raw.length,
+      cost: dispatchCost,
+      costKnown,
+      cumulativeCost
     };
   }
 

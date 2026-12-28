@@ -599,6 +599,22 @@ in `test/model-agnostic-autonomy.test.js`; the timeout non-retry boundary
 is pinned by ORC-020 and the throw-exhaustion path by
 `test/runtime-parallel.test.js`.
 
+**Live paths (same directive, implemented 2026-12-28).** The model tier
+registry (`src/harness/model-tier-registry.js`) is the explicit route table
+for Kilo/OpenCode live dispatch: every route declares its tier
+(free/paid/local) and per-route budget (calls/tokens/duration/maxCost); paid
+routes require `spendAuthorized` plus a positive `maxCost` and complete
+within cumulative observed spend — never as a silent fallback from another
+tier. Both adapters intersect caller limits with route budgets, track
+cumulative tokens/duration/cost across dispatches, and deny unregistered
+routes before any process exists; the OpenCode live transport enforces the
+spend cap mid-stream, the Kilo transport at stream close; runtime budgets
+gained a fractional `cost` dimension ledgered as `consumptionCost` so resume
+accounting stays exact. Supplying no `tierRoutes` preserves the historical
+verified-zero-cost mode byte-for-byte. Tests:
+`test/model-tier-registry.test.js` (registry rules, both adapters, runtime
+cost budget, live transport guard, benchmark-entry paid route).
+
 **Phase 3 — Context & capability content.** Named operating contexts;
 capability content with progressive disclosure; versioned common ruleset.
 

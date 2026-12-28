@@ -37,13 +37,23 @@ npm test
 node scripts/run-contained.js --diagnose
 ```
 
-This prints platform/Node facts and runs two minimal contained probes
-(startup, nested-file read). Interpretation:
+This prints platform/Node facts and runs a grant-form × probe matrix:
+contained startup, nested-file read, and a real file entrypoint, under four
+grant spellings (native-separator root glob, bare root directory,
+forward-slash root glob, unrestricted `*`). The same capture is available
+without a Windows PC via the manual-dispatch workflow
+`.github/workflows/windows-diagnose.yml` (windows-latest, Node 26), which
+publishes the output as a run artifact and step summary. Interpretation:
 
 - `probe-startup: exit=0` but `probe-nested-read: exit!=0` → the fs glob does
   not cover nested paths under the win32 permission model.
 - `probe-startup: exit!=0` → the permission model rejects startup itself on
   this host; the stderr excerpt in the output says why.
+- `-e` probes pass but `probe-entrypoint-file: exit!=0` → startup is fine;
+  the failure is in real file-entrypoint loading under the grant (e.g.
+  realpath/symlink resolution on the runner workspace).
+- One grant spelling passes while the production root glob fails → adopt
+  that spelling in `containedFlags()` and lift the win32 direct fallback.
 
 Please attach this output to any win32 containment bug report; it is the
 evidence needed to lift the fallback.
