@@ -379,6 +379,10 @@ again; the full combined p5 retry is queued behind that reset. Retry3
 at a 900 s deadline still produced 0 events — consistent with daily
 free-tier quota exhaustion rather than a short cooldown. No further
 attempts until omniroute reports the credentials healthy (daily reset).
+Retry4 (900 s) again produced 0 events; next discriminator is the latest
+Kilo log line (still-cooling vs. a new error class) plus, only if needed,
+a 120 s conductor-only probe to separate credential health from
+combined-arm specificity.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
