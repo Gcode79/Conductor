@@ -271,6 +271,14 @@ omniroute calls, `skills.paths` scanning, `snapshots`) and accumulated
 real-home state. Bisect by scripted one-property removals in that order,
 manual check after each, stopping at the first cure; on cure, restore
 the pristine `bak-bisect1` backup and re-apply only the curing removal.
+The removal rounds' first execution was inconclusive: in rounds 1-3
+(`lsp`, `experimental`, `small_model`/`subagent_model`/`agent`) Kilo
+exited on its own with no captured output (exit code unknown — fast
+error, trimmed capture, or serialization side-effect of the cumulative
+round-trips), while round 4 (`skills.paths`/`snapshots`) hung until
+Ctrl+C. Recovery: restore the pristine backup, confirm the original
+hang reproduces, check omniroute liveness on its port, and re-run
+single-change tests capturing exit codes.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
