@@ -242,6 +242,16 @@ file), and the editor replace still had not landed in
 may rewrite the file from in-memory settings). The bisect therefore
 switches to a scripted textual replace on `.config\kilo\kilo.jsonc`
 only, with VS Code closed, verified by count before the manual check.
+That check was decisive: count 0 in `.config\kilo\kilo.jsonc` (all eleven
+MCPs and retention disabled) and the manual run **still** hung after the
+same plugin-atomic-chat lines — MCP session-init is exonerated. The
+atomic-chat provider/plugin is now the sole visible suspect at every
+stall point. Next single variable: scripted removal of the `atomic-chat`
+provider block (JSON round-trip validated before writing; backups in
+place), then the manual check — plugin lines vanishing implicates the
+provider-triggered plugin; lines persisting despite `-replace`-level
+removal would mean the plugin is extension-bundled and needs a different
+disable path.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
