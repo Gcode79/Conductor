@@ -63,6 +63,12 @@ const DEFAULT_HOME = path.join(ROOT, 'sandbox/generated/conductor-only-home');
 const DEFAULT_WORKSPACE = path.join(ROOT, 'sandbox/generated/conductor-only-workspace');
 const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/conductor-comparison-results.jsonl');
 const ARMS = Object.freeze(['conductor-only', 'ecc-only', 'combined']);
+// Protocol 2 is the first comparison cohort with both live fixes included:
+// real-home combined dispatch passes --auto, and ok requires the exact
+// negative-control mismatch in the final text. Entries written before this
+// field existed summarize as protocolVersion "legacy" and are never averaged
+// into protocol-2 groups.
+const PROTOCOL_VERSION = 2;
 
 const MEDIAN3_JS = `'use strict';
 
@@ -412,6 +418,7 @@ function parseArgs(argv = []) {
 // supplies the observed verdict fields.
 function buildLedgerEntry(f) {
   return {
+    protocolVersion: Object.prototype.hasOwnProperty.call(f, 'protocolVersion') ? f.protocolVersion : PROTOCOL_VERSION,
     label: f.label,
     arm: f.arm,
     task: f.task,
@@ -435,31 +442,36 @@ function buildLedgerEntry(f) {
   };
 }
 
-// Group ledger entries by arm|task|model for the comparison table.
+// Group ledger entries by protocol|arm|task|model for the comparison table.
 function summarizeResults(entries) {
   const groups = new Map();
   for (const e of entries || []) {
-    const key = `${e.arm}|${e.task}|${e.model}`;
+    const protocolVersion = Number.isInteger(e.protocolVersion) ? e.protocolVersion : 'legacy';
+    const key = `${protocolVersion}|${e.arm}|${e.task}|${e.model}`;
     if (!groups.has(key)) {
       groups.set(key, {
-        arm: e.arm, task: e.task, model: e.model, runs: 0, okRuns: 0,
+        protocolVersion, arm: e.arm, task: e.task, model: e.model, runs: 0, okRuns: 0,
+        negativeControlVerifiedRuns: 0,
         totalEvents: 0, totalCost: 0, unknownCostRuns: 0, totalDurationMs: 0, durationRuns: 0
       });
     }
     const g = groups.get(key);
     g.runs += 1;
     if (e.ok) g.okRuns += 1;
+    if (e.negativeControlVerified === true) g.negativeControlVerifiedRuns += 1;
     if (Number.isFinite(e.events)) g.totalEvents += e.events;
     if (e.costKnown && Number.isFinite(e.cost)) g.totalCost += e.cost;
     else g.unknownCostRuns += 1;
     if (Number.isFinite(e.durationMs)) { g.totalDurationMs += e.durationMs; g.durationRuns += 1; }
   }
-  return [...groups.values()].sort((a, b) => `${a.arm}|${a.task}|${a.model}`.localeCompare(`${b.arm}|${b.task}|${b.model}`)).map((g) => ({
+  return [...groups.values()].sort((a, b) => `${a.protocolVersion}|${a.arm}|${a.task}|${a.model}`.localeCompare(`${b.protocolVersion}|${b.arm}|${b.task}|${b.model}`)).map((g) => ({
+    protocolVersion: g.protocolVersion,
     arm: g.arm,
     task: g.task,
     model: g.model,
     runs: g.runs,
     okRuns: g.okRuns,
+    negativeControlVerifiedRuns: g.negativeControlVerifiedRuns,
     avgEvents: g.runs ? Math.round((g.totalEvents / g.runs) * 10) / 10 : null,
     totalCost: g.unknownCostRuns ? null : Math.round(g.totalCost * 10000) / 10000,
     unknownCostRuns: g.unknownCostRuns,
@@ -475,9 +487,9 @@ function runSummarize(resultsPath) {
   const entries = fs.readFileSync(resultsPath, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
   const summary = summarizeResults(entries);
   const lines = [
-    '| arm | task | model | runs | ok | avg events | total cost | avg duration ms |',
-    '|---|---|---|---|---|---|---|---|',
-    ...summary.map((s) => `| ${s.arm} | ${s.task} | ${s.model} | ${s.runs} | ${s.okRuns} | ${s.avgEvents} | ${s.totalCost === null ? 'unknown' : s.totalCost} | ${s.avgDurationMs} |`)
+    '| protocol | arm | task | model | runs | ok | negative verified | avg events | total cost | avg duration ms |',
+    '|---|---|---|---|---|---|---|---|---|---|',
+    ...summary.map((s) => `| ${s.protocolVersion} | ${s.arm} | ${s.task} | ${s.model} | ${s.runs} | ${s.okRuns} | ${s.negativeControlVerifiedRuns} | ${s.avgEvents} | ${s.totalCost === null ? 'unknown' : s.totalCost} | ${s.avgDurationMs} |`)
   ];
   console.log(lines.join('\n'));
   console.log(JSON.stringify({ ok: true, resultsPath, entries: entries.length, summary }, null, 2));
@@ -643,6 +655,7 @@ async function main(argv = process.argv.slice(2)) {
     && resultBlockPresent && quotesPresent !== false && negativeControlVerified;
 
   const entry = buildLedgerEntry({
+    protocolVersion: PROTOCOL_VERSION,
     label, arm: args.arm, task: args.task, model: args.model, tier: args.tier,
     ok, durationMs, exitCode: raw.exitCode, killed: raw.killed || null,
     events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null,
@@ -702,6 +715,7 @@ module.exports = {
   DEFAULT_WORKSPACE,
   DEFAULT_RESULTS,
   ARMS,
+  PROTOCOL_VERSION,
   ECC_CONTENT_RE,
   buildTaskPrompt,
   scanForEcc,

@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const {
   MEDIAN3_JS, MEDIAN3_TEST, SLUGIFY_JS, SLUGIFY_TEST, TASKS, EXPECTED_SHA256, buildTaskPrompt,
   scanForEcc, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig,
-  parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, main
+  parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, main, PROTOCOL_VERSION
 } = require('../scripts/iso/conductor-only-run');
 
 const TMP = path.join(__dirname, 'fixtures', `tmp-conductor-only-${process.pid}`);
@@ -179,6 +179,12 @@ describe('comparison ledger and summary', () => {
     assert.equal(e1.negativeControlVerified, null, 'absent field defaults to null');
     const e4 = buildLedgerEntry({ label: 'x', arm: 'ecc-only', task: 'median3', model: 'p/m', tier: 'free', ok: false, negativeControlVerified: false });
     assert.equal(e4.negativeControlVerified, false, 'a miscomputed negative control is recorded as evidence failure');
+    assert.equal(e1.protocolVersion, PROTOCOL_VERSION, 'new entries carry the current protocol version');
+    const legacy = buildLedgerEntry({ ...e1, protocolVersion: null, negativeControlVerified: true });
+    const cohorts = summarizeResults([e1, legacy]);
+    assert.equal(cohorts.length, 2, 'legacy rows are not averaged into the current protocol cohort');
+    assert.equal(cohorts.find((x) => x.protocolVersion === 'legacy').negativeControlVerifiedRuns, 1);
+    assert.equal(cohorts.find((x) => x.protocolVersion === PROTOCOL_VERSION).negativeControlVerifiedRuns, 0);
   });
 });
 
