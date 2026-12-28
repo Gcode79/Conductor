@@ -251,7 +251,18 @@ provider block (JSON round-trip validated before writing; backups in
 place), then the manual check — plugin lines vanishing implicates the
 provider-triggered plugin; lines persisting despite `-replace`-level
 removal would mean the plugin is extension-bundled and needs a different
-disable path.
+disable path. The removal worked exactly as predicted — `atomic-chat`
+count 0, plugin lines gone entirely (provider-triggered plugin
+confirmed) — yet the manual run **still hung with zero output**, so
+atomic-chat is exonerated as the stall cause too; its refusal noise was
+a symptom, not the disease. With MCPs and atomic-chat both exonerated,
+remaining real-home-only differences are the inherited shell environment
+(isolated spawns run under a stripped `childEnv`; a stale
+`HTTP_PROXY`/`HTTPS_PROXY` routing the `localhost:20128` omniroute call
+into a dead proxy would hang before the first event) and secondary
+config sections isolated homes lack (`lsp`, `experimental`, `small_model`
+per-session calls). Next test: manual run with proxy variables cleared
+for the session — no config change.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
