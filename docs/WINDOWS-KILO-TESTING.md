@@ -314,7 +314,16 @@ settings-UI interaction implies VS Code was open during the bisect,
 and the extension can rewrite `kilo.jsonc` from in-memory settings —
 the suspected reason an earlier editor replace never landed (count
 stayed 12). Keep VS Code fully closed until the bisect concludes, and
-verify file state by count before each test.
+verify file state by count before each test. State axis closed:
+`storage/` renamed aside → still hung (Ctrl+C exit `0xC000013A`);
+`snapshot/` renamed aside → still hung. Fresh DB + no storage + no
+snapshot + pristine config + no stray processes + omniroute listening
+still stalls after the plugin lines. Config-section bisect now runs via
+Node JSON editing (deterministic; PowerShell round-trips retired),
+cumulative removals with manual+exit-code check after each, stopping at
+first cure: `lsp` → `experimental` → all providers except `omniroute`
+(provider npm-package resolution at startup is isolated-home-absent) →
+`small_model`/`subagent_model`/`agent` → `skills.paths` = [].
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
