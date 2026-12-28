@@ -656,7 +656,15 @@ leadership descriptors are specified in
 web-design leadership, marketing, lead nurture, research,
 shopping/procurement, scaling, assurance, generalist fallback) and land
 with the Phase 3 context/ruleset work as prompt v3 layers; schemas and the
-surface map follow in Phase 4.
+surface map follow in Phase 4. **Registry slice implemented 2026-12-28:**
+`src/core/domain.js` carries the frozen leadership descriptors (backend,
+frontend, web-design leadership, marketing, lead nurture, research,
+shopping/procurement, scaling, assurance domains, generalist fallback) with
+metadata-only planning views, `loadLeadership` bodies, deterministic
+matching, and `validateDomainLeaderships()` conformance (tests:
+`test/domain-leadership.test.js`) — registry-only, no prompt/runtime/wiring
+changes yet. Prompt v3 binding, Kilo leadership skills, named contexts,
+and the common ruleset remain pending.
 
 **Phase 4 — Machine governance.** JSON schemas for role/capability/context
 definitions (harness-neutral IR spirit, original design); conformance gate

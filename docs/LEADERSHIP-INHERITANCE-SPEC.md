@@ -1,6 +1,6 @@
 # Leadership Inheritance — Domain Leadership Spec
 
-**Status:** spec drafted 2026-12-28 (operator directive). Not yet implemented.
+**Status:** spec drafted 2026-12-28 (operator directive). Slice 1 implemented 2026-12-28: `src/core/domain.js` frozen leadership registry, conformance validator, deterministic matching with generalist fallback, and `test/domain-leadership.test.js`. Prompt/runtime binding (slice 2), Kilo wiring (slice 3), per-domain benchmarks (slice 4), and Phase 4 schemas (slice 5) remain pending; no prompt or runtime behaviour changes yet.
 **Doctrine home:** SOP-06 §7 and SOP-07 §3/§4 (assembly precedence) in
 `docs/DESIGN-DOCTRINE-AND-SOPS.md`. This document is the implementation spec;
 the doctrine clauses are the normative requirement.

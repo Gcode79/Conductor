@@ -27,7 +27,7 @@ npm test
 
 The full suite runs in-process under containment (`scripts/run-contained.js` launches `scripts/run-tests.js`), because the built-in
 `node --test` runner spawns child processes, which containment correctly denies.
-735 tests across 83 suites: 727 pass, 0 fail, 8 skipped (clean Linux checkout, Node 26; the Windows/PowerShell accountability suites additionally execute on Windows, and suite-level skips are reported with reasons). Unit, integration, contract matrices,
+745 tests across 86 suites: 737 pass, 0 fail, 8 skipped (clean Linux checkout, Node 26; the Windows/PowerShell accountability suites additionally execute on Windows, and suite-level skips are reported with reasons). Unit, integration, contract matrices,
 qualification envelope and transport fixtures, benchmark acceptance, and Session A isolation.
 
 ## Benchmarks
