@@ -223,7 +223,15 @@ plugin-atomic-chat refusal and had not completed when captured; whether
 the MCP-disable edit had been applied before that check was not visible
 in the capture. Next single variable: remove the `atomic-chat` provider
 block (the plugin lines should vanish with it) and re-run the manual
-check.
+check. Operator follow-up resolved the ambiguity: a count check showed
+12 `"enabled": true` entries (11 MCPs + retention), i.e. the MCP-disable
+edit had **not** been applied before those manual checks — every manual
+run so far executed with the full MCP set enabled, so MCPs remain the
+untested prime suspect. Operator confirms Atomic Chat is unused and
+discardable; its plugin lines appeared in every hanging manual run
+whether or not its provider block had been removed, so causation is
+unproven either way. Sequence: apply the MCP-disable edit (verify count
+0), manual check; only then vary the atomic-chat provider.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
