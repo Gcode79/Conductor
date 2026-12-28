@@ -306,6 +306,15 @@ size/corruption is exonerated as well. Remaining state suspects in
 `~/.local/share/kilo` are `storage/` and `snapshot/`; rename-aside test
 next, then clean single-property config removals via Node JSON editing
 (prior PowerShell round-trip rounds are considered polluted data).
+Operator also attempted deleting the atomic-chat provider through the
+Kilo settings UI; it failed repeatedly. No action needed: scripted
+removal already achieved (and exonerated) that variable, and the
+pristine restore puts the harmless provider back. Caution recorded:
+settings-UI interaction implies VS Code was open during the bisect,
+and the extension can rewrite `kilo.jsonc` from in-memory settings —
+the suspected reason an earlier editor replace never landed (count
+stayed 12). Keep VS Code fully closed until the bisect concludes, and
+verify file state by count before each test.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
