@@ -298,6 +298,14 @@ always start with a fresh empty DB. A bloated/corrupt DB stalling
 session creation fits the full symptom set. Test: rename `kilo.db*`
 aside (reversible; following the existing `.OLD` precedent) and re-run
 the manual check — fresh DB recreation is proven by every isolated run.
+Result: Kilo created a fresh DB and completed its 73-step one-time
+migration (`Database migration complete`), printed the plugin lines,
+and the capture ended before any exit line — i.e. apparently hanging
+again, now on a fresh database (operator to confirm). If confirmed, DB
+size/corruption is exonerated as well. Remaining state suspects in
+`~/.local/share/kilo` are `storage/` and `snapshot/`; rename-aside test
+next, then clean single-property config removals via Node JSON editing
+(prior PowerShell round-trip rounds are considered polluted data).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
