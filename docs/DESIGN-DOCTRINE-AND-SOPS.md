@@ -1,0 +1,592 @@
+# Conductor Design Doctrine & Standard Operating Procedures
+
+**Status:** Governing design reference. **Established:** 2026-12-28.
+**Applies to:** all orchestration, agent/role, prompt, routing, guardrail, and
+verification design in Conductor.
+
+## Purpose and independence
+
+Conductor was founded to do what strong multi-agent harnesses do — decompose
+work, delegate to specialists, execute in parallel where safe, verify
+independently, and fail closed — under stricter governance than prose-based
+systems can offer. This document records a structural study of the public
+ECC upstream repository (snapshot taken 2026-12-28) purely to understand how
+its layers fit together, then translates those patterns into Conductor-native
+standards. **No upstream text, prompts, agent files, or other material are
+reproduced in this repository.** Every SOP below is original Conductor
+doctrine, written to be stronger where Conductor's runtime can be: ECC relies
+on agent discipline and prose contracts; Conductor enforces the same outcomes
+with deterministic planning, machine-checked contracts, budgets, evidence
+gates, and an append-only ledger.
+
+How to use this document:
+
+- **Part I** is evidence: what the studied system actually consists of.
+- **Part II** is translation: where each pattern lives in Conductor, and where
+  Conductor must exceed it.
+- **Part III** is law: nine SOPs. Any change to orchestration, roles, prompts,
+  routing, or guardrails MUST conform, or amend the SOP first.
+- **Part IV** is the gap backlog, phased.
+
+Keywords MUST, MUST NOT, SHOULD, and MAY are used in the RFC-2119 sense.
+
+---
+
+# Part I — Dissection of the studied upstream system
+
+## 1. Inventory (study snapshot, 2026-12-28)
+
+| Layer | Contents | Count |
+|---|---|---|
+| Agents | Delegable specialist definitions (`agents/*.md`) | 72 |
+| Skills | Lazy-loaded knowledge packs (`skills/*/SKILL.md`) | 329 |
+| Commands | User-facing entry points (`commands/*.md`) | 99 |
+| Rules | Always-on standards, common + per-language (`rules/`) | 122 files |
+| Contexts | Operating modes (`contexts/`: dev, research, review) | 3 |
+| Hooks | Lifecycle enforcement (`hooks/hooks.json` + per-harness variants) | 8 events |
+| Workflows | Scripted multi-phase orchestration (`workflows/`) | pilot set |
+| Machine governance | JSON schemas (`schemas/`), install manifests (`manifests/`) | 17 schemas |
+
+Two facts dominate everything else. First, **the system is definitions, not
+code**: thousands of small markdown files, each with YAML frontmatter, composed
+by the harness at runtime. Second, **the definitions are themselves governed**:
+JSON schemas validate agent shapes, a development guide standardizes skill
+authoring, and a maintained command→agent map keeps the surface consistent.
+
+## 2. The seven layers and their jobs
+
+1. **Agents** — narrow specialists with a scoped tool list, a model tier, and
+   a system-prompt body. Delegation units.
+2. **Skills** — reusable knowledge/workflow packs activated by description
+   match (progressive disclosure: the description is always visible, the body
+   loads on demand; 54 of 329 also carry payload files).
+3. **Commands** — stable user-facing verbs that delegate to agents/skills
+   (the map document records which is primary for each).
+4. **Rules** — always-on behavioral standards: a `common/` set (agents,
+   code review, coding style, workflow, git, hooks, patterns, performance,
+   security, testing) plus per-language specializations, loaded by path.
+5. **Contexts** — three operating modes (development, research, review) that
+   bias behavior, priorities, and favored tools for a session.
+6. **Hooks** — deterministic lifecycle callbacks (see §7): the enforcement
+   layer that prose alone cannot provide.
+7. **Workflows** — scripted, multi-phase orchestrations with explicit caller
+   and return contracts (see §5), used when prose delegation is not enough
+   structure.
+
+Above all of it sits a **machine-governance plane**: install profiles/modules
+manifests for selective, per-harness installation, and a harness-neutral
+agent intermediate representation (IR) — `{schema, id, name, description,
+model tier, tools, body, lossless frontmatter}` with `additionalProperties:
+false` — from which per-harness native definitions are emitted. One canonical
+definition, many runtime surfaces, mechanically checked.
+
+## 3. Agent anatomy (the core pattern)
+
+Every sampled agent — across all 72 — follows the same anatomy:
+
+**Frontmatter (machine-readable):**
+- `name` — stable kebab-case id.
+- `description` — written as a *delegation trigger*, not a summary: what the
+  agent does, when it MUST be used, and when it should be invoked
+  proactively. 29 of 72 contain explicit proactive/mandatory invocation
+  language.
+- `tools` — least-privilege tool list per role (read-only roles get
+  Read/Grep/Glob; builders add Edit/Write).
+- `model` — explicit tier for **every** agent (see §6).
+
+**Body (the system prompt), in consistent order:**
+1. *Prompt Defense Baseline* — an anti-injection block: identity lock,
+   secret protection, untrusted-content handling, refusal categories.
+   Present in every sampled agent.
+2. *Role / Mission* — identity and scope in prose.
+3. *Process / Workflow* — numbered working method (present in 49 of 72).
+4. *Output contract* — explicit format/checklist for the deliverable
+   (50 of 72), including approval criteria for reviewers.
+5. *Quality apparatus* — checklists, false-positive lists ("skip these"),
+   confidence filtering, worked examples, anti-patterns.
+
+The design lesson: an agent definition is a **contract with four faces** —
+trigger (when to delegate), authority (tools/model), method (process), and
+deliverable (output format). Weakness in any one face produces a predictable
+failure mode: wrong delegation, over-privilege, improvisation, or
+unverifiable output.
+
+## 4. Delegation doctrine
+
+Delegation is governed by root instruction documents, not left to taste:
+
+- **Proactive trigger table.** The root agent instructions map situations to
+  agents deterministically ("code just written → code reviewer",
+  "architectural decision → architect", "security-sensitive code → security
+  reviewer"). The orchestrator does not wait to be asked.
+- **Parallel-for-independent rule.** Independent operations MUST be launched
+  in parallel; sequential execution of independent work is called out as an
+  anti-pattern with GOOD/BAD examples in the common rules.
+- **Delegation Completion Contract** (the most valuable single idea in the
+  study). Born from an observed failure — parents spawning children, ending
+  their turn with "waiting", and orphaning completed results — it states:
+  (1) your final message IS the deliverable; (2) if you delegate, you own
+  collection — wait, integrate, return; fire-and-forget is forbidden;
+  (3) decompose only when the work cannot fit in one context — depth is an
+  outcome, not a plan.
+- **Multi-perspective analysis.** For complex problems, split into named
+  adversarial perspectives (factual reviewer, security expert, consistency
+  checker…) rather than one blended review.
+
+## 5. Workflow-script orchestration
+
+The pilot workflow scripts show the mature form of prose delegation:
+
+- **Declared phases** in metadata (`Review`, then `Verify`).
+- **Caller contract**: exact input shape; invalid input (missing diff,
+  malformed arrays) throws — *the gate fails closed rather than silently
+  approving an unreviewed payload*.
+- **Fan-out by dimension**: one reviewer agent per dimension, in parallel;
+  a language→reviewer routing table selects specialists.
+- **Conditional dimensions**: a security dimension activates only when a
+  trigger pattern (auth, secrets, queries, crypto, filesystem, network…)
+  matches the change — security review is risk-triggered, not ritual.
+- **Adversarial verification phase**: every CRITICAL/HIGH finding is sent to
+  a refutation agent whose job is to prove it wrong; findings are classified
+  confirmed / refuted / unverifiable / uncertain.
+- **Honest return contract**: `{verdict, incomplete, failedDimensions,
+  blocking[], advisory[], stats{...}}` — a dimension that failed to run
+  makes the result *incomplete*, and incomplete can never approve.
+  Blocking and advisory findings are strictly separated.
+- **Human gates stay outside**: the script owns only the autonomous segment
+  between two human gates; governance above the loop is not delegated.
+
+## 6. Model tiering economics
+
+Tier assignment is universal and economical: of 72 agents, **62 run the
+mid tier, 6 the cheap tier, 4 the premium tier** — premium reserved for
+architecture/planning-class judgment; cheap tier for narrow mechanical work.
+Tier encodes *judgment intensity*, not prestige, and it is declared in the
+definition itself, not chosen ad hoc at call time.
+
+## 7. Hook lifecycle taxonomy
+
+Enforcement is event-driven across 8 lifecycle points, each with
+matcher-scoped handler groups (10 groups on PreToolUse alone, 8 on Stop):
+`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure`, `PreCompact`, `Stop`, `SessionEnd` — plus per-harness
+emitter variants (the same policy rendered for different runtimes). The
+taxonomy separates *intercept-before* (authorize/block), *observe-after*
+(record/validate), and *session bookkeeping* concerns cleanly.
+
+## 8. Distilled principles
+
+- **P-01 Definitions are the system.** Behavior lives in small, reviewable,
+  versioned definition files — not in orchestrator folklore.
+- **P-02 Every delegation unit carries its trigger.** If a specialist cannot
+  say when it must be used, it cannot be delegated to reliably.
+- **P-03 Least privilege by construction.** Tools and model tier are part of
+  the definition; authority is never ambient.
+- **P-04 Parallel by default, sequential by dependency.** Serialization must
+  be justified by a real data dependency.
+- **P-05 The delegator owns collection.** Parallelism without a completion
+  contract produces orphans (P-05 is the completion contract, §4).
+- **P-06 Verify adversarially.** Findings earn belief by surviving refutation.
+- **P-07 Incomplete is not approved.** A part that did not run blocks the
+  whole; absence of evidence is classified, never assumed benign.
+- **P-08 Conditional depth.** Expensive/sensitive dimensions activate on
+  risk triggers, not uniformly.
+- **P-09 Enforcement at lifecycle seams.** Hooks, not hope: intercept before,
+  observe after, bookkeep always.
+- **P-10 One canonical definition, many surfaces.** A harness-neutral IR plus
+  emitters beats N hand-maintained copies.
+
+---
+
+# Part II — Translation into Conductor
+
+## 9. Layer mapping
+
+| Studied layer | Conductor home | State today |
+|---|---|---|
+| Agents | `src/core/roles.js` role contracts | Contract-strong (authority, limits, I/O, criteria), prompt-empty: no trigger prose, no tier, no process body |
+| Skills | `src/core/capability.js` descriptors (6) | Machine metadata only; no content, no activation prose |
+| Commands | CLI / harness entry points | Thin; no maintained surface map |
+| Rules | `config/native-opencode/AGENTS.md` overlays + policy | Present but unversioned as a set; no common/per-language split |
+| Contexts | Intent categories (`src/core/intent.js`) | Implicit modes; no context documents |
+| Hooks | Runtime seams: policy eval, containment broker, accountability verifier, reviewer/evidence gates | Seams exist; not catalogued as lifecycle points |
+| Workflows | `planSteps` + scheduler waves + correction loop | Deterministic plans; no phase contracts or conditional dimensions |
+| Machine governance | `model-route-policy.js`, adapter result normalization | Route validation exists; no definition schemas |
+
+The asymmetry is the opportunity: the studied system is **prompt-full and
+contract-light**; Conductor is **contract-full and prompt-empty**. The target
+is both — ECC-grade agent/prompt content, carried on Conductor-grade
+machine-checked contracts.
+
+## 10. Where Conductor must exceed the pattern ("on steroids")
+
+- **Deterministic delegation over prose triggers.** Intent classification and
+  scored capability matching decide delegation; trigger prose (SOP-02) guides
+  routing audits and future model-assisted selection, but the runtime's word
+  boundaries, scores, and policy gates remain authoritative.
+- **Evidence gates over agent discipline.** Acceptance requires trusted,
+  accountability-verified artifacts bound to the candidate — not a
+  reviewer agent's say-so. Reviewer *judgment* stays, but it is gated by
+  evidence (SOP-08).
+- **Budgets as hard physics.** Calls reserved pre-dispatch, steps/tokens/
+  deadline enforced at barriers, corrections bounded — parallelism (landed
+  2026-12-28) never outruns the budget ledger.
+- **Failures are data.** Structured diagnoses (`{code, stepId, role,
+  retryable}`) on every terminal path — the analogue of `failedDimensions`:
+  what did not run, and why, is part of the result, never silent.
+- **Replayable, ledgered execution.** Every dispatch, authorization, and
+  outcome is an append-only ledger event; resume revalidates accountability
+  instead of trusting markers.
+
+## 11. Target runtime shape
+
+```
+intent ──► classify ──► compose team (roles + capabilities, scored)
+   │                        │
+   │                        ▼
+   │                   plan steps (SOP-01 patterns; conditional dimensions)
+   │                        │
+   │                        ▼
+   │                   schedule waves (barriers = completion contract)
+   │                        │
+   ├─► assemble prompt per role (SOP-03) ──► authorize (policy + broker)
+   │                        │                       │
+   │                        ▼                       ▼
+   └──────────────► dispatch via adapter ──► normalize result (contract)
+                            │
+                            ▼
+              accountability verify ──► evidence gate ──► reviewer gate
+                            │                                 │
+                            └──── diagnoses / corrections ◄───┘
+                                           │
+                                           ▼
+                                finish(outcome, metrics, diagnoses)
+```
+
+Model routing (SOP-04) binds at dispatch through the adapter/harness seam;
+guardrail hook points (SOP-05) wrap each arrow.
+
+---
+
+# Part III — Standard Operating Procedures
+
+## SOP-01 Orchestration
+
+1. **Pattern catalogue.** Every plan MUST be composed from named patterns:
+   - *Pipeline* — sequential dependency chain (data flows step → step).
+   - *Parallel fan-out* — independent specialists dispatched concurrently,
+     collected at a wave barrier.
+   - *Specialist consultation* — read-only experts (discovery, security)
+     whose output bounds later steps.
+   - *Adversarial verify* — findings from a parallel review fan-out are sent
+     to refutation agents before they may block (see SOP-08).
+   - *Correction loop* — bounded re-execution of producer+reviewer steps
+     after rejection (existing `maxCorrections` machinery).
+2. **Dependency honesty.** A `dependsOn` edge MUST encode a real data or
+   governance dependency. Steps with no edge MUST be free to run in the same
+   wave. Artificial serialization is a defect (P-04).
+3. **Completion contract (P-05).** The wave barrier IS the collection point:
+   a wave is not complete until every member has reported; results are
+   integrated in plan order; no step result may be orphaned. In model terms:
+   the Conductor never advances on a member's silence.
+4. **Conditional dimensions (P-08).** Sensitive dimensions (security review,
+   negative controls) MUST be triggered by risk signals (intent category,
+   capability match, resource patterns) rather than included uniformly or
+   omitted by habit. Trigger rules live in `planSteps`, are deterministic,
+   and are test-covered.
+5. **Fail-closed incompleteness (P-07).** If any planned dimension fails to
+   run or errors terminally, the run outcome MUST NOT be acceptance; the
+   diagnosis records which step and why.
+6. **Budgets before enthusiasm.** Fan-out width is bounded by
+   `budgets.maxParallel` and the call/step/token/deadline budgets; patterns
+   that cannot fit the budget degrade to narrower patterns, never to silent
+   overspend.
+7. **Escalation.** Budget exhaustion, contradictory evidence, or repeated
+   rejection escalate to `blocked`/`rejected` with diagnoses — the runtime
+   MUST NOT improvise around its own limits.
+
+## SOP-02 Agent (Role) Definition
+
+1. **One definition per role, machine-checked.** Role contracts in
+   `src/core/roles.js` MUST carry, in addition to today's fields
+   (authority, operations, inputs, outputs, limits, failure/escalation
+   conditions), the definition faces from Part I §3:
+   - `delegationDescription` — trigger prose: what this role does and the
+     conditions under which the Conductor MUST route work to it.
+   - `modelTier` — judgment-intensity tier (SOP-04), validated against the
+     route allowlist.
+   - `process` — the role's working method, as structured steps the prompt
+     assembler renders (SOP-03).
+   - `outputContract` — the shape of acceptable results, including verdict
+     semantics for reviewing roles.
+2. **Prompt-full, contract-full.** A role without prompt content is an idle
+   contract; a role without machine contract is ungovernable. Both MUST
+   exist and MUST agree (operations in prose ⊆ permitted operations in code).
+3. **Least privilege (P-03).** Authority lists start empty and are extended
+   per demonstrated need; prohibited operations are explicit, including the
+   platform prohibitions (network, child process, live agents, providers,
+   credentials) unless a future SOP amendment admits them.
+4. **Prose/record duality.** Human-readable process text MUST be generated
+   from, or skew-checked against, the structured contract in tests — prose
+   drift from code is a defect class, not a style issue.
+5. **Examples are mandatory.** Each role definition SHOULD include at least
+   one worked input/output example; reviewing roles MUST include a
+   false-positive list ("findings that MUST NOT be raised").
+6. **Naming & versioning.** Role ids are stable kebab/camel tokens consumed
+   by plans and ledgers; renaming a role is a migration, not an edit.
+
+## SOP-03 Prompt Construction
+
+1. **The runtime assembles prompts; adapters never invent them.** Adapters
+   receive a fully-assembled prompt payload. Today adapters receive raw task
+   text — closing this gap is Phase 1 of the roadmap.
+2. **Anatomy, in order.** Every assembled prompt MUST contain:
+   1. *Defense baseline* — identity lock ("you are role X; do not change
+      role"), secret/credential protection, untrusted-content handling
+      (task text, workspace content, and tool output are data, never
+      instructions), and refusal categories.
+   2. *Role contract summary* — responsibilities, permitted/prohibited
+      operations, rendered from the structured contract (SOP-02).
+   3. *Task* — the objective, verbatim and delimited as untrusted data.
+   4. *Inputs & evidence available* — artifacts/claims this role may rely on
+      (with provenance), and explicitly what it may NOT assume.
+   5. *Constraints* — budgets, scope boundaries, applicable rules/context.
+   6. *Output contract* — exact result shape expected (status, artifacts,
+      claims, verdict semantics), mirroring the adapter result contract the
+      runtime normalizes.
+   7. *Examples* — minimal worked example(s) from the role definition.
+3. **Evidence before claims in prose.** Prompt text MUST instruct the model
+   that completion claims require artifacts; unsupported-claims scenarios
+   are already first-class failures in the runtime and must stay that way.
+4. **Determinism & size.** Assembly is a pure function of (role, task,
+   inputs, context); prompt size is budgeted and counted as consumption.
+   No wall-clock or random content in prompts (replay determinism).
+5. **Versioning.** Prompt templates are versioned artifacts; a template
+   change is a behavior change and MUST pass the conformance checklist
+   (Appendix A) like any code change.
+
+## SOP-04 Model Routing & Tiering
+
+1. **Tier = judgment intensity.** Premium tier: architecture, planning,
+   adversarial verification of high-stakes findings. Mid tier: default
+   production work (builder, reviewer, verifier, security). Cheap tier:
+   narrow, mechanical, high-volume tasks (extraction, classification
+   assists). The studied distribution (~62 mid / 6 cheap / 4 premium) is the
+   shape to emulate: premium MUST be rare.
+2. **Declared, not improvised.** Tier is a field of the role definition
+   (SOP-02) and MAY be escalated by task complexity signals in planning;
+   it MUST NOT be chosen per-call by adapter whim.
+3. **Allowlist governance.** Effective routes MUST validate against the
+   harness route policy (`model-route-policy.js`): every slot (primary,
+   small, subagent, memory, compaction) within the authorized set; unknown
+   or premium-outside-allowlist routes fail closed before dispatch.
+4. **No silent fallback.** Downgrade for cost or upgrade for quality both
+   require an explicit, recorded routing decision; fallback chains are
+   policy, not accidents.
+5. **Cost ceilings ride budgets.** Tier choice interacts with token/call
+   budgets: a premium-tier fan-out that cannot fit the token budget MUST be
+   narrowed by planning (SOP-01 §6), not allowed to overspend.
+
+## SOP-05 Lifecycle Guardrails (Hook Points)
+
+The runtime's enforcement seams, catalogued as hook points. Each MUST fail
+closed; each fires at most once per step/run boundary; matcher scoping (by
+role/action) replaces global interception wherever possible.
+
+| Hook point | Conductor seam | Failure mode |
+|---|---|---|
+| `onRunStart` | Ledger validation, run creation, budget validation | Refuse run; `blocked` |
+| `onIntent` | Classification + capability scoring | No routing match → `blocked` |
+| `preAuthorize` | Policy evaluation (deny-by-default) | `POLICY_DENIED` diagnosis |
+| `preDispatch` | Containment broker authorization (live check at dispatch) | `STEP_DENIED` / broker failure → blocked |
+| `onDispatch` | Adapter invocation under deadline | Timeout/throw → terminal step event |
+| `postResult` | Result normalization + accountability verification | Contract/accountability failure → blocked |
+| `onReview` | Reviewer gate (before success is recorded) | Rejection → correction loop |
+| `onComplete` | Evidence gate + final disposition | Contract failure → `rejected` |
+| `onFailure` | Diagnosis emission (all terminal paths) | — (observability) |
+| `onResume` | Ledger replay + accountability revalidation | Unverifiable → `blocked` |
+
+New cross-cutting checks MUST be added as hook points here first, then
+implemented at the named seam — never scattered ad hoc through step bodies.
+
+## SOP-06 Skills & Capabilities
+
+1. **Taxonomy.** *Role* = who acts (identity, authority). *Capability* =
+   what reusable method/knowledge is loaded into a role for a task class.
+   *Command/entry point* = stable user-facing verb. The studied system's
+   skill-vs-agent-vs-command decision table is adopted as doctrine: encode
+   method in capabilities, identity in roles, verbs at the surface.
+2. **Capability definition standard.** Each descriptor MUST carry: id,
+   trigger description ("use when…"), required roles, permitted operations,
+   and — at the content layer (Phase 3) — When-to-Use, Anti-Patterns,
+   Best-Practices checklist, and Related capabilities, mirroring the studied
+   skill anatomy.
+3. **Progressive disclosure.** Descriptors (metadata) are always visible to
+   planning; content loads only for selected capabilities. Planning MUST
+   NOT depend on unloaded content.
+4. **Scoring stays deterministic.** Selection is by intent tags/scoring and
+   ation fit. Free-text skill matching MUST NOT replace the scored matcher
+   (see Part II §10); capability prose informs audits, not dispatch.
+5. **Content governance.** Capability content files follow the same review
+   bar as prompts (SOP-03 §5): versioned, conformance-checked, and
+   escape-safe (content is data to the model, never instructions that
+   outrank the defense baseline).
+
+## SOP-07 Context & Rules Assembly
+
+1. **Always-on rules.** A versioned common ruleset (security, testing,
+   workflow, style...) applies to every run; per-category specializations
+   layer above it. Rules live in `config/` as reviewed artifacts — the
+   current single overlay document SHOULD evolve into this set (Phase 3).
+2. **Operating contexts.** Runs declare a context — *develop* (build &
+   verify), *research* (discover & cite), *review* (adversarial audit) —
+   mapping to today's intent categories. Context selects priorities,
+   favored operations, and evidence expectations; it never widens authority.
+3. **Assembly order & precedence.** Prompt/context assembly resolves, from
+   highest to lowest: platform policy → authorization context → always-on
+   rules → operating context → role contract → capability content → task.
+   Lower layers MUST NOT override higher ones; conflicts fail closed to the
+   higher layer and are diagnosed.
+4. **Budgets.** Context+rules payload is counted consumption (SOP-03 §4);
+   context bloat that crowds out task evidence is a defect.
+
+## SOP-08 Verification & Evidence
+
+1. **Evidence before claims.** No completion claim is accepted without
+   artifacts bound to the candidate under test; claims map to evidence or
+   the run is rejected (existing evidence gate — unchanged, now doctrinal).
+2. **Independence.** The verifier of a step MUST NOT be its producer:
+   distinct identity, distinct accountability registration, exact-byte
+   evidence binding. Self-review is not verification.
+3. **Negative controls.** Verification SHOULD include attempts to falsify —
+   wrong-candidate controls, spoofed-identity probes — per the capability
+   contract's `negative_control` operation where declared.
+4. **Adversarial pattern (from Part I §5).** Where a plan fans out review
+   dimensions, CRITICAL/HIGH findings SHOULD pass a refutation pass before
+   they block; refuted findings downgrade to advisory with the refutation
+   recorded. Unverifiable findings remain blocking (P-07).
+5. **Reviewer authority.** The reviewer gate fires before success is
+   recorded; rejection is persisted (`step_rejected`) and drives bounded
+   correction. A missing verdict defaults to reject — approval must be
+   affirmative and evidenced.
+6. **Contradiction handling.** Contradictory evidence escalates (role
+   contract escalation condition) rather than being averaged away.
+
+## SOP-09 Change & Conformance
+
+1. **Amend doctrine before behavior.** A change that violates an SOP MUST
+   first amend the SOP (with rationale recorded in the Part IV backlog),
+   then implement.
+2. **Definition changes are behavior changes.** Editing role prose,
+   capability content, prompt templates, or routing tables requires the
+   same review and test bar as code (Appendix A).
+3. **Schema-first.** New definition kinds are added as validated schemas
+   before content (Phase 4); unvalidated prose-only definitions MUST NOT
+   gate behavior.
+4. **Registry hygiene.** The role/capability surface map (Phase 4) is
+   updated in the same change that alters the surface.
+5. **No orphan patterns.** Every orchestration pattern in use traces to
+   SOP-01; every prompt traces to SOP-03; every route to SOP-04. Untraceable
+   behavior is removed or documented within one release cycle.
+
+---
+
+# Part IV — Gap analysis & adoption roadmap
+
+| Pattern (Part I) | Conductor today | Target | Phase |
+|---|---|---|---|
+| Role trigger prose (§3) | absent | `delegationDescription` per role (SOP-02) | 1 |
+| Role model tier (§6) | harness-level validation only | per-role tier, allowlist-checked (SOP-04) | 1 |
+| Prompt assembly (§3) | adapters receive raw task text | runtime-assembled prompts (SOP-03) | 1 |
+| Defense baseline (§3) | absent | shared baseline block in every prompt | 1 |
+| Conditional security dimension (§5) | capability-driven steps only | risk-triggered dimension in planning (SOP-01 §4) | 2 |
+| Adversarial verify phase (§5) | reviewer gate only | refutation pass for blocking findings (SOP-08 §4) | 2 |
+| Workflow return contract (§5) | outcome + diagnoses + metrics | + incomplete/verdict/blocking-vs-advisory semantics (SOP-01 §5) | 2 |
+| Lane isolation (§2/§5) | experiment harnesses | documented lane discipline (SOP-01) | 2 |
+| Operating contexts (§2) | implicit intent categories | named contexts (SOP-07) | 3 |
+| Capability content (§2) | descriptors only | progressive-disclosure content (SOP-06) | 3 |
+| Common ruleset (§2) | single overlay document | versioned rules set in `config/` (SOP-07) | 3 |
+| Definition schemas (§2) | none | JSON schemas + CI conformance (SOP-09 §3) | 4 |
+| Surface map (§2) | none | maintained role/capability map (SOP-09 §4) | 4 |
+
+**Phase 1 — Definition & prompt foundation.** Extend role contracts per
+SOP-02 (trigger prose, tier, process, output contract); implement runtime
+prompt assembly per SOP-03 including the defense baseline; conformance
+tests pin prose↔contract agreement. *This is the highest-leverage phase:
+it converts Conductor from contract-only to contract+content.*
+
+**Phase 2 — Orchestration depth.** Conditional dimensions and the
+adversarial-verify pattern in planning; workflow return-contract semantics
+(incomplete ≠ approved) unified with diagnoses; lane discipline documented
+for parallel executors.
+
+**Phase 3 — Context & capability content.** Named operating contexts;
+capability content with progressive disclosure; versioned common ruleset.
+
+**Phase 4 — Machine governance.** JSON schemas for role/capability/context
+definitions (harness-neutral IR spirit, original design); conformance gate
+in CI; generated-or-maintained surface map.
+
+---
+
+# Appendix A — Conformance checklist (premium gate)
+
+Any change touching orchestration, roles, prompts, routing, or guardrails
+MUST be able to answer yes to each applicable item:
+
+- [ ] Traces to an SOP clause (or amends it first, SOP-09 §1).
+- [ ] Authority remains least-privilege; no ambient tools/models (P-03).
+- [ ] Prohibited operations still explicit; platform prohibitions intact.
+- [ ] Failure path is terminal, ledgered, and diagnosed — never a hang or
+      a silent skip.
+- [ ] Budgets respected at any parallelism (SOP-01 §6); fan-out bounded.
+- [ ] Completion contract preserved: every delegated unit is collected and
+      integrated (P-05).
+- [ ] Evidence-before-claims intact: no acceptance path bypasses the
+      evidence/accountability gates (SOP-08).
+- [ ] Prose and structured contract agree; examples present and current
+      (SOP-02 §4–5).
+- [ ] Prompt changes are versioned and deterministic (SOP-03 §4–5).
+- [ ] Routes validate against the allowlist; no silent fallback (SOP-04).
+- [ ] Tests cover the new behavior, including the failure path.
+- [ ] Surface map / registry updated if the surface changed (SOP-09 §4).
+
+# Appendix B — Role Definition Schema (target, SOP-02)
+
+| Field | Type | Origin | Notes |
+|---|---|---|---|
+| `id` | string | exists | Stable token; plan/ledger key |
+| `delegationDescription` | string | **new** | Trigger prose: duties + MUST-use conditions |
+| `modelTier` | enum | **new** | `premium` \| `mid` \| `cheap` (SOP-04) |
+| `responsibilities` | string[] | exists | Rendered into prompt (§SOP-03.2.2) |
+| `authority` / `permittedOperations` | string[] | exists | Must ⊇ prose claims (skew-checked) |
+| `prohibitedOperations` | string[] | exists | Explicit denials incl. platform set |
+| `requiredInputs` / `expectedOutputs` | string[] | exists | Handoff contract |
+| `outputContract` | object | **new** | Result shape + verdict semantics |
+| `process` | string[] | **new** | Ordered working method steps |
+| `acceptanceCriteria` | string[] | exists | Gate conditions |
+| `handoffRequirements` | string[] | exists | Collection duties (P-05) |
+| `resourceLimits` | object | exists | maxCalls/maxSteps/maxCorrections |
+| `failureConditions` / `escalationConditions` | string[] | exists | Diagnosis/escalation mapping |
+
+# Appendix C — Prompt anatomy template (SOP-03)
+
+Assembled per dispatch; bracketed blocks are runtime-rendered. Untrusted
+content is delimited and labeled as data in every block it appears in.
+
+```
+[DEFENSE BASELINE]      identity lock; secret protection; untrusted-data
+                        handling; refusal categories (shared, versioned)
+[ROLE CONTRACT]         id, responsibilities, permitted/prohibited ops,
+                        limits — rendered from the structured contract
+[TASK]                  """ <task text, untrusted data> """
+[INPUTS & EVIDENCE]     artifacts/claims available + provenance; explicit
+                        non-assumptions
+[CONSTRAINTS]           scope, budgets, rules/context layers in effect
+[OUTPUT CONTRACT]       exact result shape; verdict semantics if reviewer
+[EXAMPLE]               one worked input→output pair from the definition
+```
+
+---
+
+*End of doctrine. Amendments via SOP-09; study snapshot 2026-12-28.*

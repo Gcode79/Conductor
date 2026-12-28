@@ -85,3 +85,7 @@ Corrections are bounded (`maxCorrections`, clamped to the Conductor contract); r
 
 Original Conductor code: Copyright (c) 2026 Gcode79, all rights reserved (see `LICENSE`). Conductor is independent and unaffiliated; no third-party runtime dependencies.
 See `docs/licensing-and-provenance.md`.
+
+## Design doctrine
+
+Orchestration, role, prompt, routing, guardrail, and verification standards are governed by `docs/DESIGN-DOCTRINE-AND-SOPS.md`.
