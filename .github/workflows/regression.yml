@@ -62,10 +62,8 @@ jobs:
             cat diagnose.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          while IFS= read -r line; do
-            esc=$(printf '%s' "$line" | sed 's/%/%25/g; s/\r/%0D/g')
-            echo "::notice title=win-diag::$esc"
-          done < diagnose.txt
+          diag_esc=$(sed 's/%/%25/g; s/\r/%0D/g' diagnose.txt | awk '{printf "%s%0A", $0}')
+          echo "::notice title=win-diag-all::$diag_esc"
 
       - name: Upload diagnose evidence (windows)
         if: runner.os == 'Windows'

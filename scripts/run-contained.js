@@ -122,9 +122,14 @@ function runDiagnose() {
   probe('probe-startup-fwdglob', [...grants(rootFwdGlob, rootFwdGlob), '-e', "console.log('contained-probe-ok')"]);
   probe('probe-nested-read-fwdglob', [...grants(rootFwdGlob, rootFwdGlob), '-e', readCode]);
   probe('probe-startup-starall', [...grants('*', '*'), '-e', "console.log('contained-probe-ok')"]);
+  // The test target additionally passes --allow-child-process; probe that
+  // flag separately (startup and entrypoint) since it is the one flag the
+  // production contained test launch adds beyond the grants above.
+  probe('probe-startup-childflag', [...grants(rootGlob, rootGlob), '--allow-child-process', '-e', "console.log('contained-probe-ok')"]);
   // Real entrypoint shape: a contained file script under the production flags.
   const entry = path.join(ROOT, TARGETS.containment.script);
   probe('probe-entrypoint-file', [...grants(rootGlob, rootGlob), entry]);
+  probe('probe-entrypoint-childflag', [...grants(rootGlob, rootGlob), '--allow-child-process', entry]);
   console.log(lines.join('\n'));
   return 0;
 }
