@@ -32,7 +32,7 @@ const ROLE_INSTRUCTIONS = Object.freeze({
   Scout: 'Discover relevant resources and report what you found, with sources.',
   Architect: 'Plan the work: dependencies, steps and measurable acceptance criteria.',
   Security: 'Evaluate the request against policy. Report findings with file:line locations.',
-  Conductor: 'Execute the task directly and report the result.'
+  Conductor: 'Execute the task directly and report the result. Launch independent subagents in parallel in the same block and wait for every result; integrate in dependency order at a barrier — never advance on a member silence. Serialize only true dependencies (builder before verifier/reviewer) and never run parallel workers with overlapping write scopes.'
 });
 
 function identityHash(req) {

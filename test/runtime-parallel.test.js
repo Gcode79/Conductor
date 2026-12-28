@@ -42,7 +42,8 @@ const RUN = (overrides = {}) => ({
   ledgerDir: DIR,
   adapterFactory: overrides.adapterFactory || (() => createMockAdapter({ scenarioMap: overrides.scenarioMap || {} })),
   candidateHash: 'candidate-A',
-  budgets: { maxAttempts: 2, maxCorrections: 2, ...(overrides.budgets || {}) }
+  budgets: { maxAttempts: 2, maxCorrections: 2, ...(overrides.budgets || {}) },
+  ...(overrides.lanes ? { lanes: overrides.lanes } : {})
 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -196,5 +197,102 @@ describe('parallel wave execution', () => {
     assert.equal(r.outcome, 'blocked');
     assert.match(r.reasons.join(' '), /invalid budgets.*maxParallel/);
     assert.ok(Array.isArray(r.diagnoses));
+  });
+});
+
+describe('task-set lanes (parallel builder fan-out, quality gates unchanged)', () => {
+  beforeEach(() => fs.rmSync(DIR, { recursive: true, force: true }));
+  afterEach(() => fs.rmSync(DIR, { recursive: true, force: true }));
+
+  const LANES = [
+    { id: 'auth', scope: 'src/auth/**' },
+    { id: 'api', scope: 'src/api/**' }
+  ];
+
+  it('plan shape: builder lanes share a wave; verifier/reviewer depend on every lane', () => {
+    const { classifyIntent } = require('../src/core/intent');
+    const classification = classifyIntent({ text: 'implement a small parser function' });
+    const caps = capability.listCapabilities().filter((c) => c.id === 'implementation');
+    const steps = runtime.planSteps({ classification, capabilities: caps, text: 'implement a small parser function', lanes: LANES });
+    const builders = steps.filter((s) => s.role === 'Builder');
+    assert.deepEqual(builders.map((s) => s.id), ['s1-auth', 's1-api']);
+    assert.deepEqual(builders.map((s) => s.scope), ['src/auth/**', 'src/api/**']);
+    for (const role of ['Verifier', 'Reviewer']) {
+      const step = steps.find((s) => s.role === role);
+      assert.deepEqual(new Set(step.dependsOn), new Set(['s1-auth', 's1-api']), role);
+    }
+    const dag = scheduler.buildDag(steps);
+    assert.equal(dag.ok, true, dag.reason);
+    const laneWave = dag.waves.find((w) => w.includes('s1-auth'));
+    assert.ok(laneWave.includes('s1-api'), 'lanes scheduled in the same wave');
+    assert.throws(
+      () => runtime.planSteps({ classification, capabilities: caps, text: 'x', lanes: [{ id: 'a', scope: 'src/**' }, { id: 'b', scope: 'src/auth/**' }] }),
+      /scopes overlap/
+    );
+  });
+
+  it('validateLanes rejects overlap, duplicates, bad ids, and missing scopes', () => {
+    assert.deepEqual(runtime.validateLanes(LANES), []);
+    assert.ok(runtime.validateLanes([{ id: 'a', scope: 'src/**' }, { id: 'b', scope: 'src/auth/**' }]).some((i) => /scopes overlap/.test(i)));
+    assert.ok(runtime.validateLanes([{ id: 'a', scope: 'src/a/**' }, { id: 'a', scope: 'src/b/**' }]).some((i) => /duplicate lane id/.test(i)));
+    assert.ok(runtime.validateLanes([{ id: 'Bad Id', scope: 'src/a/**' }]).some((i) => /kebab-case/.test(i)));
+    assert.ok(runtime.validateLanes([{ id: 'a' }]).some((i) => /scope is required/.test(i)));
+    // Sibling scopes with a shared string prefix are NOT overlaps.
+    assert.deepEqual(runtime.validateLanes([{ id: 'a', scope: 'src/auth/**' }, { id: 'b', scope: 'src/authz/**' }]), []);
+  });
+
+  it('lanes dispatch concurrently, carry lane scope in prompt+inputs, and still accept through the gates', async () => {
+    const state = newGateState();
+    const seen = [];
+    const inner = gatedAdapter(state, ['s1-auth', 's1-api']);
+    const capturing = { execute: async (req) => { seen.push(req); return inner.execute(req); } };
+    const r = await runtime.runWorkflow(RUN({ adapterFactory: () => capturing, lanes: LANES }));
+    assert.equal(r.outcome, 'accepted', r.reasons.join(' | '));
+    assert.ok(state.peak >= 2, `builder lanes overlapped, peak=${state.peak}`);
+    assert.ok(r.metrics.maxConcurrentDispatches >= 2);
+    assert.equal(r.metrics.workflowSteps, 4, '2 builder lanes + verifier + reviewer');
+    const laneReqs = seen.filter((q) => q.identity.roleId === 'Builder');
+    assert.equal(laneReqs.length, 2);
+    for (const q of laneReqs) {
+      assert.ok(q.inputs.lane && q.inputs.lane.id && q.inputs.lane.scope, 'lane forwarded to adapter');
+      assert.ok(q.inputs.prompt.includes(`write scope: ${q.inputs.lane.scope}`), 'lane scope in prompt');
+      assert.ok(q.inputs.prompt.includes('verified as a whole at the barrier'), 'barrier discipline in prompt');
+    }
+    const verifier = seen.find((q) => q.identity.roleId === 'Verifier');
+    assert.equal(verifier.inputs.lane, null, 'non-lane steps carry no lane');
+  });
+
+  it('a failed lane fails the run closed: verifier/reviewer never dispatch', async () => {
+    const inner = createMockAdapter({ scenarioMap: {} });
+    const seen = [];
+    const failing = {
+      execute: async (req) => {
+        seen.push(req.identity.stepId);
+        if (req.identity.stepId === 's1-api') {
+          return { status: 'failed', recoverable: false, artifacts: [], claims: [], consumption: { calls: 1, tokens: 10, bytes: 0, durationMs: 1 } };
+        }
+        return inner.execute(req);
+      }
+    };
+    const r = await runtime.runWorkflow(RUN({ adapterFactory: () => failing, lanes: LANES }));
+    assert.equal(r.outcome, 'failed', r.reasons.join(' | '));
+    assert.ok(!seen.includes('v1') && !seen.includes('r1'), `dependents must not dispatch, saw ${seen.join(',')}`);
+  });
+
+  it('overlapping lane scopes block before any dispatch', async () => {
+    const state = newGateState();
+    const r = await runtime.runWorkflow(RUN({
+      adapterFactory: () => gatedAdapter(state, []),
+      lanes: [{ id: 'a', scope: 'src/**' }, { id: 'b', scope: 'src/auth/**' }]
+    }));
+    assert.equal(r.outcome, 'blocked');
+    assert.ok(r.reasons.some((x) => x.includes('invalid task-set lanes') && x.includes('scopes overlap')), r.reasons.join(' | '));
+    assert.equal(state.calls.length, 0, 'no dispatch on invalid lanes');
+  });
+
+  it('call budget still bounds lane fan-out (no overspend under parallelism)', async () => {
+    const r = await runtime.runWorkflow(RUN({ lanes: LANES, budgets: { calls: 2 } }));
+    assert.notEqual(r.outcome, 'accepted', 'two lanes + verifier + reviewer cannot fit a 2-call budget');
+    assert.ok(r.metrics.simulatedExecutionCalls <= 2, `calls=${r.metrics.simulatedExecutionCalls}`);
   });
 });

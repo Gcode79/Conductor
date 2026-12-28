@@ -95,6 +95,8 @@ describe('wiring asset generation (from Conductor role contracts)', () => {
     assert.ok(builder.includes('provisioned by default'));
     assert.ok(builder.includes('previous attempt'));
     assert.ok(buildAgentFile('Conductor').includes('mode: primary'));
+    assert.ok(buildAgentFile('Conductor').includes('Launch independent subagents in parallel'), 'conductor carries the parallel fan-out protocol');
+    assert.ok(builder.includes('Parallel fan-out'), 'parallel protocol in non-negotiables');
   });
 
   it('skills and instructions carry the default-provisioning and tier-neutrality standards', () => {

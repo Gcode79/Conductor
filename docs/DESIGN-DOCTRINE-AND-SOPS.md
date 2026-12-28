@@ -286,6 +286,11 @@ guardrail hook points (SOP-05) wrap each arrow.
    - *Pipeline* — sequential dependency chain (data flows step → step).
    - *Parallel fan-out* — independent specialists dispatched concurrently,
      collected at a wave barrier.
+   - *Task-set lanes* — a set of independent scopes planned as parallel
+     Builder lanes (validated disjoint write scopes, fail-closed on
+     overlap), collected at the wave barrier and verified/reviewed as one
+     integrated candidate. Speed multiplies through the set; evidence and
+     reviewer gates are unchanged.
    - *Specialist consultation* — read-only experts (discovery, security)
      whose output bounds later steps.
    - *Adversarial verify* — findings from a parallel review fan-out are sent
@@ -321,7 +326,10 @@ guardrail hook points (SOP-05) wrap each arrow.
    appending one ledger corrupt its hash chain; two lanes in one workspace
    collide on writes. The runtime keys ledgers by (`ledgerDir`, `runId`);
    lane discipline is enforced at launch and is an operator/harness
-   obligation under this doctrine.
+   obligation under this doctrine. Within one run, task-set builder lanes
+   are validated at plan time: pairwise-disjoint scopes or the run blocks
+   before dispatch (a failed lane fails the run closed; dependents never
+   dispatch without every lane).
 
 9. **Autonomous remedy, bounded.** Within declared budgets the runtime MUST
    attempt remedy before failure: retries for interrupted, recoverable, and
@@ -606,7 +614,12 @@ risk-triggered security dimension in `planSteps`, bounded evidence repair
 with `EVIDENCE_CONTRACT_FAILED` diagnoses, refutation-target plumbing to
 the correction-attempt Verifier, and the `incomplete` / `blocking` /
 `advisory` return contract; tests in `test/orchestration-depth.test.js`
-and `test/windows-compat.test.js`.
+and `test/windows-compat.test.js`. Task-set builder lanes and the Kilo
+parallel fan-out protocol (independent subagents launched concurrently,
+integrated in dependency order at a barrier; overlapping write scopes
+prohibited) implemented 2026-12-28 — speed through task sets with the
+evidence/reviewer gates unchanged (tests:
+`test/runtime-parallel.test.js`).
 
 **Model-agnostic autonomy (operator directive, 2026-12-28; implemented same
 date).** Conductor helps every model — free or paid tier, local or hosted —

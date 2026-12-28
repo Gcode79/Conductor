@@ -50,7 +50,53 @@ function emptyMetrics() {
 const ROLE_ORDER = ['Scout', 'Architect', 'Security', 'Builder', 'Verifier', 'Reviewer'];
 const ROLE_STEP_ID = { Scout: 'sc1', Architect: 'ar1', Security: 'sec1', Builder: 's1', Verifier: 'v1', Reviewer: 'r1' };
 
-function planSteps({ classification, capabilities, text = '' }) {
+// Task-set lanes: a set of independent scopes executed as parallel Builder
+// lanes in one wave, collected at the barrier, then verified/reviewed as
+// one integrated candidate. Speed comes from the set; quality gates are
+// unchanged (verifier/reviewer depend on EVERY lane). Lane write scopes
+// must be pairwise disjoint - overlapping scopes fail closed, because two
+// parallel writers on one path cannot be integrated deterministically.
+function normalizeScope(scope) {
+  return String(scope || '').replace(/\\/g, '/').replace(/\/\*\*$/, '').replace(/\/$/, '');
+}
+
+function scopesOverlap(a, b) {
+  const x = normalizeScope(a);
+  const y = normalizeScope(b);
+  return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
+}
+
+function validateLanes(lanes = []) {
+  const issues = [];
+  if (!Array.isArray(lanes)) return ['lanes must be an array of { id, scope }'];
+  const seen = new Set();
+  lanes.forEach((lane, i) => {
+    if (!lane || typeof lane !== 'object') { issues.push(`lane ${i}: not an object`); return; }
+    if (typeof lane.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(lane.id)) {
+      issues.push(`lane ${i}: id must be kebab-case`);
+    } else if (seen.has(lane.id)) {
+      issues.push(`lane ${lane.id}: duplicate lane id`);
+    }
+    seen.add(lane.id);
+    if (typeof lane.scope !== 'string' || !lane.scope.trim()) {
+      issues.push(`lane ${lane.id || i}: scope is required (disjoint write scope)`);
+    }
+  });
+  for (let i = 0; i < lanes.length; i++) {
+    for (let j = i + 1; j < lanes.length; j++) {
+      const a = lanes[i];
+      const b = lanes[j];
+      if (a && b && a.scope && b.scope && scopesOverlap(a.scope, b.scope)) {
+        issues.push(`lanes ${a.id} and ${b.id}: scopes overlap (${a.scope} / ${b.scope}) - parallel lanes need disjoint write scopes`);
+      }
+    }
+  }
+  return issues;
+}
+
+function planSteps({ classification, capabilities, text = '', lanes = [] }) {
+  const laneIssues = validateLanes(lanes);
+  if (laneIssues.length) throw new Error(`invalid task-set lanes: ${laneIssues.join('; ')}`);
   const caps = (capabilities || []).filter(Boolean);
   const anyOps = (op) => caps.some((c) => (c.permittedOperations || []).includes(op));
   const cat = classification.category;
@@ -73,7 +119,7 @@ function planSteps({ classification, capabilities, text = '' }) {
   // Every role required by EVERY selected capability must participate (NEW-1).
   for (const cap of caps) for (const role of cap.requiredRoles || []) if (ROLE_STEP_ID[role]) wanted.add(role);
 
-  if (classification.verificationDepth === 'none' && wanted.size === 0) {
+  if (classification.verificationDepth === 'none' && wanted.size === 0 && lanes.length === 0) {
     return [{ id: 's1', role: 'Conductor', direct: true, dependsOn: [] }];
   }
   wanted.add('Builder');
@@ -95,12 +141,24 @@ function planSteps({ classification, capabilities, text = '' }) {
       case 'Security': return [];
       case 'Architect': return ids('Scout');
       case 'Builder': return ids('Architect', 'Scout', 'Security');
-      case 'Verifier': return ids('Builder');
-      case 'Reviewer': return ids('Builder');
+      case 'Verifier':
+      case 'Reviewer':
+        // Task-set barrier: verification/review judge the INTEGRATED
+        // candidate, so they depend on every builder lane, not just s1.
+        return lanes.length ? lanes.map((l) => `s1-${l.id}`) : ids('Builder');
       default: return [];
     }
   };
   for (const role of ROLE_ORDER.filter((r) => wanted.has(r))) {
+    if (role === 'Builder' && lanes.length) {
+      for (const lane of lanes) {
+        const laneStep = { id: `s1-${lane.id}`, role, dependsOn: depsFor(role), laneId: lane.id, scope: lane.scope };
+        const cap = caps.find((c) => !bound.has(c.id) && (c.permittedOperations || []).includes(ROLE_ACTION[role]));
+        if (cap) { laneStep.capabilityId = cap.id; bound.add(cap.id); }
+        steps.push(laneStep);
+      }
+      continue;
+    }
     const step = { id: ROLE_STEP_ID[role], role, dependsOn: depsFor(role) };
     // Each selected capability is bound to the first not-yet-bound step whose
     // action it authorizes (NEW-1: every capability gets its carrier).
@@ -215,7 +273,7 @@ async function dispatchWithDeadline(adapter, req, timeoutMs) {
   }
 }
 
-async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment, contextId = null, domainId = null }) {
+async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment, contextId = null, domainId = null, lanes = [] }) {
   const budgetError = validateBudgets(budgets);
   if (budgetError) {
     return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
@@ -227,6 +285,10 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   }
   if (domainId && !domainRegistry.domainById(domainId)) {
     return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`unknown domain "${domainId}" - refusing to run without a registered leadership standard`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
+  }
+  const laneIssues = validateLanes(lanes);
+  if (laneIssues.length) {
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid task-set lanes: ${laneIssues.join('; ')}`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
   }
   // Execution mode is resolved once, fail-closed. Test mode requires the
   // environment opt-in AND the absence of an explicit opt-out, so a caller
@@ -392,7 +454,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const team = [...new Set([...classification.requiredRoles, ...match.selected.flatMap((c) => c.requiredRoles)])].sort();
 
   // 4. Plan and schedule.
-  const steps = planSteps({ classification, capabilities: match.selected, text });
+  const steps = planSteps({ classification, capabilities: match.selected, text, lanes });
   for (const step of steps) { step.contextId = resolvedContextId; step.domainId = resolvedDomainId; }
   metrics.workflowSteps = steps.length;
   const dag = scheduler.buildDag(steps);
@@ -662,7 +724,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         dispatchedPlanned.add(plannedId);
         metrics.simulatedExecutionCalls += 1; // call reservation: counted before dispatch so parallel steps cannot overshoot budgets.calls
         dispatchAttempt = tryNo + 1;
-        if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor), contextId: planned.contextId, domainId: planned.domainId })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
+        if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor), contextId: planned.contextId, domainId: planned.domainId, laneId: planned.laneId || null, scope: planned.scope || null })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
         metrics.roleAssignments += 1;
         // SOP-03 prompt assembly (Phase 1): pure and synchronous, so it stays
         // inside the atomic pre-dispatch segment. Tools, skills, and
@@ -675,6 +737,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           capability: capDescriptor,
           context: planned.contextId || resolvedContextId,
           domain: planned.domainId || resolvedDomainId,
+          lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null,
           candidateHash,
           workspace,
           allowedResources: Array.isArray(policy?.allowedResources) ? policy.allowedResources : [],
@@ -690,7 +753,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
               invocationId: `${stepId}-try${dispatchAttempt}`,
               identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
               capabilityId: planned.capabilityId || 'direct',
-              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned, context: assembled.context, domain: assembled.domain, ruleset: assembled.ruleset, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt }
+              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned, context: assembled.context, domain: assembled.domain, ruleset: assembled.ruleset, lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt }
             }, budgets.deadlineMs);
           } finally {
             inFlightDispatches -= 1;
@@ -966,4 +1029,4 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   return finish(finalOutcome || 'failed');
 }
 
-module.exports = { runWorkflow, ROLE_ACTION, planSteps };
+module.exports = { runWorkflow, ROLE_ACTION, planSteps, validateLanes };

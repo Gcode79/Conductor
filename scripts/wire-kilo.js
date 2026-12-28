@@ -214,6 +214,7 @@ function buildAgentFile(role) {
     '',
     '## Non-negotiables (every Conductor role)',
     '- Tools, skills, and resources are provisioned by default: use what the task needs without waiting to be asked.',
+    '- Parallel fan-out: dispatch independent subagents concurrently, wait for ALL results, then integrate in dependency order at a barrier — never advance on a member silence. Parallel workers must never share overlapping write scopes; serialize true dependencies (builder before verifier/reviewer).',
     '- Model tier never changes authority: free, paid, and local routes get identical prompts, gates, and remedy.',
     '- If a previous attempt failed, its diagnosis is in your inputs: diagnose the cause; do not repeat the failing approach.',
     '- Claims require artifacts: every completion claim must be backed by produced, candidate-bound evidence.',

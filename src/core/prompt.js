@@ -84,7 +84,7 @@ function renderLeadershipBlock(role, descriptor, leadership) {
     leadership.authorityNote;
 }
 
-function assemblePrompt({ role, stepId, taskText, capability = null, context = null, domain = null, candidateHash = null, workspace = null, allowedResources = [], priorArtifacts = [], refuteTargets = [], previousAttempt = null }) {
+function assemblePrompt({ role, stepId, taskText, capability = null, context = null, domain = null, lane = null, candidateHash = null, workspace = null, allowedResources = [], priorArtifacts = [], refuteTargets = [], previousAttempt = null }) {
   const contract = ROLES[role];
   if (!contract) throw new TypeError(`assemblePrompt: unknown role "${role}"`);
 
@@ -170,6 +170,7 @@ function assemblePrompt({ role, stepId, taskText, capability = null, context = n
       `Candidate under test: ${candidateHash == null ? '(unspecified)' : candidateHash}\n` +
       `Step: ${stepId} · Capability: ${capability ? capability.id : 'direct'}\n` +
       `Context: ${contextRef ? contextRef.id : 'unbound'} · Domain: ${domainRef ? domainRef.id : 'unbound'}\n` +
+      (lane ? `Lane: ${lane.id} · write scope: ${lane.scope} — act only within this lane scope; parallel lanes own the rest\n` : '') +
       `Workspace: ${workspace == null ? '(none)' : workspace}\n` +
       `Artifacts completed before this dispatch: ${priorRefs.length ? priorRefs.join(', ') : 'none yet'}` +
       (refuteTargets && refuteTargets.length
@@ -181,6 +182,7 @@ function assemblePrompt({ role, stepId, taskText, capability = null, context = n
     '[CONSTRAINTS]\n' +
       `Role resource limits: ${limits}\n` +
       'Act only within the resources listed under PROVISIONED BY CONDUCTOR.\n' +
+      (lane ? `Lane discipline: write only under ${lane.scope}; the integrated candidate is verified as a whole at the barrier.\n` : '') +
       'Fail closed: if the task cannot be completed within scope, return status "failed" with the reason instead of improvising beyond it.',
     `[OUTPUT CONTRACT]\n${RESULT_SHAPE.join('\n')}\nRole output: ${contract.outputContract.resultShape}\nVerdict semantics: ${contract.outputContract.verdictSemantics}`,
     `[EXAMPLE]\n${contract.example}`
