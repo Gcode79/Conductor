@@ -200,7 +200,18 @@ binary. Verdict: real-home environmental instability (startup/session
 creation), not artifact quality. Next step is a bisect — probe with the
 VS Code Kilo extension closed, plus a manual real-home `kilo run` — before
 any further combined attempts; the isolated arms remain the reliable
-measurement.
+measurement. The bisect then narrowed the suspect: a further probe
+started the main session (plan text streamed) but stalled at the builder
+dispatch, and a manual real-home
+`kilo run --auto --format json -m <model> --agent conductor "Reply with exactly: OK"`
+printed `@kilocode/plugin-atomic-chat` errors — its local API at
+`http://127.0.0.1:1337` refused connection (ECONNREFUSED) — and had not
+returned a completion when captured. That plugin ships in the real-home
+Kilo config only (isolated homes lack it; the repo has no such
+dependency), and per-session plugin init against an unreachable local
+API fits the stall-at-random-session-boundary pattern across all combined
+attempts. Leading suspect; bisect by disabling the plugin (config backed
+up first) and re-probing.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
