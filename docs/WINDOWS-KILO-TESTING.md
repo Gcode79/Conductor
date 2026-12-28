@@ -235,7 +235,13 @@ unproven either way. Sequence: apply the MCP-disable edit (verify count
 while `.config\kilo\kilo.jsonc` (the full global config the CLI reads)
 still counts 12, and the manual check still hung — so the decisive MCP
 test is applying the replace to `.config\kilo\kilo.jsonc` and verifying
-count 0 there before re-running.
+count 0 there before re-running. Two clarifications: `.kilo\kilo.jsonc`
+contains no `mcp` section at all (its count-0 was vacuous — ignore that
+file), and the editor replace still had not landed in
+`.config\kilo\kilo.jsonc` on re-check (count 12; the VS Code extension
+may rewrite the file from in-memory settings). The bisect therefore
+switches to a scripted textual replace on `.config\kilo\kilo.jsonc`
+only, with VS Code closed, verified by count before the manual check.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
