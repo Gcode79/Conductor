@@ -393,7 +393,11 @@ stuck/exhausted inside omniroute (dead key, sticky cooldown, or broken
 upstream route); Kilo-side retries cannot fix an upstream refusal.
 Next step is omniroute-side: dashboard credential status for
 `gemini-3.1-flash-lite` and its served-model list; refresh/restart/
-re-authenticate there, then one manual check before any harness run.
+re-authenticate there, then one manual check before any harness run. Omniroute's no-quota
+`/v1/models` list confirms `gemini/gemini-3.1-flash-lite` **is** served
+— catalog/route fine, failure credential-level inside omniroute. Next
+discriminator: one minimal direct chat-completions call bypassing Kilo
+to read credential health verbatim.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
