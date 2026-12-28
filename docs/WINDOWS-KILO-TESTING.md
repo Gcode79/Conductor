@@ -371,7 +371,11 @@ probe6 once the omniroute Gemini credentials clear cooldown. Probe6
 (120 s) executed immediately after cleanup still showed 0 events —
 credentials still cooling at probe time (Kilo retry backoff exceeds the
 window); combined arm remains quota-blocked pending omniroute reset.
-No further diagnosis indicated.
+No further diagnosis indicated. Probe7 (120 s, after cleanup) again
+showed 0 events — credentials still cooling/exhausted, plausibly into
+daily-quota reset territory. All arms share this model/quota, so no arm
+should be run until omniroute reports the Gemini credentials healthy
+again; the full combined p5 retry is queued behind that reset.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
