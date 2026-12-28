@@ -57,7 +57,10 @@ if (!Number.isInteger(major) || major < 26) {
   process.exit(1);
 }
 
-const rootGlob = ROOT.split(path.sep).join('/') + '/*';
+// Native separators: Node's permission matching on Windows does not match
+// forward-slash globs against backslash-resolved paths (the contained child
+// then dies instantly with ERR_ACCESS_DENIED), observed in CI 2026-12-28.
+const rootGlob = ROOT + path.sep + '*';
 const flags = [
   '--permission',
   `--allow-fs-read=${rootGlob}`,
@@ -74,7 +77,7 @@ if (target === 'test') {
   // machine, so the suite stays runnable (skipping those tests) elsewhere.
   const kiloDir = path.join(os.homedir(), '.config', 'kilo');
   if (fs.existsSync(kiloDir)) {
-    flags.push(`--allow-fs-read=${kiloDir.split(path.sep).join('/')}/*`);
+    flags.push(`--allow-fs-read=${path.join(kiloDir, '*')}`);
   }
 }
 

@@ -83,11 +83,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          fail=0
-          while IFS= read -r f; do
-            if ! node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$f"; then
-              echo "JSON FAIL: $f"
-              fail=1
-            fi
-          done < <(find evidence baseline sandbox benchmark-workspace -type f -name '*.json' -not -path '*/node_modules/*' | head -2000)
-          exit "$fail"
+          # Single process, every JSON artifact (no arbitrary head truncation).
+          # A leading UTF-8 BOM is tolerated: several historical
+          # Windows-generated records carry one and are frozen evidence;
+          # stripping it for validation mirrors the broker's request parsing.
+          node -e '
+            const fs = require("fs");
+            const { execFileSync } = require("child_process");
+            const out = execFileSync("find", ["evidence", "baseline", "sandbox", "benchmark-workspace", "-type", "f", "-name", "*.json", "-not", "-path", "*/node_modules/*"], { encoding: "utf8" });
+            const files = out.split("\n").filter(Boolean);
+            let fail = 0;
+            for (const f of files) {
+              let s = fs.readFileSync(f, "utf8");
+              if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
+              try { JSON.parse(s); } catch (e) { console.log("JSON FAIL: " + f + " :: " + e.message); fail = 1; }
+            }
+            console.log("validated " + files.length + " JSON files");
+            process.exit(fail);
+          '
