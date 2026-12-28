@@ -278,7 +278,18 @@ error, trimmed capture, or serialization side-effect of the cumulative
 round-trips), while round 4 (`skills.paths`/`snapshots`) hung until
 Ctrl+C. Recovery: restore the pristine backup, confirm the original
 hang reproduces, check omniroute liveness on its port, and re-run
-single-change tests capturing exit codes.
+single-change tests capturing exit codes. Recovery results: pristine
+backup restored, omniroute port 20128 listening (`TcpTestSucceeded` =
+True, endpoint exonerated), and the baseline manual run reproduced the
+original hang (plugin lines, then stall) — re-anchored. Rounds 1-3 are
+discounted as polluted (cumulative `ConvertTo-Json` rewrites; possible
+endpoint flap). Remaining axis: process contention and accumulated
+real-home state — isolated homes are always fresh and lock-free, while
+the real home may hold zombie `kilo.exe` processes from interrupted
+manual runs (Ctrl+C) or a VS Code host process, either of which could
+stall session creation at random boundaries. Test: list and stop stray
+`kilo`/`opencode` processes, inventory state directories, re-run the
+manual check.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
