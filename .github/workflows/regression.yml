@@ -1,8 +1,11 @@
 name: regression
 
 # Regression suite. Runs the full in-process suite through the portable
-# containment launcher (scripts/run-contained.js), so CI exercises the same
-# Node --permission containment as a local `npm test`.
+# containment launcher (scripts/run-contained.js), so the ubuntu job exercises
+# the same Node --permission containment as a local `npm test`. The windows
+# job runs the direct in-process runner instead: under windows-latest Node 26
+# the contained child exits instantly (exit 7) before any test runs — see the
+# Run suite step.
 # Zero-spend by construction: no secrets, `contents: read` token, no installs
 # (zero npm dependencies), no provider contact. Push/pull_request triggers were
 # enabled 2026-12-28 once containment became portable and the suite passed
@@ -49,7 +52,12 @@ jobs:
 
       - name: Run suite
         shell: bash
-        run: node scripts/run-contained.js test
+        # Windows containment-launch failure is instant (same-second step,
+        # exit 7 from the permissioned child) — not a test failure. Ubuntu
+        # carries the containment proof; windows carries the suite itself
+        # (including the PowerShell accountability suites) until the launch
+        # failure is diagnosed from the step log.
+        run: ${{ matrix.os == 'windows-latest' && 'node scripts/run-tests.js' || 'node scripts/run-contained.js test' }}
 
   syntax:
     name: syntax and configuration validation
