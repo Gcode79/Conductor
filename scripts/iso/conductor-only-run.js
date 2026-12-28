@@ -20,14 +20,18 @@
 //
 // Usage (operator machine, live model — explicit route only):
 //   node scripts/iso/conductor-only-run.js --model <provider/model> \
-//     [--provider-config <file.json>] [--copy-auth-from <configDir>] \
+//     [--provider-config <file.json>] [--import-provider-from <kilo.jsonc>] \
+//     [--copy-auth-from <configDir>] \
 //     [--tier free|local|paid] [--max-cost <n>] [--timeout-ms <n>]
 //
 // Provider auth: isolated spawns inherit no credential env vars (transport
 // allowlist). Supply auth inside the home: either --provider-config a JSON
 // fragment {"provider": {...}} (merged into kilo.jsonc; keep the file
-// outside the repo), or --copy-auth-from <dir> to copy an existing
-// auth.json into the isolated home (contents never printed). Paid tier
+// outside the repo), or --import-provider-from <kilo.jsonc> to extract
+// just your model's provider object from an existing config (the fragment
+// lands in the gitignored isolated home; its contents are never printed),
+// or --copy-auth-from <dir> to copy an existing auth.json into the
+// isolated home. Paid tier
 // requires --tier paid plus a positive --max-cost; there is no implicit
 // route or fallback.
 
@@ -198,12 +202,26 @@ function provisionConductorOnlyHome({ home = DEFAULT_HOME, model, providerConfig
   return { home: resolvedHome, dirs, authCopied, eccHits };
 }
 
+// Extract one provider object (the model's prefix) from a parsed Kilo
+// config. Returns a {"provider": {<id>: fragment}} config object. Errors
+// name only provider IDS, never config contents (fragments may carry keys).
+function extractProviderConfig(configJson, model) {
+  const providerId = String(model || '').split('/')[0];
+  const providers = (configJson && configJson.provider) || {};
+  const fragment = providers[providerId];
+  if (!fragment || typeof fragment !== 'object') {
+    throw new Error(`provider "${providerId}" not found in imported config (available providers: ${Object.keys(providers).join(', ') || 'none'})`);
+  }
+  return { provider: { [providerId]: fragment } };
+}
+
 function parseArgs(argv = []) {
-  const out = { model: null, providerConfigPath: null, copyAuthFrom: null, home: DEFAULT_HOME, workspace: DEFAULT_WORKSPACE, tier: 'free', maxCost: null, timeoutMs: 600000, help: false };
+  const out = { model: null, providerConfigPath: null, importProviderFrom: null, copyAuthFrom: null, home: DEFAULT_HOME, workspace: DEFAULT_WORKSPACE, tier: 'free', maxCost: null, timeoutMs: 600000, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--model') out.model = argv[++i];
     else if (a === '--provider-config') out.providerConfigPath = argv[++i];
+    else if (a === '--import-provider-from') out.importProviderFrom = argv[++i];
     else if (a === '--copy-auth-from') out.copyAuthFrom = argv[++i];
     else if (a === '--home') out.home = argv[++i];
     else if (a === '--workspace') out.workspace = argv[++i];
@@ -223,7 +241,7 @@ async function main(argv = process.argv.slice(2)) {
     return 2;
   }
   if (args.help) {
-    console.log('usage: node scripts/iso/conductor-only-run.js --model <provider/model> [--provider-config <file>] [--copy-auth-from <dir>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>]');
+    console.log('usage: node scripts/iso/conductor-only-run.js --model <provider/model> [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>]');
     return 0;
   }
   if (!args.model) {
@@ -240,6 +258,19 @@ async function main(argv = process.argv.slice(2)) {
   }
 
   let providerConfig = null;
+  if (args.providerConfigPath && args.importProviderFrom) {
+    console.error(JSON.stringify({ ok: false, error: 'pass only one provider source: --provider-config XOR --import-provider-from' }));
+    return 2;
+  }
+  if (args.importProviderFrom) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(args.importProviderFrom, 'utf8').replace(/^\uFEFF/, ''));
+      providerConfig = extractProviderConfig(parsed, args.model);
+    } catch (e) {
+      console.error(JSON.stringify({ ok: false, error: `provider import failed: ${e.message}` }));
+      return 2;
+    }
+  }
   if (args.providerConfigPath) {
     try { providerConfig = JSON.parse(fs.readFileSync(args.providerConfigPath, 'utf8')); }
     catch (e) {
@@ -345,6 +376,7 @@ module.exports = {
   sha256Hex,
   sha256LfNormalized,
   provisionConductorOnlyHome,
+  extractProviderConfig,
   parseArgs,
   main
 };

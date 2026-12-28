@@ -14,7 +14,7 @@ const crypto = require('node:crypto');
 
 const {
   MEDIAN3_JS, MEDIAN3_TEST, EXPECTED_SHA256, buildTaskPrompt,
-  scanForEcc, provisionConductorOnlyHome, parseArgs, main
+  scanForEcc, provisionConductorOnlyHome, extractProviderConfig, parseArgs, main
 } = require('../scripts/iso/conductor-only-run');
 
 const TMP = path.join(__dirname, 'fixtures', `tmp-conductor-only-${process.pid}`);
@@ -123,6 +123,18 @@ describe('argument validation (no dispatch without explicit route)', () => {
 
   it('main refuses to dispatch without an explicit model', async () => {
     assert.equal(await main([]), 2);
+  });
+
+  it('extractProviderConfig pulls only the model provider object and names ids (never contents) on miss', () => {
+    const cfg = { provider: { omniroute: { options: { baseURL: 'http://127.0.0.1:20128/v1' } }, other: {} } };
+    const out = extractProviderConfig(cfg, 'omniroute/gemini/gemini-3.1-flash-lite');
+    assert.deepEqual(Object.keys(out.provider), ['omniroute']);
+    assert.equal(out.provider.omniroute.options.baseURL, 'http://127.0.0.1:20128/v1');
+    assert.throws(() => extractProviderConfig(cfg, 'nope/model'), /available providers: omniroute, other/);
+  });
+
+  it('main refuses two provider sources at once', async () => {
+    assert.equal(await main(['--model', 'a/b', '--provider-config', 'x.json', '--import-provider-from', 'y.jsonc']), 2);
   });
 
   it('main refuses paid tier without a positive max-cost', async () => {

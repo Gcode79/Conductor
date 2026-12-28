@@ -139,8 +139,12 @@ files (pinned SHA-256), re-runs the test suite itself, and scans the raw
 event stream for ECC leakage:
 
 ```powershell
-node scripts/iso/conductor-only-run.js --model <provider/model> --copy-auth-from "$env:USERPROFILE\.config\kilo"
+node scripts/iso/conductor-only-run.js --model "omniroute/gemini/gemini-3.1-flash-lite" --import-provider-from "$env:USERPROFILE\.config\kilo\kilo.jsonc" --copy-auth-from "$env:USERPROFILE\.config\kilo"
 ```
+
+`--import-provider-from` extracts only your model's provider object from
+your existing config into the gitignored isolated home (contents never
+printed); swap in your own model id if it differs.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
