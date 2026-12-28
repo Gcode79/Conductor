@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const {
   MEDIAN3_JS, MEDIAN3_TEST, SLUGIFY_JS, SLUGIFY_TEST, TASKS, EXPECTED_SHA256, buildTaskPrompt,
   scanForEcc, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig,
-  parseArgs, buildLedgerEntry, summarizeResults, main
+  parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, main
 } = require('../scripts/iso/conductor-only-run');
 
 const TMP = path.join(__dirname, 'fixtures', `tmp-conductor-only-${process.pid}`);
@@ -158,6 +158,23 @@ describe('comparison ledger and summary', () => {
     assert.equal(e.totalCost, null, 'unknown-cost runs poison the group total to null');
     assert.equal(e.unknownCostRuns, 1);
     assert.equal(e3.quotesPresent, null, 'generic arm has no quote check');
+  });
+});
+
+describe('stream diagnostics', () => {
+  it('collectDiagnostics surfaces event types, stream errors, and the final text tail', () => {
+    const d = collectDiagnostics([
+      { type: 'step_start' },
+      { type: 'error', error: { message: 'boom: config invalid' } },
+      { type: 'text', part: { text: 'first' } },
+      { type: 'text', part: { text: 'second and final' } },
+      { type: 'step_finish', part: { cost: 0 } }
+    ]);
+    assert.deepEqual(d.eventTypes, { step_start: 1, error: 1, text: 2, step_finish: 1 });
+    assert.deepEqual(d.errors, ['boom: config invalid']);
+    assert.equal(d.finalText, 'second and final');
+    assert.equal(d.finalTextTail, 'second and final');
+    assert.deepEqual(collectDiagnostics([]).errors, []);
   });
 });
 

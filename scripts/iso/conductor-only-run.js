@@ -467,6 +467,28 @@ function runSummarize(resultsPath) {
   return 0;
 }
 
+// Summarize a raw Kilo event stream for verdict diagnostics: event-type
+// counts, stream errors (bounded), and the final text tail. This is what
+// makes a failed arm diagnosable from the verdict JSON alone (e.g. an
+// early real-home CLI exit with almost no events).
+function collectDiagnostics(events) {
+  const eventTypes = {};
+  const errors = [];
+  let finalText = '';
+  for (const e of events || []) {
+    const type = (e && e.type) || 'unknown';
+    eventTypes[type] = (eventTypes[type] || 0) + 1;
+    if (type === 'error') {
+      const raw = e.error;
+      const msg = (raw && raw.message) || (raw && raw.data && raw.data.message)
+        || (typeof raw === 'string' ? raw : JSON.stringify(raw || e.part || {}));
+      errors.push(String(msg).slice(0, 300));
+    }
+    if (type === 'text' && typeof e.part?.text === 'string') finalText = e.part.text;
+  }
+  return { eventTypes, errors: errors.slice(0, 5), finalText, finalTextTail: finalText.slice(-800) };
+}
+
 async function main(argv = process.argv.slice(2)) {
   let args;
   try { args = parseArgs(argv); } catch (e) {
@@ -553,13 +575,13 @@ async function main(argv = process.argv.slice(2)) {
 
   const events = Array.isArray(raw.events) ? raw.events : [];
   const dispatchOrder = [];
-  let finalText = '';
   for (const e of events) {
     if (e.type === 'tool_use' && e.part?.tool === 'task') {
       dispatchOrder.push(e.part?.state?.input?.subagent_type || e.part?.tool || 'task');
     }
-    if (e.type === 'text' && typeof e.part?.text === 'string') finalText = e.part.text;
   }
+  const diagnostics = collectDiagnostics(events);
+  const finalText = diagnostics.finalText;
   const eccInStream = ECC_CONTENT_RE.test(JSON.stringify(events));
 
   const files = {};
@@ -622,6 +644,7 @@ async function main(argv = process.argv.slice(2)) {
       authCopied: provisioned ? provisioned.authCopied : null
     },
     run: { exitCode: raw.exitCode, killed: raw.killed || null, events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null, durationMs },
+    diagnostics: { eventTypes: diagnostics.eventTypes, errors: diagnostics.errors, finalTextTail: diagnostics.finalTextTail },
     dispatchOrderObserved: dispatchOrder,
     files,
     tests,
@@ -662,5 +685,6 @@ module.exports = {
   parseArgs,
   buildLedgerEntry,
   summarizeResults,
+  collectDiagnostics,
   main
 };
