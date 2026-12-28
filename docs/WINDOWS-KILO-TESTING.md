@@ -334,7 +334,17 @@ storage/snapshot still aside. Also never inspected: `~/.kilo/kilo.jsonc`
 contents (manual runs launch from home, so project config merges) and
 whether running from a neutral cwd changes anything. Next: read that
 file, redo round 4, remove `instructions`, neutral-cwd manual run, and
-if still hanging read the latest Kilo log tail.
+if still hanging read the latest Kilo log tail. Operator flagged the
+bisect as repetitive; checkpoint offered instead of more rounds:
+(A) one combined diagnostic paste — neutral-cwd manual attempt, latest
+Kilo log tail, `~/.kilo/kilo.jsonc` contents; or (B) stop here, restore
+pristine config + `kilo.db`/`storage`/`snapshot` from `.bak-bisect*`,
+and accept the combined-arm DNF as the documented measured result
+(isolated arms unaffected). Exonerated so far: MCPs, atomic-chat
+provider/plugin, env/proxy, processes, DB/storage/snapshot state, omniroute
+liveness, `lsp`, `experimental`, non-omniroute providers, `skills.paths`.
+Untested: `small_model` set (round 4 skipped), `instructions`, log
+contents.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
