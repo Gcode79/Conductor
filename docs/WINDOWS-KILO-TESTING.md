@@ -358,7 +358,10 @@ invoked the `question` tool and waited ~58 s (`asking` → `initialized`).
 dual-dir wiring are harmless). Verdict: combined-arm DNFs were quota
 exhaustion, not artifact or configuration defects. Cure: let credentials
 cool down / check omniroute credential status, restore pristine config
-+ DB/storage/snapshot, then re-probe combined.
++ DB/storage/snapshot, then re-probe combined. An alternate-model confirmation attempt
+(`omniroute/groq/openai/gpt-oss-20b`) failed on server-side model
+validation (`Model not found`) — inconclusive as a probe and
+unnecessary: the log evidence is conclusive.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
