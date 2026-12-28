@@ -103,7 +103,9 @@ function createKiloAdapter({
     invocations.push({ stepId: req.identity.stepId, attempt: req.identity.attempt, role: req.identity.roleId, agent: roleAgent });
     base.consumption.dispatches = 1;
 
-    const task = `${ROLE_INSTRUCTIONS[req.identity.roleId] || ''}\n\nTASK:\n${req.inputs?.text || ''}`;
+    // SOP-03: the runtime assembles the prompt (tools/skills/resources
+    // provisioned by default); fall back to legacy construction when absent.
+    const task = req.inputs?.prompt || `${ROLE_INSTRUCTIONS[req.identity.roleId] || ''}\n\nTASK:\n${req.inputs?.text || ''}`;
     const raw = await transport.run({
       model,
       agent: roleAgent,

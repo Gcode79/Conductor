@@ -14,6 +14,7 @@ const scheduler = require('./scheduler');
 const evidence = require('./evidence');
 const verifier = require('./verifier');
 const roles = require('./roles');
+const { assemblePrompt } = require('./prompt');
 const { canonical } = require('./canonical');
 const { createLedger } = require('./ledger');
 const { resolveContainment, wrapAdapter } = require('./containment-gate');
@@ -578,6 +579,20 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         dispatchAttempt = tryNo + 1;
         if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor) })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
         metrics.roleAssignments += 1;
+        // SOP-03 prompt assembly (Phase 1): pure and synchronous, so it stays
+        // inside the atomic pre-dispatch segment. Tools, skills, and
+        // resources are provisioned by default; the operator never needs to
+        // name a skill for Conductor to use it.
+        const assembled = assemblePrompt({
+          role,
+          stepId,
+          taskText: text,
+          capability: capDescriptor,
+          candidateHash,
+          workspace,
+          allowedResources: Array.isArray(policy?.allowedResources) ? policy.allowedResources : [],
+          priorArtifacts: attemptArtifacts
+        });
         try {
           inFlightDispatches += 1;
           if (inFlightDispatches > metrics.maxConcurrentDispatches) metrics.maxConcurrentDispatches = inFlightDispatches;
@@ -586,7 +601,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
               invocationId: `${stepId}-try${dispatchAttempt}`,
               identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
               capabilityId: planned.capabilityId || 'direct',
-              inputs: { candidateHash, text, workspace }
+              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned }
             }, budgets.deadlineMs);
           } finally {
             inFlightDispatches -= 1;

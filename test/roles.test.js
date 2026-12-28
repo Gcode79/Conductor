@@ -7,7 +7,8 @@ const REQUIRED_ROLES = ['Conductor', 'Scout', 'Architect', 'Builder', 'Verifier'
 const REQUIRED_FIELDS = [
   'responsibilities', 'authority', 'requiredInputs', 'expectedOutputs',
   'permittedOperations', 'prohibitedOperations', 'acceptanceCriteria',
-  'handoffRequirements', 'resourceLimits', 'failureConditions', 'escalationConditions'
+  'handoffRequirements', 'resourceLimits', 'failureConditions', 'escalationConditions',
+  'delegationDescription', 'modelTier', 'process', 'outputContract', 'example'
 ];
 
 describe('role contracts', () => {
@@ -31,7 +32,11 @@ describe('role contracts', () => {
 
   it('contracts are immutable', async () => {
     assert.ok(Object.isFrozen(roles.ROLES));
-    for (const id of REQUIRED_ROLES) assert.ok(Object.isFrozen(roles.ROLES[id]), `${id} not frozen`);
+    for (const id of REQUIRED_ROLES) {
+      assert.ok(Object.isFrozen(roles.ROLES[id]), `${id} not frozen`);
+      assert.ok(Object.isFrozen(roles.ROLES[id].process), `${id}.process not frozen`);
+      assert.ok(Object.isFrozen(roles.ROLES[id].outputContract), `${id}.outputContract not frozen`);
+    }
   });
 
   it('Reviewer holds rejection authority; Builder cannot accept', async () => {

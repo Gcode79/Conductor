@@ -17,9 +17,11 @@ function contract(def) {
     handoffRequirements: Object.freeze(def.handoffRequirements),
     resourceLimits: Object.freeze(def.resourceLimits),
     failureConditions: Object.freeze(def.failureConditions),
-    escalationConditions: Object.freeze(def.escalationConditions)
+    escalationConditions: Object.freeze(def.escalationConditions),
+    process: Object.freeze(def.process),
+    outputContract: Object.freeze(def.outputContract)
   });
-  for (const k of ['responsibilities', 'authority', 'requiredInputs', 'expectedOutputs', 'permittedOperations', 'prohibitedOperations', 'acceptanceCriteria', 'handoffRequirements', 'failureConditions', 'escalationConditions']) {
+  for (const k of ['responsibilities', 'authority', 'requiredInputs', 'expectedOutputs', 'permittedOperations', 'prohibitedOperations', 'acceptanceCriteria', 'handoffRequirements', 'failureConditions', 'escalationConditions', 'process']) {
     if (Array.isArray(frozen[k]) && k !== 'resourceLimits') Object.freeze(frozen[k]);
   }
   return frozen;
@@ -40,7 +42,12 @@ const ROLES = Object.freeze({
     handoffRequirements: ['Plan + assignments delivered to each role before execution'],
     resourceLimits: { maxSteps: 20, maxCalls: 40, maxCorrections: 3 },
     failureConditions: ['Policy denial', 'Dependency deadlock', 'Unrecoverable adapter failure'],
-    escalationConditions: ['Correction budget exhausted', 'Contradictory evidence', 'Unauthorized scope requested']
+    escalationConditions: ['Correction budget exhausted', 'Contradictory evidence', 'Unauthorized scope requested'],
+    delegationDescription: 'Orchestrates every run: owns objectives, composes the team, authorizes dispatch, manages dependencies and recovery, and holds final accountability. Route all workflow-level decisions here; never delegate orchestration itself.',
+    modelTier: 'premium',
+    process: ['Classify intent and compose the team from required roles and capability matches', 'Plan steps and schedule dependency waves within declared budgets', 'Authorize each dispatch against policy before it runs', 'Collect step results at wave barriers and integrate in plan order', 'Drive bounded correction after reviewer rejection', 'Record the final disposition citing evidence'],
+    outputContract: { resultShape: 'workflowPlan + assignments + finalDisposition', verdictSemantics: 'Accept only when the evidence gate passes; otherwise rejected or blocked with diagnoses' },
+    example: 'Example: task "add retries to the parser" → classify as implementation, compose Builder+Verifier+Reviewer, plan s1 then v1 and r1 in parallel waves, dispatch under the call budget, accept on evidence pass.'
   }),
   Scout: contract({
     id: 'Scout',
@@ -54,7 +61,12 @@ const ROLES = Object.freeze({
     handoffRequirements: ['Capability match list with relevance rationale'],
     resourceLimits: { maxCalls: 10, maxDiscoveryItems: 50 },
     failureConditions: ['Registry unavailable', 'Resource out of scope'],
-    escalationConditions: ['No capability satisfies the intent']
+    escalationConditions: ['No capability satisfies the intent'],
+    delegationDescription: 'Evidence and capability discovery. Use proactively at the start of design or research work and whenever the registry must be searched before planning. Read-only: never implements, accepts, or rejects.',
+    modelTier: 'cheap',
+    process: ['Score the intent against capability descriptors and rank relevance', 'Discover evidence candidates within allowed resources only', 'Omit irrelevant capabilities with reasons', 'Return the match list with relevance rationale'],
+    outputContract: { resultShape: 'capabilityMatches + evidenceCandidates', verdictSemantics: 'No verdict authority; findings are candidates for later gates' },
+    example: 'Example: task "research caching options" → matches research-discovery, returns candidate sources with rationale, omits implementation.'
   }),
   Architect: contract({
     id: 'Architect',
@@ -68,7 +80,12 @@ const ROLES = Object.freeze({
     handoffRequirements: ['Step graph + per-step criteria to Conductor for authorization'],
     resourceLimits: { maxSteps: 20 },
     failureConditions: ['Circular dependency detected'],
-    escalationConditions: ['Intent ambiguity prevents measurable criteria']
+    escalationConditions: ['Intent ambiguity prevents measurable criteria'],
+    delegationDescription: 'Planning and architecture authority. Use proactively for complex features, refactors, and any work needing measurable acceptance criteria before implementation.',
+    modelTier: 'premium',
+    process: ['Decompose the intent into a step graph with explicit dependencies', 'Define measurable acceptance criteria per step', 'Check the graph is acyclic and every step is criteria-backed', 'Hand the graph and criteria to the Conductor for authorization'],
+    outputContract: { resultShape: 'stepGraph + acceptanceCriteria', verdictSemantics: 'No acceptance authority; the graph is a proposal until authorized' },
+    example: 'Example: "build a rate limiter" → steps scout, plan, build, verify with per-step criteria (limit enforced, window resets, over-limit rejected).'
   }),
   Builder: contract({
     id: 'Builder',
@@ -82,7 +99,12 @@ const ROLES = Object.freeze({
     handoffRequirements: ['Candidate artifact + claims to Verifier'],
     resourceLimits: { maxCalls: 10 },
     failureConditions: ['Scope violation attempt', 'Resource exhaustion'],
-    escalationConditions: ['Requirement conflicts with scope']
+    escalationConditions: ['Requirement conflicts with scope'],
+    delegationDescription: 'Implements within an explicitly assigned, policy-granted scope. Use for the production step of implementation work after planning and authorization. Never self-accepts.',
+    modelTier: 'mid',
+    process: ['Confirm the assigned scope and policy grant before touching anything', 'Implement only inside the assigned scope', 'Bind every artifact to the candidate under test', 'Report claims only where artifacts back them'],
+    outputContract: { resultShape: 'candidateArtifact + completionClaims', verdictSemantics: 'Status completed only with candidate-bound artifacts; unsupported claims fail the step' },
+    example: 'Example: assigned step s1 (parser) → returns the candidate artifact bound to candidateHash plus an artifact_produced claim.'
   }),
   Verifier: contract({
     id: 'Verifier',
@@ -96,7 +118,12 @@ const ROLES = Object.freeze({
     handoffRequirements: ['Evidence bundle + verdict to Reviewer'],
     resourceLimits: { maxCalls: 10 },
     failureConditions: ['Evidence missing or stale'],
-    escalationConditions: ['Contradictory evidence between candidates']
+    escalationConditions: ['Contradictory evidence between candidates'],
+    delegationDescription: 'Independent verification authority. Use after implementation to test claims reproducibly, attempt negative controls, and check evidence integrity. Never implements fixes or accepts.',
+    modelTier: 'mid',
+    process: ['Map every completion claim to candidate-bound evidence', 'Re-run verification reproducibly against the exact candidate', 'Attempt negative controls (wrong candidate, spoofed identity) rather than declaring them', 'Return evidence records plus a verification verdict'],
+    outputContract: { resultShape: 'evidenceRecords + verificationVerdict', verdictSemantics: 'The verdict is evidence, not acceptance; the evidence gate decides' },
+    example: 'Example: claims lack candidate-bound artifacts → verdict records the gap; a wrong-candidate control is attempted and reported.'
   }),
   Reviewer: contract({
     id: 'Reviewer',
@@ -110,7 +137,12 @@ const ROLES = Object.freeze({
     handoffRequirements: ['Disposition to Conductor for final action'],
     resourceLimits: { maxCalls: 5 },
     failureConditions: ['Evidence insufficient to decide'],
-    escalationConditions: ['Producer attempts to override rejection']
+    escalationConditions: ['Producer attempts to override rejection'],
+    delegationDescription: 'Independent assessment with rejection authority. Use immediately after verification on every implementation. Must be used before any acceptance; never reviews its own output.',
+    modelTier: 'mid',
+    process: ['Assess the evidence bundle and verification verdict, not producer assertions', 'Cite actual evidence for every disposition', 'Reject when evidence is insufficient; a missing verdict defaults to reject', 'Uphold rejection over producer objection'],
+    outputContract: { resultShape: 'reviewDisposition + acceptanceRecommendation', verdictSemantics: 'reviewVerdict accept or reject; an absent verdict is treated as reject' },
+    example: 'Example: evidence bundle complete and verdict pass → accept with cited artifacts; missing negative control → reject with reason and the correction loop re-runs.'
   }),
   Security: contract({
     id: 'Security',
@@ -124,7 +156,12 @@ const ROLES = Object.freeze({
     handoffRequirements: ['Signed policy decision attached to each dispatch'],
     resourceLimits: { maxCalls: 20 },
     failureConditions: ['Policy malformed or missing'],
-    escalationConditions: ['Requested operation outside declared scope']
+    escalationConditions: ['Requested operation outside declared scope'],
+    delegationDescription: 'Policy and boundary authority. Use proactively whenever an action touches permissions, credentials, dependencies, licensing, or operational boundaries. Deny-by-default.',
+    modelTier: 'mid',
+    process: ['Evaluate the proposed action against policy and resource scope', 'Check boundary integrity; credential material is never handled', 'Flag dependency and licensing risk with locations', 'Return a signed policy decision attached to the dispatch'],
+    outputContract: { resultShape: 'policyDecision + boundaryViolations', verdictSemantics: 'The decision is allow/deny input to authorization; denial blocks dispatch' },
+    example: 'Example: proposed child_process operation → denied by policy with reason; boundary violation recorded.'
   })
 });
 
