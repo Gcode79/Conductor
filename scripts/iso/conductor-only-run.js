@@ -13,9 +13,14 @@
 //                         ECC-absent by construction; any ECC trace in the
 //                         home fails closed before dispatch, and the raw
 //                         event stream is scanned after the run.
-//   --arm ecc-only        ISOLATED home with ECC asset dirs copied from
-//                         --ecc-from (conductor-* excluded), no Conductor
-//                         wiring. Requires --agent <ECC primary agent>.
+//   --arm ecc-only        ISOLATED home reproducing ECC's real activation:
+//                         ECC asset dirs copied from --ecc-from AND/OR its
+//                         config entries injected (--ecc-skills-dir adds
+//                         skills.paths entries; --ecc-instructions adds
+//                         instructions entries — how ECC actually wires
+//                         into Kilo on the operator machine). Conductor
+//                         assets excluded; no Conductor wiring. Requires
+//                         --agent <primary agent name>.
 //   --arm combined        The operator's REAL home (no env redirection):
 //                         ECC and Conductor both in line of sight, agent
 //                         conductor. This is the pre-ablation status quo.
@@ -32,7 +37,8 @@
 //     [--copy-auth-from <configDir>] [--task median3|slugify] \
 //     [--label <name>] [--tier free|paid|local] [--max-cost <n>]
 //   node scripts/iso/conductor-only-run.js --arm ecc-only --agent <name> \
-//     --ecc-from <configDir> --model <provider/model> ...
+//     [--ecc-from <configDir>] [--ecc-skills-dir <dir>] \
+//     [--ecc-instructions <file>] --model <provider/model> ...
 //   node scripts/iso/conductor-only-run.js --arm combined --model <provider/model> ...
 //   node scripts/iso/conductor-only-run.js --summarize [results.jsonl]
 //
@@ -292,18 +298,23 @@ function provisionConductorOnlyHome({ home = DEFAULT_HOME, model, providerConfig
 // config (every conductor-* asset excluded), fresh kilo.jsonc with the
 // explicit model (+ optional provider fragment/auth), NO Conductor wiring.
 // Fails closed if any conductor-named asset survives the exclusion.
-const ECC_ASSET_SUBDIRS = Object.freeze(['agents', 'skills', 'hooks', 'plugins', 'commands', 'instructions', 'prompts']);
+const ECC_ASSET_SUBDIRS = Object.freeze(['agents', 'skills', 'hooks', 'plugins', 'command', 'commands', 'instructions', 'prompts']);
 
-function provisionEccHome({ home = DEFAULT_HOME, model, providerConfig = null, eccFroms = [], copyAuthFrom = null } = {}) {
+function provisionEccHome({ home = DEFAULT_HOME, model, providerConfig = null, eccFroms = [], eccSkillsDirs = [], eccInstructions = [], copyAuthFrom = null } = {}) {
   if (!model || !String(model).includes('/')) {
     throw new Error('provisionEccHome: --model <provider/model> is required (no implicit route)');
   }
-  if (!Array.isArray(eccFroms) || eccFroms.length === 0) {
-    throw new Error('provisionEccHome: --ecc-from <configDir> is required (repeatable) to source ECC assets');
+  const hasAssetSource = Array.isArray(eccFroms) && eccFroms.length > 0;
+  const hasConfigSource = (Array.isArray(eccSkillsDirs) && eccSkillsDirs.length > 0)
+    || (Array.isArray(eccInstructions) && eccInstructions.length > 0);
+  if (!hasAssetSource && !hasConfigSource) {
+    throw new Error('provisionEccHome: ECC sources required — pass --ecc-from <configDir> and/or --ecc-skills-dir / --ecc-instructions');
   }
   const resolvedHome = path.resolve(home);
   assertScratchHome(resolvedHome);
   const baseConfig = baseConfigFor(model, providerConfig);
+  if (eccSkillsDirs.length) baseConfig.skills = { paths: [...eccSkillsDirs] };
+  if (eccInstructions.length) baseConfig.instructions = [...eccInstructions];
 
   fs.rmSync(resolvedHome, { recursive: true, force: true });
   const dirs = [path.join(resolvedHome, '.config', 'kilo'), path.join(resolvedHome, '.kilo')];
@@ -363,7 +374,7 @@ function parseArgs(argv = []) {
     home: DEFAULT_HOME, workspace: DEFAULT_WORKSPACE, tier: 'free', maxCost: null,
     timeoutMs: 600000, help: false,
     arm: 'conductor-only', agent: null, label: null, task: 'median3',
-    resultsPath: null, eccFroms: [], summarize: false
+    resultsPath: null, eccFroms: [], eccSkillsDirs: [], eccInstructions: [], summarize: false
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -382,6 +393,8 @@ function parseArgs(argv = []) {
     else if (a === '--task') out.task = argv[++i];
     else if (a === '--results') out.resultsPath = argv[++i];
     else if (a === '--ecc-from') out.eccFroms.push(argv[++i]);
+    else if (a === '--ecc-skills-dir') out.eccSkillsDirs.push(argv[++i]);
+    else if (a === '--ecc-instructions') out.eccInstructions.push(argv[++i]);
     else if (a === '--summarize') {
       out.summarize = true;
       if (argv[i + 1] && !String(argv[i + 1]).startsWith('--')) out.resultsPath = argv[++i];
@@ -496,7 +509,7 @@ async function main(argv = process.argv.slice(2)) {
     return 2;
   }
   if (args.help) {
-    console.log('usage: node scripts/iso/conductor-only-run.js --arm conductor-only|ecc-only|combined --model <provider/model> [--agent <name>] [--ecc-from <dir>] [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--task median3|slugify] [--label <name>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>] [--results <path>]');
+    console.log('usage: node scripts/iso/conductor-only-run.js --arm conductor-only|ecc-only|combined --model <provider/model> [--agent <name>] [--ecc-from <dir>] [--ecc-skills-dir <dir>] [--ecc-instructions <file>] [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--task median3|slugify] [--label <name>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>] [--results <path>]');
     console.log('       node scripts/iso/conductor-only-run.js --summarize [results.jsonl]');
     return 0;
   }
@@ -545,7 +558,7 @@ async function main(argv = process.argv.slice(2)) {
       provisioned = provisionConductorOnlyHome({ home: args.home, model: args.model, providerConfig, copyAuthFrom: args.copyAuthFrom });
       envHome = provisioned.home;
     } else if (args.arm === 'ecc-only') {
-      provisioned = provisionEccHome({ home: args.home, model: args.model, providerConfig, eccFroms: args.eccFroms, copyAuthFrom: args.copyAuthFrom });
+      provisioned = provisionEccHome({ home: args.home, model: args.model, providerConfig, eccFroms: args.eccFroms, eccSkillsDirs: args.eccSkillsDirs, eccInstructions: args.eccInstructions, copyAuthFrom: args.copyAuthFrom });
       envHome = provisioned.home;
     }
   } catch (e) {

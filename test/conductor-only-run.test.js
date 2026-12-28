@@ -138,8 +138,24 @@ describe('ecc-only arm provisioning', () => {
     }
   });
 
-  it('requires --ecc-from sources', () => {
+  it('requires an ECC source', () => {
     assert.throws(() => provisionEccHome({ home: home(), model: 'p/m' }), /--ecc-from/);
+  });
+
+  it('config-entry mode: ECC skills/instructions injected into kilo.jsonc, no asset copy needed', () => {
+    const prov = provisionEccHome({
+      home: home(),
+      model: 'prov/m:free',
+      eccSkillsDirs: ['C:/Users/op/ECC/skills'],
+      eccInstructions: ['C:/Users/op/ECC/AGENTS.md', 'C:/Users/op/ECC/instructions/INSTRUCTIONS.md']
+    });
+    assert.deepEqual(prov.conductorNameHits, []);
+    for (const dir of prov.dirs) {
+      const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'kilo.jsonc'), 'utf8'));
+      assert.deepEqual(cfg.skills.paths, ['C:/Users/op/ECC/skills']);
+      assert.deepEqual(cfg.instructions, ['C:/Users/op/ECC/AGENTS.md', 'C:/Users/op/ECC/instructions/INSTRUCTIONS.md']);
+      assert.equal(fs.existsSync(path.join(dir, 'agents', 'conductor.md')), false);
+    }
   });
 });
 

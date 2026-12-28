@@ -155,7 +155,7 @@ present), and `ecc-only` (isolated home, ECC assets copied from
 ```powershell
 node scripts/iso/conductor-only-run.js --arm conductor-only --task slugify --label conductor-only-slugify --model "omniroute/gemini/gemini-3.1-flash-lite" --import-provider-from "$env:USERPROFILE\.config\kilo\kilo.jsonc" --copy-auth-from "$env:USERPROFILE\.config\kilo"
 node scripts/iso/conductor-only-run.js --arm combined --task median3 --label combined-median3 --model "omniroute/gemini/gemini-3.1-flash-lite"
-node scripts/iso/conductor-only-run.js --arm ecc-only --agent <ecc-primary-agent> --ecc-from "$env:USERPROFILE\.config\kilo" --task median3 --label ecc-only-median3 --model "omniroute/gemini/gemini-3.1-flash-lite" --import-provider-from "$env:USERPROFILE\.config\kilo\kilo.jsonc"
+node scripts/iso/conductor-only-run.js --arm ecc-only --agent <primary-agent-name> --ecc-skills-dir "$env:USERPROFILE\ECC\skills" --ecc-instructions "$env:USERPROFILE\ECC\AGENTS.md" --ecc-instructions "$env:USERPROFILE\ECC\instructions\INSTRUCTIONS.md" --task median3 --label ecc-only-median3 --model "omniroute/gemini/gemini-3.1-flash-lite" --import-provider-from "$env:USERPROFILE\.config\kilo\kilo.jsonc"
 node scripts/iso/conductor-only-run.js --summarize
 ```
 
