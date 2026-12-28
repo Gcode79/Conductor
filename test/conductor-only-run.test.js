@@ -59,6 +59,8 @@ describe('pinned median3 references', () => {
     assert.ok(prompt.includes('conductor-capability-implementation'));
     assert.ok(prompt.includes('conductor-capability-verification'));
     assert.ok(prompt.includes('SEQUENTIALLY'));
+    assert.equal(TASKS.median3.negativeSnippet, '2 !== 999');
+    assert.equal(TASKS.slugify.negativeSnippet, "'hello-world' !== 'wrong'");
   });
 });
 
@@ -174,6 +176,9 @@ describe('comparison ledger and summary', () => {
     assert.equal(e.totalCost, null, 'unknown-cost runs poison the group total to null');
     assert.equal(e.unknownCostRuns, 1);
     assert.equal(e3.quotesPresent, null, 'generic arm has no quote check');
+    assert.equal(e1.negativeControlVerified, null, 'absent field defaults to null');
+    const e4 = buildLedgerEntry({ label: 'x', arm: 'ecc-only', task: 'median3', model: 'p/m', tier: 'free', ok: false, negativeControlVerified: false });
+    assert.equal(e4.negativeControlVerified, false, 'a miscomputed negative control is recorded as evidence failure');
   });
 });
 

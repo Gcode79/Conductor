@@ -119,7 +119,7 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
     if (active) { active.cancelled = true; killTree(active.pid); }
   }
 
-  async function run({ model, agent, task, workspace, deadlineAt, timeoutMs, tier = 'free', maxCost }) {
+  async function run({ model, agent, task, workspace, deadlineAt, timeoutMs, tier = 'free', maxCost, auto = false }) {
     const verified = verify();
     if (!verified.ok) return { exitCode: null, events: [], killed: `kilo unavailable: ${verified.reason}`, unavailable: true };
     if (!agent) return { exitCode: null, events: [], killed: 'no agent selected - refusing dispatch', unavailable: true };
@@ -135,7 +135,12 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
     const budgetMs = deadlineAt !== undefined ? Math.max(0, deadlineAt - Date.now()) : timeoutMs;
     if (budgetMs !== undefined && budgetMs <= 0) return { exitCode: null, events: [], killed: 'deadline already exceeded before dispatch', unavailable: true };
 
-    const args = ['run', '--format', 'json', '-m', model, '--agent', agent, task];
+    // --auto approves permission prompts autonomously headless. Off by
+    // default (an 'ask' permission auto-rejects the run, fail-closed);
+    // callers pass it only for explicitly operator-invoked headless runs
+    // in a real home whose permissions would otherwise prompt (combined
+    // comparison arm). Isolated homes need no approval and never set it.
+    const args = ['run', ...(auto ? ['--auto'] : []), '--format', 'json', '-m', model, '--agent', agent, task];
     const child = spawnImpl(verified.path, args, {
       cwd: workspace,
       env,

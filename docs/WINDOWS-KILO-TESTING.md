@@ -146,6 +146,9 @@ node scripts/iso/conductor-only-run.js --model "omniroute/gemini/gemini-3.1-flas
 your existing config into the gitignored isolated home (contents never
 printed); swap in your own model id if it differs.
 
+The `combined` arm runs in the real home; headless dispatch there passes
+`--auto` (real-home `ask` permissions otherwise auto-reject the run —
+observed live 2026-12-28), still bounded to the scratch workspace.
 Comparison mode runs the same harness-verified tasks (`--task median3|slugify`)
 across three arms — `conductor-only` (above), `combined` (real home, both
 present), and `ecc-only` (isolated home, ECC assets copied from

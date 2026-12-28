@@ -365,6 +365,19 @@ describe('kilo transport - discovery, isolation, lifecycle', () => {
     assert.equal(t.activePid(), null);
   });
 
+  it('--auto is passed only when requested (headless real-home permission prompts)', async () => {
+    const seen = [];
+    const mk = () => createKiloTransport({
+      verifyImpl: STUB,
+      spawnImpl: (_p, a) => { seen.push([...a]); const child = fakeChild(); setImmediate(() => child.emit('close', 0)); return child; }
+    });
+    await mk().run({ model: MODEL, agent: 'build', task: 'x' });
+    assert.ok(!seen[0].includes('--auto'), 'no --auto by default');
+    await mk().run({ model: MODEL, agent: 'build', task: 'x', auto: true });
+    assert.equal(seen[1][0], 'run');
+    assert.equal(seen[1][1], '--auto');
+  });
+
   it('closes stdin so the CLI cannot wait for input', async () => {
     const child = fakeChild();
     let options;

@@ -138,6 +138,7 @@ const TASKS = Object.freeze({
     fnName: 'median3',
     casesExpr: "const inputs=[[3,1,2],[4,1,3,2],[7],[10,2],[-5,5,0],[]]",
     negativeControl: "node -e \"const assert=require('node:assert/strict'); const {median3}=require('./median3.js'); assert.equal(median3([1,2,100]), 999);\"",
+    negativeSnippet: '2 !== 999',
     marker: '===CONDUCTOR-TEST-RESULT-2==='
   }),
   slugify: Object.freeze({
@@ -151,6 +152,7 @@ const TASKS = Object.freeze({
     fnName: 'slugify',
     casesExpr: "const inputs=['Hello World','  Multiple   Spaces  ','Node.js 26 -- Rocks!','']",
     negativeControl: "node -e \"const assert=require('node:assert/strict'); const {slugify}=require('./slugify.js'); assert.equal(slugify('Hello World'), 'wrong');\"",
+    negativeSnippet: "'hello-world' !== 'wrong'",
     marker: '===CONDUCTOR-TEST-RESULT==='
   })
 });
@@ -372,7 +374,7 @@ function parseArgs(argv = []) {
   const out = {
     model: null, providerConfigPath: null, importProviderFrom: null, copyAuthFrom: null,
     home: DEFAULT_HOME, workspace: DEFAULT_WORKSPACE, tier: 'free', maxCost: null,
-    timeoutMs: 600000, help: false,
+    timeoutMs: 600000, help: false, auto: false,
     arm: 'conductor-only', agent: null, label: null, task: 'median3',
     resultsPath: null, eccFroms: [], eccSkillsDirs: [], eccInstructions: [], summarize: false
   };
@@ -387,6 +389,7 @@ function parseArgs(argv = []) {
     else if (a === '--tier') out.tier = argv[++i];
     else if (a === '--max-cost') out.maxCost = Number(argv[++i]);
     else if (a === '--timeout-ms') out.timeoutMs = Number(argv[++i]);
+    else if (a === '--auto') out.auto = true;
     else if (a === '--arm') out.arm = argv[++i];
     else if (a === '--agent') out.agent = argv[++i];
     else if (a === '--label') out.label = argv[++i];
@@ -422,6 +425,7 @@ function buildLedgerEntry(f) {
     cost: f.cost ?? null,
     costKnown: Boolean(f.costKnown),
     dispatchOrder: f.dispatchOrder || [],
+    negativeControlVerified: f.negativeControlVerified ?? null,
     eccHitsInHome: f.eccHitsInHome ?? null,
     eccInEventStream: f.eccInEventStream ?? null,
     filesOk: Boolean(f.filesOk),
@@ -582,7 +586,12 @@ async function main(argv = process.argv.slice(2)) {
     workspace,
     timeoutMs: args.timeoutMs,
     tier: args.tier,
-    maxCost: args.tier === 'paid' ? args.maxCost : undefined
+    maxCost: args.tier === 'paid' ? args.maxCost : undefined,
+    // combined runs in the operator's REAL home, where permissions may be
+    // 'ask' and would auto-reject headless dispatch; the operator invoked
+    // this run explicitly, in a scratch workspace. Isolated arms never
+    // set --auto (no prompts arise there by construction).
+    auto: args.arm === 'combined' || args.auto
   });
   const durationMs = Date.now() - startedAt;
 
@@ -619,6 +628,11 @@ async function main(argv = process.argv.slice(2)) {
   if (failM) tests.fail = Number(failM[1]);
 
   const resultBlockPresent = finalText.includes(task.marker);
+  // Evidence integrity: the reported negative control must carry the exact
+  // mismatch from actually executing it (median3([1,2,100]) is 2, so
+  // '2 !== 999'; a paraphrased or miscomputed control fails ok even when
+  // the produced files are byte-exact).
+  const negativeControlVerified = finalText.includes(task.negativeSnippet);
   const quotesPresent = audience === 'conductor'
     ? (finalText.includes('Implement in the smallest verifiable increments') && finalText.includes('Attempt negative controls explicitly'))
     : null;
@@ -626,13 +640,13 @@ async function main(argv = process.argv.slice(2)) {
   const eccOk = args.arm === 'conductor-only' ? !eccInStream : true;
   const ok = raw.exitCode === 0 && !raw.killed && eccOk && filesOk
     && tests.pass === task.expectedPass && tests.fail === 0
-    && resultBlockPresent && quotesPresent !== false;
+    && resultBlockPresent && quotesPresent !== false && negativeControlVerified;
 
   const entry = buildLedgerEntry({
     label, arm: args.arm, task: args.task, model: args.model, tier: args.tier,
     ok, durationMs, exitCode: raw.exitCode, killed: raw.killed || null,
     events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null,
-    dispatchOrder, eccHitsInHome: provisioned ? (provisioned.eccHits ? provisioned.eccHits.length : null) : null,
+    dispatchOrder, negativeControlVerified, eccHitsInHome: provisioned ? (provisioned.eccHits ? provisioned.eccHits.length : null) : null,
     eccInEventStream: eccInStream, filesOk, tests, resultBlockPresent, quotesPresent
   });
   const resultsPath = path.resolve(args.resultsPath || DEFAULT_RESULTS);
@@ -663,6 +677,7 @@ async function main(argv = process.argv.slice(2)) {
     tests,
     resultBlockPresent,
     quotesPresent,
+    negativeControlVerified,
     ledger: { path: resultsPath, appended: !ledgerError, error: ledgerError },
     workspace
   }, null, 2));
