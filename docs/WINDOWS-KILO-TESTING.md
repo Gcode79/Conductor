@@ -289,7 +289,15 @@ the real home may hold zombie `kilo.exe` processes from interrupted
 manual runs (Ctrl+C) or a VS Code host process, either of which could
 stall session creation at random boundaries. Test: list and stop stray
 `kilo`/`opencode` processes, inventory state directories, re-run the
-manual check.
+manual check. Results: **zero** stray `kilo`/`opencode` processes
+(contention exonerated), manual run still hung, and the state inventory
+showed `~/.local/share/kilo/kilo.db` at **664 MB** (+4 MB WAL; a 68 MB
+`kilo.db.OLD-20261020` rotation already present from a prior incident).
+Kilo stores sessions/messages in that SQLite database; isolated homes
+always start with a fresh empty DB. A bloated/corrupt DB stalling
+session creation fits the full symptom set. Test: rename `kilo.db*`
+aside (reversible; following the existing `.OLD` precedent) and re-run
+the manual check — fresh DB recreation is proven by every isolated run.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
