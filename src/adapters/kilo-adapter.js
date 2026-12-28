@@ -9,6 +9,9 @@
 //     implicit default and no fallback to another backend or provider;
 //   - the financial gate runs BEFORE any process is created;
 //   - synthetic (test-only) route approvals are refused in production mode.
+//   - agentByRole maps Conductor roles to wired Kilo agent names
+//     (scripts/wire-kilo.js); unmapped roles fall back to `agent`, then the
+//     role id.
 //   - when `tierRoutes` is supplied, route authorization comes from the model
 //     tier registry instead: free/local routes stay zero-spend fail-closed,
 //     while an explicitly registered paid route with spendAuthorized and a
@@ -62,7 +65,7 @@ function identityHash(req) {
 }
 
 function createKiloAdapter({
-  transport, backend, model, provider, agent, zeroCostModels = [], zeroCostProvenance,
+  transport, backend, model, provider, agent, agentByRole, zeroCostModels = [], zeroCostProvenance,
   limits = {}, deadlineAt, env = process.env, allowSynthetic = false, tierRoutes
 } = {}) {
   if (!transport || typeof transport.run !== 'function') throw new Error('kilo adapter requires a transport');
@@ -126,7 +129,10 @@ function createKiloAdapter({
     const pre = canDispatch({ limits: effLimits, consumed: { calls: invocations.length } });
     if (!pre.ok) return { ...base, status: 'budget_exceeded', error: pre.reason };
 
-    const roleAgent = agent || req.identity.roleId;
+    // Per-role agent mapping (e.g. scripts/wire-kilo.js installs
+    // conductor-builder/conductor-verifier/... into the Kilo config): a
+    // mapped name wins, then the single-agent override, then the role id.
+    const roleAgent = (agentByRole && agentByRole[req.identity.roleId]) || agent || req.identity.roleId;
     invocations.push({ stepId: req.identity.stepId, attempt: req.identity.attempt, role: req.identity.roleId, agent: roleAgent });
     base.consumption.dispatches = 1;
 

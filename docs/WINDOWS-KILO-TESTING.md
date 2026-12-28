@@ -80,6 +80,71 @@ Version gate: **>= 7.11.0 and major < 8**, verified by spawning
 is an allowlist (PATH, PATHEXT, SystemRoot, ComSpec, profile roots, …);
 provider credentials are never forwarded.
 
+## Wiring Conductor into Kilo Code (ECC-style)
+
+With the Kilo Code extension already installed, one script provisions
+Conductor into Kilo's config directory — the same pattern as an ECC install
+(role agents with trigger descriptions, a skills directory referenced from
+config, an instructions file), generated from Conductor's own role contracts
+(`src/core/roles.js`). No model is pinned by the wiring: agents inherit your
+configured primary model, so tier selection stays yours (and Conductor's tier
+registry governs any runtime-driven dispatch).
+
+**Step 1 — dry-run (writes nothing; inspect the plan):**
+
+```powershell
+node scripts/wire-kilo.js
+```
+
+The report shows the discovered `kilo.exe` + version compatibility, the files
+it would write, and the config changes it would make, for every existing
+`~/.config/kilo` and `~/.kilo` directory containing a `kilo.jsonc`.
+
+**Step 2 — apply (backup first, then write):**
+
+```powershell
+node scripts/wire-kilo.js --apply
+```
+
+This writes `agents/conductor*.md` (7 role agents), `skills/conductor-*/SKILL.md`
+(default provisioning + evidence/remedy), and `instructions/conductor-sops.md`,
+and merges `skills.paths` + `instructions` into `kilo.jsonc` — adding only
+those keys, preserving everything else. A timestamped backup lands in
+`<configDir>/backups/conductor-wiring-<stamp>/` before anything changes. The
+script refuses to overwrite a file you've edited (rerun with `--force` to back
+up and replace) and refuses config shapes it cannot merge safely. If your
+`kilo.jsonc` contains JSONC comments, it will refuse the merge with a pointer
+to use `--agents-only` (writes the files; prints the two-line config snippet
+to merge by hand).
+
+**Step 3 — reload VS Code** (`Developer: Reload Window`). Kilo's agent picker
+now lists **conductor** (primary) and the subagents **conductor-scout,
+conductor-architect, conductor-builder, conductor-verifier,
+conductor-reviewer, conductor-security**; the two conductor skills are
+available automatically — you never need to name a skill per task.
+
+**Step 4 — verify the real binary end-to-end (loopback, no spend):**
+
+```powershell
+node scripts/iso/benchmark-execute.js --real-kilo
+```
+
+This drives the actual `kilo.exe` through Conductor's adapter/evidence path
+against the local shim provider.
+
+**Optional — drive the wired agents from the Conductor runtime:** construct
+the Kilo adapter with `agentByRole: { Builder: 'conductor-builder',
+Verifier: 'conductor-verifier', Reviewer: 'conductor-reviewer', ... }` and
+`envHome` set to the wired home (the parent of `.config`), so runtime
+dispatches run under the wired agent definitions. Tier authorization
+(registered free route or spend-authorized paid route) still applies before
+any process starts.
+
+**Rollback:** restore `kilo.jsonc.bak` from the backup directory (or remove
+the conductor entries from `skills.paths`/`instructions`), then delete
+`agents/conductor*.md`, `skills/conductor-*`, and
+`instructions/conductor-sops.md`.
+
 ## Offline Kilo probes (no inference, no spend)
 
 These run the real Kilo binary against loopback fixtures:
