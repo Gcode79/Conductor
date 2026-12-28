@@ -6,11 +6,11 @@
 // discovery beyond existing project assets while verifying licensing,
 // provenance and commercial-use fields offline.
 // The `license` values in the fixtures below are synthetic gate-demonstration data,
-// not licenses covering this repository (see LICENSE and NOTICE at the root).
+// not licenses covering this repository (see LICENSE at the root).
 
 const SYNTHETIC_EXTERNAL = Object.freeze([
   { id: 'ext-style-01', provider: 'synthetic-stock', kind: 'reference', tags: ['design', 'style', 'premium', 'visual'], license: 'CC0-1.0', commercialUse: true, attributionRequired: false, provenance: 'synthetic metadata fixture (no network)' },
-  { id: 'ext-icon-set-02', provider: 'synthetic-icons', kind: 'asset', tags: ['icon', 'interface', 'ui'], license: 'MIT', commercialUse: true, attributionRequired: true, provenance: 'synthetic metadata fixture (no network)' },
+  { id: 'ext-icon-set-02', provider: 'synthetic-icons', kind: 'asset', tags: ['icon', 'interface', 'ui'], license: 'CC-BY-4.0', commercialUse: true, attributionRequired: true, provenance: 'synthetic metadata fixture (no network)' },
   { id: 'ext-font-03', provider: 'synthetic-fonts', kind: 'font', tags: ['typography', 'font', 'design'], license: 'OFL-1.1', commercialUse: true, attributionRequired: true, provenance: 'synthetic metadata fixture (no network)' },
   { id: 'ext-photo-04', provider: 'synthetic-photos', kind: 'photography', tags: ['photo', 'landing', 'visual'], license: 'UNVERIFIED', commercialUse: false, attributionRequired: true, provenance: 'synthetic metadata fixture (no network)' }
 ]);

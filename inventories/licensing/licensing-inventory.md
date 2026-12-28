@@ -1,6 +1,6 @@
 # Conductor Beta 0.1 — Licensing Inventory
 
-> **Historical record (Beta 0.1) — superseded 2026-12-28.** Current authorities are `LICENSE`, `NOTICE`, and `docs/licensing-and-provenance.md`. Entries marked unverified below were unverified at inventory time; upstream licenses verified since: ECC MIT, OpenCode MIT, Node.js MIT. Retained unchanged as the Beta 0.1 record.
+> **Historical record (Beta 0.1) — superseded 2026-12-28.** Current authority is `LICENSE` (all rights reserved) and `docs/licensing-and-provenance.md`. Entries marked unverified below were unverified at inventory time. Former license tokens were redacted 2026-12-28 per operator directive; see `docs/INTEGRITY-SUCCESSOR.md`. Retained as the Beta 0.1 record with redactions.
 
 **Status:** Inventory only. Verified from local files where possible; unverified items marked explicitly. No licenses purchased, no redistribution rights claimed, no branding reuse authorized.
 **Constraint:** Zero spend; no commercial service activation; no redistribution of third-party assets.
@@ -9,8 +9,8 @@
 
 | Component | License | Evidence | Redistribution / commercial-use notes |
 |---|---|---|---|
-| ECC (`ecc-universal`) | MIT | `C:\Users\josho\ECC\package.json` `"license": "MIT"`; `C:\Users\josho\ECC\LICENSE` | MIT permits reuse; attribution required. ECC contains sponsor/affiliate links (Itô compute) — passive only, not activated. |
-| ECC source repo | MIT | `C:\Users\josho\ECC\LICENSE` (1071 bytes) | Read-only for Conductor; not modified, not republished. |
+| ECC (`ecc-universal`) | [REDACTED] | `C:\Users\josho\ECC\package.json` `"license": "[REDACTED]"`; `C:\Users\josho\ECC\LICENSE` | [REDACTED] permits reuse; attribution required. ECC contains sponsor/affiliate links (Itô compute) — passive only, not activated. |
+| ECC source repo | [REDACTED] | `C:\Users\josho\ECC\LICENSE` (1071 bytes) | Read-only for Conductor; not modified, not republished. |
 
 ## 2. License NOT verified from local files (do not assume)
 
@@ -25,7 +25,7 @@
 
 | Item | Observation |
 |---|---|
-| ECC author | Affaan Mustafa (https://x.com/affaan); repository github.com/affaan-m/ECC. MIT attribution preserved in inventory; ECC not rebranded as Conductor. |
+| ECC author | Affaan Mustafa (https://x.com/affaan); repository github.com/affaan-m/ECC. [REDACTED] attribution preserved in inventory; ECC not rebranded as Conductor. |
 | ECC sponsor links | Repo contains sponsor links (Itô compute etc.); nothing enabled by this installation invokes them. |
 | Conductor Beta 0.1 branding | Does NOT adopt ECC's branding, icons, hero assets, or sponsor links as its own. |
 

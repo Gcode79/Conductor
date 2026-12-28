@@ -15,7 +15,7 @@
 | Sanitized config copies | `config\native-opencode\`, `config\ecc-control\` | Sanitized (env-var-ref only, no hardcoded secrets) |
 | Restricted beta config | `config\conductor-beta.restricted.opencode.json` | Independently enforceable operational restrictions |
 | Benchmark inventory | `inventories\benchmark\benchmark-inventory.md` | Capability catalog (no optimization activated) |
-| Licensing inventory | `inventories\licensing\licensing-inventory.md` | License inventory (MIT verified; others not assumed) |
+| Licensing inventory | `inventories\licensing\licensing-inventory.md` | License inventory (verified; others not assumed) |
 | Positive control evidence | `evidence\positive-controls\` | Read-only op within beta: PASS |
 | Negative control evidence | `evidence\negative-controls\` | Boundary deny rules: PASS |
 | Rollback evidence | `evidence\rollback\` | Corrupt → restore → hash match: PASS |
@@ -41,7 +41,7 @@
 | Rollback demonstration | PASS | Corrupt (hash differs) → restore from pristine baseline (hash matches `E2983F...`) |
 | Rollback procedure validated | PASS | `rollback-ecc.ps1` dry-run executed (read-only, 674 tracked files) |
 | Benchmark inventory | PASS | Catalog only; no orchestration optimization activated |
-| Licensing inventory | PASS | MIT verified for ECC; other licenses not assumed |
+| Licensing inventory | PASS | Verified for ECC; other licenses not assumed |
 
 ## Constraints honored
 

@@ -83,5 +83,5 @@ Corrections are bounded (`maxCorrections`, clamped to the Conductor contract); r
 
 ## Licensing
 
-Original Conductor code: MIT (see `LICENSE`). No third-party runtime dependencies. ECC-derived configuration under `config/` retains its upstream MIT notice (see `NOTICE`).
+Original Conductor code: Copyright (c) 2026 Gcode79, all rights reserved (see `LICENSE`). Conductor is independent and unaffiliated; no third-party runtime dependencies.
 See `docs/licensing-and-provenance.md`.

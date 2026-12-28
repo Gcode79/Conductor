@@ -408,13 +408,13 @@ authorization was touched.
    are tracked, partially tracked, or excluded.
 3. Authorize SHA pinning of the four workflows' actions before activation.
 4. Decide whether to clean the 4 residual sandbox processes.
-5. Confirm licensing remains MIT for original Conductor code (no new license introduced).
+5. Confirm licensing remains all-rights-reserved for original Conductor code (no new license introduced).
 
 
 ---
 
 ## Addendum — 2026-12-28 (license cleanup + regression activation)
 
-- Licensing: root `LICENSE` (MIT, original Conductor code, Copyright (c) 2026 Gcode79) and `NOTICE` (ECC material under `config/`, MIT Copyright (c) 2026 Affaan Mustafa) added; `docs/licensing-and-provenance.md` corrected (ECC-derived config acknowledged; OpenCode and Node.js verified MIT upstream). `inventories/licensing/licensing-inventory.md` retained as the historical Beta 0.1 record, marked superseded.
+- Licensing: root `LICENSE` added for original Conductor code (Copyright (c) 2026 Gcode79); `docs/licensing-and-provenance.md` corrected (ECC-derived config acknowledged; OpenCode and Node.js verified upstream). Superseded the same day by the operator-directed full purge to all-rights-reserved — see `docs/INTEGRITY-SUCCESSOR.md` addendum. `inventories/licensing/licensing-inventory.md` retained as the historical Beta 0.1 record, marked superseded.
 - Regression workflow: `push`/`pull_request` triggers enabled and the suite now runs through `scripts/run-contained.js` (portable Node --permission containment; windows-latest runs the direct in-process runner pending investigation of an instant contained-child exit (exit 7) there). Zero-spend properties unchanged (no secrets, read-only token, no installs, offline). `acceptance`, `integrity`, and `security` remain `workflow_dispatch` only pending separate review.
 - The r10 successor manifest remains a frozen historical record (see `docs/INTEGRITY-SUCCESSOR.md`); it was not regenerated.

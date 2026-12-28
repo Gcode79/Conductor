@@ -190,7 +190,7 @@ financial controls, authorization, trust anchors).
 
 ### C-101 Licensing decision
 - Risk: M
-- Acceptance: licensing is confirmed by the operator. Existing state is MIT for original Conductor
+- Acceptance: licensing is confirmed by the operator. Existing state is all rights reserved for original Conductor
   code with zero runtime dependencies; no new license is introduced without explicit authorization.
 - Dependencies: operator decision
 - Evidence: recorded decision

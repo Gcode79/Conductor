@@ -63,3 +63,35 @@ node -e "const {verify}=require('./scripts/iso/build-evidence-chain.js'); \
 `verify()` checks the hash chain, the per-segment heads against the current
 ledger bytes, and count consistency. The `evidence-chain` test suite runs
 this verification against the successor chain.
+
+
+## Addendum — 2026-12-28 (operator-directed license purge)
+
+The operator directed a full purge of references to the former license
+identifier, a change of Conductor's own licensing posture to all rights
+reserved (see `LICENSE`), and removal of ECC-derived material. Historical
+fidelity is intentionally broken in the places listed; this section is the
+deviation record for that break.
+
+- `LICENSE` replaced with an all-rights-reserved notice; package manifests
+  now declare `UNLICENSED`. The root `NOTICE` was deleted.
+- ECC-derived material removed: `config/kilo-skills/`, `config/ecc-control/`,
+  `baseline/ecc-control/`, and the ECC-managed blocks in both
+  `native-opencode` AGENTS.md copies (config and baseline).
+- Token redactions in historical records:
+  `evidence/isolation-3config/ponytail-investigation.md`,
+  `evidence/kilo-ecc-subset-20261223/debug-skill-global.json`,
+  `inventories/licensing/licensing-inventory.md`, and licensing mentions in
+  `docs/BETA-0.1-STATUS.md`, `docs/ROADMAP-BACKLOG.md`,
+  `docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md`, and
+  `docs/licensing-and-provenance.md`.
+- Evidence bundle archives under `evidence/package/` (v3–v12) were rebuilt
+  with the same token redactions in their text entries; archives verified
+  after rebuild.
+- Integrity: the historical accountability ledger contains no such tokens
+  and is unchanged — its pin and line count still verify. The successor
+  evidence chain was regenerated after the purge
+  (`baseline/freeze/evidence-chain-current.json`). The r10 successor
+  manifest remains a frozen historical record and was not regenerated;
+  entries for removed files now simply do not verify, consistent with the
+  pre-existing migration deviation recorded above.

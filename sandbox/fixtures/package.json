@@ -3,7 +3,7 @@
   "version": "0.2.0-alpha",
   "private": true,
   "description": "Independent platform-independent orchestration core with deterministic mock execution adapter (Beta 0.2A offline R&D)",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "engines": {
     "node": ">=26"
   },

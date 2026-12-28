@@ -34,6 +34,14 @@ function jsonBlock(text) {
 }
 
 function main() {
+  // The curated subset under config/kilo-skills was removed 2026-12-28 per
+  // the operator-directed license purge (see docs/INTEGRITY-SUCCESSOR.md).
+  // Fail closed with a clear message instead of a missing-directory error.
+  if (!fs.existsSync(SUBSET)) {
+    console.log('kilo skill subset removed 2026-12-28 per operator purge; nothing to verify');
+    process.exitCode = 2;
+    return;
+  }
   fs.mkdirSync(OUT, { recursive: true });
   const found = discoverKilo({});
   if (!found.ok) { console.log(`kilo unavailable: ${found.reason}`); process.exitCode = 2; return; }
