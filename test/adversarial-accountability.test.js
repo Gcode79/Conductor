@@ -26,7 +26,13 @@ const GATE_SCRIPT_PATH = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/c
 // that configuration present; elsewhere they are skipped (reported as
 // skipped, not silently passed) instead of crashing the whole in-process
 // suite at load time reading a file from the original author's profile.
-const PREREQS = process.platform === 'win32' && fs.existsSync(PROD_KILO_JSONC) && fs.existsSync(PROD_LEDGER);
+// Under --permission containment an existsSync outside the granted roots
+// THROWS ERR_ACCESS_DENIED (win32 resource in \\?\\ extended form) instead
+// of returning false; unguarded at module scope that killed the whole
+// in-process contained suite at load time on windows-latest (the instant
+// exit-7 class). Denial means "not available here" -> skip, never crash.
+function safeExists(p) { try { return fs.existsSync(p); } catch { return false; } }
+const PREREQS = process.platform === 'win32' && safeExists(PROD_KILO_JSONC) && safeExists(PROD_LEDGER);
 const SKIP_REASON = PREREQS ? false
   : 'requires Windows, PowerShell and an operator Kilo config (CONDUCTOR_TEST_KILO_CONFIG or ~/.config/kilo/kilo.jsonc)';
 

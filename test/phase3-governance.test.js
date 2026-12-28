@@ -47,7 +47,10 @@ const SKIP_WINDOWS = process.platform !== 'win32' ? 'requires Windows PowerShell
 // trigger, so the two item-9 PowerShell assertions skip rather than fail (or
 // mutate the frozen ledger). See scripts/accountability/verify-integrity.ps1.
 const OPERATOR_LEDGER_DEFAULT = 'C:/Users/josho/Conductor/Beta-0.2A/evidence/accountability/accountability-evidence-ledger.md';
-const SKIP_PS_DEFAULTS = SKIP_WINDOWS || (!fs.existsSync(OPERATOR_LEDGER_DEFAULT)
+// Same containment guard as the accountability suites: a denied existsSync
+// outside the granted roots must skip, not crash the in-process suite load.
+function safeExists(p) { try { return fs.existsSync(p); } catch { return false; } }
+const SKIP_PS_DEFAULTS = SKIP_WINDOWS || (!safeExists(OPERATOR_LEDGER_DEFAULT)
   ? 'requires operator accountability paths (verify-integrity.ps1 hardcoded defaults)' : false);
 
 // A registry is only usable when anchored to an independently protected anchor

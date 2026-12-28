@@ -27,7 +27,13 @@ const ISOLATED_FIXTURE_ROOT = path.join(ACCOUNTABILITY_DIR, 'test/fixtures/isola
 
 // See test/adversarial-accountability.test.js: skip (do not crash the suite)
 // when Windows/PowerShell or the operator Kilo config is unavailable.
-const PREREQS = process.platform === 'win32' && fs.existsSync(PROD_KILO_JSONC) && fs.existsSync(PROD_LEDGER);
+// Under --permission containment an existsSync outside the granted roots
+// THROWS ERR_ACCESS_DENIED (win32 resource in \\?\\ extended form) instead
+// of returning false; unguarded at module scope that killed the whole
+// in-process contained suite at load time on windows-latest (the instant
+// exit-7 class). Denial means "not available here" -> skip, never crash.
+function safeExists(p) { try { return fs.existsSync(p); } catch { return false; } }
+const PREREQS = process.platform === 'win32' && safeExists(PROD_KILO_JSONC) && safeExists(PROD_LEDGER);
 const SKIP_REASON = PREREQS ? false
   : 'requires Windows, PowerShell and an operator Kilo config (CONDUCTOR_TEST_KILO_CONFIG or ~/.config/kilo/kilo.jsonc)';
 
