@@ -183,8 +183,13 @@ entries): conductor-only PASS (20 events, ~100 s — first clean
 conductor-only slugify run; the expected-bytes/SHA-256 prompt resolved the
 recurring missing-final-newline failures), ecc-only PASS (25 events,
 ~183 s), combined DNF (600 s deadline stall after the verifier dispatch;
-artifacts byte-exact and harness tests 4/0, but no result block — operator
-retry pending).
+artifacts byte-exact and harness tests 4/0, but no result block). The
+combined retry DNF'd differently — 0 events in 600 s, no artifacts, ECC
+absent from the (empty) stream — a startup-level hang rather than a late
+stall; two distinct DNF signatures point at real-home run instability,
+not artifact quality. Combined retries after `f247701` run under the
+task-set-lanes wiring (parallel fan-out non-negotiable) while the runner
+prompt still mandates sequential dispatch for measurement purity.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
