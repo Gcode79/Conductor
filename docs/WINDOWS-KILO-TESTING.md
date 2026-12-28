@@ -397,7 +397,13 @@ re-authenticate there, then one manual check before any harness run. Omniroute's
 `/v1/models` list confirms `gemini/gemini-3.1-flash-lite` **is** served
 — catalog/route fine, failure credential-level inside omniroute. Next
 discriminator: one minimal direct chat-completions call bypassing Kilo
-to read credential health verbatim.
+to read credential health verbatim. Result (direct call, definitive):
+HTTP 429 `model_cooldown` — `reset_seconds: 47237`,
+`retry_after: 2026-12-29T07:59:58Z`, `credentials_cooling: 1` (single
+credential backing the model). Combined retries are futile until that
+reset; first post-reset action is the same direct call (expect OK),
+then the full combined retry. Case closed: quota exhaustion, zero
+Conductor/Kilo defects involved.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
