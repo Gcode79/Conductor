@@ -173,9 +173,11 @@ negative controls, avg events, total cost, avg duration). Entries carry
 `protocolVersion`; older rows summarize separately, so the pre-`--auto`
 combined failures, the pre-verification ecc-only row, the protocol-2
 slugify rows (whose valid Node string-diff evidence was misclassified by a
-numeric-style snippet check), and the protocol-3 slugify rows (prompt
+numeric-style snippet check), the protocol-3 slugify rows (prompt
 precision failures — omitted diff, missing final newline; clarified in
-protocol 4) are not averaged into the current cohort.
+protocol 4), and protocol-4 rows (escaped-newline diff misclassified by
+the checker; prompt now states expected file hashes — protocol 5) are not
+averaged into the current cohort.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

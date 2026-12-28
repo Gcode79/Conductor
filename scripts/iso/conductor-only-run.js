@@ -63,16 +63,19 @@ const DEFAULT_HOME = path.join(ROOT, 'sandbox/generated/conductor-only-home');
 const DEFAULT_WORKSPACE = path.join(ROOT, 'sandbox/generated/conductor-only-workspace');
 const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/conductor-comparison-results.jsonl');
 const ARMS = Object.freeze(['conductor-only', 'ecc-only', 'combined']);
-// Protocol 4 clarifies the task prompt after two live protocol-3 slugify
-// failures with distinct strictness modes: (a) byte-exact files but the
-// negative-control diff omitted/paraphrased, and (b) verbatim diff reported
-// but both files one byte short (missing final newline). The prompt now
-// states the final-newline requirement and demands verbatim diff lines.
-// Protocol 3 recognized Node's actual numeric/string-diff output after
-// protocol 2's numeric-style snippet misclassified valid slugify evidence.
+// Protocol 5 follows live protocol-4 slugify results: (a) the checker now
+// unfolds literal \n/\t/\r escapes before matching (combined p4 pasted the
+// diff escaped and was misclassified), and (b) the task prompt states each
+// file's expected byte count + SHA-256 (derived from the exact content
+// given) with a verify-and-rewrite instruction — the final newline is
+// invisible in a code fence, and the isolated conductor builder omitted it
+// three runs running despite the explicit instruction. Protocol 4 made the
+// final-newline/verbatim-diff requirements explicit after protocol-3
+// failures; protocol 3 recognized Node's actual numeric/string-diff output
+// after protocol 2's numeric-style snippet misclassified valid evidence.
 // Entries written before the protocolVersion field existed summarize as
 // "legacy" and are never averaged into later cohorts.
-const PROTOCOL_VERSION = 4;
+const PROTOCOL_VERSION = 5;
 
 const MEDIAN3_JS = `'use strict';
 
@@ -178,12 +181,16 @@ function buildTaskPrompt(taskId = 'median3', audience = 'conductor') {
   if (!t) throw new Error(`buildTaskPrompt: unknown task "${taskId}" (known: ${Object.keys(TASKS).join(', ')})`);
   const conductor = audience === 'conductor';
   const fileBlocks = Object.entries(t.files).map(([name, content]) => `File \`${name}\`:\n${content}`);
+  const expectedLines = Object.entries(t.files).map(([name, content]) => `- ${name}: ${Buffer.byteLength(content, 'utf8')} bytes, sha256 ${sha256Hex(content)}`);
   const lines = [
     'Act as Conductor and run this as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel.',
     '',
     conductor
       ? 'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then create these two files with EXACTLY this content, byte for byte, including the final newline at end of each file (do not add or omit trailing whitespace):'
       : 'Step 1 — Create these two files with EXACTLY this content, byte for byte, including the final newline at end of each file (do not add or omit trailing whitespace):',
+    '',
+    'Verify each file after writing against these expected values; if a SHA-256 differs, rewrite that file until it matches (a missing final newline changes the hash):',
+    ...expectedLines,
     '',
     ...fileBlocks,
     conductor
@@ -493,7 +500,9 @@ function summarizeResults(entries) {
 // output fragments. Merely knowing the expected/actual values separately
 // (e.g. from the cases list) does not satisfy this check.
 function negativeControlMatches(finalText, task) {
-  const normalized = String(finalText || '').replace(/\s+/g, ' ');
+  // Unfold literal \n/\t/\r escapes some models emit instead of real
+  // newlines (observed live: combined slugify p4), then collapse whitespace.
+  const normalized = String(finalText || '').replace(/\\n|\\t|\\r/g, ' ').replace(/\s+/g, ' ');
   return (task.negativeEvidence || []).some((snippet) => normalized.includes(snippet));
 }
 

@@ -63,6 +63,12 @@ describe('pinned median3 references', () => {
     assert.ok(prompt.includes('VERBATIM'), 'verbatim AssertionError diff required (protocol 4)');
     assert.deepEqual(TASKS.median3.negativeEvidence, ['2 !== 999']);
     assert.ok(TASKS.slugify.negativeEvidence.includes("+ 'hello-world' - 'wrong'"));
+    assert.equal(negativeControlMatches("negative_control: exit=1 :: + actual - expected\\n+ 'hello-world'\\n- 'wrong'", TASKS.slugify), true, 'escaped-newline diff accepted (p5)');
+    for (const taskId of ['median3', 'slugify']) {
+      const prompt = buildTaskPrompt(taskId, 'conductor');
+      assert.ok(prompt.includes('bytes, sha256 '), `${taskId} prompt states expected hashes`);
+      assert.ok(prompt.includes('rewrite that file until it matches'), `${taskId} prompt has verify-and-rewrite`);
+    }
   });
 });
 
