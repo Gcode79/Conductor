@@ -128,6 +128,26 @@ conductor-architect, conductor-builder, conductor-verifier,
 conductor-reviewer, conductor-security**; the two conductor skills are
 available automatically — you never need to name a skill per task.
 
+**Conductor-only (ECC-absent) ablation run:** ECC assets sit in Kilo's
+default discovery roots (`~/.config/kilo`, `~/.kilo`), so not selecting
+them is not an ablation. `scripts/iso/conductor-only-run.js` instead
+provisions an isolated Kilo home (gitignored `sandbox/generated/`)
+containing only Conductor wiring, redirects all home variables there,
+fails closed if any ECC trace is found in the home, runs the median3
+conductor workflow through the real `kilo.exe`, then verifies the produced
+files (pinned SHA-256), re-runs the test suite itself, and scans the raw
+event stream for ECC leakage:
+
+```powershell
+node scripts/iso/conductor-only-run.js --model <provider/model> --copy-auth-from "$env:USERPROFILE\.config\kilo"
+```
+
+Isolated spawns inherit no credential env vars: pass `--provider-config
+<file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
+`--copy-auth-from <dir>` for an existing `auth.json`. `--tier paid`
+requires `--max-cost`. Exit 0 means: ECC absent from home and event
+stream, hashes byte-exact, tests 6/6 under harness re-execution.
+
 **Step 4 — verify the real binary end-to-end (loopback, no spend):**
 
 ```powershell
