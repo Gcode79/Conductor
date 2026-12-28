@@ -280,7 +280,10 @@ test('shim: stamps the trusted run id and refuses a caller-supplied mismatch', {
     assert.strictEqual(JSON.parse(mismatch.body).code, 'RUN_ID_MISMATCH');
     assert.strictEqual(fs.readdirSync(path.join(broker, 'in')).length, 0, 'a refused request is never queued');
 
-    const pending = post({ model: auth.ROUTE_ID, purpose: 'primary', messages: [] });
+    // The r37+ shim forwards only the authorized contract: the incoming
+    // request must already carry the authorized model and task text.
+    const shim = require('../sandbox/fixtures/shim-runid');
+    const pending = post({ model: shim.AUTHORIZED_MODEL, purpose: 'primary', messages: [{ role: 'user', content: shim.AUTHORIZED_TASK }] });
     let queued = null;
     const deadline = Date.now() + 4000;
     while (Date.now() < deadline && !queued) {

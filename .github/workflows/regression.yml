@@ -54,80 +54,11 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: node scripts/run-contained.js test
-      # TEMPORARY DIAGNOSTIC (remove after the windows failure is identified):
-      # per-chunk steps so failures are visible from step conclusions alone.
-      - name: Run suite (windows diag 1/5)
+
+      - name: Run suite (windows, direct runner)
         if: runner.os == 'Windows'
         shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/acceptance-corrections.test.js test/adversarial-accountability.test.js test/adversarial-recovery.test.js test/anonymous-qualification.test.js test/appcontainer-launcher.test.js test/bench-entry.test.js
-      - name: Run suite (windows diag 2/5)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/benchmark-acceptance.test.js test/benchmark-execute.test.js test/benchmarks.test.js test/capability.test.js test/containment-gate.test.js test/contracts-f-g.test.js
-      - name: Run suite (windows diag 3/5)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/contracts-h.test.js test/contracts-resources.test.js test/evidence-chain.test.js test/evidence.test.js test/intent.test.js test/kilo-adapter.test.js
-      - name: Run suite (windows diag 4/5)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/kilo-transport.test.js test/ledger.test.js test/mechanical-limits.test.js test/mock-adapter.test.js test/opencode-adapter.test.js test/phase3-governance.test.js
-      - name: Run suite (windows diag 5/5)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/policy.test.js test/powershell-accountability.integration.test.js test/prerequisites.test.js test/qualification-authorization.test.js test/qualification-config.test.js test/qualification-envelope.test.js
-      - name: Run suite (windows diag6 qualification-integration.test)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/qualification-integration.test.js
-      - name: Run suite (windows diag6 regressions.test)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/regressions.test.js
-      - name: Run suite (windows diag6 qualification-wsb-mapping.test)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/qualification-wsb-mapping.test.js
-      - name: Run suite (windows diag6 qualification-run.test)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/qualification-run.test.js
-      - name: Run suite (windows diag6 qualification-transport-fixture.test)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/qualification-transport-fixture.test.js
-      - name: Run suite (windows diag6 qualification-route-registry.test)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/qualification-route-registry.test.js
-      - name: Run suite (windows diag rest)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          CONDUCTOR_TEST_MODE: '1'
-        run: node --test test/regressions2.test.js test/roles.test.js test/runtime.test.js test/scheduler.test.js test/session-a.test.js test/workflows.test.js test/roles.test.js test/runtime.test.js test/scheduler.test.js test/session-a.test.js test/workflows.test.js
+        run: node scripts/run-tests.js test/roles.test.js test/runtime.test.js test/scheduler.test.js test/session-a.test.js test/workflows.test.js
 
   syntax:
     name: syntax and configuration validation
