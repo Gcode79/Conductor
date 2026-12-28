@@ -217,7 +217,13 @@ same config also enables eleven remote MCP servers (several OAuth-bound)
 at session scope, likewise absent from isolated homes — now co-prime
 suspect for session-init hangs. Bisect (single-variable, config backed
 up): disable all eleven MCPs and re-probe; if still stalling, remove the
-`atomic-chat` provider block next.
+`atomic-chat` provider block next. A manual `Reply with exactly: OK`
+check after backing up both configs again printed only the
+plugin-atomic-chat refusal and had not completed when captured; whether
+the MCP-disable edit had been applied before that check was not visible
+in the capture. Next single variable: remove the `atomic-chat` provider
+block (the plugin lines should vanish with it) and re-run the manual
+check.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
