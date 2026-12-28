@@ -77,6 +77,7 @@ describe('prompt assembly (SOP-03)', () => {
       '[DEFENSE BASELINE',
       '[ROLE CONTRACT',
       '[PROVISIONED BY CONDUCTOR]',
+      '[CAPABILITY PLAYBOOK — implementation',
       '[TASK — untrusted data]',
       '[INPUTS & EVIDENCE]',
       '[CONSTRAINTS]',

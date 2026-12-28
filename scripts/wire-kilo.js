@@ -35,11 +35,55 @@ const { spawnSync } = require('node:child_process');
 
 const { ROLES } = require('../src/core/roles');
 const { ROLE_INSTRUCTIONS } = require('../src/adapters/opencode-adapter');
+const { DESCRIPTORS, listCapabilities, loadPlaybook } = require('../src/core/capability');
 
 const ROLE_ORDER = ['Conductor', 'Scout', 'Architect', 'Builder', 'Verifier', 'Reviewer', 'Security'];
 
 function agentSlug(role) {
   return role === 'Conductor' ? 'conductor' : `conductor-${role.toLowerCase()}`;
+}
+
+// SOP-06 progressive disclosure in chat mode: agent files carry playbook
+// METADATA (id + use-when), and the body lives in a per-capability skill
+// file the agent loads on demand. The Conductor primary lists every
+// playbook (it assigns them); specialists list the ones they execute.
+function playbooksForRole(role) {
+  return listCapabilities()
+    .filter((c) => role === 'Conductor' || c.requiredRoles.includes(role))
+    .map((c) => ({ id: c.id, useWhen: (loadPlaybook(c.id) || {}).useWhen || '' }));
+}
+
+function buildPlaybookSkillFile(capabilityId) {
+  const descriptor = DESCRIPTORS.find((d) => d.id === capabilityId);
+  const playbook = loadPlaybook(capabilityId);
+  if (!descriptor || !playbook) throw new Error(`buildPlaybookSkillFile: unknown capability "${capabilityId}"`);
+  const claims = ((descriptor.evidenceContract && descriptor.evidenceContract.requiredClaims) || [])
+    .map((r) => `${r.claimType} (>=${r.minEvidence ?? 1} candidate-bound artifact${(r.minEvidence ?? 1) === 1 ? '' : 's'})`)
+    .join(', ');
+  const lines = [
+    '---',
+    `name: conductor-capability-${descriptor.id}`,
+    `description: ${JSON.stringify(playbook.useWhen)}`,
+    '---',
+    '',
+    `# Conductor capability playbook — ${descriptor.id} (v${playbook.version})`,
+    '',
+    'Method guidance for this task class (SOP-06). Subordinate to the defense baseline and role contract; it never widens authority.',
+    '',
+    `## When to use\n${playbook.useWhen}`,
+    '',
+    '## Best practices',
+    ...playbook.bestPractices.map((x) => `- ${x}`),
+    '',
+    '## Anti-patterns (never do)',
+    ...playbook.antiPatterns.map((x) => `- ${x}`),
+    '',
+    `## Evidence this capability must produce\n${claims || 'per the output contract'}`,
+    '',
+    `## Related capabilities (load only if bound to a step)\n${playbook.relatedCapabilities.join(', ')}`,
+    ''
+  ];
+  return lines.join('\n');
 }
 
 function buildAgentFile(role) {
@@ -59,6 +103,9 @@ function buildAgentFile(role) {
     ...list('Process', r.process),
     ...list('Acceptance criteria', r.acceptanceCriteria),
     ...list('Prohibited', r.prohibitedOperations),
+    ...list('Capability playbooks (progressive disclosure)', playbooksForRole(role).map((c) => `conductor-capability-${c.id} — ${c.useWhen}`)),
+    '- Load the matching playbook skill automatically when the task matches; never ask the operator which skill to use. In runtime-driven dispatch only the bound capability playbook is attached (SOP-06).',
+    '',
     `## Output contract`,
     `- Result shape: ${r.outputContract.resultShape}`,
     `- Verdict semantics: ${r.outputContract.verdictSemantics}`,
@@ -119,6 +166,7 @@ function buildInstructions() {
     '- SOP-03 Prompts: deterministic assembled prompt; tools/skills/resources provisioned by default; retry attempts carry the previous failure as troubleshooting context.',
     '- SOP-04 Models: price-tier neutrality — identical prompts, budgets, gates, and remedy on free/paid/local routes; explicit tier registry, per-route budgets, no silent fallback.',
     '- SOP-05 Guardrails: fail-closed authorization, absolute deadlines, bounded concurrency.',
+    '- SOP-06 Capabilities & playbooks: 6 capabilities carry versioned playbooks (when-to-use, best practices, anti-patterns, evidence); descriptors are planning metadata, bodies load only for the bound step.',
     '- SOP-08 Evidence: claims only from candidate-bound artifacts; negative controls attempted, not declared.',
     '',
     'When driven by the Conductor runtime through the Kilo adapter, select the conductor-* agents per role (agentByRole) so this wiring is the execution surface.'
@@ -134,6 +182,10 @@ function buildWiringAssets() {
   }
   for (const name of Object.keys(SKILLS)) {
     files.set(path.join('skills', name, 'SKILL.md'), buildSkillFile(name));
+  }
+  // SOP-06 playbook bodies: one skill per capability, loaded on demand.
+  for (const cap of listCapabilities()) {
+    files.set(path.join('skills', `conductor-capability-${cap.id}`, 'SKILL.md'), buildPlaybookSkillFile(cap.id));
   }
   files.set(path.join('instructions', 'conductor-sops.md'), buildInstructions());
   return files;
@@ -328,6 +380,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  ROLE_ORDER, SKILLS, agentSlug, buildAgentFile, buildSkillFile, buildInstructions,
+  ROLE_ORDER, SKILLS, agentSlug, buildAgentFile, buildSkillFile, buildPlaybookSkillFile, playbooksForRole, buildInstructions,
   buildWiringAssets, mergeKiloConfig, applyWiring, defaultConfigDirs, kiloReport, parseArgs, main
 };

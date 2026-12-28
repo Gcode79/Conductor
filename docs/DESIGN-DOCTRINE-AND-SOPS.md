@@ -617,6 +617,19 @@ cost budget, live transport guard, benchmark-entry paid route).
 
 **Phase 3 — Context & capability content.** Named operating contexts;
 capability content with progressive disclosure; versioned common ruleset.
+**Status: capability content implemented 2026-12-28** — every capability
+descriptor now carries a versioned SOP-06 playbook (when-to-use,
+best-practices checklist, anti-patterns, related capabilities;
+`src/core/capability.js`, conformance via `validateCapabilityPlaybooks`).
+Disclosure is structural: planning views (`listCapabilities`,
+`matchCapabilities`) are metadata-only with `playbookVersion`, bodies load
+via `loadPlaybook` only for the capability bound to a dispatching step, and
+`assemblePrompt` attaches the bound playbook as its own block below the
+role contract (SOP-07 precedence; prompt v2; unknown capability ids fail
+closed). The Kilo wiring mirrors this: agent files list playbook metadata,
+one `conductor-capability-*` skill per playbook carries the body
+(`scripts/wire-kilo.js`). Tests: `test/capability-playbooks.test.js`.
+Named operating contexts and the versioned common ruleset remain pending.
 
 **Phase 4 — Machine governance.** JSON schemas for role/capability/context
 definitions (harness-neutral IR spirit, original design); conformance gate

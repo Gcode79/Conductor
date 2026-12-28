@@ -13,8 +13,10 @@ const path = require('node:path');
 
 const {
   ROLE_ORDER, agentSlug, buildAgentFile, buildSkillFile, buildInstructions,
+  buildPlaybookSkillFile, playbooksForRole,
   buildWiringAssets, mergeKiloConfig, applyWiring
 } = require('../scripts/wire-kilo');
+const { listCapabilities } = require('../src/core/capability');
 const { ROLES } = require('../src/core/roles');
 const { createKiloAdapter } = require('../src/adapters/kilo-adapter');
 
@@ -23,15 +25,33 @@ const kiloEvents = (name) => fs.readFileSync(path.join(FX, `${name}.jsonl`), 'ut
   .split('\n').filter(Boolean).map((l) => JSON.parse(l));
 
 describe('wiring asset generation (from Conductor role contracts)', () => {
-  it('generates one agent file per role plus two skills and the SOP instructions', () => {
+  it('generates one agent file per role plus two skills, one skill per capability playbook, and the SOP instructions', () => {
     const files = buildWiringAssets();
-    assert.equal(files.size, ROLE_ORDER.length + 3);
+    assert.equal(files.size, ROLE_ORDER.length + 3 + listCapabilities().length);
     for (const role of ROLE_ORDER) {
       assert.ok(files.has(path.join('agents', `${agentSlug(role)}.md`)), role);
     }
     assert.ok(files.has(path.join('skills', 'conductor-default-provisioning', 'SKILL.md')));
     assert.ok(files.has(path.join('skills', 'conductor-evidence-and-remedy', 'SKILL.md')));
     assert.ok(files.has(path.join('instructions', 'conductor-sops.md')));
+    for (const cap of listCapabilities()) {
+      assert.ok(files.has(path.join('skills', `conductor-capability-${cap.id}`, 'SKILL.md')), cap.id);
+    }
+    assert.ok(buildInstructions().includes('SOP-06 Capabilities & playbooks'));
+  });
+
+  it('agent files list playbook metadata only; playbook skills carry the bodies (SOP-06)', () => {
+    const builder = buildAgentFile('Builder');
+    assert.ok(builder.includes('conductor-capability-implementation'), 'builder lists its playbook');
+    assert.ok(builder.includes('Capability playbooks (progressive disclosure)'));
+    assert.ok(!builder.includes('smallest verifiable increments'), 'playbook body must not be inlined into the agent file');
+    assert.equal(playbooksForRole('Conductor').length, listCapabilities().length, 'conductor lists every playbook');
+    const skill = buildPlaybookSkillFile('implementation');
+    assert.ok(skill.includes('name: conductor-capability-implementation'));
+    assert.ok(skill.includes('smallest verifiable increments'), 'skill carries the body');
+    assert.ok(skill.includes('## Anti-patterns (never do)'));
+    assert.ok(skill.includes('artifact_produced'));
+    assert.throws(() => buildPlaybookSkillFile('no-such-capability'), /unknown capability/);
   });
 
   it('agent files carry trigger description, mode, process, and the non-negotiables - with no model pin', () => {

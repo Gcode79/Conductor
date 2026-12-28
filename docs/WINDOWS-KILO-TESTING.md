@@ -107,12 +107,17 @@ node scripts/wire-kilo.js --apply
 ```
 
 This writes `agents/conductor*.md` (7 role agents), `skills/conductor-*/SKILL.md`
-(default provisioning + evidence/remedy), and `instructions/conductor-sops.md`,
+(default provisioning + evidence/remedy), one `skills/conductor-capability-*/SKILL.md`
+per capability playbook (SOP-06 progressive disclosure: agent files list the
+metadata, bodies load on demand), and `instructions/conductor-sops.md` — 16 files in all,
 and merges `skills.paths` + `instructions` into `kilo.jsonc` — adding only
 those keys, preserving everything else. A timestamped backup lands in
 `<configDir>/backups/conductor-wiring-<stamp>/` before anything changes. The
 script refuses to overwrite a file you've edited (rerun with `--force` to back
-up and replace) and refuses config shapes it cannot merge safely. If your
+up and replace) and refuses config shapes it cannot merge safely. Upgrading
+an earlier wiring: the agent files gained playbook sections, so a plain
+`--apply` will refuse on the differing files — rerun with `--force` (the
+previous wiring is backed up first). If your
 `kilo.jsonc` contains JSONC comments, it will refuse the merge with a pointer
 to use `--agents-only` (writes the files; prints the two-line config snippet
 to merge by hand).
