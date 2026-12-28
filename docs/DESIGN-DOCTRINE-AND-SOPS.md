@@ -487,6 +487,25 @@ implemented at the named seam — never scattered ad hoc through step bodies.
    resources by default on every run. A user NEVER has to name a skill to
    have it used.
 
+7. **Leadership inheritance (operator directive, 2026-12-28).** For every
+   task, the dispatched agent inherits the leading role in that field:
+   domain leadership descriptors (orthogonal to capabilities) carry, per
+   spine role, the lead title (e.g. Lead Frontend Engineer, Head of Growth
+   Marketing, Principal Researcher, Procurement Lead, Lead Web Designer,
+   Lifecycle Marketing Lead, Principal Scalability Engineer), an excellence
+   bar, signature practices, quality gates, and anti-patterns. The bound
+   leadership card attaches at dispatch like a playbook (planning sees
+   metadata only; payload is counted consumption). Leadership raises the
+   quality bar and evidence expectations within existing authority — it
+   NEVER widens permitted operations, budgets, or spend/publish/send
+   rights, and titles are task-scoped standards, not claimed credentials
+   (regulated fields escalate to qualified humans). Initial domains:
+   backend engineering, frontend engineering, web-design leadership,
+   marketing, lead nurture, research, shopping/procurement, scaling, plus
+   the assurance domains (security review, dependency audit, verification)
+   and a diagnosed generalist-principal fallback. Spec:
+   `docs/LEADERSHIP-INHERITANCE-SPEC.md`.
+
 ## SOP-07 Context & Rules Assembly
 
 1. **Always-on rules.** A versioned common ruleset (security, testing,
@@ -499,11 +518,11 @@ implemented at the named seam — never scattered ad hoc through step bodies.
    favored operations, and evidence expectations; it never widens authority.
 3. **Assembly order & precedence.** Prompt/context assembly resolves, from
    highest to lowest: platform policy → authorization context → always-on
-   rules → operating context → role contract → capability content → task.
-   Lower layers MUST NOT override higher ones; conflicts fail closed to the
-   higher layer and are diagnosed.
-4. **Budgets.** Context+rules payload is counted consumption (SOP-03 §4);
-   context bloat that crowds out task evidence is a defect.
+   rules → operating context → role contract → domain leadership
+   (SOP-06 §7) → capability content → task. Lower layers MUST NOT override
+   higher ones; conflicts fail closed to the higher layer and are diagnosed.
+4. **Budgets.** Context+rules+leadership payload is counted consumption
+   (SOP-03 §4); context bloat that crowds out task evidence is a defect.
 
 ## SOP-08 Verification & Evidence
 
@@ -565,6 +584,7 @@ implemented at the named seam — never scattered ad hoc through step bodies.
 | Operating contexts (§2) | implicit intent categories | named contexts (SOP-07) | 3 |
 | Capability content (§2) | descriptors only | progressive-disclosure content (SOP-06) | 3 |
 | Common ruleset (§2) | single overlay document | versioned rules set in `config/` (SOP-07) | 3 |
+| Domain leadership (§3) | capability playbooks only | leadership inheritance per domain (SOP-06 §7) | 3 |
 | Definition schemas (§2) | none | JSON schemas + CI conformance (SOP-09 §3) | 4 |
 | Surface map (§2) | none | maintained role/capability map (SOP-09 §4) | 4 |
 
@@ -630,6 +650,13 @@ closed). The Kilo wiring mirrors this: agent files list playbook metadata,
 one `conductor-capability-*` skill per playbook carries the body
 (`scripts/wire-kilo.js`). Tests: `test/capability-playbooks.test.js`.
 Named operating contexts and the versioned common ruleset remain pending.
+**Leadership inheritance (operator directive, 2026-12-28):** domain
+leadership descriptors are specified in
+`docs/LEADERSHIP-INHERITANCE-SPEC.md` (initial domains: backend, frontend,
+web-design leadership, marketing, lead nurture, research,
+shopping/procurement, scaling, assurance, generalist fallback) and land
+with the Phase 3 context/ruleset work as prompt v3 layers; schemas and the
+surface map follow in Phase 4.
 
 **Phase 4 — Machine governance.** JSON schemas for role/capability/context
 definitions (harness-neutral IR spirit, original design); conformance gate
