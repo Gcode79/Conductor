@@ -361,7 +361,13 @@ cool down / check omniroute credential status, restore pristine config
 + DB/storage/snapshot, then re-probe combined. An alternate-model confirmation attempt
 (`omniroute/groq/openai/gpt-oss-20b`) failed on server-side model
 validation (`Model not found`) — inconclusive as a probe and
-unnecessary: the log evidence is conclusive.
+unnecessary: the log evidence is conclusive. Cleanup executed and
+verified on the operator machine: pristine `kilo.jsonc` restored in
+both config dirs (parse-ok, 12 `enabled: true`), original 664 MB
+`kilo.db`/`storage`/`snapshot` renamed back (bisect-era replacements
+discarded), `atomic-chat` provider permanently removed by script.
+Remaining: delete `kilo.jsonc.bak-bisect1` backups, then combined
+probe6 once the omniroute Gemini credentials clear cooldown.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
