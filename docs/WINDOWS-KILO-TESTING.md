@@ -109,7 +109,11 @@ node scripts/wire-kilo.js --apply
 This writes `agents/conductor*.md` (7 role agents), `skills/conductor-*/SKILL.md`
 (default provisioning + evidence/remedy), one `skills/conductor-capability-*/SKILL.md`
 per capability playbook (SOP-06 progressive disclosure: agent files list the
-metadata, bodies load on demand), and `instructions/conductor-sops.md` — 16 files in all,
+metadata, bodies load on demand), one `skills/conductor-leadership-*/SKILL.md`
+per field domain (SOP-06 §7 leadership inheritance), one
+`skills/conductor-context-*/SKILL.md` per operating context plus
+`skills/conductor-common-ruleset/SKILL.md` (SOP-07), and
+`instructions/conductor-sops.md` — 32 files in all,
 and merges `skills.paths` + `instructions` into `kilo.jsonc` — adding only
 those keys, preserving everything else. A timestamped backup lands in
 `<configDir>/backups/conductor-wiring-<stamp>/` before anything changes. The

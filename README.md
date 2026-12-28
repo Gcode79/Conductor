@@ -27,7 +27,7 @@ npm test
 
 The full suite runs in-process under containment (`scripts/run-contained.js` launches `scripts/run-tests.js`), because the built-in
 `node --test` runner spawns child processes, which containment correctly denies.
-745 tests across 86 suites: 737 pass, 0 fail, 8 skipped (clean Linux checkout, Node 26; the Windows/PowerShell accountability suites additionally execute on Windows, and suite-level skips are reported with reasons). Unit, integration, contract matrices,
+766 tests across 91 suites: 758 pass, 0 fail, 8 skipped (clean Linux checkout, Node 26; the Windows/PowerShell accountability suites additionally execute on Windows, and suite-level skips are reported with reasons). Unit, integration, contract matrices,
 qualification envelope and transport fixtures, benchmark acceptance, and Session A isolation.
 
 ## Benchmarks
@@ -47,6 +47,9 @@ src/core/
   canonical.js    recursive canonical JSON + SHA-256 (single hashing source)
   intent.js       intent classification, risk assessment, dynamic role selection
   capability.js   capability registry, deterministic relevance routing, SOP-06 playbooks (metadata-only planning views; bodies load at dispatch)
+  domain.js       domain leadership registry (SOP-06 §7 leadership inheritance; metadata-only planning views)
+  context.js      operating contexts (develop/research/review; SOP-07 modes)
+  ruleset.js      versioned common ruleset (always-on, digest-bound)
   roles.js        seven immutable role contracts (Conductor, Scout, Architect,
                   Builder, Verifier, Reviewer, Security)
   policy.js       deny-by-default policy engine (role authority, scope, prohibited ops)

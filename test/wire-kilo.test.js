@@ -14,9 +14,12 @@ const path = require('node:path');
 const {
   ROLE_ORDER, agentSlug, buildAgentFile, buildSkillFile, buildInstructions,
   buildPlaybookSkillFile, playbooksForRole,
+  buildLeadershipSkillFile, buildContextSkillFile, buildRulesetSkillFile, leadershipForRole,
   buildWiringAssets, mergeKiloConfig, applyWiring
 } = require('../scripts/wire-kilo');
 const { listCapabilities } = require('../src/core/capability');
+const { listDomains, loadLeadership } = require('../src/core/domain');
+const { listContexts } = require('../src/core/context');
 const { ROLES } = require('../src/core/roles');
 const { createKiloAdapter } = require('../src/adapters/kilo-adapter');
 
@@ -25,9 +28,9 @@ const kiloEvents = (name) => fs.readFileSync(path.join(FX, `${name}.jsonl`), 'ut
   .split('\n').filter(Boolean).map((l) => JSON.parse(l));
 
 describe('wiring asset generation (from Conductor role contracts)', () => {
-  it('generates one agent file per role plus two skills, one skill per capability playbook, and the SOP instructions', () => {
+  it('generates one agent file per role plus two skills, one skill per capability playbook, domain leadership, operating context, ruleset, and the SOP instructions', () => {
     const files = buildWiringAssets();
-    assert.equal(files.size, ROLE_ORDER.length + 3 + listCapabilities().length);
+    assert.equal(files.size, ROLE_ORDER.length + 3 + listCapabilities().length + listDomains().length + listContexts().length + 1);
     for (const role of ROLE_ORDER) {
       assert.ok(files.has(path.join('agents', `${agentSlug(role)}.md`)), role);
     }
@@ -37,6 +40,13 @@ describe('wiring asset generation (from Conductor role contracts)', () => {
     for (const cap of listCapabilities()) {
       assert.ok(files.has(path.join('skills', `conductor-capability-${cap.id}`, 'SKILL.md')), cap.id);
     }
+    for (const dom of listDomains()) {
+      assert.ok(files.has(path.join('skills', `conductor-leadership-${dom.id}`, 'SKILL.md')), dom.id);
+    }
+    for (const ctx of listContexts()) {
+      assert.ok(files.has(path.join('skills', `conductor-context-${ctx.id}`, 'SKILL.md')), ctx.id);
+    }
+    assert.ok(files.has(path.join('skills', 'conductor-common-ruleset', 'SKILL.md')));
     assert.ok(buildInstructions().includes('SOP-06 Capabilities & playbooks'));
   });
 
@@ -52,6 +62,28 @@ describe('wiring asset generation (from Conductor role contracts)', () => {
     assert.ok(skill.includes('## Anti-patterns (never do)'));
     assert.ok(skill.includes('artifact_produced'));
     assert.throws(() => buildPlaybookSkillFile('no-such-capability'), /unknown capability/);
+  });
+
+  it('agent files list leadership/context metadata only; leadership skills carry the bodies (SOP-06 §7, SOP-07)', () => {
+    const builder = buildAgentFile('Builder');
+    assert.ok(builder.includes('conductor-leadership-frontend-engineering'), 'builder lists frontend leadership');
+    assert.ok(builder.includes('Lead Frontend Engineer'), 'builder carries its lead title');
+    assert.ok(builder.includes('conductor-context-develop'), 'builder lists operating contexts');
+    assert.ok(!builder.includes(loadLeadership('frontend-engineering').excellenceBar), 'leadership body must not be inlined into the agent file');
+    assert.equal(leadershipForRole('Conductor').length, listDomains().length, 'conductor indexes every domain');
+    const skill = buildLeadershipSkillFile('frontend-engineering');
+    assert.ok(skill.includes('name: conductor-leadership-frontend-engineering'));
+    assert.ok(skill.includes(loadLeadership('frontend-engineering').excellenceBar), 'skill carries the body');
+    assert.ok(skill.includes('## Quality gates'));
+    assert.ok(skill.includes('widens no permitted operations') || skill.includes('widens no'), 'authority guardrail present');
+    assert.throws(() => buildLeadershipSkillFile('no-such-domain'), /unknown domain/);
+    const ctx = buildContextSkillFile('research');
+    assert.ok(ctx.includes('name: conductor-context-research'));
+    assert.ok(ctx.includes('## Evidence expectations'));
+    assert.throws(() => buildContextSkillFile('nope'), /unknown operating context/);
+    const rules = buildRulesetSkillFile();
+    assert.ok(rules.includes('name: conductor-common-ruleset'));
+    assert.ok(rules.includes('[SEC-01 · security]'));
   });
 
   it('agent files carry trigger description, mode, process, and the non-negotiables - with no model pin', () => {

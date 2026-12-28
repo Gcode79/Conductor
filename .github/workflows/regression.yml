@@ -134,3 +134,7 @@ jobs:
             console.log("validated " + files.length + " JSON files");
             process.exit(fail);
           '
+
+      - name: Validate definitions and surface map (Phase 4)
+        shell: bash
+        run: node scripts/validate-definitions.js --check

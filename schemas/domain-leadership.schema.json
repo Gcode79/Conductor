@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "conductor://schemas/domain-leadership.schema.json",
+  "title": "Conductor domain leadership descriptor",
+  "description": "SOP-06 section 7 field-leadership descriptor. Instances: src/core/domain.js DOMAIN_DESCRIPTORS.",
+  "type": "object",
+  "required": [
+    "id", "name", "tags", "version", "titleByRole", "excellenceBar",
+    "signaturePractices", "qualityGates", "antiPatterns", "relatedDomains",
+    "relatedCapabilities"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "name": { "type": "string", "minLength": 1 },
+    "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "version": { "type": "integer", "minimum": 1 },
+    "fallback": { "type": "boolean" },
+    "titleByRole": {
+      "type": "object",
+      "required": ["Builder", "Verifier", "Reviewer"],
+      "propertyNames": { "enum": ["Conductor", "Scout", "Architect", "Builder", "Verifier", "Reviewer", "Security"] },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "excellenceBar": { "type": "string", "minLength": 40 },
+    "signaturePractices": { "type": "array", "minItems": 5, "maxItems": 5, "items": { "type": "string", "minLength": 1 } },
+    "qualityGates": { "type": "array", "minItems": 3, "items": { "type": "string", "minLength": 1 } },
+    "antiPatterns": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "string", "minLength": 1 } },
+    "relatedDomains": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" } },
+    "relatedCapabilities": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" } }
+  }
+}

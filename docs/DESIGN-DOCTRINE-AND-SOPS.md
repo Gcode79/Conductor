@@ -649,7 +649,7 @@ role contract (SOP-07 precedence; prompt v2; unknown capability ids fail
 closed). The Kilo wiring mirrors this: agent files list playbook metadata,
 one `conductor-capability-*` skill per playbook carries the body
 (`scripts/wire-kilo.js`). Tests: `test/capability-playbooks.test.js`.
-Named operating contexts and the versioned common ruleset remain pending.
+Named operating contexts and the versioned common ruleset implemented 2026-12-28: `src/core/context.js` (develop/research/review; metadata-only planning views, guidance bodies at dispatch, deterministic category mapping) and `src/core/ruleset.js` (conductor-common-ruleset v1, 12 rules across security/testing/workflow/evidence/style, digest-bound), both conformance-validated and attached by prompt assembly (prompt v3).
 **Leadership inheritance (operator directive, 2026-12-28):** domain
 leadership descriptors are specified in
 `docs/LEADERSHIP-INHERITANCE-SPEC.md` (initial domains: backend, frontend,
@@ -663,12 +663,25 @@ shopping/procurement, scaling, assurance domains, generalist fallback) with
 metadata-only planning views, `loadLeadership` bodies, deterministic
 matching, and `validateDomainLeaderships()` conformance (tests:
 `test/domain-leadership.test.js`) — registry-only, no prompt/runtime/wiring
-changes yet. Prompt v3 binding, Kilo leadership skills, named contexts,
-and the common ruleset remain pending.
+changes yet. **Binding + wiring implemented 2026-12-28:** prompt v3 attaches
+the ruleset on every dispatch plus bound context and field-leadership blocks
+(SOP-07 precedence; unknown explicit context/domain ids fail closed); the
+runtime binds context (category-derived) and domain (tag-matched, diagnosed
+generalist fallback) per step and forwards them as adapter inputs; Kilo
+wiring emits `conductor-leadership-*`, `conductor-context-*`, and
+`conductor-common-ruleset` skills (32 files per config dir). Per-domain live
+benchmark tasks remain operator-side.
 
 **Phase 4 — Machine governance.** JSON schemas for role/capability/context
 definitions (harness-neutral IR spirit, original design); conformance gate
-in CI; generated-or-maintained surface map.
+in CI; generated-or-maintained surface map. **Status: implemented 2026-12-28**
+— `schemas/{role,capability,context,domain-leadership,ruleset}.schema.json`
+(draft 2020-12, `conductor://schemas/…` ids); `scripts/validate-definitions.js`
+validates all registries against their conformance rules plus schema-file
+contracts and renders `docs/SURFACE-MAP.md` (roles × capabilities × domains ×
+contexts × ruleset); the regression workflow's syntax job runs
+`validate-definitions.js --check` so definition drift fails CI (tests:
+`test/definition-conformance.test.js`).
 
 ---
 

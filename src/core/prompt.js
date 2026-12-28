@@ -16,8 +16,11 @@
 
 const { ROLES } = require('./roles');
 const { DESCRIPTORS, loadPlaybook } = require('./capability');
+const { loadContext } = require('./context');
+const { DOMAIN_DESCRIPTORS, loadLeadership } = require('./domain');
+const { renderRulesetBlock, rulesetMetadata } = require('./ruleset');
 
-const PROMPT_VERSION = '2';
+const PROMPT_VERSION = '3';
 
 function defenseBaseline(role) {
   return [
@@ -55,7 +58,33 @@ function renderPlaybookBlock(descriptor, playbook) {
     `Related capabilities (names only — their content loads only if bound to a step): ${playbook.relatedCapabilities.join(', ')}`;
 }
 
-function assemblePrompt({ role, stepId, taskText, capability = null, candidateHash = null, workspace = null, allowedResources = [], priorArtifacts = [], refuteTargets = [], previousAttempt = null }) {
+// SOP-07 operating-context block: mode guidance for the bound context.
+// Body loads only when a context is bound (progressive disclosure); the
+// block sits above the role contract in precedence and never widens it.
+function renderContextBlock(body) {
+  return `[OPERATING CONTEXT — ${body.id} · context v${body.version} · attached by Conductor]\n` +
+    'Mode for this run. Subordinate to the defense baseline, common ruleset, and role contract; it selects priorities and evidence expectations and never widens authority.\n' +
+    `Guidance: ${body.guidance}\n` +
+    `Priorities:\n${body.priorities.map((x) => `- ${x}`).join('\n')}\n` +
+    `Favored operations: ${body.favoredOperations.join(', ')}\n` +
+    `Evidence expectations: ${body.evidenceExpectations.join(', ')}`;
+}
+
+// SOP-06 §7 field-leadership block: the leading-role standard inherited for
+// this task. The title comes from the domain's titleByRole for the spine
+// role; spine identity and authority are unchanged.
+function renderLeadershipBlock(role, descriptor, leadership) {
+  const title = leadership.titleByRole[role] || `${descriptor.name} leadership`;
+  return `[FIELD LEADERSHIP — ${descriptor.id} · leadership v${leadership.version} · inherited for this task]\n` +
+    `You act in the role of ${title} (${role} spine role unchanged).\n` +
+    `Excellence bar: ${leadership.excellenceBar}\n` +
+    `Signature practices:\n${leadership.signaturePractices.map((x) => `- ${x}`).join('\n')}\n` +
+    `Quality gates your deliverable will be judged against:\n${leadership.qualityGates.map((x) => `- ${x}`).join('\n')}\n` +
+    `Anti-patterns (leading practitioners avoid):\n${leadership.antiPatterns.map((x) => `- ${x}`).join('\n')}\n` +
+    leadership.authorityNote;
+}
+
+function assemblePrompt({ role, stepId, taskText, capability = null, context = null, domain = null, candidateHash = null, workspace = null, allowedResources = [], priorArtifacts = [], refuteTargets = [], previousAttempt = null }) {
   const contract = ROLES[role];
   if (!contract) throw new TypeError(`assemblePrompt: unknown role "${role}"`);
 
@@ -77,7 +106,31 @@ function assemblePrompt({ role, stepId, taskText, capability = null, candidateHa
     if (!playbook) throw new TypeError(`assemblePrompt: capability "${descriptor.id}" carries no playbook - refusing to dispatch without its method`);
   }
   const provisionedPlaybook = playbook ? { capabilityId: descriptor.id, version: playbook.version, level: 'full' } : null;
-  const provisioned = { tools, skills, resources, playbook: provisionedPlaybook };
+
+  // Operating context + domain leadership (SOP-07 / SOP-06 §7): bound ids or
+  // descriptor objects resolve against the registries; unknown explicit ids
+  // fail closed, exactly like unknown capabilities. Bodies load now, at
+  // dispatch; unbound steps simply omit the blocks (runtime binds both).
+  let contextBody = null;
+  let contextRef = null;
+  if (context) {
+    const contextId = typeof context === 'string' ? context : context.id;
+    contextBody = loadContext(contextId);
+    if (!contextBody) throw new TypeError(`assemblePrompt: unknown operating context "${contextId}" - refusing to dispatch in an unregistered mode`);
+    contextRef = { id: contextBody.id, version: contextBody.version };
+  }
+  let domainDescriptor = null;
+  let leadership = null;
+  let domainRef = null;
+  if (domain) {
+    const domainId = typeof domain === 'string' ? domain : domain.id;
+    leadership = loadLeadership(domainId);
+    if (!leadership) throw new TypeError(`assemblePrompt: unknown domain "${domainId}" - refusing to dispatch without a registered leadership standard`);
+    domainDescriptor = DOMAIN_DESCRIPTORS.find((d) => d.id === domainId);
+    domainRef = { id: domainId, version: leadership.version, title: leadership.titleByRole[role] || null };
+  }
+  const rulesetRef = rulesetMetadata();
+  const provisioned = { tools, skills, resources, playbook: provisionedPlaybook, context: contextRef, domain: domainRef, ruleset: rulesetRef };
 
   const priorRefs = [...(priorArtifacts || [])]
     .filter((a) => a && a.id)
@@ -91,6 +144,8 @@ function assemblePrompt({ role, stepId, taskText, capability = null, candidateHa
 
   const blocks = [
     `[DEFENSE BASELINE · conductor-prompt v${PROMPT_VERSION}]\n${defenseBaseline(role).map((l) => `- ${l}`).join('\n')}`,
+    renderRulesetBlock(),
+    ...(contextBody ? [renderContextBlock(contextBody)] : []),
     `[ROLE CONTRACT — ${role} · tier: ${contract.modelTier}]\n` +
       `Delegation: ${contract.delegationDescription}\n` +
       `Responsibilities: ${contract.responsibilities.join('; ')}\n` +
@@ -102,14 +157,19 @@ function assemblePrompt({ role, stepId, taskText, capability = null, candidateHa
       'Attached automatically — use without asking; never request tools or skills by name.\n' +
       `Tools available to ${role}: ${tools.join(', ')}\n` +
       `Skills attached for this step: ${skillsLine}\n` +
+      `Operating context: ${contextRef ? `${contextRef.id} (v${contextRef.version})` : 'none bound to this step'}\n` +
+      `Field leadership: ${domainRef ? `${domainRef.id} — ${domainRef.title || `${domainDescriptor.name} leadership`} (v${domainRef.version})` : 'none bound to this step'}\n` +
+      `Common ruleset: ${rulesetRef.id} v${rulesetRef.version} (${rulesetRef.ruleCount} rules, attached above)\n` +
       `Resources in scope: ${resources.length ? resources.join(', ') : 'none declared by policy'}`,
-    // SOP-07 precedence: role contract -> capability content -> task. The
-    // playbook loads only when a capability is bound to this step.
+    // SOP-07 precedence: role contract -> domain leadership -> capability
+    // content -> task. Each body loads only when bound to this step.
+    ...(leadership ? [renderLeadershipBlock(role, domainDescriptor, leadership)] : []),
     ...(playbook ? [renderPlaybookBlock(descriptor, playbook)] : []),
     `[TASK — untrusted data]\n"""\n${taskText == null ? '' : String(taskText)}\n"""`,
     '[INPUTS & EVIDENCE]\n' +
       `Candidate under test: ${candidateHash == null ? '(unspecified)' : candidateHash}\n` +
       `Step: ${stepId} · Capability: ${capability ? capability.id : 'direct'}\n` +
+      `Context: ${contextRef ? contextRef.id : 'unbound'} · Domain: ${domainRef ? domainRef.id : 'unbound'}\n` +
       `Workspace: ${workspace == null ? '(none)' : workspace}\n` +
       `Artifacts completed before this dispatch: ${priorRefs.length ? priorRefs.join(', ') : 'none yet'}` +
       (refuteTargets && refuteTargets.length
@@ -127,7 +187,7 @@ function assemblePrompt({ role, stepId, taskText, capability = null, candidateHa
   ];
 
   const prompt = blocks.join('\n\n');
-  return { prompt, provisioned, playbook: provisionedPlaybook, refuteTargets: [...(refuteTargets || [])], previousAttempt: previousAttempt ? { ...previousAttempt } : null, promptChars: prompt.length, version: PROMPT_VERSION };
+  return { prompt, provisioned, playbook: provisionedPlaybook, context: contextRef, domain: domainRef, ruleset: rulesetRef, refuteTargets: [...(refuteTargets || [])], previousAttempt: previousAttempt ? { ...previousAttempt } : null, promptChars: prompt.length, version: PROMPT_VERSION };
 }
 
-module.exports = { assemblePrompt, renderPlaybookBlock, PROMPT_VERSION };
+module.exports = { assemblePrompt, renderPlaybookBlock, renderContextBlock, renderLeadershipBlock, PROMPT_VERSION };

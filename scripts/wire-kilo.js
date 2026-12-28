@@ -36,6 +36,9 @@ const { spawnSync } = require('node:child_process');
 const { ROLES } = require('../src/core/roles');
 const { ROLE_INSTRUCTIONS } = require('../src/adapters/opencode-adapter');
 const { DESCRIPTORS, listCapabilities, loadPlaybook } = require('../src/core/capability');
+const { listDomains, loadLeadership } = require('../src/core/domain');
+const { listContexts, loadContext } = require('../src/core/context');
+const { loadRuleset, rulesetMetadata, renderRulesetBlock } = require('../src/core/ruleset');
 
 const ROLE_ORDER = ['Conductor', 'Scout', 'Architect', 'Builder', 'Verifier', 'Reviewer', 'Security'];
 
@@ -86,6 +89,102 @@ function buildPlaybookSkillFile(capabilityId) {
   return lines.join('\n');
 }
 
+// SOP-06 §7 progressive disclosure in chat mode: agent files list domain
+// leadership METADATA (domain + the lead title for this spine role); the
+// body lives in a per-domain skill loaded on demand. The Conductor primary
+// indexes every domain (it assigns leadership); specialists list the
+// domains where their spine role carries a lead title.
+function leadershipForRole(role) {
+  const out = [];
+  for (const d of listDomains()) {
+    const title = d.titleByRole ? d.titleByRole[role] : null;
+    if (role === 'Conductor') out.push({ id: d.id, name: d.name, title });
+    else if (title) out.push({ id: d.id, name: d.name, title });
+  }
+  return out;
+}
+
+function buildLeadershipSkillFile(domainId) {
+  const leadership = loadLeadership(domainId);
+  if (!leadership) throw new Error(`buildLeadershipSkillFile: unknown domain "${domainId}"`);
+  const lines = [
+    '---',
+    `name: conductor-leadership-${leadership.id}`,
+    `description: ${JSON.stringify(leadership.excellenceBar)}`,
+    '---',
+    '',
+    `# Conductor field leadership — ${leadership.id} (v${leadership.version})`,
+    '',
+    'Leading-role standard inherited for tasks in this domain (SOP-06 §7). Subordinate to the defense baseline, common ruleset, and role contract; it never widens authority.',
+    '',
+    '## Lead titles by spine role',
+    ...Object.entries(leadership.titleByRole).map(([role, title]) => `- ${role}: ${title}`),
+    '',
+    `## Excellence bar\n${leadership.excellenceBar}`,
+    '',
+    '## Signature practices',
+    ...leadership.signaturePractices.map((x) => `- ${x}`),
+    '',
+    '## Quality gates',
+    ...leadership.qualityGates.map((x) => `- ${x}`),
+    '',
+    '## Anti-patterns (never do)',
+    ...leadership.antiPatterns.map((x) => `- ${x}`),
+    '',
+    `## Related domains (load only if bound to a step)\n${leadership.relatedDomains.join(', ') || 'none'}`,
+    '',
+    `## Related capabilities\n${leadership.relatedCapabilities.join(', ') || 'none'}`,
+    '',
+    leadership.authorityNote,
+    ''
+  ];
+  return lines.join('\n');
+}
+
+function buildContextSkillFile(contextId) {
+  const ctx = loadContext(contextId);
+  if (!ctx) throw new Error(`buildContextSkillFile: unknown operating context "${contextId}"`);
+  const lines = [
+    '---',
+    `name: conductor-context-${ctx.id}`,
+    `description: ${JSON.stringify(ctx.guidance)}`,
+    '---',
+    '',
+    `# Conductor operating context — ${ctx.id} (v${ctx.version})`,
+    '',
+    'Mode for the run (SOP-07). Subordinate to the defense baseline, common ruleset, and role contract; it selects priorities and evidence expectations and never widens authority.',
+    '',
+    `## Guidance\n${ctx.guidance}`,
+    '',
+    '## Priorities',
+    ...ctx.priorities.map((x) => `- ${x}`),
+    '',
+    `## Favored operations\n${ctx.favoredOperations.join(', ')}`,
+    '',
+    `## Evidence expectations\n${ctx.evidenceExpectations.join(', ')}`,
+    ''
+  ];
+  return lines.join('\n');
+}
+
+function buildRulesetSkillFile() {
+  const ruleset = loadRuleset();
+  const meta = rulesetMetadata(ruleset);
+  return [
+    '---',
+    'name: conductor-common-ruleset',
+    `description: ${JSON.stringify(`Always-on common ruleset v${meta.version} (${meta.ruleCount} rules) for every Conductor run.`)}`,
+    '---',
+    '',
+    `# Conductor common ruleset (v${meta.version})`,
+    '',
+    `Digest: ${meta.digest}`,
+    '',
+    renderRulesetBlock(ruleset),
+    ''
+  ].join('\n');
+}
+
 function buildAgentFile(role) {
   const r = ROLES[role];
   const mode = role === 'Conductor' ? 'primary' : 'subagent';
@@ -104,7 +203,9 @@ function buildAgentFile(role) {
     ...list('Acceptance criteria', r.acceptanceCriteria),
     ...list('Prohibited', r.prohibitedOperations),
     ...list('Capability playbooks (progressive disclosure)', playbooksForRole(role).map((c) => `conductor-capability-${c.id} — ${c.useWhen}`)),
-    '- Load the matching playbook skill automatically when the task matches; never ask the operator which skill to use. In runtime-driven dispatch only the bound capability playbook is attached (SOP-06).',
+    ...list('Operating contexts (progressive disclosure)', listContexts().map((c) => `conductor-context-${c.id} — ${c.name} (v${c.contextVersion})`)),
+    ...list('Field leadership (progressive disclosure)', leadershipForRole(role).map((d) => `conductor-leadership-${d.id} — ${d.title ? `${d.title} · ` : ''}${d.name}`)),
+    '- Load the matching playbook, operating-context, and field-leadership skills automatically when the task matches; never ask the operator which skill to use. In runtime-driven dispatch only the bound capability playbook, context, and domain leadership are attached (SOP-06/SOP-07). Inherit the lead title for your spine role in the bound domain; leadership never widens authority.',
     '',
     `## Output contract`,
     `- Result shape: ${r.outputContract.resultShape}`,
@@ -167,6 +268,8 @@ function buildInstructions() {
     '- SOP-04 Models: price-tier neutrality — identical prompts, budgets, gates, and remedy on free/paid/local routes; explicit tier registry, per-route budgets, no silent fallback.',
     '- SOP-05 Guardrails: fail-closed authorization, absolute deadlines, bounded concurrency.',
     '- SOP-06 Capabilities & playbooks: 6 capabilities carry versioned playbooks (when-to-use, best practices, anti-patterns, evidence); descriptors are planning metadata, bodies load only for the bound step.',
+    '- SOP-06 §7 Leadership inheritance: every task binds a domain whose leadership card (lead title per spine role, excellence bar, signature practices, quality gates, anti-patterns) attaches at dispatch — Lead Frontend Engineer, Head of Growth Marketing, Principal Researcher, Procurement Lead, Lead Web Designer, Head of Lifecycle Marketing, Principal Scalability Engineer, and the assurance domains. Leadership never widens authority.',
+    '- SOP-07 Contexts & rules: the versioned common ruleset (conductor-common-ruleset) is always-on; the bound operating context (develop/research/review) sets priorities and evidence expectations per run.',
     '- SOP-08 Evidence: claims only from candidate-bound artifacts; negative controls attempted, not declared.',
     '',
     'When driven by the Conductor runtime through the Kilo adapter, select the conductor-* agents per role (agentByRole) so this wiring is the execution surface.'
@@ -187,6 +290,15 @@ function buildWiringAssets() {
   for (const cap of listCapabilities()) {
     files.set(path.join('skills', `conductor-capability-${cap.id}`, 'SKILL.md'), buildPlaybookSkillFile(cap.id));
   }
+  // SOP-06 §7 leadership bodies: one skill per domain, loaded on demand.
+  for (const dom of listDomains()) {
+    files.set(path.join('skills', `conductor-leadership-${dom.id}`, 'SKILL.md'), buildLeadershipSkillFile(dom.id));
+  }
+  // SOP-07 context bodies + always-on ruleset skill.
+  for (const ctx of listContexts()) {
+    files.set(path.join('skills', `conductor-context-${ctx.id}`, 'SKILL.md'), buildContextSkillFile(ctx.id));
+  }
+  files.set(path.join('skills', 'conductor-common-ruleset', 'SKILL.md'), buildRulesetSkillFile());
   files.set(path.join('instructions', 'conductor-sops.md'), buildInstructions());
   return files;
 }
@@ -380,6 +492,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  ROLE_ORDER, SKILLS, agentSlug, buildAgentFile, buildSkillFile, buildPlaybookSkillFile, playbooksForRole, buildInstructions,
+  ROLE_ORDER, SKILLS, agentSlug, buildAgentFile, buildSkillFile, buildPlaybookSkillFile, playbooksForRole,
+  buildLeadershipSkillFile, buildContextSkillFile, buildRulesetSkillFile, leadershipForRole, buildInstructions,
   buildWiringAssets, mergeKiloConfig, applyWiring, defaultConfigDirs, kiloReport, parseArgs, main
 };

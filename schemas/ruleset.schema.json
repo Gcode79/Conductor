@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "conductor://schemas/ruleset.schema.json",
+  "title": "Conductor common ruleset",
+  "description": "SOP-07 section 1 versioned common ruleset. Instance: src/core/ruleset.js COMMON_RULESET.",
+  "type": "object",
+  "required": ["id", "version", "title", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "category", "text"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z]+-[0-9]+$" },
+          "category": { "enum": ["security", "testing", "workflow", "evidence", "style"] },
+          "text": { "type": "string", "minLength": 20 }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

@@ -9,6 +9,8 @@
 
 const intent = require('./intent');
 const capability = require('./capability');
+const operatingContext = require('./context');
+const domainRegistry = require('./domain');
 const policyEngine = require('./policy');
 const scheduler = require('./scheduler');
 const evidence = require('./evidence');
@@ -213,10 +215,18 @@ async function dispatchWithDeadline(adapter, req, timeoutMs) {
   }
 }
 
-async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment }) {
+async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment, contextId = null, domainId = null }) {
   const budgetError = validateBudgets(budgets);
   if (budgetError) {
     return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
+  }
+  // Explicit operating contexts/domains fail closed when unregistered -
+  // an invented mode or leadership standard must never reach dispatch.
+  if (contextId && !operatingContext.contextById(contextId)) {
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`unknown operating context "${contextId}" - refusing to run in an unregistered mode`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
+  }
+  if (domainId && !domainRegistry.domainById(domainId)) {
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`unknown domain "${domainId}" - refusing to run without a registered leadership standard`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
   }
   // Execution mode is resolved once, fail-closed. Test mode requires the
   // environment opt-in AND the absence of an explicit opt-out, so a caller
@@ -367,11 +377,23 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     diagnoses.push(diagnoseFailure({ code: 'CAPABILITY_FALLBACK', stepId: 'plan', role: 'Conductor', retryable: false }));
   }
 
+  // 2b. Operating context + domain leadership binding (SOP-07 / SOP-06 §7).
+  // Explicit ids win (validated above); otherwise the context derives from
+  // the intent category and the domain from deterministic tag matching, with
+  // the diagnosed generalist-principal fallback instead of a dead end.
+  const domainMatch = domainRegistry.matchDomains({ text });
+  const resolvedDomainId = domainId || (domainMatch.selected[0] ? domainMatch.selected[0].id : domainRegistry.FALLBACK_DOMAIN_ID);
+  const resolvedContextId = contextId || operatingContext.contextForCategory(classification.category);
+  if (!domainId && domainMatch.fallbackDomainId) {
+    reasons.push(`no domain matched intent - binding ${domainRegistry.FALLBACK_DOMAIN_ID} leadership (fallback)`);
+  }
+
   // 3. Team composition: union of intent roles + capability roles, deduplicated.
   const team = [...new Set([...classification.requiredRoles, ...match.selected.flatMap((c) => c.requiredRoles)])].sort();
 
   // 4. Plan and schedule.
   const steps = planSteps({ classification, capabilities: match.selected, text });
+  for (const step of steps) { step.contextId = resolvedContextId; step.domainId = resolvedDomainId; }
   metrics.workflowSteps = steps.length;
   const dag = scheduler.buildDag(steps);
   if (!dag.ok) {
@@ -640,7 +662,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         dispatchedPlanned.add(plannedId);
         metrics.simulatedExecutionCalls += 1; // call reservation: counted before dispatch so parallel steps cannot overshoot budgets.calls
         dispatchAttempt = tryNo + 1;
-        if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor) })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
+        if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor), contextId: planned.contextId, domainId: planned.domainId })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
         metrics.roleAssignments += 1;
         // SOP-03 prompt assembly (Phase 1): pure and synchronous, so it stays
         // inside the atomic pre-dispatch segment. Tools, skills, and
@@ -651,6 +673,8 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           stepId,
           taskText: text,
           capability: capDescriptor,
+          context: planned.contextId || resolvedContextId,
+          domain: planned.domainId || resolvedDomainId,
           candidateHash,
           workspace,
           allowedResources: Array.isArray(policy?.allowedResources) ? policy.allowedResources : [],
@@ -666,7 +690,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
               invocationId: `${stepId}-try${dispatchAttempt}`,
               identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
               capabilityId: planned.capabilityId || 'direct',
-              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt }
+              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned, context: assembled.context, domain: assembled.domain, ruleset: assembled.ruleset, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt }
             }, budgets.deadlineMs);
           } finally {
             inFlightDispatches -= 1;
