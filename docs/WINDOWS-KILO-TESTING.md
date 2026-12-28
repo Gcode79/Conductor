@@ -387,7 +387,13 @@ combined-arm specificity. Discriminator resolved: retry4's Kilo log
 no new error class, no combined-arm specificity. Still Dec 28 Pacific
 day at that point; daily free-tier reset (midnight Pacific) had not yet
 occurred. Next combined attempt only after the reset (omniroute panel
-confirms credential health).
+confirms credential health). Retry5 (900 s) after the expected reset
+window still produced 0 events — credential pool now treated as
+stuck/exhausted inside omniroute (dead key, sticky cooldown, or broken
+upstream route); Kilo-side retries cannot fix an upstream refusal.
+Next step is omniroute-side: dashboard credential status for
+`gemini-3.1-flash-lite` and its served-model list; refresh/restart/
+re-authenticate there, then one manual check before any harness run.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
