@@ -92,12 +92,18 @@ describe('benchmark entry point (offline subprocess fixture)', () => {
     const r = await runTrial({ env: 'A', taskFile: TASK, trial: 6, live: true, spawnImpl, limits: { ...LIMITS, deadlineMs: 80 } });
     assert.equal(r.code, 1);
     assert.match(String(readResult(r.outDir).killed), /deadline/i);
-    // Tree termination is pid-scoped: only the trial's process is targeted.
-    const tk = spawnImpl.record.find((rec) => rec.cmd === 'taskkill');
-    assert.ok(tk, 'taskkill invoked on the deadline path');
-    assert.deepEqual(tk.argv.slice(0, 2), ['/PID', '1001']);
-    assert.ok(tk.argv.includes('/T'), 'descendant termination is requested');
-    assert.ok(!tk.argv.includes('/IM'), 'never targets by image name (would hit unrelated processes)');
+    if (process.platform === 'win32') {
+      // Tree termination is pid-scoped: only the trial's process is targeted.
+      const tk = spawnImpl.record.find((rec) => rec.cmd === 'taskkill');
+      assert.ok(tk, 'taskkill invoked on the deadline path');
+      assert.deepEqual(tk.argv.slice(0, 2), ['/PID', '1001']);
+      assert.ok(tk.argv.includes('/T'), 'descendant termination is requested');
+      assert.ok(!tk.argv.includes('/IM'), 'never targets by image name (would hit unrelated processes)');
+    } else {
+      // POSIX transports terminate the child directly; taskkill is the
+      // Windows tree-termination mechanism and must not be invoked here.
+      assert.ok(!spawnImpl.record.some((rec) => rec.cmd === 'taskkill'), 'taskkill is Windows-only');
+    }
   });
 
   it('mid-stream token budget kills the process', async () => {

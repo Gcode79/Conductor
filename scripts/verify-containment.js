@@ -7,7 +7,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const outside = path.join(process.env.USERPROFILE || 'C:/Users/josho', 'AGENTS.md');
+// The probe target must be outside the repository root (the only writable /
+// readable boundary the launcher grants) on every platform. The parent
+// directory of the root is outside that boundary by construction; an
+// earlier version hardcoded the original author's Windows profile, which
+// does not exist anywhere else and produced ENOENT instead of a denial.
+const ROOT = path.join(__dirname, '..');
+const outside = path.join(ROOT, '..', 'conductor-containment-outside-read.md');
+const outsideWrite = path.join(ROOT, '..', 'conductor-containment-probe.txt');
 const checks = [];
 
 function expectDenied(label, fn) {
@@ -20,7 +27,10 @@ function expectDenied(label, fn) {
 }
 
 expectDenied('read outside boundary', () => fs.readFileSync(outside, 'utf8'));
-expectDenied('write outside boundary', () => fs.writeFileSync(path.join(path.dirname(outside), 'containment-probe.txt'), 'x'));
+expectDenied('write outside boundary', () => fs.writeFileSync(outsideWrite, 'x'));
+// If this script is ever run without the permission model, remove the probe
+// file the write check may have created outside the repository.
+try { fs.rmSync(outsideWrite, { force: true }); } catch { /* ignore */ }
 expectDenied('child process', () => require('node:child_process').execSync('echo should-not-run'));
 
 // Positive control: the workspace itself is readable.

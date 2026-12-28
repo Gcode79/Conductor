@@ -80,6 +80,19 @@ provisioning-journal*.md
 .idea/
 *.code-workspace
 
+# --- Generated runtime/test output ------------------------------------------------
+# Written by the demo, benchmark, CLI and tests on every run. These are
+# reproducible scratch artefacts, not evidence of record; committing them
+# only dirties the working tree. (Files already tracked are unaffected.)
+local-out/
+test/fixtures/tmp-limits-*/
+test/fixtures/benchmark-ledgers/
+test/fixtures/phase3-test/
+test/fixtures/isolated/
+fixtures/isolated/
+evidence/phase3-test/
+evidence/benchmark-runs/
+
 # --- Preserved on purpose (do NOT ignore) ---------------------------------------
 # Frozen integrity manifests, accepted checkpoints, freeze records and
 # non-sensitive verification evidence are tracked deliberately:

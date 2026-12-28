@@ -15,7 +15,11 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const ROOT = path.join(__dirname, '..', '..');
-const OUT = path.join(ROOT, 'baseline', 'freeze', 'r10-evidence-chain.json');
+// The r10 chain file is a frozen historical record and is never rewritten.
+// Successor chains generated from the current tree are written to a new
+// file (see CONDUCTOR_EVIDENCE_CHAIN_OUT and docs/INTEGRITY-SUCCESSOR.md).
+const OUT = process.env.CONDUCTOR_EVIDENCE_CHAIN_OUT
+  || path.join(ROOT, 'baseline', 'freeze', 'r10-evidence-chain.json');
 
 const FILES = [
   'evidence/accountability/accountability-evidence-ledger.md',
@@ -100,9 +104,9 @@ function tailGrew(absPath, index, recordedContentHash) {
   return false;
 }
 
-function verify() {
-  if (!fs.existsSync(OUT)) return { ok: false, code: 'NO_CHAIN' };
-  const chain = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+function verify(chainPath = OUT) {
+  if (!fs.existsSync(chainPath)) return { ok: false, code: 'NO_CHAIN' };
+  const chain = JSON.parse(fs.readFileSync(chainPath, 'utf8'));
   const problems = [];
   for (const rel of FILES) {
     const recorded = chain.files[rel];

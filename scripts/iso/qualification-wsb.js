@@ -229,9 +229,14 @@ function validateArtifactPaths(xml, { runId, resultsRoot = RESULTS_ROOT, artifac
     problems.push(`RESULTS_DIR_ABSENT:${expected}`);
   }
   for (const a of artifacts) {
-    const resolved = path.resolve(expected, a);
-    const inside = resolved === path.resolve(expected) ||
-      resolved.startsWith(`${path.resolve(expected)}${path.sep}`);
+    // Artifact names may use either separator regardless of host platform:
+    // a backslash traversal ("..\\..\\escape") must not look like a
+    // harmless filename on POSIX, and neither must a rooted/drive path.
+    const rel = String(a).split('\\').join('/');
+    const resolved = path.resolve(expected, rel);
+    const inside = !rel.startsWith('/') && !/^[a-zA-Z]:\//.test(rel)
+      && (resolved === path.resolve(expected) ||
+        resolved.startsWith(`${path.resolve(expected)}${path.sep}`));
     if (!inside) problems.push(`ARTIFACT_OUTSIDE_RESULTS:${a}`);
   }
   return {

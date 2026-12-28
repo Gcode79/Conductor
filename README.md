@@ -25,9 +25,9 @@ directory, no network, no child processes): accepted, rejected (invalid evidence
 npm test
 ```
 
-The full suite runs in-process under containment (`scripts/run-tests.js`), because the built-in
+The full suite runs in-process under containment (`scripts/run-contained.js` launches `scripts/run-tests.js`), because the built-in
 `node --test` runner spawns child processes, which containment correctly denies.
-645 tests across 56 suites: 644 pass, 0 fail, 1 skipped. Unit, integration, contract matrices,
+615 tests across 48 suites: 607 pass, 0 fail, 8 skipped (clean Linux checkout, Node 26; the Windows/PowerShell accountability suites additionally execute on Windows, and suite-level skips are reported with reasons). Unit, integration, contract matrices,
 qualification envelope and transport fixtures, benchmark acceptance, and Session A isolation.
 
 ## Benchmarks
@@ -37,7 +37,7 @@ npm run benchmark
 ```
 
 Runs ORC-001…014 and ORC-020…024 against the Conductor engine and a naive baseline on identical
-fixtures; writes `evidence/benchmark-results.json`. **Simulated results only** — they are not
+fixtures; writes `local-out/benchmark-results.json` (gitignored; local runs never mutate tracked `evidence/`). **Simulated results only** — they are not
 evidence of real-model-token savings, live-agent superiority or commercial effectiveness.
 
 ## Architecture (summary)
@@ -83,5 +83,5 @@ Corrections are bounded (`maxCorrections`, clamped to the Conductor contract); r
 
 ## Licensing
 
-Original Conductor code: MIT. No third-party runtime dependencies.
+Original Conductor code: MIT (see `LICENSE`). No third-party runtime dependencies. ECC-derived configuration under `config/` retains its upstream MIT notice (see `NOTICE`).
 See `docs/licensing-and-provenance.md`.

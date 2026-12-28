@@ -222,9 +222,19 @@ function createLedger({ dir, runId }) {
     if (tErr) return { ok: false, reason: tErr };
     const prevHash = events.length ? events[events.length - 1].eventHash : 'GENESIS';
     const seq = events.length + 1;
-    const record = { seq, ev, prevHash, eventHash: eventHash({ seq, ev, prevHash }) };
+    let record;
+    let line;
     try {
-      fs.appendFileSync(file, JSON.stringify(record) + '\n');
+      // Canonicalisation must succeed on exactly the bytes that will be
+      // stored; an event that cannot be serialised faithfully is refused
+      // here rather than written as a record that can never re-verify.
+      record = { seq, ev, prevHash, eventHash: eventHash({ seq, ev, prevHash }) };
+      line = JSON.stringify(record) + '\n';
+    } catch (error) {
+      return { ok: false, reason: `unserialisable event: ${error.message}` };
+    }
+    try {
+      fs.appendFileSync(file, line);
     } catch (error) {
       return { ok: false, reason: `ledger write failed: ${error.message}` };
     }

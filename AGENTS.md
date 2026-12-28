@@ -6,7 +6,8 @@ automation exactly as they bind a human contributor. There is no exception for a
 ## Project shape
 
 - Node.js >= 26, zero npm dependencies. `npm test` runs the suite in-process under the Node
-  permission containment via `scripts/run-tests.js`.
+  permission containment via `scripts/run-contained.js`, which launches
+  `scripts/run-tests.js` in-process.
 - `src/core/` is the orchestration engine; `src/adapters/` the execution adapters;
   `src/harness/` the benchmark and qualification harnesses.
 - `scripts/iso/` holds isolation, broker and qualification tooling.
@@ -19,6 +20,8 @@ automation exactly as they bind a human contributor. There is no exception for a
 npm test          # full suite, in-process, under containment
 npm run demo      # six deterministic scenarios
 npm run benchmark # synthetic ORC benchmark, simulated results only
+npm run containment # runtime containment self-check
+npm run cli -- --demo # CLI demo (also: npm run cli -- --help)
 ```
 
 Integrity check:
@@ -27,8 +30,9 @@ Integrity check:
 sha256sum -c baseline/freeze/r10-successor-immutable.sha256
 ```
 
-Three deviations are expected and documented: `scripts/iso/file-broker.js`,
-`test/benchmarks.test.js`, `test/mechanical-limits.test.js`. Never regenerate the manifest to
+The r10 manifest is a frozen historical record: after the GitHub migration many
+entries no longer verify on a fresh clone. `docs/INTEGRITY-SUCCESSOR.md` records the
+deviation and the successor evidence chain for the current tree. Never regenerate the manifest to
 make the check pass.
 
 ## Hard prohibitions

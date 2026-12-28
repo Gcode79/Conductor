@@ -1,5 +1,7 @@
 # Conductor Beta 0.1 — Licensing Inventory
 
+> **Historical record (Beta 0.1) — superseded 2026-12-28.** Current authorities are `LICENSE`, `NOTICE`, and `docs/licensing-and-provenance.md`. Entries marked unverified below were unverified at inventory time; upstream licenses verified since: ECC MIT, OpenCode MIT, Node.js MIT. Retained unchanged as the Beta 0.1 record.
+
 **Status:** Inventory only. Verified from local files where possible; unverified items marked explicitly. No licenses purchased, no redistribution rights claimed, no branding reuse authorized.
 **Constraint:** Zero spend; no commercial service activation; no redistribution of third-party assets.
 

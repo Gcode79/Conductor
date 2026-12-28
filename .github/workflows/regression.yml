@@ -1,17 +1,18 @@
 name: regression
 
-# Regression suite. Runs the in-process test runner directly rather than through
-# `npm test`, because package.json pins absolute host paths for the Node
-# --permission containment wrapper, which do not exist on a hosted runner.
-# Consequence, stated plainly: CI exercises the suite WITHOUT that containment
-# wrapper. It is a regression signal, not a containment proof.
+# Regression suite. Runs the full in-process suite through the portable
+# containment launcher (scripts/run-contained.js), so CI exercises the same
+# Node --permission containment as a local `npm test`.
+# Zero-spend by construction: no secrets, `contents: read` token, no installs
+# (zero npm dependencies), no provider contact. Push/pull_request triggers were
+# enabled 2026-12-28 once containment became portable and the suite passed
+# green under it locally (see docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md
+# addendum). acceptance/integrity/security remain manual-dispatch.
 
 on:
-  # Manual dispatch only. Automatic execution stays disabled until preventive
-  # zero-spend containment is established and verified (see
-  # docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md). Re-enabling push/pull_request
-  # triggers is a separate, reviewed change.
   workflow_dispatch:
+  push:
+  pull_request:
 permissions:
   contents: read
 
@@ -48,7 +49,7 @@ jobs:
 
       - name: Run suite
         shell: bash
-        run: node scripts/run-tests.js
+        run: node scripts/run-contained.js test
 
   syntax:
     name: syntax and configuration validation

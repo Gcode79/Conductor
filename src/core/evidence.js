@@ -8,7 +8,7 @@ const { sha256 } = require('./canonical');
 
 function validateEvidence({ candidateHash, contract, claims, artifacts, trustedIdentities }) {
   const reasons = [];
-  const artifactsById = new Map((artifacts || []).map((a) => [a.id, a]));
+  const artifactsById = new Map((artifacts || []).filter((a) => a && typeof a === 'object').map((a) => [a.id, a]));
 
   if (!contract || !Array.isArray(contract.requiredClaims)) {
     return { accepted: false, reasons: [{ claimId: null, reason: 'missing evidence contract' }] };
@@ -19,6 +19,10 @@ function validateEvidence({ candidateHash, contract, claims, artifacts, trustedI
   // never counts; an empty list therefore rejects all artifacts.
   const trusted = Array.isArray(trustedIdentities) ? trustedIdentities : [];
   for (const a of artifacts || []) {
+    if (!a || typeof a !== 'object') {
+      reasons.push({ claimId: null, reason: 'malformed artifact entry: not an object' });
+      continue;
+    }
     if (!trusted.includes(a.producedByIdentityHash)) {
       reasons.push({ claimId: null, artifactId: a.id, reason: `runtime identity mismatch: artifact ${a.id} produced by untrusted identity ${a.producedByIdentityHash}` });
     }
@@ -26,6 +30,7 @@ function validateEvidence({ candidateHash, contract, claims, artifacts, trustedI
 
   // Integrity: every artifact's content hash must match its content.
   for (const a of artifacts || []) {
+    if (!a || typeof a !== 'object') continue;
     if (a.contentHash !== sha256(a.content)) {
       reasons.push({ claimId: null, artifactId: a.id, reason: `hash mismatch for artifact ${a.id}: content does not match contentHash` });
     }
@@ -33,6 +38,10 @@ function validateEvidence({ candidateHash, contract, claims, artifacts, trustedI
 
   // Candidate binding + relevance per referenced artifact.
   for (const claim of claims || []) {
+    if (!claim || typeof claim !== 'object') {
+      reasons.push({ claimId: null, reason: 'malformed claim entry: not an object' });
+      continue;
+    }
     for (const evId of claim.evidenceIds || []) {
       const a = artifactsById.get(evId);
       if (!a) {
@@ -60,7 +69,7 @@ function validateEvidence({ candidateHash, contract, claims, artifacts, trustedI
   // Contradictions: same (claimKey, candidate) with differing content hashes.
   const byKey = new Map();
   for (const a of artifacts || []) {
-    if (!a.claimKey) continue;
+    if (!a || typeof a !== 'object' || !a.claimKey) continue;
     const key = `${a.claimKey}@${a.candidateHash}`;
     if (!byKey.has(key)) byKey.set(key, new Set());
     byKey.get(key).add(a.contentHash);
@@ -71,7 +80,7 @@ function validateEvidence({ candidateHash, contract, claims, artifacts, trustedI
 
   // Contract coverage: each required claim type satisfied by enough valid evidence.
   for (const req of contract.requiredClaims) {
-    const valid = (claims || []).filter((c) => c.claimType === req.claimType).flatMap((c) =>
+    const valid = (claims || []).filter((c) => c && typeof c === 'object' && c.claimType === req.claimType).flatMap((c) =>
       (c.evidenceIds || []).map((id) => artifactsById.get(id)).filter((a) =>
         a && a.contentHash === sha256(a.content) && a.candidateHash === candidateHash
         && a.claimKey === c.claimKey && a.kind !== 'exit-code'

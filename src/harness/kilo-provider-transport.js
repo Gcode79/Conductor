@@ -23,6 +23,11 @@ const fs = require('node:fs');
 const https = require('node:https');
 
 const PINNED_ENDPOINT = 'https://ai-gateway.kilo.ai/api/v1';
+// Upper bound on a provider response body. The dispatch path buffers the
+// whole body in memory; without a cap a hostile or broken endpoint can
+// exhaust the host broker's memory. Responses are chat completions, never
+// legitimately anywhere near this size.
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CHAT_PATH = '/chat/completions';
 
 // Explicit authentication modes. CREDENTIAL is the existing behaviour and the
@@ -239,7 +244,10 @@ function redact(text) {
   if (typeof text !== 'string') return text;
   return text
     .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer <redacted>')
-    .replace(/\beyJ[A-Za-z0-9._~+/=-]{16,}/g, '<redacted-jwt>');
+    .replace(/\beyJ[A-Za-z0-9._~+/=-]{16,}/g, '<redacted-jwt>')
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, '<redacted>')
+    .replace(/\b(?:ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|AKIA[0-9A-Z]{16})\b/g, '<redacted>')
+    .replace(/((?:api[_-]?key|access[_-]?token|authorization)\s*[:=]\s*)[^\s,;]+/gi, '$1<redacted>');
 }
 
 function buildBody(req) {
@@ -519,7 +527,21 @@ function performDispatch({ req, token, anonymous, endpoint, timeoutMs, remaining
     const request = makeRequest(options, (response) => {
       contacted = true;
       const chunks = [];
-      response.on('data', (c) => chunks.push(c));
+      let totalBytes = 0;
+      response.on('data', (c) => {
+        totalBytes += Buffer.byteLength(c);
+        if (totalBytes > MAX_RESPONSE_BYTES) {
+          request.destroy();
+          finish({
+            outcome: OUTCOME.UNKNOWN,
+            detail: `provider response exceeds ${MAX_RESPONSE_BYTES} bytes`,
+            providerContacted: true,
+            providerConfirmed: false
+          });
+          return;
+        }
+        chunks.push(c);
+      });
       response.on('end', () => {
         const text = Buffer.concat(chunks).toString('utf8');
         const status = response.statusCode;

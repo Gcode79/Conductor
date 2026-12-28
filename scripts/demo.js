@@ -2,12 +2,22 @@
 
 // Single reproducible demonstration of the Conductor core (async runtime).
 // Run under containment: npm run demo
+//
+// This is an offline, mock-adapter demonstration, so it explicitly opts
+// into the runtime's test mode (the same opt-in scripts/run-tests.js uses).
+// Without it the production accountability gate correctly blocks every
+// scenario: this entry point supplies no accountability context. Production
+// entry points must NOT copy this; they must supply a real context instead.
+if (process.env.CONDUCTOR_TEST_MODE === undefined) process.env.CONDUCTOR_TEST_MODE = '1';
+
 const fs = require('node:fs');
 const path = require('node:path');
 const runtime = require('../src/core/runtime');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 
-const LEDGER_DIR = path.join(__dirname, '..', 'evidence', 'demo-ledgers');
+// Scratch output, deliberately outside the tracked evidence tree: running
+// the demo must not rewrite committed ledgers.
+const LEDGER_DIR = path.join(__dirname, '..', 'local-out', 'demo-ledgers');
 
 function makePolicy({ denyBuilder = false } = {}) {
   return {

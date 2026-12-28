@@ -5,6 +5,8 @@
 // no real assets. It exists to demonstrate that a design assignment can route
 // discovery beyond existing project assets while verifying licensing,
 // provenance and commercial-use fields offline.
+// The `license` values in the fixtures below are synthetic gate-demonstration data,
+// not licenses covering this repository (see LICENSE and NOTICE at the root).
 
 const SYNTHETIC_EXTERNAL = Object.freeze([
   { id: 'ext-style-01', provider: 'synthetic-stock', kind: 'reference', tags: ['design', 'style', 'premium', 'visual'], license: 'CC0-1.0', commercialUse: true, attributionRequired: false, provenance: 'synthetic metadata fixture (no network)' },

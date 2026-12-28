@@ -101,10 +101,37 @@ function tokenize(text) {
   return String(text || '').toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean);
 }
 
+// Tags are matched as whole words or recognised inflections of the tag
+// (design/designs/designing, license/licensed), plus an explicit stem list
+// for tags that are deliberately truncated prefixes (vulnerab-, licens-,
+// validat-, auth-, implement-). An earlier raw startsWith rule matched
+// "secretary" to `secret` and "testify" to `test`.
+const STEM_TAGS = new Set(['vulnerab', 'licens', 'validat', 'auth', 'implement']);
+const INFLECTIONS = ['ation', 'ations', 'ment', 'ments', 'ity', 'ies', 'ing', 'ers', 'es', 'ed', 'ly', 'er', 'e', 'd', 's'];
+function tagMatchesWord(tag, word) {
+  if (word.length < 3) return false;
+  if (word === tag) return true;
+  if (STEM_TAGS.has(tag) && word.startsWith(tag)) return true;
+  if (tag === 'verify' && word.startsWith('verifi')) return true;
+  if (!word.startsWith(tag)) return false;
+  const remainder = word.slice(tag.length);
+  return INFLECTIONS.some((suf) => remainder.startsWith(suf));
+}
+
+function tagMatches(tag, token) {
+  if (tagMatchesWord(tag, token)) return true;
+  // Hyphenated compounds are single tokens (tokenize keeps '-'), so a tag
+  // matches when it forms a whole hyphen segment or the compound begins
+  // with a hyphenated tag ('third-party' in 'third-party-tools'). Plain
+  // prefixes do not match: 'secretary' still does not hit `secret`.
+  if (token.startsWith(`${tag}-`)) return true;
+  return token.split('-').some((segment) => tagMatchesWord(tag, segment));
+}
+
 function scoreDescriptor(descriptor, tokens) {
   let score = 0;
   for (const tag of descriptor.tags) {
-    if (tokens.some((t) => t.length >= 3 && (t === tag || t.startsWith(tag)))) score += 1;
+    if (tokens.some((t) => tagMatches(tag, t))) score += 1;
   }
   return score;
 }

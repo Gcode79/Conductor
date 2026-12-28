@@ -12,10 +12,11 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 
-const ACCOUNTABILITY_DIR = 'C:/Users/josho/Conductor/Beta-0.2A';
+const ACCOUNTABILITY_DIR = path.join(__dirname, '..');
 const VERIFY_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/verify-integrity.ps1');
 const GATE_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/completion-gate.ps1');
-const PROD_KILO_JSONC = 'C:/Users/josho/.config/kilo/kilo.jsonc';
+const PROD_KILO_JSONC = process.env.CONDUCTOR_TEST_KILO_CONFIG
+  || path.join(os.homedir(), '.config', 'kilo', 'kilo.jsonc');
 const PROD_LEDGER = path.join(ACCOUNTABILITY_DIR, 'evidence/accountability/accountability-evidence-ledger.md');
 const PROD_MANIFEST = path.join(ACCOUNTABILITY_DIR, 'baseline/accountability/kilo.jsonc.sha256-manifest.json');
 
@@ -23,6 +24,12 @@ const PROD_MANIFEST = path.join(ACCOUNTABILITY_DIR, 'baseline/accountability/kil
 // All test file operations run against copies in this directory — production
 // configs are never modified by tests.
 const ISOLATED_FIXTURE_ROOT = path.join(ACCOUNTABILITY_DIR, 'test/fixtures/isolated');
+
+// See test/adversarial-accountability.test.js: skip (do not crash the suite)
+// when Windows/PowerShell or the operator Kilo config is unavailable.
+const PREREQS = process.platform === 'win32' && fs.existsSync(PROD_KILO_JSONC) && fs.existsSync(PROD_LEDGER);
+const SKIP_REASON = PREREQS ? false
+  : 'requires Windows, PowerShell and an operator Kilo config (CONDUCTOR_TEST_KILO_CONFIG or ~/.config/kilo/kilo.jsonc)';
 
 let FIXTURE_DIR;
 let FIXTURE_KILO_JSONC;
@@ -63,7 +70,7 @@ function countUnverified(ledgerContent) {
   return count;
 }
 
-describe('PowerShell accountability controls integration', () => {
+describe('PowerShell accountability controls integration', { skip: SKIP_REASON }, () => {
   beforeEach(() => {
     // Create isolated fixture directory with copies of production files
     FIXTURE_DIR = fs.mkdtempSync(path.join(ISOLATED_FIXTURE_ROOT, 'kilo-accountability-test-'));

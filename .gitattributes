@@ -1,0 +1,17 @@
+# Conductor line-ending policy.
+#
+# Evidence, freeze manifests and hash-pinned records were historically
+# recorded against whatever line endings the author's working tree happened
+# to have, which made integrity verification depend on the checkout machine.
+# Pin every text file to LF on every platform so file bytes - and therefore
+# hashes - are identical for every clone. Binary artefacts are exempt.
+* text=auto eol=lf
+*.zip binary
+*.db-wal binary
+*.sqlite binary
+*.sqlite3 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary

@@ -3,15 +3,57 @@
 // Shared canonical serialization and hashing.
 // Recursive, key-sorted - safe for nested structures (unlike an array
 // replacer, which is a property allowlist applied at every level).
+//
+// Strict by design: only genuine JSON data (null, booleans, finite numbers,
+// strings, arrays, plain objects) can be canonicalised. Values that JSON
+// would silently alter or drop - undefined, functions, symbols, BigInt,
+// non-finite numbers, Dates and other class instances, circular graphs -
+// throw a TypeError instead of producing a lossy or invalid encoding.
+// This matters because the output is a security hash input: two distinct
+// values must never canonicalise to the same string, and a serialisation
+// that cannot be stored and re-read must not be accepted in the first place
+// (an earlier lenient version emitted a literal `undefined`, producing
+// ledger records whose stored bytes could never re-verify).
 
 const crypto = require('node:crypto');
 
 function canonical(value) {
-  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
-  if (value && typeof value === 'object') {
-    return '{' + Object.keys(value).sort().map((k) => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+  return encode(value, new Set());
+}
+
+function encode(value, ancestors) {
+  if (value === null) return 'null';
+  const t = typeof value;
+  if (t === 'boolean') return value ? 'true' : 'false';
+  if (t === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new TypeError(`canonical: non-finite number ${value} is not valid JSON data`);
+    }
+    return JSON.stringify(value);
   }
-  return JSON.stringify(value);
+  if (t === 'string') return JSON.stringify(value);
+  if (t === 'object') {
+    if (ancestors.has(value)) {
+      throw new TypeError('canonical: circular structure is not valid JSON data');
+    }
+    ancestors.add(value);
+    try {
+      if (Array.isArray(value)) {
+        return '[' + value.map((v) => encode(v, ancestors)).join(',') + ']';
+      }
+      const proto = Object.getPrototypeOf(value);
+      if (proto !== Object.prototype && proto !== null) {
+        const name = value.constructor && value.constructor.name ? value.constructor.name : 'object';
+        throw new TypeError(`canonical: ${name} instances are not plain JSON data; convert to a plain object first`);
+      }
+      return '{' + Object.keys(value).sort()
+        .map((k) => JSON.stringify(k) + ':' + encode(value[k], ancestors)).join(',') + '}';
+    } finally {
+      ancestors.delete(value);
+    }
+  }
+  // undefined, function, symbol, bigint
+  throw new TypeError(`canonical: values of type ${t} are not valid JSON data`);
 }
 
 function sha256(input) {

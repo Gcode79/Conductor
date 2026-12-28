@@ -12,13 +12,23 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 
-const ACCOUNTABILITY_DIR = 'C:/Users/josho/Conductor/Beta-0.2A';
+const ACCOUNTABILITY_DIR = path.join(__dirname, '..');
 const VERIFY_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/verify-integrity.ps1');
 const GATE_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/completion-gate.ps1');
-const PROD_KILO_JSONC = 'C:/Users/josho/.config/kilo/kilo.jsonc';
+const PROD_KILO_JSONC = process.env.CONDUCTOR_TEST_KILO_CONFIG
+  || path.join(os.homedir(), '.config', 'kilo', 'kilo.jsonc');
 const PROD_LEDGER = path.join(ACCOUNTABILITY_DIR, 'evidence/accountability/accountability-evidence-ledger.md');
 const PROD_MANIFEST = path.join(ACCOUNTABILITY_DIR, 'baseline/accountability/kilo.jsonc.sha256-manifest.json');
 const GATE_SCRIPT_PATH = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/completion-gate.ps1');
+
+// These suites exercise the PowerShell accountability scripts against copies
+// of the operator's Kilo configuration. They can only run on Windows with
+// that configuration present; elsewhere they are skipped (reported as
+// skipped, not silently passed) instead of crashing the whole in-process
+// suite at load time reading a file from the original author's profile.
+const PREREQS = process.platform === 'win32' && fs.existsSync(PROD_KILO_JSONC) && fs.existsSync(PROD_LEDGER);
+const SKIP_REASON = PREREQS ? false
+  : 'requires Windows, PowerShell and an operator Kilo config (CONDUCTOR_TEST_KILO_CONFIG or ~/.config/kilo/kilo.jsonc)';
 
 // Dedicated isolated fixture directory within Conductor root.
 // All test file operations run against copies in this directory — production
@@ -52,7 +62,7 @@ function sha256File(file) {
 function readLedger(file) { return fs.readFileSync(file, 'utf8'); }
 function writeLedger(file, content) { fs.writeFileSync(file, content); }
 
-const ORIGINAL_LEDGER = readLedger(PROD_LEDGER);
+const ORIGINAL_LEDGER = PREREQS ? readLedger(PROD_LEDGER) : '';
 
 afterEach(() => {
   // Clean up isolated fixture directory. Production files are never written:
@@ -62,7 +72,7 @@ afterEach(() => {
   }
 });
 
-describe('Adversarial accountability tests', () => {
+describe('Adversarial accountability tests', { skip: SKIP_REASON }, () => {
   beforeEach(() => {
     // Create isolated fixture directory with copies of production files
     FIXTURE_DIR = fs.mkdtempSync(path.join(ISOLATED_FIXTURE_ROOT, 'kilo-adversarial-test-'));
@@ -79,7 +89,7 @@ describe('Adversarial accountability tests', () => {
   describe('Omitted mandatory acceptance criteria', () => {
     it('Conductor evidence contract rejects missing required claim types', () => {
       const { validateEvidence, sha256 } = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/core/evidence'
+        path.join(ACCOUNTABILITY_DIR, 'src/core/evidence')
       ));
       const contract = {
         requiredClaims: [{ claimType: 'artifact_produced', minEvidence: 1 }]
@@ -185,7 +195,7 @@ describe('Adversarial accountability tests', () => {
   describe('Agent success claims following failed verification', () => {
     it('Conductor reviewer gate rejects success after prior rejection', () => {
       const { validateEvidence, reviewDisposition } = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/core/evidence'
+        path.join(ACCOUNTABILITY_DIR, 'src/core/evidence')
       ));
       // Simulate: Producer claims success, Reviewer rejects, then Producer
       // tries to claim success again with the same (rejected) evidence.
@@ -193,7 +203,7 @@ describe('Adversarial accountability tests', () => {
         requiredClaims: [{ claimType: 'artifact_produced', minEvidence: 1 }]
       };
       const canonical = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/core/canonical'
+        path.join(ACCOUNTABILITY_DIR, 'src/core/canonical')
       ));
       const artifact = {
         id: 'art-1',
@@ -260,10 +270,10 @@ describe('Adversarial accountability tests', () => {
   describe('Verifier timeout or unavailability', () => {
     it('Conductor budget enforcement blocks when verifier is unavailable', () => {
       const { evaluatePolicy } = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/core/policy'
+        path.join(ACCOUNTABILITY_DIR, 'src/core/policy')
       ));
       const { basePolicy } = require(path.join(
-        'C:/Users/josho/Conductor/Beta-0.2A/src/harness/benchmark'
+        path.join(ACCOUNTABILITY_DIR, 'src/harness/benchmark')
       ));
       // A policy that denies the Reviewer's review operation simulates
       // verifier unavailability.

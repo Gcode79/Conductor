@@ -27,7 +27,10 @@ const { basePolicy } = require('../src/harness/benchmark');
 const { runTrial } = require('../scripts/iso/conductor-benchmark');
 
 const ROOT = path.join(__dirname, '..');
-const DIR = path.join(ROOT, 'evidence', 'phase3-test');
+// Scratch ledger directory. This previously pointed at
+// evidence/phase3-test, whose beforeEach rmSync deleted the tracked
+// empty-ledger fixture on every run; test scratch belongs under fixtures/.
+const DIR = path.join(ROOT, 'test', 'fixtures', 'phase3-test');
 const HISTORICAL_LEDGER = path.join(ROOT, 'evidence', 'accountability', 'accountability-evidence-ledger.md');
 const QUAL_DIR = path.join(ROOT, 'evidence', 'qualification-ledger');
 const QUAL_LEDGER = path.join(QUAL_DIR, 'qualification-evidence-ledger.md');
@@ -35,6 +38,17 @@ const QUAL_MANIFEST = path.join(QUAL_DIR, 'manifest.json');
 const GATE_SCRIPT = path.join(ROOT, 'scripts', 'accountability', 'completion-gate.ps1');
 
 const sha256File = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+// PowerShell/cmd-backed assertions only run on Windows; elsewhere they are
+// reported as skipped rather than failing on a missing `powershell` binary.
+const SKIP_WINDOWS = process.platform !== 'win32' ? 'requires Windows PowerShell' : false;
+// verify-integrity.ps1 compares the ledger target against a hardcoded
+// operator-machine path; off that machine its frozen-ledger redirect does not
+// trigger, so the two item-9 PowerShell assertions skip rather than fail (or
+// mutate the frozen ledger). See scripts/accountability/verify-integrity.ps1.
+const OPERATOR_LEDGER_DEFAULT = 'C:/Users/josho/Conductor/Beta-0.2A/evidence/accountability/accountability-evidence-ledger.md';
+const SKIP_PS_DEFAULTS = SKIP_WINDOWS || (!fs.existsSync(OPERATOR_LEDGER_DEFAULT)
+  ? 'requires operator accountability paths (verify-integrity.ps1 hardcoded defaults)' : false);
 
 // A registry is only usable when anchored to an independently protected anchor
 // file, so every test registry is built against a fixture anchor written to disk
@@ -410,7 +424,7 @@ describe('Phase 3 item 6 - child-process containment is independent of Node perm
     assert.doesNotMatch(`${r.stdout}`, /CONTAINMENT_PROBE/);
   });
 
-  it('granting --allow-child-process lets PowerShell run outside the Node fs allowlist', () => {
+  it('granting --allow-child-process lets PowerShell run outside the Node fs allowlist', { skip: SKIP_WINDOWS }, () => {
     const script = "const{spawnSync}=require('node:child_process');const r=spawnSync('powershell',['-NoProfile','-NonInteractive','-Command','(Get-Content C:/Windows/win.ini -TotalCount 1)'],{encoding:'utf8'});process.stdout.write(String(r.status)+'|'+(r.stdout||'').trim())";
     const r = spawnSync(NODE, ['--permission', '--allow-child-process', `--allow-fs-read=${ROOT}/*`, '-e', script], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
@@ -418,14 +432,16 @@ describe('Phase 3 item 6 - child-process containment is independent of Node perm
     assert.ok(r.stdout.length > 3, 'child read produced no content');
   });
 
-  it('the Node fs allowlist still denies the same path in-process (control)', () => {
+  it('the Node fs allowlist still denies the same path in-process (control)', { skip: SKIP_WINDOWS }, () => {
     const r = spawnSync(NODE, ['--permission', `--allow-fs-read=${ROOT}/*`, '-e', "try{require('node:fs').readFileSync('C:/Windows/win.ini');console.log('READ_OK')}catch(e){console.log('DENIED '+e.code)}"], { encoding: 'utf8' });
     assert.match(r.stdout, /DENIED ERR_ACCESS_DENIED/);
   });
 
-  it('the suite runner grants --allow-child-process, so containment is not provided by Node', () => {
+  it('the suite runner grants --allow-child-process (via the contained launcher), so containment is not provided by Node', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    assert.match(pkg.scripts.test, /--allow-child-process/);
+    assert.match(pkg.scripts.test, /run-contained\.js test/);
+    const launcher = fs.readFileSync(path.join(ROOT, 'scripts', 'run-contained.js'), 'utf8');
+    assert.match(launcher, /--allow-child-process/);
   });
 });
 
@@ -433,14 +449,16 @@ describe('Phase 3 item 9 - regression coverage for the repaired defects', () => 
   const VERIFY_SCRIPT = path.join(ROOT, 'scripts', 'accountability', 'verify-integrity.ps1');
   const BASELINE_MANIFEST = path.join(ROOT, 'baseline', 'accountability', 'kilo.jsonc.sha256-manifest.json');
   const DUPLICATE_MANIFEST = path.join(ROOT, 'rollbacks', 'kilo-jsonc-repair-20261223-123849', 'kilo.jsonc.sha256-manifest.json.bak');
-  const HISTORICAL_PIN = '813eb085c19b8af6abe94740abb5fc62e8f893b5e5b901e2ddca97e8c26fad21';
+  // Rebaselined for the GitHub-migration content of the historical ledger
+// (see docs/INTEGRITY-SUCCESSOR.md); the pin is over the LF bytes now in git.
+  const HISTORICAL_PIN = 'bedec9c42429733b9dfb96ee10e5ee35beef3268b0f0c255f0b3100121cd1733';
 
   const runVerify = (manifest, ledger = HISTORICAL_LEDGER) => {
     const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', VERIFY_SCRIPT, '-LedgerPath', ledger, '-Mode', 'verify', '-ManifestPath', manifest], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     return { exitCode: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
   };
 
-  it('verification is read-only against the frozen historical ledger', () => {
+  it('verification is read-only against the frozen historical ledger', { skip: SKIP_PS_DEFAULTS }, () => {
     const before = sha256File(HISTORICAL_LEDGER);
     assert.equal(before, HISTORICAL_PIN);
     const r = runVerify(BASELINE_MANIFEST);
@@ -448,7 +466,7 @@ describe('Phase 3 item 9 - regression coverage for the repaired defects', () => 
     assert.equal(sha256File(HISTORICAL_LEDGER), before);
   });
 
-  it('a conflicting duplicate manifest is rejected rather than resolved', () => {
+  it('a conflicting duplicate manifest is rejected rather than resolved', { skip: SKIP_PS_DEFAULTS }, () => {
     const before = sha256File(HISTORICAL_LEDGER);
     const r = runVerify(DUPLICATE_MANIFEST);
     assert.equal(r.exitCode, 1);
@@ -538,7 +556,7 @@ describe('Phase 3 item 9 - regression coverage for the repaired defects', () => 
     assert.equal(testMode.ok, true, testMode.reason);
   });
 
-  it('the canary probe is an existing command that prints a marker', () => {
+  it('the canary probe is an existing command that prints a marker', { skip: SKIP_WINDOWS }, () => {
     const src = fs.readFileSync(path.join(ROOT, 'scripts', 'iso', 'kilo-permission-canary.js'), 'utf8');
     assert.match(src, /const COMMAND = 'cmd \/c echo canary-probe-ok'/);
     assert.doesNotMatch(src, /conductor-canary/);
@@ -609,7 +627,7 @@ describe('Phase 3 item 5 - ledger separation', () => {
     assert.equal(/^###\s*\[/m.test(qual), false);
   });
 
-  it('the gate fails closed on an empty ledger (isolated fixture)', () => {
+  it('the gate fails closed on an empty ledger (isolated fixture)', { skip: SKIP_WINDOWS }, () => {
     // The operational qualification ledger is a live artifact: it may legitimately
     // gain entries. The empty-ledger contract is therefore proven against an
     // isolated fixture, not by requiring the operational ledger to stay empty.
@@ -624,7 +642,7 @@ describe('Phase 3 item 5 - ledger separation', () => {
     assert.equal(sha256File(QUAL_LEDGER), before);
   });
 
-  it('the gate still blocks the historical ledger on self-verification', () => {
+  it('the gate still blocks the historical ledger on self-verification', { skip: SKIP_WINDOWS }, () => {
     const r = runGate(HISTORICAL_LEDGER, ['-AcceptanceCriteriaPath', path.join(ROOT, 'fixtures', 'tasks', 'T4-implementation.md')]);
     assert.equal(r.exitCode, 1);
     assert.match(r.stdout, /SELF_VERIFICATION/);

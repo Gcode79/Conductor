@@ -1,13 +1,13 @@
 # Conductor Beta 0.2A — Licensing and Provenance Inventory
 
-**Status:** Verified for Beta 0.2A scope. No third-party code copied.
+**Status:** Verified for Beta 0.2A scope; license cleanup 2026-12-28. Original Conductor code is MIT (`LICENSE`); ECC-derived configuration under `config/` is MIT under its upstream notice (`NOTICE`). No third-party code is embedded in the runtime (`src/`).
 
 ## 1. Original Conductor implementation
 
 | Item | Value |
 |---|---|
 | Code in this workspace | Original, written for Conductor Beta 0.2A |
-| License | MIT (Conductor project license; see package.json `license`) |
+| License | MIT for original Conductor code (see `LICENSE`; package.json `license`). Third-party material under `config/` retains its upstream MIT notice (see `NOTICE`) |
 | Third-party runtime dependencies | **None** (Node built-ins only: fs, path, crypto, test, assert) |
 
 ## 2. Upstream concepts referenced (not copied)
@@ -16,15 +16,15 @@
 |---|---|---|---|
 | ECC v2.2.3 (MIT, Affaan Mustafa) | Session-adapter pattern; role/kanban orchestration concepts; TDD/verification workflow ideas | Architectural inspiration and development methodology only | ECC remains a development-time framework; Conductor is independent and does not embed or require ECC |
 
-No ECC source files were copied into this workspace. Conductor's runtime has no ECC dependency.
+No ECC source code is embedded in Conductor's runtime (`src/`) and the runtime has no ECC dependency. ECC-derived agent configuration and skills are, however, tracked under `config/` (e.g. `config/kilo-skills/`, `config/ecc-control/`) as development-environment material under ECC's MIT license; see `NOTICE` at the repository root.
 
 ## 3. Development environment (not part of the product)
 
 | Component | License status |
 |---|---|
-| OpenCode v2.6.6 | Not verified from local files; not redistributed by Conductor |
-| ECC v2.2.3 | MIT (verified: `C:\Users\josho\ECC\LICENSE`) |
-| Node.js v26 | Not verified here; used as a runtime only |
+| OpenCode | MIT (verified upstream: github.com/anomalyco/opencode LICENSE, checked 2026-12-28); not redistributed by Conductor; local runtime only |
+| ECC v2.2.3 | MIT (verified upstream: github.com/affaan-m/ECC LICENSE, Copyright (c) 2026 Affaan Mustafa, checked 2026-12-28; see `NOTICE`) |
+| Node.js v26 | MIT (upstream LICENSE, github.com/nodejs/node, checked 2026-12-28); used as a runtime only; not redistributed |
 
 ## 4. Synthetic fixtures
 

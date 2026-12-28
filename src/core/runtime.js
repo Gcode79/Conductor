@@ -97,6 +97,74 @@ function validateBudgets(b) {
   return null;
 }
 
+const CONSUMPTION_FIELDS = ['calls', 'tokens', 'bytes', 'durationMs'];
+
+// The adapter is the untrusted boundary: anything it returns is validated
+// before the runtime touches it. A result that is not an object, has no
+// status string, carries non-array artifacts/claims, or reports consumption
+// that is not a non-negative finite number is malformed and fails the step
+// closed - it must never throw, poison budget arithmetic with NaN, or be
+// silently coerced into an acceptance.
+function normalizeAdapterResult(result) {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) {
+    return { ok: false, reason: 'adapter returned no result object' };
+  }
+  if (typeof result.status !== 'string' || result.status.length === 0) {
+    return { ok: false, reason: 'adapter result has no status' };
+  }
+  if (result.artifacts !== undefined && !Array.isArray(result.artifacts)) {
+    return { ok: false, reason: 'adapter result artifacts is not an array' };
+  }
+  if (result.claims !== undefined && !Array.isArray(result.claims)) {
+    return { ok: false, reason: 'adapter result claims is not an array' };
+  }
+  const rawConsumption = result.consumption === undefined ? {} : result.consumption;
+  if (!rawConsumption || typeof rawConsumption !== 'object' || Array.isArray(rawConsumption)) {
+    return { ok: false, reason: 'adapter result consumption is not an object' };
+  }
+  const consumption = { ...rawConsumption };
+  for (const field of CONSUMPTION_FIELDS) {
+    const v = rawConsumption[field];
+    if (v === undefined) { consumption[field] = 0; continue; }
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) {
+      return { ok: false, reason: `adapter result consumption.${field} must be a non-negative finite number, got ${JSON.stringify(v)}` };
+    }
+    consumption[field] = v;
+  }
+  return {
+    ok: true,
+    result: {
+      ...result,
+      artifacts: result.artifacts || [],
+      claims: result.claims || [],
+      consumption
+    }
+  };
+}
+
+// Dispatch with an optional wall-clock bound. When the caller supplied an
+// absolute deadlineMs budget, a single dispatch may not outlive it in real
+// time either: a non-cooperating adapter that never returns must not hang
+// the run (or leave the step `running` forever). The simulated-duration
+// deadline checks after dispatch are unchanged.
+async function dispatchWithDeadline(adapter, req, timeoutMs) {
+  const attempt = (async () => adapter.execute(req))();
+  if (timeoutMs === undefined) return attempt;
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`adapter dispatch did not return within ${timeoutMs}ms`);
+      err.code = 'DISPATCH_TIMEOUT';
+      reject(err);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([attempt, timeout]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
 async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment }) {
   const budgetError = validateBudgets(budgets);
   if (budgetError) {
@@ -132,13 +200,22 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     reasons.push('orphan ledger: events exist without run_created - refusing to adopt or replay');
     return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
   }
-  const runMeta = {
-    runId,
-    intentHash: evidence.sha256(String(text)),
-    candidateHash,
-    policyHash: policyEngine.hashPolicy(policy),
-    budgetsHash: evidence.sha256(canonical(budgets))
-  };
+  let runMeta;
+  try {
+    runMeta = {
+      runId,
+      intentHash: evidence.sha256(String(text)),
+      candidateHash,
+      policyHash: policyEngine.hashPolicy(policy),
+      budgetsHash: evidence.sha256(canonical(budgets))
+    };
+  } catch (error) {
+    // A policy/budget value that cannot be canonicalised (undefined fields,
+    // Dates, circular data, ...) has no trustworthy identity to bind a run
+    // to. Refuse before anything is persisted or dispatched.
+    reasons.push(`run identity cannot be established: ${error.message}`);
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+  }
   if (preState && preState.runCreated) {
     // Finding A: a resumed run is bound to its original execution identity.
     // Incompatible reuse (different candidate, intent, policy, budgets or a
@@ -157,7 +234,13 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     }
   }
   const ap = (ev) => {
-    const r = ledger.append(ev);
+    let r;
+    try {
+      r = ledger.append(ev);
+    } catch (error) {
+      reasons.push(`ledger refused ${ev.type}: ${error.message}`);
+      return false;
+    }
     if (!r.ok) reasons.push(`ledger refused ${ev.type}: ${r.reason}`);
     return r.ok;
   };
@@ -170,14 +253,26 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     reasons.push(`containment refused: ${containmentGate.code}${containmentGate.detail ? ` (${containmentGate.detail})` : ''}`);
     return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
   }
-  const adapter = wrapAdapter(adapterFactory(), containmentGate);
-  const inputHash = evidence.sha256(`${text}|${candidateHash}`);
-
   const finish = (outcome) => {
-    ledger.append({ type: 'run_finished', outcome });
+    try {
+      ledger.append({ type: 'run_finished', outcome });
+    } catch (error) {
+      reasons.push(`ledger refused run_finished: ${error.message}`);
+    }
     metrics.acceptanceOutcomes[outcome] += 1;
     return { runId, outcome, steps: executed, waves: plannedWaves, metrics, reasons };
   };
+
+  // Adapter construction is caller code and can throw; that is a blocked
+  // run with a recorded outcome, never an exception escaping runWorkflow.
+  let adapter;
+  try {
+    adapter = wrapAdapter(adapterFactory(), containmentGate);
+  } catch (error) {
+    reasons.push(`adapter factory failed: ${error && error.message ? error.message : String(error)}`);
+    return finish('blocked');
+  }
+  const inputHash = evidence.sha256(`${text}|${candidateHash}`);
 
   // Policy identity must be immutable: an agent must never be able to widen its
   // own authorization boundary or weaken acceptance criteria.
@@ -346,6 +441,32 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
             // A previously failed attempt is not silently resumed into acceptance.
             return finish(ledger.load().state.runOutcome || 'failed');
           }
+          // A step succeeded in an earlier session must satisfy THIS
+          // session's accountability requirements before its evidence is
+          // replayed into an acceptance. Otherwise a run begun under test
+          // mode (or a weaker context) could be resumed in production and
+          // have its unverified artifacts accepted on the strength of the
+          // ledger marker alone.
+          if (prior === 'succeeded' && !testModeActive) {
+            const existingMarker = ledger.load().state.completed[key];
+            if (!accountability) {
+              reasons.push(`step ${stepId} (${role}) replayed without accountability (ACCOUNTABILITY_CONTEXT_REQUIRED): production resume requires an accountability context`);
+              return finish('blocked');
+            }
+            const verdict = verifier.validateStepAccountability({
+              stepId,
+              role,
+              producerIdentity: `${role}:${stepId}:${existingMarker?.dispatchAttempt || 1}`,
+              result: { artifacts: existingMarker?.artifacts || [] },
+              registry: accountability.verifierRegistry,
+              manifest: accountability.manifest,
+              requireManifest: true
+            });
+            if (!verdict.ok) {
+              reasons.push(`step ${stepId} (${role}) failed accountability on resume (${verdict.code}): ${verdict.reason}`);
+              return finish('blocked');
+            }
+          }
           // Rehydrate evidence from the ledger marker (M1): a resumed run must
           // validate against the complete evidence, not a partial attempt.
           const marker = ledger.load().state.completed[key];
@@ -399,19 +520,38 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           dispatchAttempt = tryNo + 1;
           if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor) })) return finish('blocked');
           metrics.roleAssignments += 1;
-          result = await adapter.execute({
-            invocationId: `${stepId}-try${dispatchAttempt}`,
-            identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
-            capabilityId: planned.capabilityId || 'direct',
-            inputs: { candidateHash, text, workspace }
-          });
+          try {
+            result = await dispatchWithDeadline(adapter, {
+              invocationId: `${stepId}-try${dispatchAttempt}`,
+              identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
+              capabilityId: planned.capabilityId || 'direct',
+              inputs: { candidateHash, text, workspace }
+            }, budgets.deadlineMs);
+          } catch (error) {
+            // A throwing/rejecting/hanging adapter fails this step closed
+            // with a terminal ledger event. It must never propagate out of
+            // runWorkflow or strand the step in `running`.
+            metrics.simulatedExecutionCalls += 1;
+            const timedOut = Boolean(error && error.code === 'DISPATCH_TIMEOUT');
+            const message = error && error.message ? error.message : String(error);
+            ap({ type: timedOut ? 'step_blocked' : 'step_failed', stepId, error: message, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+            reasons.push(`step ${stepId} (${role}) dispatch failed: ${message}`);
+            return finish(timedOut ? 'blocked' : 'failed');
+          }
           metrics.simulatedExecutionCalls += 1;
-          metrics.simulatedResourceConsumption.calls += result.consumption?.calls ?? 0;
-          metrics.simulatedResourceConsumption.tokens += result.consumption?.tokens ?? 0;
-          metrics.simulatedResourceConsumption.bytes += result.consumption?.bytes ?? 0;
-          metrics.durationMs += result.consumption?.durationMs ?? 0;
-          stepConsumptionMs += result.consumption?.durationMs ?? 0;
-          stepConsumptionTokens += result.consumption?.tokens ?? 0;
+          const normalized = normalizeAdapterResult(result);
+          if (!normalized.ok) {
+            ap({ type: 'step_failed', stepId, error: normalized.reason, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
+            reasons.push(`step ${stepId} (${role}) malformed adapter result: ${normalized.reason}`);
+            return finish('failed');
+          }
+          result = normalized.result;
+          metrics.simulatedResourceConsumption.calls += result.consumption.calls;
+          metrics.simulatedResourceConsumption.tokens += result.consumption.tokens;
+          metrics.simulatedResourceConsumption.bytes += result.consumption.bytes;
+          metrics.durationMs += result.consumption.durationMs;
+          stepConsumptionMs += result.consumption.durationMs;
+          stepConsumptionTokens += result.consumption.tokens;
 
           // Absolute execution deadline: bounds the WHOLE lifecycle, including
           // retries and backoff - distinct from any per-request timeout.
