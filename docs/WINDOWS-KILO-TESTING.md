@@ -177,7 +177,14 @@ numeric-style snippet check), the protocol-3 slugify rows (prompt
 precision failures — omitted diff, missing final newline; clarified in
 protocol 4), and protocol-4 rows (escaped-newline diff misclassified by
 the checker; prompt now states expected file hashes — protocol 5) are not
-averaged into the current cohort.
+averaged into the current cohort. Protocol-5 slugify cohort at `24e1e64`
+(ledger `sandbox/generated/conductor-comparison-results.jsonl`, 21
+entries): conductor-only PASS (20 events, ~100 s — first clean
+conductor-only slugify run; the expected-bytes/SHA-256 prompt resolved the
+recurring missing-final-newline failures), ecc-only PASS (25 events,
+~183 s), combined DNF (600 s deadline stall after the verifier dispatch;
+artifacts byte-exact and harness tests 4/0, but no result block — operator
+retry pending).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
