@@ -51,6 +51,10 @@ function createLiveTransport({ envHome, model, provider, limits = {}, rawDir, sp
     id: 'opencode-live',
     run({ task, workspace, deadlineAt }) {
       dispatchNo += 1;
+      // Capture now: dispatches may overlap (parallel waves), and the evidence
+      // filename is written from the async close handler below, by which time
+      // dispatchNo may already have advanced. Numbering is initiation order.
+      const thisDispatchNo = dispatchNo;
       // Explicit provider selection: no implicit default, no fallback.
       if (!provider) return Promise.resolve({ exitCode: null, events: [], killed: 'no provider selected - refusing dispatch' });
       if (!String(model).startsWith(`${provider}/`)) {
@@ -113,7 +117,7 @@ function createLiveTransport({ envHome, model, provider, limits = {}, rawDir, sp
           clearTimeout(watchdog);
           // Persist raw execution evidence per dispatch (equivalent to A/B).
           if (rawDir) {
-            try { fs.mkdirSync(rawDir, { recursive: true }); fs.writeFileSync(path.join(rawDir, `dispatch-${dispatchNo}.jsonl`), events.map((e) => JSON.stringify(e)).join('\n') + '\n'); } catch { /* evidence write must not mask the result */ }
+            try { fs.mkdirSync(rawDir, { recursive: true }); fs.writeFileSync(path.join(rawDir, `dispatch-${thisDispatchNo}.jsonl`), events.map((e) => JSON.stringify(e)).join('\n') + '\n'); } catch { /* evidence write must not mask the result */ }
           }
           resolve({ exitCode: code, events, killed });
         });
