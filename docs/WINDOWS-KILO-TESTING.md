@@ -189,7 +189,18 @@ absent from the (empty) stream — a startup-level hang rather than a late
 stall; two distinct DNF signatures point at real-home run instability,
 not artifact quality. Combined retries after `f247701` run under the
 task-set-lanes wiring (parallel fan-out non-negotiable) while the runner
-prompt still mandates sequential dispatch for measurement purity.
+prompt still mandates sequential dispatch for measurement purity. Two
+further combined attempts completed the picture: a 120 s probe reproduced
+the 0-event hang, and a 900 s retry produced 5 events (builder dispatched,
+artifacts byte-exact, harness tests 4/0) before stalling ahead of the
+verifier dispatch — four protocol-5 combined slugify attempts, zero
+completions, stalls landing at different subagent-session boundaries in
+the real home while both isolated arms pass cleanly on the same model and
+binary. Verdict: real-home environmental instability (startup/session
+creation), not artifact quality. Next step is a bisect — probe with the
+VS Code Kilo extension closed, plus a manual real-home `kilo run` — before
+any further combined attempts; the isolated arms remain the reliable
+measurement.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
