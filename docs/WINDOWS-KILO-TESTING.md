@@ -262,7 +262,15 @@ remaining real-home-only differences are the inherited shell environment
 into a dead proxy would hang before the first event) and secondary
 config sections isolated homes lack (`lsp`, `experimental`, `small_model`
 per-session calls). Next test: manual run with proxy variables cleared
-for the session — no config change.
+for the session — no config change. Result: the PROXY listing was empty
+— no such variables exist in the shell at all — so the proxy theory was
+exonerated before running; the manual run still hung. Remaining
+differentiators are real-home-only config sections (`lsp`,
+`experimental`, `small_model`/`subagent_model`/`agent` per-session
+omniroute calls, `skills.paths` scanning, `snapshots`) and accumulated
+real-home state. Bisect by scripted one-property removals in that order,
+manual check after each, stopping at the first cure; on cure, restore
+the pristine `bak-bisect1` backup and re-apply only the curing removal.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
