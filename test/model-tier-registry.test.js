@@ -189,7 +189,7 @@ describe('OpenCode adapter tier gate', () => {
 });
 
 describe('runtime cost budget dimension', () => {
-  const DIR = path.join(__dirname, '..', 'evidence', 'tier-runtime-test');
+  const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'tier-runtime-test');
   beforeEach(() => fs.rmSync(DIR, { recursive: true, force: true }));
 
   const costingAdapter = (cost) => () => ({
@@ -232,8 +232,8 @@ describe('runtime cost budget dimension', () => {
 });
 
 describe('live OpenCode transport tier guard', () => {
-  const WS = path.join(__dirname, '..', 'evidence', 'tier-transport-test', 'workspace');
-  beforeEach(() => { fs.rmSync(path.join(__dirname, '..', 'evidence', 'tier-transport-test'), { recursive: true, force: true }); fs.mkdirSync(WS, { recursive: true }); });
+  const WS = path.join(__dirname, '..', 'session-state', 'iso', 'tier-transport-test', 'workspace');
+  beforeEach(() => { fs.rmSync(path.join(__dirname, '..', 'session-state', 'iso', 'tier-transport-test'), { recursive: true, force: true }); fs.mkdirSync(WS, { recursive: true }); });
 
   const transportFor = (spawnImpl, over = {}) => createLiveTransport({
     envHome: null, model: PAID_MODEL, provider: 'anthropic',

@@ -174,7 +174,7 @@ describe('OpenCode execution adapter - async contract', () => {
         file: path.join(FX, role === 'Reviewer' ? 'reviewer-accept.jsonl' : 'success-with-tests.jsonl')
       }).run()
     };
-    const ledgerDir = path.join(__dirname, '..', 'evidence', 'adapter-test');
+    const ledgerDir = path.join(__dirname, '..', 'session-state', 'iso', 'adapter-test');
     fs.rmSync(ledgerDir, { recursive: true, force: true });
     const r = await runtime.runWorkflow({
       runId: 'bench-integration',

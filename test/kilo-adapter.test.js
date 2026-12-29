@@ -392,7 +392,7 @@ describe('kilo transport - discovery, isolation, lifecycle', () => {
 });
 
 describe('runtime integration over the kilo adapter', () => {
-  const DIR = path.join(__dirname, '..', 'evidence', 'kilo-test');
+  const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'kilo-test');
   beforeEach(() => fs.rmSync(DIR, { recursive: true, force: true }));
 
   it('drives a full workflow to acceptance through the kilo adapter', async () => {

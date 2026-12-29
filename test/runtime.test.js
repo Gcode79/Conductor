@@ -7,7 +7,7 @@ const runtime = require('../src/core/runtime');
 const policy = require('../src/core/policy');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'runtime-test');
+const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'runtime-test');
 
 const BASE_POLICY = {
   version: 'beta-0.2a-v1',

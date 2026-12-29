@@ -12,7 +12,7 @@ const { canonical, sha256 } = require('../src/core/canonical');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 const { basePolicy } = require('../src/harness/benchmark');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'resource-test');
+const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'resource-test');
 const TEXT = 'implement a small parser function';
 
 function preload(runId, events, budgets) {

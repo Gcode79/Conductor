@@ -9,7 +9,7 @@ const runtime = require('../src/core/runtime');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 const { basePolicy } = require('../src/harness/benchmark');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'acceptance-test');
+const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'acceptance-test');
 
 describe('Finding A - stale candidate acceptance', () => {
   beforeEach(() => fs.rmSync(DIR, { recursive: true, force: true }));

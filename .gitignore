@@ -86,6 +86,7 @@ provisioning-journal*.md
 # only dirties the working tree. (Files already tracked are unaffected.)
 local-out/
 test/fixtures/tmp-limits-*/
+test/fixtures/tmp-*/
 test/fixtures/benchmark-ledgers/
 test/fixtures/phase3-test/
 test/fixtures/isolated/
