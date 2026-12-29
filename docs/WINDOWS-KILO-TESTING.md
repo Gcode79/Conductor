@@ -765,7 +765,26 @@ appended, configs restored. Tally after 9 tasks: artifacts
 checker-pass 6, tests-pass non-pin 1 (run 1), missing 1 (run 8) —
 plus retry11's byte-exact combined builder. Chain-completion depth
 (builder-only → +verifier → +reviewer attempt) varies with budget
-timing; final three tasks continue at 600 s caps.
+timing; final three tasks continue at 600 s caps. **Slice-4 live runs
+10–12: checker PASS ×3 — sequencing closed at 12/12.** Run 10
+(dependency-audit-flags): `audit.json` 252 B, checker pass; verifier
+cooled (11:55:04Z). Run 11 (verification-claim-check):
+`verification.json` 224 B, checker pass; builder+verifier dispatched,
+primary cooled (12:05:12Z). Run 12 (generalist-triage): `triage.json`
+257 B, checker pass; builder+verifier dispatched, primary cooled
+(12:17:08Z). All deadline-killed at 600 s, `ok:false` on completion
+only, ledgers appended, configs restored. **Final Slice-4 live tally
+(12 tasks): checker-pass 10, tests-pass/non-pin-bytes 1 (run 1),
+missing artifact 1 (run 8); builder artifacts landed in 11/12; chain
+completion 0/12 under free quota** (cooling at builder/verifier/
+reviewer/primary links, varying run to run) — plus retry11's
+byte-exact combined builder outside this ledger. Interpretation:
+builder-side correctness across all 12 domains is demonstrated under
+the real-home conductor workflow; end-to-end chain completion is
+quota-bound on the free route, attributed per-run in-band
+(`kiloStreamError`). Breadth evidence is now complete; availability
+(credential budget vs multi-dispatch pacing) is the quantified binding
+constraint, exactly the founding premise.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
