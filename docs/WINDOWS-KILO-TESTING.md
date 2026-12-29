@@ -726,7 +726,16 @@ the deadline kill — the same root cause as retry11. The runner's
 `domain-benchmark-results.jsonl`; config restored sha256-identical.
 Sequencing continues one task at a time with a 600 s cap recommended
 to bound stall burn (builder artifacts land early; verifier stalls
-have not recovered within 600–900 s windows).
+have not recovered within 600–900 s windows). **Slice-4 live run 2
+(shopping-total-cost, 600 s cap): checker PASS, verifier quota stall
+attributed in-band.** Verify OUT; ECC plan selected builder+verifier+
+reviewer; builder wrote `shortlist.json` (293 B, sha256 `55f78620…`),
+checker pass (no failures); verifier cooling at
+`2026-12-29T10:11:06Z` surfaced via `kiloStreamError` (wiring fix
+proven), chain killed at the 600 s deadline, `ok:false` on completion
+only. Pattern across retry11 and runs 1–2: builder artifacts land and
+are checker-evaluable; the verifier link cools under free quota.
+Sequencing continues one task at a time at 600 s caps.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 
