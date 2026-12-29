@@ -35,6 +35,7 @@
 //   node scripts/run-combined-without-openrouter.js --dry-run -- --arm combined ...
 // Wrapper flags (before `--`): --config <kilo.jsonc> --runner <path>
 //   --disable <server[,server...]> --proxy [--proxy-port <p>] [--upstream <url>] [--pace-ms <ms>]
+//   [--retry-on-quota <n>] [--cooldown-ms <ms>]
 //   --skip-probe --timeout-ms <ms> --dry-run
 //
 // --proxy mode (Phase 3b): instead of disabling servers, rewrite the
@@ -42,6 +43,17 @@
 // (scripts/dialect-proxy.js) for the run's duration — ALL MCP servers
 // stay enabled at full fidelity while extension keys are stripped in
 // flight. Config is backed up and restored byte-identical either way.
+//
+// --retry-on-quota <n> (Phase 4c): after a quota-attributed DNF
+// (runner ok:false with in-band kiloStreamError — credential
+// exhaustion, the observed free-quota shape), sleep --cooldown-ms
+// (default 300000) and re-run the runner with --resume appended, up
+// to n retries. The runner restores byte-exact pinned artifacts and
+// re-enters verification-only, so a fresh credential window needs
+// only verifier+reviewer dispatches. Non-quota failures never retry.
+// Config rewrite and proxy stay up across attempts; restore runs
+// once in finally (SIGINT restores + exits immediately, including
+// mid-cooldown).
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -71,7 +83,7 @@ const DEFAULT_PROBE_TIMEOUT_MS = 120000;
 // error after a wasted probe. Runner arguments require the `--`
 // separator — every documented invocation already uses it.
 function parseWrapperArgs(argv) {
-  const out = { config: null, runner: null, disable: null, proxy: false, proxyPort: 20129, upstream: null, paceMs: 0, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [], unknown: [] };
+  const out = { config: null, runner: null, disable: null, proxy: false, proxyPort: 20129, upstream: null, paceMs: 0, retryOnQuota: 0, cooldownMs: 300000, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [], unknown: [] };
   const dd = argv.indexOf('--');
   const head = dd >= 0 ? argv.slice(0, dd) : argv;
   const tail = dd >= 0 ? argv.slice(dd + 1) : [];
@@ -84,6 +96,8 @@ function parseWrapperArgs(argv) {
     else if (a === '--proxy-port' && head[i + 1]) out.proxyPort = Number(head[++i]) || out.proxyPort;
     else if (a === '--upstream' && head[i + 1]) out.upstream = head[++i];
     else if (a === '--pace-ms' && head[i + 1]) out.paceMs = Math.max(0, Number(head[++i]) || 0);
+    else if (a === '--retry-on-quota' && head[i + 1]) out.retryOnQuota = Math.max(0, Math.floor(Number(head[++i])) || 0);
+    else if (a === '--cooldown-ms' && head[i + 1]) out.cooldownMs = Math.max(0, Number(head[++i]) || 0);
     else if (a === '--timeout-ms' && head[i + 1]) out.timeoutMs = Number(head[++i]) || DEFAULT_PROBE_TIMEOUT_MS;
     else if (a === '--skip-probe') out.skipProbe = true;
     else if (a === '--dry-run') out.dryRun = true;
@@ -148,6 +162,31 @@ function rewriteBaseUrls(cfg, fromPort, toOrigin) {
   return { cfg: next, replaced };
 }
 
+// Phase 4c retry loop: extract the runner's final JSON result from
+// its captured stdout (tolerant of any preamble; null when absent —
+// no parse, no retry, fail-safe). The runner prints one pretty JSON
+// object to stdout at completion; early errors go to stderr (inherited,
+// not captured).
+function parseRunnerResult(text) {
+  if (!text) return null;
+  const start = text.indexOf('{');
+  if (start < 0) return null;
+  try { return JSON.parse(text.slice(start)); } catch { return null; }
+}
+
+// Quota attribution predicate (Phase 4c): retry only on an honest,
+// in-band credential-exhaustion DNF — ok:false AND a kiloStreamError
+// captured from the Kilo log. Absence of the signal is absence of
+// evidence: no retry (schema failures, pin mismatches, and usage
+// errors never match).
+function isQuotaAttributed(result) {
+  return !!result && result.ok === false && !!(result.diagnostics && result.diagnostics.kiloStreamError);
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function waitForPort(port, host = '127.0.0.1', timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
     const deadline = Date.now() + timeoutMs;
@@ -175,7 +214,7 @@ async function main() {
     return 0;
   }
   if (args.unknown.length > 0) {
-    console.log(`USAGE_ERROR: unrecognized wrapper flag(s): ${args.unknown.join(' ')} (wrapper flags: --config --runner --disable --proxy --proxy-port --upstream --pace-ms --timeout-ms --skip-probe --dry-run --help; runner arguments go after '--')`);
+    console.log(`USAGE_ERROR: unrecognized wrapper flag(s): ${args.unknown.join(' ')} (wrapper flags: --config --runner --disable --proxy --proxy-port --upstream --pace-ms --retry-on-quota --cooldown-ms --timeout-ms --skip-probe --dry-run --help; runner arguments go after '--')`);
     return 2;
   }
   const disabledServers = (args.disable && args.disable.length > 0) ? args.disable : [TARGET_SERVER];
@@ -341,18 +380,37 @@ async function main() {
     }
 
     if (exitCode === 0) {
-      console.log(`RUNNING: node ${runnerPath} ${args.passthrough.join(' ')}`);
-      child = spawn(process.execPath, [runnerPath, ...args.passthrough], {
-        cwd: path.join(__dirname, '..'),
-        env: process.env,
-        stdio: 'inherit',
-      });
-      const code = await new Promise((resolve) => {
-        child.on('error', () => resolve(1));
-        child.on('close', (c) => resolve(c === null ? 1 : c));
-      });
-      console.log(`RUNNER_EXIT: ${code}`);
-      exitCode = code === 0 ? 0 : 1;
+      // Phase 4c retry loop: runner stdout is tee'd (captured for the
+      // quota predicate, written through immediately); stderr is
+      // inherited. Retries append --resume (runner degrades to a full
+      // run, recorded as resume=miss, when no pinned artifacts landed).
+      const maxAttempts = 1 + args.retryOnQuota;
+      let attempt = 0;
+      while (attempt < maxAttempts) {
+        attempt++;
+        const attemptArgs = attempt > 1 && !args.passthrough.includes('--resume')
+          ? [...args.passthrough, '--resume']
+          : args.passthrough;
+        console.log(`RUNNING: node ${runnerPath} ${attemptArgs.join(' ')}`);
+        child = spawn(process.execPath, [runnerPath, ...attemptArgs], {
+          cwd: path.join(__dirname, '..'),
+          env: process.env,
+          stdio: ['ignore', 'pipe', 'inherit'],
+        });
+        let captured = '';
+        child.stdout.on('data', (d) => { captured += d; process.stdout.write(d); });
+        const code = await new Promise((resolve) => {
+          child.on('error', () => resolve(1));
+          child.on('close', (c) => resolve(c === null ? 1 : c));
+        });
+        console.log(`RUNNER_EXIT: ${code}`);
+        child = null;
+        exitCode = code === 0 ? 0 : 1;
+        if (code === 0 || attempt >= maxAttempts) break;
+        if (!isQuotaAttributed(parseRunnerResult(captured))) break;
+        console.log(`QUOTA_RETRY attempt=${attempt + 1}/${maxAttempts} cooldown_ms=${args.cooldownMs} (in-band kiloStreamError on attempt ${attempt}; retry resumes at verification)`);
+        await sleep(args.cooldownMs);
+      }
     }
   } finally {
     process.removeListener('SIGINT', onSigint);
@@ -377,4 +435,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseWrapperArgs, applyToggle, applyToggleMany, rewriteBaseUrls, waitForPort, main, TARGET_SERVER };
+module.exports = { parseWrapperArgs, applyToggle, applyToggleMany, rewriteBaseUrls, waitForPort, parseRunnerResult, isQuotaAttributed, main, TARGET_SERVER };

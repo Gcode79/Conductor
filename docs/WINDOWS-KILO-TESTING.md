@@ -941,6 +941,44 @@ note: `test/kilo-adapter.test.js`'s runtime-integration case fails
 under direct `node --test` at pristine HEAD as well (pre-existing;
 its fake transport never reaches this code) — the contained
 battery (`npm test`) is the gate and is green.
+**Phase 4b canary (operator machine): watchdog live-proven.**
+`--stall-ms 180000` → `run.killed = "stalled: no output for
+180000ms"`, duration 316,606ms vs the 601s deadline burn. Twist:
+the cooled link this run was the BUILDER (`13:33:05Z`; the probe
+and primary startup had spent into the window first), leaving no
+artifacts. The cooled link is whoever dispatches when cumulative
+mass crosses the window cap, and consecutive runs share the
+window.
+**Phase 4c: resume + quota retry shipped.** Runner `--resume`:
+before the workspace wipe, pinned artifacts are snapshotted and
+restored only when every pin matches byte-exact (exact or
+LF-normalized — the `filesOk` rule); dispatch then uses a
+verification-only prompt (`buildResumePrompt`: no builder
+dispatch, files read-only, REJECT-on-mismatch instead of rewrite,
+implementation skill loaded for quoting only) with verification/
+review/final-block language identical to `buildTaskPrompt`
+(refactored onto shared segment helpers; output verified
+byte-identical to HEAD for both tasks × audiences) — same
+evidence contract, no gate weakened. `resume=applied|miss|off`
+is recorded in result JSON and ledger; a miss (absent/mismatched
+artifacts) degrades to a full run, never silently. Wrapper
+`--retry-on-quota <n> --cooldown-ms <ms>` (default 300000):
+runner stdout is tee-captured and its result JSON parsed
+tolerantly; retry fires only on quota-attributed DNF (`ok:false`
+with in-band `kiloStreamError` — absence of signal, no retry),
+sleeping the cooldown between attempts with `--resume` appended
+from attempt 2. Config rewrite/proxy persist across attempts;
+restore runs once in `finally`; SIGINT takes the existing
+restore+exit path even mid-cooldown. Sandbox-proven at every
+layer (runner harness applied/miss/off; wrapper harness
+quota→retry→ok and plain-fail→no-retry; unit tests for prompt,
+snapshot, predicate, parsing). Live canary: combined run with
+`--proxy --retry-on-quota 3 --cooldown-ms 300000` and
+`--stall-ms 180000` — success is a completing chain whose
+attempt≥2 ledger entry shows `resume=applied` and a
+dispatch order without `conductor-builder`; clean exhaustion of
+attempts with attributed DNFs and restored config is also a
+valid (negative-efficacy) result.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

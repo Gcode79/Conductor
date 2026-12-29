@@ -2,7 +2,7 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { parseWrapperArgs, applyToggle, applyToggleMany, rewriteBaseUrls, TARGET_SERVER } = require('../scripts/run-combined-without-openrouter.js');
+const { parseWrapperArgs, applyToggle, applyToggleMany, rewriteBaseUrls, parseRunnerResult, isQuotaAttributed, TARGET_SERVER } = require('../scripts/run-combined-without-openrouter.js');
 
 describe('parseWrapperArgs', () => {
   it('splits wrapper flags from passthrough at --', () => {
@@ -48,6 +48,15 @@ describe('parseWrapperArgs', () => {
     assert.equal(parseWrapperArgs(['--', '--x']).paceMs, 0);
   });
 
+  it('parses --retry-on-quota and --cooldown-ms (defaults 0 / 300000)', () => {
+    const a = parseWrapperArgs(['--retry-on-quota', '3', '--cooldown-ms', '60000', '--', '--x']);
+    assert.equal(a.retryOnQuota, 3);
+    assert.equal(a.cooldownMs, 60000);
+    const d = parseWrapperArgs(['--', '--x']);
+    assert.equal(d.retryOnQuota, 0);
+    assert.equal(d.cooldownMs, 300000);
+  });
+
   it('parses --runner and --timeout-ms', () => {
     const a = parseWrapperArgs(['--runner', 'r.js', '--timeout-ms', '45000', '--', '--x']);
     assert.equal(a.runner, 'r.js');
@@ -72,6 +81,28 @@ describe('applyToggle', () => {
     const { cfg: next, found } = applyToggle(cfg, TARGET_SERVER, false);
     assert.equal(found, false);
     assert.deepEqual(next, cfg);
+  });
+});
+
+describe('parseRunnerResult + isQuotaAttributed (Phase 4c retry predicate)', () => {
+  const quotaResult = { ok: false, diagnostics: { kiloStreamError: { line: 'All credentials for model x' } } };
+
+  it('extracts the trailing JSON result tolerantly', () => {
+    assert.deepEqual(parseRunnerResult(JSON.stringify(quotaResult, null, 2)), quotaResult);
+    assert.deepEqual(parseRunnerResult(`preamble line\n${JSON.stringify(quotaResult, null, 2)}\n`), quotaResult);
+    assert.equal(parseRunnerResult(''), null);
+    assert.equal(parseRunnerResult('no json here'), null);
+    assert.equal(parseRunnerResult('{broken'), null);
+    assert.equal(parseRunnerResult(null), null);
+  });
+
+  it('retries only on ok:false with in-band kiloStreamError', () => {
+    assert.equal(isQuotaAttributed(quotaResult), true);
+    assert.equal(isQuotaAttributed({ ok: false, diagnostics: { kiloStreamError: null } }), false);
+    assert.equal(isQuotaAttributed({ ok: false }), false);
+    assert.equal(isQuotaAttributed({ ok: true, diagnostics: { kiloStreamError: { line: 'x' } } }), false);
+    assert.equal(isQuotaAttributed(null), false);
+    assert.equal(isQuotaAttributed(undefined), false);
   });
 });
 
