@@ -394,6 +394,48 @@ function provisionConductorOnlyHome({ home = DEFAULT_HOME, model, providerConfig
 // Fails closed if any conductor-named asset survives the exclusion.
 const ECC_ASSET_SUBDIRS = Object.freeze(['agents', 'skills', 'hooks', 'plugins', 'command', 'commands', 'instructions', 'prompts']);
 
+// ECC agent files target Claude Code frontmatter; Kilo rejects the
+// `tools:` key outright (live bisect 2026-12-29: `tools:` alone —
+// capitalized or lowercase — makes the agent vanish from
+// `kilo agent list`; `model: opus` alone is tolerated for listing
+// but pins dispatch to a non-benchmark route). Normalization for
+// copied scratch agents, frontmatter only, body byte-identical:
+// drop `tools:` and `model:` keys (with continuation lines),
+// ensure `mode: subagent`. Tool allowlists are NOT enforced under
+// Kilo by this transform (documented caveat; bodies still state
+// intent). Pure; idempotent.
+const ECC_AGENT_DROP_KEYS = new Set(['tools', 'model']);
+function normalizeEccAgentContent(content) {
+  const text = String(content).replace(/\r\n/g, '\n');
+  const lines = text.split('\n');
+  if (lines[0] !== '---') return { content: text, changed: false };
+  let close = -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i] === '---') { close = i; break; }
+  }
+  if (close === -1) return { content: text, changed: false };
+  const fm = [];
+  let drop = false;
+  let modeSeen = false;
+  for (let i = 1; i < close; i++) {
+    const line = lines[i];
+    const keyMatch = /^([A-Za-z0-9_-]+):/.exec(line);
+    if (keyMatch) {
+      if (keyMatch[1] === 'mode') modeSeen = true;
+      drop = ECC_AGENT_DROP_KEYS.has(keyMatch[1]);
+      if (!drop) fm.push(line);
+    } else if (drop && (/^\s/.test(line) || /^-\s/.test(line))) {
+      // continuation of a dropped key — skip
+    } else {
+      drop = false;
+      fm.push(line);
+    }
+  }
+  if (!modeSeen) fm.push('mode: subagent');
+  const out = ['---', ...fm, ...lines.slice(close)].join('\n');
+  return { content: out, changed: out !== text };
+}
+
 function provisionEccHome({ home = DEFAULT_HOME, model, providerConfig = null, eccFroms = [], eccSkillsDirs = [], eccInstructions = [], copyAuthFrom = null } = {}) {
   if (!model || !String(model).includes('/')) {
     throw new Error('provisionEccHome: --model <provider/model> is required (no implicit route)');
@@ -406,6 +448,7 @@ function provisionEccHome({ home = DEFAULT_HOME, model, providerConfig = null, e
   }
   const resolvedHome = path.resolve(home);
   assertScratchHome(resolvedHome);
+  const normalizedAgents = new Set();
   const baseConfig = baseConfigFor(model, providerConfig);
   if (eccSkillsDirs.length) baseConfig.skills = { paths: [...eccSkillsDirs] };
   if (eccInstructions.length) baseConfig.instructions = [...eccInstructions];
@@ -423,6 +466,29 @@ function provisionEccHome({ home = DEFAULT_HOME, model, providerConfig = null, e
           recursive: true,
           filter: (src) => !/conductor/i.test(path.basename(src))
         });
+      }
+      if (sub === 'agents') {
+        // Frontmatter-normalize copied ECC agents in place (see
+        // normalizeEccAgentContent): Kilo will not load `tools:`.
+        for (const dir of dirs) {
+          const stack = [path.join(dir, sub)];
+          while (stack.length) {
+            const cur = stack.pop();
+            let entries;
+            try { entries = fs.readdirSync(cur, { withFileTypes: true }); } catch { continue; }
+            for (const e of entries) {
+              const full = path.join(cur, e.name);
+              if (e.isDirectory()) stack.push(full);
+              else if (e.isFile() && e.name.endsWith('.md')) {
+                const norm = normalizeEccAgentContent(fs.readFileSync(full, 'utf8'));
+                if (norm.changed) {
+                  fs.writeFileSync(full, norm.content);
+                  normalizedAgents.add(e.name);
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -446,7 +512,7 @@ function provisionEccHome({ home = DEFAULT_HOME, model, providerConfig = null, e
   if (conductorNameHits.length > 0) {
     throw new Error(`provisionEccHome: conductor assets survived exclusion (refusing dispatch): ${JSON.stringify(conductorNameHits)}`);
   }
-  return { home: resolvedHome, dirs, authCopied, conductorNameHits };
+  return { home: resolvedHome, dirs, authCopied, conductorNameHits, normalizedAgents: [...normalizedAgents].sort() };
 }
 
 // Extract one provider object (the model's prefix) from a parsed Kilo
@@ -842,7 +908,8 @@ async function main(argv = process.argv.slice(2)) {
       home: provisioned ? provisioned.home : null,
       eccHitsInHome: provisioned ? (provisioned.eccHits || null) : null,
       eccInEventStream: eccInStream,
-      authCopied: provisioned ? provisioned.authCopied : null
+      authCopied: provisioned ? provisioned.authCopied : null,
+      normalizedAgents: provisioned?.normalizedAgents ?? null
     },
     run: { exitCode: raw.exitCode, killed: raw.killed || null, events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null, durationMs },
     diagnostics: { eventTypes: diagnostics.eventTypes, errors: diagnostics.errors, finalTextTail: diagnostics.finalTextTail, kiloStreamError: diagnostics.kiloStreamError },

@@ -292,6 +292,7 @@ async function main(argv = process.argv.slice(2)) {
     dispatchOrder,
     checker: verdict,
     tests,
+    normalizedAgents: provisioned?.normalizedAgents ?? null,
     artifacts: present,
   };
   const resultsPath = path.resolve(args.resultsPath);
@@ -312,7 +313,7 @@ async function main(argv = process.argv.slice(2)) {
     agent: args.agent,
     arm: args.arm,
     resume: resumeState,
-    isolation: { home: envHome },
+    isolation: { home: envHome, normalizedAgents: provisioned?.normalizedAgents ?? null },
     run: {
       exitCode: raw.exitCode ?? null,
       killed: raw.killed || null,

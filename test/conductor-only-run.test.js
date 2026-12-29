@@ -14,7 +14,7 @@ const crypto = require('node:crypto');
 
 const {
   MEDIAN3_JS, MEDIAN3_TEST, SLUGIFY_JS, SLUGIFY_TEST, TASKS, EXPECTED_SHA256, buildTaskPrompt, buildResumePrompt, resumeSnapshotFor,
-  scanForEcc, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig,
+  scanForEcc, provisionConductorOnlyHome, provisionEccHome, normalizeEccAgentContent, extractProviderConfig,
   parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, negativeControlMatches, main, PROTOCOL_VERSION
 } = require('../scripts/iso/conductor-only-run');
 

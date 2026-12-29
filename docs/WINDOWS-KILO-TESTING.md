@@ -1200,6 +1200,22 @@ re-derive `$KiloExe`, list in the current state, then swap
 to lowercase-`tools:`-alone and list again. Lesson recorded
 for canary guidance: bisect blocks must re-derive session
 variables (or verify non-empty) before mutating files.
+**Phase 5a canary, bisect verdict + normalization shipped:**
+`model: opus` alone lists fine; lowercase `tools:` alone
+vanishes — the `tools:` key itself is fatal to Kilo md-agent
+loading in any case. `provisionEccHome` now normalizes
+copied ECC agent frontmatter in place (both scratch config
+dirs): drop `tools:` and `model:` keys with continuations,
+ensure `mode: subagent`, body byte-identical; changed
+filenames recorded as `normalizedAgents` in provision
+result, runner isolation, and domain ledger. Caveat, stated
+plainly: ECC per-agent tool allowlists are not enforced
+under Kilo by this transform (Kilo has no md-agent `tools:`
+support to translate into without a live-verified permission
+shape); agent bodies still state role/tool intent. Next
+orchestrator run is the first with discoverable ECC agents —
+`dispatchOrderObserved` decides whether the orchestrator
+actually selects them.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
