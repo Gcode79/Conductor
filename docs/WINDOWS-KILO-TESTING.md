@@ -468,8 +468,15 @@ count — before/after equality plus deep-preserved is the guarantee.)
 `Invalid JSON body`** — PowerShell mangled the inline `\"` quoting in
 `curl.exe -d`, so the request never reached the model/quota stage
 (omniroute answered `CLIENT_API`, request `4df29162…`). Quoting defect,
-not a route verdict. Retry with a file body (`-d @probe-body.json`):
-pending; combined retry7 only after a 200.
+not a route verdict. **Direct-call attempt 2 (file body,
+2026-12-29T01:52:42Z): HTTP 200 OK** — omniroute routed provider
+`openrouter`, model `google/gemini-3.1-flash-lite`, content `OK`
+(5 prompt / 1 completion tokens, 1105 ms, cost $0.00000275, request
+`ac45a73e…`). Separate-pool route validated; the cooling
+`gemini/…` credential is bypassed. **Retry7 attempt 1: wrong-cwd
+`MODULE_NOT_FOUND`** (`C:\Users\josho\scripts\iso\…`, shell in the home
+dir) — instant fail, zero quota burned; rerun from the repo dir
+pending.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
