@@ -1351,7 +1351,12 @@ persists byte-identical across attempts, so retries cost
 nothing but time. Guidance from here: space resume attempts
 30–60 minutes apart while the pool is in this state; each
 startup-cooled attempt is stall-bounded at ~181s and leaves
-the snapshot valid.
+the snapshot valid. Third resume attempt repeated the
+startup cooling (`16:44:13Z`, 0 events, SHA unchanged) —
+three primary-startup coolings at `16:28:53Z`, `16:38:53Z`,
+`16:44:13Z` measure an exhausted pool refilling slower than
+the attempt cadence; spacing guidance stands (30–60 min),
+machinery needs no further change.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
