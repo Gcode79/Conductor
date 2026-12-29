@@ -1,0 +1,338 @@
+[
+  {
+    "id": "design-direction",
+    "name": "Premium design direction",
+    "tags": [
+      "design",
+      "visual",
+      "ui",
+      "ux",
+      "interface",
+      "premium",
+      "direction",
+      "creative"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "direction_rationale",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "rendered_inspection",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task asks for a user-facing visual or interface result — pages, screens, components, brand direction — where hierarchy, consistency, and rendered quality decide acceptance.",
+      "bestPractices": [
+        "State the visual hierarchy before styling: one primary action or message per view, then secondary content in reading order.",
+        "Reuse the workspace's existing design tokens, components, and spacing rhythm; introduce a new token only when the task requires it and say why.",
+        "Inspect the rendered result (browser/screenshot/render output) at the target viewport(s) before claiming completion; code-only review is not rendered inspection.",
+        "Check contrast, focus visibility, and target sizes against WCAG AA as the floor, and label any deliberate deviation.",
+        "Cover empty, loading, error, and long-content states for every new surface; a happy-path-only design is incomplete."
+      ],
+      "antiPatterns": [
+        "Claiming rendered_inspection without actually rendering and looking at the result.",
+        "Decorative gradients, stock imagery, or motion added without a hierarchy or comprehension purpose.",
+        "Pixel-chasing a reference while breaking the existing component system or accessibility."
+      ],
+      "relatedCapabilities": [
+        "implementation",
+        "verification"
+      ]
+    }
+  },
+  {
+    "id": "security-review",
+    "name": "Security review",
+    "tags": [
+      "security",
+      "injection",
+      "vulnerab",
+      "secret",
+      "audit",
+      "auth",
+      "xss",
+      "csrf"
+    ],
+    "requiredRoles": [
+      "Security",
+      "Verifier",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "evaluate_policy",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "high"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "finding_with_location",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "negative_control_attempted",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task touches authentication, authorization, sessions, secrets, input handling, cryptography, data-layer queries, or any trust boundary — or when risk signals force the Security dimension.",
+      "bestPractices": [
+        "Trace each trust boundary explicitly: source, trust crossing, sink — and name the attacker capability assumed at each crossing.",
+        "Report every finding with a file:line location, the violated property, and a concrete failure scenario — never a bare category label.",
+        "Attempt at least one negative control per claim (bypass attempt, malformed input, unauthorized identity) and report its outcome as evidence.",
+        "Prefer deny-by-default and least privilege in recommendations; every allow exception must name its scope and expiry condition.",
+        "For cryptographic or token handling, check algorithm, key lifecycle, expiry, and replay resistance — not just the presence of a hash function."
+      ],
+      "antiPatterns": [
+        "Declaring a surface 'secure' from code reading alone, without a reproduction or negative-control attempt.",
+        "Fixing the reported instance while leaving the same sink reachable through a sibling path.",
+        "Reproducing, printing, or storing secret material while demonstrating a finding."
+      ],
+      "relatedCapabilities": [
+        "verification",
+        "dependency-audit"
+      ]
+    }
+  },
+  {
+    "id": "dependency-audit",
+    "name": "Dependency and licensing audit",
+    "tags": [
+      "dependency",
+      "licens",
+      "provenance",
+      "third-party",
+      "attribution"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Security",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "discover",
+      "evaluate_policy",
+      "review"
+    ],
+    "riskTags": [
+      "medium"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "license_identified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "attribution_recorded",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when adding, upgrading, or vendoring any third-party dependency, or when licensing, provenance, or supply-chain risk must be established before use.",
+      "bestPractices": [
+        "Inventory exact packages and versions from the lockfile/manifest, including transitive dependencies that carry obligations.",
+        "Identify the license of each package from its authoritative source (package metadata or LICENSE file) and record attribution requirements.",
+        "Check provenance signals: publisher identity, release integrity/signature where available, maintenance activity, and known advisories.",
+        "Prefer the smallest dependency surface that satisfies the task; justify every addition against a stdlib or existing-tree alternative.",
+        "Record pinned versions and the audit outcome as evidence; an unpinned 'latest' is not an auditable state."
+      ],
+      "antiPatterns": [
+        "Assuming a license from memory or from a neighbouring package instead of reading its terms.",
+        "Adding a dependency for a trivially implementable function without recording why the standard library was insufficient.",
+        "Auditing direct dependencies only and ignoring transitive licensing or advisory exposure."
+      ],
+      "relatedCapabilities": [
+        "security-review",
+        "research-discovery"
+      ]
+    }
+  },
+  {
+    "id": "implementation",
+    "name": "Synthetic implementation",
+    "tags": [
+      "implement",
+      "function",
+      "parser",
+      "code",
+      "build",
+      "feature"
+    ],
+    "requiredRoles": [
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "artifact_produced",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "test_executed",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task requires producing or modifying executable code (or config with executable effect) inside an assigned scope, judged by tests and artifact evidence.",
+      "bestPractices": [
+        "Restate scope and acceptance criteria before editing; touch only files the task requires, and keep unrelated refactors out of the change.",
+        "Implement in the smallest verifiable increments: one behaviour, run its tests, then continue — never one unverified big bang.",
+        "Run the repository's existing test suite (or the narrowest relevant subset plus the new tests) and capture exact commands, exit codes, and output as evidence.",
+        "Handle the failure paths of the new code deliberately: empty/invalid input, boundary values, and error propagation matching surrounding style.",
+        "Match the codebase's existing idioms, error shapes, and naming; a correct-but-foreign implementation still fails review."
+      ],
+      "antiPatterns": [
+        "Claiming tests pass, or test_executed evidence, without actually running them in this session.",
+        "Scope creep: opportunistic fixes, formatting sweeps, or dependency changes outside the assignment.",
+        "Silencing errors, weakening tests, or special-casing test inputs to make a run green."
+      ],
+      "relatedCapabilities": [
+        "verification",
+        "security-review"
+      ]
+    }
+  },
+  {
+    "id": "research-discovery",
+    "name": "Research and evidence discovery",
+    "tags": [
+      "research",
+      "investigate",
+      "market",
+      "compare",
+      "landscape"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "discover",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "source_cited",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task needs external or repository evidence gathered before deciding — comparisons, options research, capability/asset discovery, or fact-finding.",
+      "bestPractices": [
+        "Prefer primary sources (official docs, specs, source code, registries) over summaries; cite each claim to the exact source used.",
+        "Date every externally-sourced claim and flag fast-moving facts (prices, versions, availability) with their retrieval context.",
+        "Separate observed facts from inferences; label inferences as such instead of presenting them as sourced findings.",
+        "Cover the credible alternatives, including the do-nothing/status-quo option, with the criterion that would change the recommendation.",
+        "Record negative results (source searched, nothing found) — absence of evidence is a finding, not a gap to hide."
+      ],
+      "antiPatterns": [
+        "Single-source conclusions, especially marketing copy treated as specification.",
+        "Undated claims about versions, pricing, or capabilities that rot silently.",
+        "Citing a source that was not actually opened in this session."
+      ],
+      "relatedCapabilities": [
+        "dependency-audit",
+        "design-direction"
+      ]
+    }
+  },
+  {
+    "id": "verification",
+    "name": "Verification and acceptance",
+    "tags": [
+      "verify",
+      "test",
+      "acceptance",
+      "evidence",
+      "validat",
+      "control"
+    ],
+    "requiredRoles": [
+      "Verifier",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "verify",
+      "negative_control",
+      "review"
+    ],
+    "riskTags": [
+      "medium"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "verification_methodology",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "negative_control_attempted",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task is to test, verify, or accept a candidate — reproducing claims against exact candidate bytes with independent controls.",
+      "bestPractices": [
+        "Bind every check to the exact candidate under test (hash/artifact identity); re-derive evidence from those bytes, never from producer assertions.",
+        "Report the exact commands run, their exit codes, and their outputs; an exit code alone never satisfies a claim.",
+        "Attempt negative controls explicitly: wrong candidate, tampered artifact, unauthorized identity — and record whether each was caught.",
+        "Reproduce failures before reporting them, and keep the failing input/command in the evidence bundle for the correction loop.",
+        "State the verification methodology (what was checked, how, and what was not covered) so the Reviewer can judge sufficiency."
+      ],
+      "antiPatterns": [
+        "Accepting producer claims, screenshots, or pasted logs without independent re-execution.",
+        "Verifying a different revision than the candidate under test (stale checkout, wrong branch).",
+        "Declaring negative controls 'attempted' without performing a concrete falsification attempt."
+      ],
+      "relatedCapabilities": [
+        "implementation",
+        "security-review"
+      ]
+    }
+  }
+]

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "conductor://schemas/capability.schema.json",
   "title": "Conductor capability descriptor",
-  "description": "SOP-06 capability descriptor with versioned playbook. Instances: src/core/capability.js DESCRIPTORS.",
+  "description": "SOP-06 capability descriptor with versioned playbook. Instances: src/core/capability-descriptors.json, loaded and frozen by src/core/capability.js; conformance enforced by scripts/validate-definitions.js.",
   "type": "object",
   "required": ["id", "name", "tags", "requiredRoles", "permittedOperations", "riskTags", "evidenceContract", "playbook"],
   "additionalProperties": false,

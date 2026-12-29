@@ -7,15 +7,17 @@
 //
 // Validation reuses each registry's own conformance validator (roles are
 // checked structurally here, SOP-02 fields), verifies every schema file in
-// schemas/ parses and carries the expected $id/title/type, and renders the
-// surface map deterministically from the registries. No dependencies, no
-// network: the schema documents are the contract; the per-registry
-// validators are their executable mirror (kept honest by
-// test/definition-conformance.test.js).
+// schemas/ parses and carries the expected $id/title/type, mechanically
+// checks every registry instance against its schema (F-07, via
+// scripts/schema-check.js), and renders the surface map deterministically
+// from the registries. No dependencies, no network: the schema documents
+// are the contract; the per-registry validators are their executable
+// mirror, now answering to the same instances the schemas constrain.
 
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { checkInstance, unsupportedSchemaKeywords } = require('./schema-check');
 const { ROLES } = require('../src/core/roles');
 const capability = require('../src/core/capability');
 const domain = require('../src/core/domain');
@@ -74,6 +76,34 @@ function validateSchemas(issues) {
     if (parsed.type !== 'object') issues.push(`schema ${file}: type must be "object"`);
     if (!parsed.properties || typeof parsed.properties !== 'object') issues.push(`schema ${file}: properties missing`);
     if (!Array.isArray(parsed.required) || parsed.required.length === 0) issues.push(`schema ${file}: required list missing`);
+    for (const issue of unsupportedSchemaKeywords(parsed)) issues.push(`schema ${file}: ${issue}`);
+  }
+}
+
+// F-07: schemas are executable contracts, not documentation. Every
+// shipped instance must satisfy its schema; drift between a registry and
+// its schema fails validation here (and therefore in CI via
+// test/definition-conformance.test.js).
+function validateInstances(issues) {
+  const sweeps = [
+    ['role', Object.values(ROLES), 'role.schema.json'],
+    ['capability', capability.DESCRIPTORS, 'capability.schema.json'],
+    ['domain', domain.DOMAIN_DESCRIPTORS, 'domain-leadership.schema.json'],
+    ['context', operatingContext.CONTEXT_DESCRIPTORS, 'context.schema.json'],
+    ['ruleset', [rulesetModule.COMMON_RULESET], 'ruleset.schema.json']
+  ];
+  for (const [kind, instances, file] of sweeps) {
+    let schema;
+    try {
+      schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'schemas', file), 'utf8'));
+    } catch (e) {
+      issues.push(`${kind}: schema ${file} unreadable (${e.message})`);
+      continue;
+    }
+    for (const instance of instances) {
+      const label = `${kind} ${instance.id || instance.code || '(unnamed)'}`;
+      for (const issue of checkInstance(instance, schema, label)) issues.push(issue);
+    }
   }
 }
 
@@ -89,6 +119,7 @@ function validateDefinitions() {
   const rules = rulesetModule.validateRuleset();
   if (!rules.ok) issues.push(...rules.issues.map((i) => `ruleset: ${i}`));
   validateSchemas(issues);
+  validateInstances(issues);
   return { ok: issues.length === 0, issues };
 }
 

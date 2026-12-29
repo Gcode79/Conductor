@@ -34,7 +34,8 @@ Dependency direction is one-way, innermost first:
 |---|---|---|
 | `intent.js` | `classifyIntent({text})` | → `{category, complexity, riskLevel, riskSignals, requiredRoles, verificationDepth, rejectReason?}` |
 | `canonical.js` | `canonical(v)`, `sha256(s)` | Recursive key-sorted serialization; the single hashing source for policy and ledger |
-| `capability.js` | `listCapabilities()`, `matchCapabilities({text})` | → `{selected[], omitted[{id,reason}], rejectReason?}`; deterministic tag-prefix scoring |
+| `capability.js` | `listCapabilities()`, `matchCapabilities({text})` | → `{selected[], omitted[{id,reason}], rejectReason?}`; deterministic tag-prefix scoring; descriptor data single-sourced in `capability-descriptors.json` (F-07), frozen at load, schema-checked in CI |
+| `domain.js` | `listDomains()`, `matchDomains({text})`, `loadLeadership(id)` | → metadata-only planning views; leadership body loads per bound step; descriptor data single-sourced in `domain-descriptors.json` (F-07), frozen at load, schema-checked in CI |
 | `roles.js` | `ROLES`, `canPerform(role, op)`, `ROLE_INSTRUCTIONS`, `adapterTaskText(req)` | Frozen 7 role contracts: responsibilities, authority, inputs, outputs, permitted/prohibited ops, acceptance criteria, handoff, resource limits, failure/escalation; plus the shared adapter role instructions (single source, F-04) |
 | `policy.js` | `evaluatePolicy({action, role, task, resource, policy})`, `attemptBoundaryChange`, `hashPolicy` | → `{allowed, reason, rule}`; deny-by-default; prohibited ops always win |
 | `scheduler.js` | `buildDag(steps)`, `idempotencyKey({runId, stepId, inputHash, attempt})` | → `{ok, waves[], cyclePath?, reason}`; deterministic Kahn waves |
