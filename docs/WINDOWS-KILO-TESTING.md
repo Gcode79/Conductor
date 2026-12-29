@@ -1420,6 +1420,18 @@ dispatch-reaching at `18:01:00Z`, then startup coolings at
 attempt guidance stands at a genuine 30–60 minute gap;
 the machinery needs no further change and the cohort
 resumes from the identical command when the window reopens.
+**Backend attempt, dispatch-reaching (tests-pass/non-pin):**
+the next attempt (~10 minutes after the `18:22:48Z`
+cooling) reached dispatch: `tdd-guide` worked 323,362ms
+(11 events), rewrote `median3.js` (319B, `faf1024d…`) with
+tests 6/6 passing but bytes != pin (269B `6f25dde9…`),
+then cooled at `18:33:23Z` before verification. Same
+signature as Slice-4 conductor run 1 (340B, tests-pass/
+non-pin): functionally correct, byte-different. Resume
+correctly stays `miss` (checker fail ⇒ full rerun); backend
+credit requires a pin-exact landing inside one `tdd-guide`
+session — expect several full attempts, spaced, for this
+task under either arm.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
