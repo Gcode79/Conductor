@@ -131,3 +131,15 @@ as new files, never overwriting frozen records.
 - Strategy and operator migration procedure: `docs/ARTIFACT-STORE.md`.
   Housekeeping residuals (H5 checkpoints, H7 iso moves) are recorded in
   `docs/HOUSEKEEPING.md`.
+- Follow-up (same day, operator-machine verification): verify on the
+  operator checkout reported 26,490 mismatches + 510 missing against
+  the as-generated manifest. Root causes: (1) the 510 sandbox-only
+  untracked trial dirs never existed on the operator machine;
+  (2) operator worktree bytes were CRLF (pre-`.gitattributes` autocrlf
+  checkout) while git blobs are LF — blob hashes equal the manifest
+  entries exactly, so no byte loss. Disposition: manifest resealed to
+  the 29,170-file git-tracked tranche (additive `resealedAt`/`scopeNote`
+  fields; entries unchanged), and `benchmark-artifacts.js normalize`
+  added to rewrite store CRLF->LF per the repo eol=lf policy. The
+  as-generated 29,680-file verification above stands as the sandbox
+  record; the resealed manifest is the operative attestation.

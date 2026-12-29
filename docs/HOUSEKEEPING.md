@@ -80,8 +80,10 @@ successor-manifest regeneration and re-verification as **new dated
 files** (`baseline/freeze/successor-20261229-*` via parameterized
 `build-successor-manifest.js`; frozen r10 attestation untouched), the
 migrated tranche pinned by
-`baseline/freeze/benchmark-runs-artifact-manifest.json` (29,680 files
-re-hashed clean post-move via `benchmark-artifacts.js verify`), writer
+`baseline/freeze/benchmark-runs-artifact-manifest.json` (resealed to
+the 29,170 tracked files; re-hashed clean post-move via
+`benchmark-artifacts.js verify`; `normalize` repairs CRLF worktree
+bytes), writer
 redirected to the gitignored `artifacts/` store. Tracked total:
 37,595 → 8,432. Deviation record: `INTEGRITY-SUCCESSOR.md` addendum
 2026-12-29 (F-03). Procedure: `docs/ARTIFACT-STORE.md`.

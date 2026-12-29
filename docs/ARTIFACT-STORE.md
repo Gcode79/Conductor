@@ -27,9 +27,10 @@ Bytes did not get less accountable by leaving git:
 
 - `baseline/freeze/benchmark-runs-artifact-manifest.json` (tracked)
   pins sha256 + byte count for every migrated file, store-relative
-  (`benchmark-runs/<trial>/...`). It covers 29,680 files found in the
-  directory at migration: the 29,170 tracked files plus 510 untracked
-  trial dirs created by offline bench tests. Verify anytime:
+  (`benchmark-runs/<trial>/...`). It covers the 29,170 git-tracked
+  files (resealed 2026-12-29; 510 untracked sandbox-only test-litter
+  trial dirs present at generation were excluded — never tracked
+  evidence of record). Verify anytime:
 
   ```sh
   node scripts/iso/benchmark-artifacts.js verify
@@ -60,9 +61,17 @@ Do this **before** pulling the F-03 commit, so git sees the move as
 your local untracked relocation rather than deleting the files:
 
 ```powershell
-mkdir artifacts -Force
+New-Item -ItemType Directory -Force artifacts
 Move-Item evidence\benchmark-runs artifacts\benchmark-runs
-node scripts/iso/benchmark-artifacts.js verify   # after pulling
+```
+
+After pulling, repair any CRLF worktree bytes (a store moved from a
+pre-`.gitattributes` autocrlf checkout hashes differently while the
+git blobs are LF-correct) and verify:
+
+```powershell
+node scripts/iso/benchmark-artifacts.js normalize   # CRLF -> LF, idempotent
+node scripts/iso/benchmark-artifacts.js verify      # expect ok:true, checked: 29170
 ```
 
 If you already pulled (update deleted the tracked files), recover
@@ -73,6 +82,7 @@ git checkout <pre-F03-commit> -- evidence/benchmark-runs
 mkdir artifacts -Force
 Move-Item evidence\benchmark-runs artifacts\benchmark-runs
 git reset --hard HEAD   # drop the restored tracked copies from the index/worktree state left by checkout
+node scripts/iso/benchmark-artifacts.js normalize
 node scripts/iso/benchmark-artifacts.js verify
 ```
 

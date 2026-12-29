@@ -14,6 +14,13 @@
 // migration are not in the manifest and do not affect verification -
 // the manifest attests the migrated tranche, it is not a census.
 // Strategy + operator migration steps: docs/ARTIFACT-STORE.md.
+//
+// Worktree line endings: the repo pins LF (.gitattributes eol=lf) so
+// hashes are clone-identical. A store moved from a Windows checkout
+// made under core.autocrlf may hold CRLF bytes whose hashes differ
+// from the manifest while the underlying git blobs are LF-correct;
+// `normalize` rewrites CRLF->LF in the store (text files only,
+// NUL-bearing files skipped) to restore canonical bytes.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -73,6 +80,43 @@ function buildArtifactManifest({ dir } = {}) {
   };
 }
 
+
+const CRLF = Buffer.from('\r\n');
+const LF = Buffer.from('\n');
+
+// CRLF -> LF at the byte level (safe for UTF-8: 0x0D/0x0A never occur
+// inside multibyte sequences). Returns null when no CRLF is present.
+function crlfToLf(buf) {
+  const out = [];
+  let idx = 0;
+  let hit;
+  while ((hit = buf.indexOf(CRLF, idx)) !== -1) {
+    out.push(buf.subarray(idx, hit), LF);
+    idx = hit + CRLF.length;
+  }
+  if (out.length === 0) return null;
+  out.push(buf.subarray(idx));
+  return Buffer.concat(out);
+}
+
+// Rewrite CRLF line endings to LF across the store. Idempotent;
+// binary-looking files (NUL byte present) are skipped untouched.
+function normalizeStore({ dir } = {}) {
+  const rootDir = dir ? path.resolve(dir) : benchmarkRunsDir();
+  let converted = 0;
+  let alreadyLf = 0;
+  let skippedBinary = 0;
+  for (const full of walkFiles(rootDir)) {
+    const buf = fs.readFileSync(full);
+    if (buf.includes(0)) { skippedBinary += 1; continue; }
+    const normalized = crlfToLf(buf);
+    if (normalized === null) { alreadyLf += 1; continue; }
+    fs.writeFileSync(full, normalized);
+    converted += 1;
+  }
+  return { converted, alreadyLf, skippedBinary };
+}
+
 function verifyArtifactManifest({ manifestPath = MANIFEST_PATH, storeRoot = artifactStoreRoot() } = {}) {
   let manifest;
   try {
@@ -103,6 +147,9 @@ if (require.main === module) {
     fs.mkdirSync(path.dirname(MANIFEST_PATH), { recursive: true });
     fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + '\n');
     console.log(JSON.stringify({ ok: true, mode: 'build', fileCount: manifest.fileCount, totalBytes: manifest.totalBytes, manifest: MANIFEST_PATH }));
+  } else if (mode === 'normalize') {
+    const r = normalizeStore();
+    console.log(JSON.stringify({ ok: true, mode: 'normalize', ...r }));
   } else if (mode === 'verify') {
     const r = verifyArtifactManifest();
     const out = { ok: r.ok, checked: r.checked, mismatchedCount: r.mismatched.length, missingCount: r.missing.length };
@@ -114,7 +161,7 @@ if (require.main === module) {
     console.log(JSON.stringify(out, null, 2));
     process.exitCode = r.ok ? 0 : 1;
   } else {
-    console.error(JSON.stringify({ ok: false, error: `usage: node scripts/iso/benchmark-artifacts.js [build [runs-dir]|verify]` }));
+    console.error(JSON.stringify({ ok: false, error: `usage: node scripts/iso/benchmark-artifacts.js [build [runs-dir]|normalize|verify]` }));
     process.exitCode = 2;
   }
 }
@@ -125,5 +172,6 @@ module.exports = {
   artifactStoreRoot,
   benchmarkRunsDir,
   buildArtifactManifest,
-  verifyArtifactManifest
+  verifyArtifactManifest,
+  normalizeStore
 };

@@ -22,7 +22,8 @@ const {
   artifactStoreRoot,
   benchmarkRunsDir,
   buildArtifactManifest,
-  verifyArtifactManifest
+  verifyArtifactManifest,
+  normalizeStore
 } = require('../scripts/iso/benchmark-artifacts');
 
 const SCRATCH = path.join(__dirname, '..', 'session-state', 'iso', 'artifact-test');
@@ -97,6 +98,34 @@ describe('artifact manifest build + verify', () => {
     const r = verifyArtifactManifest({ manifestPath: path.join(SCRATCH, 'absent.json'), storeRoot: STORE });
     assert.equal(r.ok, false);
     assert.match(r.error, /manifest unreadable/);
+  });
+});
+
+describe('normalizeStore (CRLF worktree repair)', () => {
+  beforeEach(() => {
+    fs.rmSync(SCRATCH, { recursive: true, force: true });
+    fs.mkdirSync(path.join(RUNS, 'trial-1'), { recursive: true });
+  });
+  afterEach(() => fs.rmSync(SCRATCH, { recursive: true, force: true }));
+
+  it('rewrites CRLF to LF, skips binary-looking files, and is idempotent', () => {
+    const textFile = path.join(RUNS, 'trial-1', 'result.json');
+    fs.writeFileSync(textFile, '{\r\n  "ok": true\r\n}\r\n');
+    const binFile = path.join(RUNS, 'trial-1', 'blob.bin');
+    const binBytes = Buffer.from([0x41, 0x00, 0x0d, 0x0a, 0x42]);
+    fs.writeFileSync(binFile, binBytes);
+    const lfFile = path.join(RUNS, 'trial-1', 'already.txt');
+    fs.writeFileSync(lfFile, 'plain\nlf\n');
+
+    const first = normalizeStore({ dir: RUNS });
+    assert.equal(first.converted, 1);
+    assert.equal(first.alreadyLf, 1);
+    assert.equal(first.skippedBinary, 1);
+    assert.equal(fs.readFileSync(textFile, 'utf8'), '{\n  "ok": true\n}\n');
+    assert.deepEqual(fs.readFileSync(binFile), binBytes, 'binary bytes untouched');
+
+    const second = normalizeStore({ dir: RUNS });
+    assert.equal(second.converted, 0, 'idempotent: nothing left to convert');
   });
 });
 
