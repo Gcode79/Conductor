@@ -24,7 +24,7 @@
 // byte-identical. Close VS Code and Kilo before running — the extension
 // rewrites the config from memory and would clobber the toggles.
 // Read-only with respect to everything except the config during the run;
-// probe sessions land in session-state/iso/negatable-probe/.
+// probe sessions land in session-state/iso/probe-workspace/.
 //
 // Usage (operator machine, repo root):
 //   node scripts/bisect-negatable-server.js [--dry-run] [--config <kilo.jsonc>]
@@ -153,12 +153,19 @@ function lineTimestamp(line) {
   return m ? m[1] : null;
 }
 
+// Evidence keyword: 'negatable' NOT followed by a word char or hyphen.
+// This rejects false hits where the substring is part of a path segment
+// (e.g. a workspace dir literally named 'negatable-probe' appears in the
+// session-created log line) while keeping genuine forms: "negatable"
+// quoted in error text, the JSON key "negatable":, or a bare word.
+const NEGATABLE_RE = /negatable(?![\w-])/;
+
 // Keep only negatable lines belonging to this probe: timestamp >= start
 // (when the line carries one) and, when sessionID is known, session match.
 function filterEvidenceLines(text, { startedAtISO, sessionID }) {
   return String(text || '')
     .split(/\r?\n/)
-    .filter((line) => line.includes('negatable'))
+    .filter((line) => NEGATABLE_RE.test(line))
     .filter((line) => {
       const ts = lineTimestamp(line);
       if (ts && startedAtISO && ts < startedAtISO) return false;
@@ -178,7 +185,12 @@ function sessionIdFromEvents(events) {
 }
 
 function summarizeMatch(line) {
-  return String(line || '').replace(/\s+/g, ' ').slice(0, 180);
+  const s = String(line || '');
+  const m = s.match(NEGATABLE_RE);
+  if (!m) return s.replace(/\s+/g, ' ').slice(0, 200);
+  const start = Math.max(0, m.index - 80);
+  const end = Math.min(s.length, m.index + m[0].length + 120);
+  return `${start > 0 ? '…' : ''}${s.slice(start, end).replace(/\s+/g, ' ')}${end < s.length ? '…' : ''}`;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -255,7 +267,7 @@ async function main() {
   };
   process.on('SIGINT', onSigint);
 
-  const workspace = path.join(__dirname, '..', 'session-state', 'iso', 'negatable-probe');
+  const workspace = path.join(__dirname, '..', 'session-state', 'iso', 'probe-workspace');
   fs.mkdirSync(workspace, { recursive: true });
   const logDir = path.join(os.homedir(), '.local', 'share', 'kilo', 'log');
 
@@ -281,7 +293,7 @@ async function main() {
     const sessionID = sessionIdFromEvents(res.events);
     const matchLines = filterEvidenceLines(collectDeltaText(beforeSnap, logDir), { startedAtISO, sessionID });
     const eventsText = JSON.stringify(res.events || []);
-    const eventsEvidence = eventsText.includes('negatable');
+    const eventsEvidence = NEGATABLE_RE.test(eventsText);
     const text = `${matchLines.join('\n')}\n${eventsEvidence ? eventsText : ''}\n${res.killed || ''}`;
     const hasTextEvent = (res.events || []).some((e) => e && e.type === 'text');
     const verdict = res.unavailable ? 'INCONCLUSIVE' : classifyProbe({ text, hasTextEvent, exitCode: res.exitCode });
@@ -400,4 +412,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { classifyProbe, candidatesFromConfig, sha256: sha256, main, newestKiloLog, readSince, MODEL, AGENT, TASK, parseArgs, snapshotLogDir, collectDeltaText, filterEvidenceLines, sessionIdFromEvents, summarizeMatch };
+module.exports = { classifyProbe, candidatesFromConfig, sha256: sha256, main, newestKiloLog, readSince, MODEL, AGENT, TASK, parseArgs, snapshotLogDir, collectDeltaText, filterEvidenceLines, sessionIdFromEvents, summarizeMatch, NEGATABLE_RE };

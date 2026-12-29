@@ -4,7 +4,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { classifyProbe, candidatesFromConfig, parseArgs, filterEvidenceLines, sessionIdFromEvents, snapshotLogDir, collectDeltaText } = require('../scripts/bisect-negatable-server.js');
+const { classifyProbe, candidatesFromConfig, parseArgs, filterEvidenceLines, sessionIdFromEvents, snapshotLogDir, collectDeltaText, summarizeMatch } = require('../scripts/bisect-negatable-server.js');
 
 describe('classifyProbe', () => {
   it('IN when negatable appears anywhere in log/events text', () => {
@@ -62,6 +62,23 @@ describe('filterEvidenceLines (anchored evidence)', () => {
     const fresh = line('2026-12-29T10:00:05.000Z', 'ses_ANY');
     const old = line('2026-12-29T08:06:42.373Z', 'ses_ANY');
     assert.deepEqual(filterEvidenceLines(`${old}\n${fresh}`, { startedAtISO, sessionID: null }), [fresh]);
+  });
+
+  it('excludes negatable only as a hyphenated path segment (workspace dir false positive)', () => {
+    // Session-created log line carrying the probe workspace path.
+    const created = `timestamp=2026-12-29T10:00:05.000Z level=INFO message=created id=ses_NEW directory="C:\\\\repo\\\\session-state\\\\iso\\\\negatable-probe" slug=x`;
+    assert.deepEqual(filterEvidenceLines(created, { startedAtISO, sessionID: 'ses_NEW' }), []);
+    // Genuine evidence on the SAME line shape still counts.
+    const genuine = `${created} error="Unknown name \\"negatable\\" at tools[0]"`;
+    assert.deepEqual(filterEvidenceLines(genuine, { startedAtISO, sessionID: 'ses_NEW' }), [genuine]);
+  });
+
+  it('summarizeMatch windows around the keyword, not the line start', () => {
+    const long = `${'x'.repeat(300)} Unknown name "negatable" at tools[0].function_declarations[352] ${'y'.repeat(300)}`;
+    const s = summarizeMatch(long);
+    assert.ok(s.includes('"negatable"'));
+    assert.ok(s.startsWith('…'));
+    assert.ok(s.length < 240);
   });
 
   it('ignores clean lines and empty text', () => {

@@ -42,7 +42,7 @@ const { spawn } = require('node:child_process');
 const { stripJsonc } = require('./diagnose-negatable-tool.js');
 const { createKiloTransport } = require('./iso/kilo-transport.js');
 const {
-  classifyProbe, snapshotLogDir, collectDeltaText, filterEvidenceLines, sessionIdFromEvents, summarizeMatch, sha256, MODEL, AGENT, TASK,
+  classifyProbe, snapshotLogDir, collectDeltaText, filterEvidenceLines, sessionIdFromEvents, summarizeMatch, NEGATABLE_RE, sha256, MODEL, AGENT, TASK,
 } = require('./bisect-negatable-server.js');
 
 const TARGET_SERVER = 'openrouter';
@@ -164,7 +164,7 @@ async function main() {
   };
   process.on('SIGINT', onSigint);
 
-  const workspace = path.join(__dirname, '..', 'session-state', 'iso', 'negatable-probe');
+  const workspace = path.join(__dirname, '..', 'session-state', 'iso', 'probe-workspace');
   const logDir = path.join(os.homedir(), '.local', 'share', 'kilo', 'log');
 
   let exitCode = 0;
@@ -181,7 +181,7 @@ async function main() {
       const sessionID = sessionIdFromEvents(res.events);
       const matchLines = filterEvidenceLines(collectDeltaText(beforeSnap, logDir), { startedAtISO, sessionID });
       const eventsText = JSON.stringify(res.events || []);
-      const eventsEvidence = eventsText.includes('negatable');
+      const eventsEvidence = NEGATABLE_RE.test(eventsText);
       const text = `${matchLines.join('\n')}\n${eventsEvidence ? eventsText : ''}\n${res.killed || ''}`;
       const verdict = res.unavailable ? 'INCONCLUSIVE'
         : classifyProbe({ text, hasTextEvent: (res.events || []).some((e) => e && e.type === 'text'), exitCode: res.exitCode });

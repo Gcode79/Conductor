@@ -660,7 +660,22 @@ the session, and the first matching line). Anchoring proven in sandbox
 against a sticky-log fixture (historical + other-session `negatable`
 lines correctly excluded; genuine owner found). Owner identification
 restarts from a fresh `--multi` run under the anchored classifier;
-retry11 stays gated until that completes.
+retry11 stays gated until that completes. **Second classifier defect
+(operator anchored re-run):** phase 0 again read IN — but the evidence
+line was the probe session's *created* log line, matching only because
+the probe workspace directory was literally named `negatable-probe`
+(the substring sits in the `directory=` path of every session-created
+line). The same probe also hit the 120 s deadline (silent quota-retry
+hang pattern), which the classifier correctly treats as inconclusive
+*absent* genuine evidence. Fixes: the evidence regex requires
+`negatable` not followed by a word char/hyphen (quoted error text and
+JSON keys still match; path segments do not), the scratch dir is
+renamed `probe-workspace`, and `MATCH_LINE` now shows a window around
+the keyword instead of the line start. Proven in sandbox against a
+fixture reproducing the created-line path false positive (phase 0 OUT,
+genuine owner still IN). Conclusions remain suspended pending a clean
+anchored `--multi` run; a phase-0 INCONCLUSIVE abort there means the
+route is cooling and the run should be repeated when it answers.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
