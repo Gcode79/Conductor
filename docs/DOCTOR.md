@@ -96,6 +96,12 @@ node scripts/run-combined-without-openrouter.js --proxy -- --arm combined ...
   config write) — runner arguments must follow `--`. (Hardened after a
   stale-checkout canary leaked `--proxy` into the runner as an
   "unknown argument" only after a wasted probe.)
+- `--pace-ms <ms>` (proxy modes only; exit 2 without `--proxy`) spaces
+  forwarded request *starts* at least that far apart in the dialect
+  proxy (Phase 4a availability pacing — see `docs/WINDOWS-KILO-TESTING.md`).
+  Positive waits log as `PROXY_LOG: PACE wait_ms=N`. Mechanism proven
+  in sandbox; live efficacy against the free-quota credential budget
+  is measured by canary, not assumed.
 - Provider baseURLs on port 20128 are rewritten to
   `http://127.0.0.1:<proxyPort>` (path suffix preserved); if none
   match, the wrapper aborts before any write

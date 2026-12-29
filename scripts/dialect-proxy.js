@@ -18,9 +18,17 @@
 // untouched. Every strip is logged as a count + first paths (tool names
 // and schema paths only — never headers, bodies, or keys).
 //
+// Phase 4a pacing (opt-in --pace-ms): forwarded request *starts* are
+// spaced at least paceMs apart (FIFO slots reserved on arrival; only
+// the forward is delayed, responses untouched). Observed failure
+// shape on free quota: chain-link dispatches (primary -> builder ->
+// verifier -> reviewer) burst within the same credential minute and
+// later links cool; spacing starts spreads spend across minute
+// windows. Positive waits log as `PACE wait_ms=N`.
+//
 // Usage:
 //   node scripts/dialect-proxy.js [--port 20129] [--host 127.0.0.1]
-//                                 [--upstream http://127.0.0.1:20128]
+//                                 [--upstream http://127.0.0.1:20128] [--pace-ms <ms>]
 // Point the Kilo provider baseURL at http://127.0.0.1:20129/v1 for the
 // duration of a run (the combined-run wrapper does this under backup/
 // restore; see Phase 3b notes in docs/DOCTOR.md).
@@ -61,10 +69,44 @@ function sanitizeRequestBody(obj) {
   return { body, stripped };
 }
 
-function createProxyServer({ upstream, onStrip } = {}) {
+// FIFO pacing gate (Phase 4a): each acquire() reserves the next start
+// slot at least paceMs after the previous one. Slots are assigned
+// synchronously in arrival order (no overtaking); the returned promise
+// resolves after the wait (immediately when pacing is off or the slot
+// is now). Only positive waits are reported via onPace. Exported for
+// deterministic unit tests (mock timers) that need no sockets.
+function createPaceGate(paceMs, onPace) {
+  const pace = Number.isFinite(paceMs) && paceMs > 0 ? Math.floor(paceMs) : 0;
+  let nextSlotAt = 0;
+  return function acquirePaceSlot() {
+    if (pace === 0) return Promise.resolve(0);
+    const now = Date.now();
+    const slot = Math.max(now, nextSlotAt);
+    nextSlotAt = slot + pace;
+    const wait = slot - now;
+    if (wait <= 0) return Promise.resolve(0);
+    if (onPace) onPace(wait);
+    return new Promise((resolve) => setTimeout(() => resolve(wait), wait));
+  };
+}
+
+function createProxyServer({ upstream, onStrip, paceMs = 0, onPace } = {}) {
   const upstreamUrl = new URL(upstream || 'http://127.0.0.1:20128');
+  const acquirePaceSlot = createPaceGate(paceMs, onPace);
   const server = http.createServer((req, res) => {
-    const startForward = (bodyBuf) => {
+    // Client-gone signal for the gate wait: the response socket closing
+    // before we forward. (req.destroyed is NOT usable here — after the
+    // buffered body is consumed the request stream auto-destroys, which
+    // would make every paced forward silently bail.)
+    let clientGone = false;
+    res.on('close', () => { clientGone = true; });
+    const failForward = () => {
+      if (!res.headersSent && !res.writableEnded) res.writeHead(502, { 'content-type': 'application/json' });
+      if (!res.writableEnded) res.end(JSON.stringify({ error: { message: 'dialect-proxy: upstream unavailable' } }));
+    };
+    const startForward = async (bodyBuf) => {
+      await acquirePaceSlot();
+      if (clientGone || res.writableEnded) return null;
       const headers = { ...req.headers, host: upstreamUrl.host };
       if (bodyBuf) {
         headers['content-length'] = Buffer.byteLength(bodyBuf);
@@ -89,7 +131,10 @@ function createProxyServer({ upstream, onStrip } = {}) {
     };
 
     const wantsJson = req.method === 'POST' && /application\/json/i.test(req.headers['content-type'] || '');
-    if (!wantsJson) { req.pipe(startForward(null)); return; }
+    if (!wantsJson) {
+      startForward(null).then((up) => { if (up) req.pipe(up); }).catch(failForward);
+      return;
+    }
 
     const chunks = [];
     let size = 0;
@@ -109,18 +154,19 @@ function createProxyServer({ upstream, onStrip } = {}) {
           if (onStrip) onStrip(stripped);
         }
       } catch { /* not JSON after all — forward untouched */ }
-      startForward(outBody);
+      startForward(outBody).catch(failForward);
     });
   });
   return server;
 }
 
 function parseArgs(argv) {
-  const args = { port: 20129, host: '127.0.0.1', upstream: 'http://127.0.0.1:20128', help: false };
+  const args = { port: 20129, host: '127.0.0.1', upstream: 'http://127.0.0.1:20128', paceMs: 0, help: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--port' && argv[i + 1]) args.port = Number(argv[++i]) || args.port;
     else if (argv[i] === '--host' && argv[i + 1]) args.host = argv[++i];
     else if (argv[i] === '--upstream' && argv[i + 1]) args.upstream = argv[++i];
+    else if (argv[i] === '--pace-ms' && argv[i + 1]) args.paceMs = Math.max(0, Number(argv[++i]) || 0);
     else if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
     else { console.error(`unknown argument: ${argv[i]}`); args.help = true; }
   }
@@ -130,18 +176,20 @@ function parseArgs(argv) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('usage: node scripts/dialect-proxy.js [--port 20129] [--host 127.0.0.1] [--upstream http://127.0.0.1:20128]');
+    console.log('usage: node scripts/dialect-proxy.js [--port 20129] [--host 127.0.0.1] [--upstream http://127.0.0.1:20128] [--pace-ms <ms>]');
     return 0;
   }
   const server = createProxyServer({
     upstream: args.upstream,
+    paceMs: args.paceMs,
+    onPace: (waitMs) => console.log(`PACE wait_ms=${waitMs}`),
     onStrip: (stripped) => {
       const shown = stripped.slice(0, MAX_STRIP_LOG_PATHS).map((s) => `${s.tool}:${s.path}`).join(' ');
       console.log(`STRIP count=${stripped.length} ${shown}${stripped.length > MAX_STRIP_LOG_PATHS ? ` (+${stripped.length - MAX_STRIP_LOG_PATHS} more)` : ''}`);
     },
   });
   server.listen(args.port, args.host, () => {
-    console.log(`DIALECT_PROXY listening http://${args.host}:${args.port} -> ${args.upstream}`);
+    console.log(`DIALECT_PROXY listening http://${args.host}:${args.port} -> ${args.upstream}${args.paceMs > 0 ? ` pace_ms=${args.paceMs}` : ''}`);
   });
   return 0;
 }
@@ -150,4 +198,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { sanitizeRequestBody, createProxyServer, parseArgs };
+module.exports = { sanitizeRequestBody, createProxyServer, createPaceGate, parseArgs };

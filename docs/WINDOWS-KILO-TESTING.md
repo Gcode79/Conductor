@@ -866,6 +866,41 @@ kill (duration 601,083ms, `ok:false`, ledger appended,
 `CONFIG_RESTORED: true`). The schema-compatibility ceiling is
 lifted live; credential availability is now the sole blocker —
 Phase 4 (pacing/resume) territory.
+**Phase 4a: availability pacing shipped (opt-in).** Seam analysis
+first: `conductor-only-run.js` makes exactly one `transport.run()`
+per invocation in every arm — builder/verifier/reviewer dispatches
+happen *inside* the single Kilo session, observed post-hoc — so the
+runner cannot pace or resume individual links. Viable seams: (a) the
+dialect proxy, which sees every request start in combined+proxy
+mode; (b) transport lifecycle (stall watchdog -> fast attributed
+DNF); (c) wrapper-level retry after cooldown. Phase 4a implements
+(a): `--pace-ms <ms>` on `dialect-proxy.js` reserves FIFO start
+slots so forwarded requests are spaced ≥ paceMs apart (only the
+forward is delayed; responses/SSE untouched; positive waits log as
+`PACE wait_ms=N`), plumbed through the wrapper (`--pace-ms`,
+requires `--proxy`, exit 2 otherwise; spawn arg + `PROXY_READY`
+annotation). Rationale: the observed failure shape is dispatch
+bursts at chain-link boundaries inside one credential minute;
+spacing starts spreads spend across minute windows. Honest scoping:
+the exact limiter (RPM vs token-mass vs window length) is not
+identified — pacing is a mechanism whose live efficacy the canary
+measures (one combined task with e.g. `--pace-ms 20000`), not an
+assumed fix. Sandbox-proven: live-socket pacing test (upstream
+arrival gaps ≥ floor, bodies intact; skips under the contained
+`--permission` battery per house precedent, with the gate math
+separately locked there by deterministic mock-timer unit tests),
+wrapper harness (pace_ms in child listening line + PROXY_READY,
+probe OUT, config restored), CLI guard exit 2. A real defect was caught by the new test: the
+initial client-gone guard used `req.destroyed`, which is already
+true after the buffered body auto-destroys the request stream —
+every paced forward silently bailed and clients hung; replaced with
+a response-close flag and regression-locked by the live test.
+Deferred: (b) stall watchdog as Phase 4b (certain wall-clock value:
+cooling runs currently burn the full 600s deadline in Kilo's silent
+retry loop), (c) resume/retry-loop as Phase 4c contingent on pacing
+canary data — resume-at-link would need prompt-level steering
+inside Kilo (fuzzier), whole-runner retry needs no prompt changes
+but re-spends the builder dispatch.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

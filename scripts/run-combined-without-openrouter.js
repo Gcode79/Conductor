@@ -34,7 +34,7 @@
 //   node scripts/run-combined-without-openrouter.js --proxy -- --arm combined ...
 //   node scripts/run-combined-without-openrouter.js --dry-run -- --arm combined ...
 // Wrapper flags (before `--`): --config <kilo.jsonc> --runner <path>
-//   --disable <server[,server...]> --proxy [--proxy-port <p>] [--upstream <url>]
+//   --disable <server[,server...]> --proxy [--proxy-port <p>] [--upstream <url>] [--pace-ms <ms>]
 //   --skip-probe --timeout-ms <ms> --dry-run
 //
 // --proxy mode (Phase 3b): instead of disabling servers, rewrite the
@@ -71,7 +71,7 @@ const DEFAULT_PROBE_TIMEOUT_MS = 120000;
 // error after a wasted probe. Runner arguments require the `--`
 // separator — every documented invocation already uses it.
 function parseWrapperArgs(argv) {
-  const out = { config: null, runner: null, disable: null, proxy: false, proxyPort: 20129, upstream: null, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [], unknown: [] };
+  const out = { config: null, runner: null, disable: null, proxy: false, proxyPort: 20129, upstream: null, paceMs: 0, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [], unknown: [] };
   const dd = argv.indexOf('--');
   const head = dd >= 0 ? argv.slice(0, dd) : argv;
   const tail = dd >= 0 ? argv.slice(dd + 1) : [];
@@ -83,6 +83,7 @@ function parseWrapperArgs(argv) {
     else if (a === '--proxy') out.proxy = true;
     else if (a === '--proxy-port' && head[i + 1]) out.proxyPort = Number(head[++i]) || out.proxyPort;
     else if (a === '--upstream' && head[i + 1]) out.upstream = head[++i];
+    else if (a === '--pace-ms' && head[i + 1]) out.paceMs = Math.max(0, Number(head[++i]) || 0);
     else if (a === '--timeout-ms' && head[i + 1]) out.timeoutMs = Number(head[++i]) || DEFAULT_PROBE_TIMEOUT_MS;
     else if (a === '--skip-probe') out.skipProbe = true;
     else if (a === '--dry-run') out.dryRun = true;
@@ -174,13 +175,17 @@ async function main() {
     return 0;
   }
   if (args.unknown.length > 0) {
-    console.log(`USAGE_ERROR: unrecognized wrapper flag(s): ${args.unknown.join(' ')} (wrapper flags: --config --runner --disable --proxy --proxy-port --upstream --timeout-ms --skip-probe --dry-run --help; runner arguments go after '--')`);
+    console.log(`USAGE_ERROR: unrecognized wrapper flag(s): ${args.unknown.join(' ')} (wrapper flags: --config --runner --disable --proxy --proxy-port --upstream --pace-ms --timeout-ms --skip-probe --dry-run --help; runner arguments go after '--')`);
     return 2;
   }
   const disabledServers = (args.disable && args.disable.length > 0) ? args.disable : [TARGET_SERVER];
   const proxyMode = !!args.proxy;
   if (proxyMode && args.disable) {
     console.log('USAGE_ERROR: --proxy and --disable are mutually exclusive (proxy keeps servers enabled; disable quarantines them)');
+    return 2;
+  }
+  if (args.paceMs > 0 && !proxyMode) {
+    console.log('USAGE_ERROR: --pace-ms requires --proxy (request pacing lives in the dialect proxy)');
     return 2;
   }
   const configPath = args.config
@@ -268,7 +273,9 @@ async function main() {
       fs.writeFileSync(configPath, JSON.stringify(rewrite.cfg, null, 2) + '\n');
       for (const r of rewrite.replaced) console.log(`REWROTE provider=${r.provider} path=${r.path} :20128 -> :${args.proxyPort}`);
       const upstreamBase = args.upstream || rewrite.replaced[0].fromOrigin || 'http://127.0.0.1:20128';
-      proxyChild = spawn(process.execPath, [path.join(__dirname, 'dialect-proxy.js'), '--port', String(args.proxyPort), '--upstream', upstreamBase], {
+      const proxyArgs = [path.join(__dirname, 'dialect-proxy.js'), '--port', String(args.proxyPort), '--upstream', upstreamBase];
+      if (args.paceMs > 0) proxyArgs.push('--pace-ms', String(args.paceMs));
+      proxyChild = spawn(process.execPath, proxyArgs, {
         cwd: path.join(__dirname, '..'),
         env: process.env,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -288,7 +295,7 @@ async function main() {
       pump(proxyChild.stdout);
       pump(proxyChild.stderr);
       await waitForPort(args.proxyPort);
-      console.log(`PROXY_READY: dialect proxy on :${args.proxyPort} -> ${upstreamBase} (backup at ${backupPath})`);
+      console.log(`PROXY_READY: dialect proxy on :${args.proxyPort} -> ${upstreamBase}${args.paceMs > 0 ? ` pace_ms=${args.paceMs}` : ''} (backup at ${backupPath})`);
     } else {
       const toggled = applyToggleMany(cfg, disabledServers, false).cfg;
       fs.writeFileSync(configPath, JSON.stringify(toggled, null, 2) + '\n');

@@ -43,6 +43,11 @@ describe('parseWrapperArgs', () => {
     assert.equal(parseWrapperArgs(['--', '--x']).proxy, false);
   });
 
+  it('parses --pace-ms (default 0)', () => {
+    assert.equal(parseWrapperArgs(['--proxy', '--pace-ms', '20000', '--', '--x']).paceMs, 20000);
+    assert.equal(parseWrapperArgs(['--', '--x']).paceMs, 0);
+  });
+
   it('parses --runner and --timeout-ms', () => {
     const a = parseWrapperArgs(['--runner', 'r.js', '--timeout-ms', '45000', '--', '--x']);
     assert.equal(a.runner, 'r.js');
