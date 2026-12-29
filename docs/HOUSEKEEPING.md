@@ -49,16 +49,18 @@ Grouped catalog of all 73 files. No moves/renames (see H7).
 and `probe-body.json` (operator direct-call probe bodies saved in the
 repo root). Already-tracked files are unaffected by design.
 
-### H4 — Test-run churn on tracked evidence — OPEN (decision)
-Every contained suite run rewrites 10 tracked files
-(`evidence/{adapter,contract,kilo,regression,runtime}-test/*.jsonl`
-and `.head` companions), leaving a dirty tree that must be restored
-before committing. Options:
-(a) redirect those test outputs to ignored scratch
-(`test/fixtures/...` style, per `.gitignore` precedent) — a dedicated
-test-infra change with full-battery proof;
-(b) keep restore-before-commit discipline.
-Recommendation: (a), scheduled as its own change, not bundled here.
+### H4 — Test-run churn on tracked evidence — DONE 2026-12-29
+Option (a) implemented: the eight affected suites
+(`contracts-f-g`, `kilo-adapter`, `model-tier-registry`,
+`opencode-adapter`, `regressions`, `runtime`,
+`acceptance-corrections`, `contracts-resources`) now write their
+ledger scratch to the gitignored `session-state/iso/` tree (the
+containment-gate precedent; all already `rmSync`'d their dirs in
+`beforeEach`, so no fixture semantics changed), and the 14 tracked
+leftover files under `evidence/{adapter,contract,kilo,regression,
+runtime,resource}-test/` were removed. Verified: full battery green
+with zero `evidence/` churn in `git status` afterwards (no restore
+step). `test/fixtures/tmp-*/` also ignored for crash residue.
 
 ### H5 — Checkpoint series consolidation — GATED (operator decision)
 50 `docs/CHECKPOINT-0.2B*.md` files (r2–r49b). Consolidation or

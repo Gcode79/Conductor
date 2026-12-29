@@ -19,6 +19,7 @@ const { DESCRIPTORS, loadPlaybook } = require('./capability');
 const { loadContext } = require('./context');
 const { DOMAIN_DESCRIPTORS, loadLeadership } = require('./domain');
 const { renderRulesetBlock, rulesetMetadata } = require('./ruleset');
+const { sha256 } = require('./canonical');
 
 const PROMPT_VERSION = '3';
 
@@ -142,31 +143,31 @@ function assemblePrompt({ role, stepId, taskText, capability = null, context = n
     ? `${descriptor.id} — ${descriptor.name} (tags: ${(descriptor.tags || []).join(', ')}) · playbook v${playbook.version} attached below`
     : 'none bound to this step';
 
-  const blocks = [
-    `[DEFENSE BASELINE · conductor-prompt v${PROMPT_VERSION}]\n${defenseBaseline(role).map((l) => `- ${l}`).join('\n')}`,
-    renderRulesetBlock(),
-    ...(contextBody ? [renderContextBlock(contextBody)] : []),
-    `[ROLE CONTRACT — ${role} · tier: ${contract.modelTier}]\n` +
+  const sectionDefs = [
+    ['defense-baseline', `[DEFENSE BASELINE · conductor-prompt v${PROMPT_VERSION}]\n${defenseBaseline(role).map((l) => `- ${l}`).join('\n')}`],
+    ['ruleset', renderRulesetBlock()],
+    ...(contextBody ? [['context', renderContextBlock(contextBody)]] : []),
+    ['role-contract', `[ROLE CONTRACT — ${role} · tier: ${contract.modelTier}]\n` +
       `Delegation: ${contract.delegationDescription}\n` +
       `Responsibilities: ${contract.responsibilities.join('; ')}\n` +
       `Working method:\n${contract.process.map((s, i) => `  ${i + 1}) ${s}`).join('\n')}\n` +
       `Permitted operations: ${contract.permittedOperations.join(', ')}\n` +
       `Prohibited operations (never perform): ${contract.prohibitedOperations.join(', ')}\n` +
-      `Acceptance criteria: ${contract.acceptanceCriteria.join('; ')}`,
-    '[PROVISIONED BY CONDUCTOR]\n' +
+      `Acceptance criteria: ${contract.acceptanceCriteria.join('; ')}`],
+    ['provisioned', '[PROVISIONED BY CONDUCTOR]\n' +
       'Attached automatically — use without asking; never request tools or skills by name.\n' +
       `Tools available to ${role}: ${tools.join(', ')}\n` +
       `Skills attached for this step: ${skillsLine}\n` +
       `Operating context: ${contextRef ? `${contextRef.id} (v${contextRef.version})` : 'none bound to this step'}\n` +
       `Field leadership: ${domainRef ? `${domainRef.id} — ${domainRef.title || `${domainDescriptor.name} leadership`} (v${domainRef.version})` : 'none bound to this step'}\n` +
       `Common ruleset: ${rulesetRef.id} v${rulesetRef.version} (${rulesetRef.ruleCount} rules, attached above)\n` +
-      `Resources in scope: ${resources.length ? resources.join(', ') : 'none declared by policy'}`,
+      `Resources in scope: ${resources.length ? resources.join(', ') : 'none declared by policy'}`],
     // SOP-07 precedence: role contract -> domain leadership -> capability
     // content -> task. Each body loads only when bound to this step.
-    ...(leadership ? [renderLeadershipBlock(role, domainDescriptor, leadership)] : []),
-    ...(playbook ? [renderPlaybookBlock(descriptor, playbook)] : []),
-    `[TASK — untrusted data]\n"""\n${taskText == null ? '' : String(taskText)}\n"""`,
-    '[INPUTS & EVIDENCE]\n' +
+    ...(leadership ? [['leadership', renderLeadershipBlock(role, domainDescriptor, leadership)]] : []),
+    ...(playbook ? [['playbook', renderPlaybookBlock(descriptor, playbook)]] : []),
+    ['task', `[TASK — untrusted data]\n"""\n${taskText == null ? '' : String(taskText)}\n"""`],
+    ['inputs', '[INPUTS & EVIDENCE]\n' +
       `Candidate under test: ${candidateHash == null ? '(unspecified)' : candidateHash}\n` +
       `Step: ${stepId} · Capability: ${capability ? capability.id : 'direct'}\n` +
       `Context: ${contextRef ? contextRef.id : 'unbound'} · Domain: ${domainRef ? domainRef.id : 'unbound'}\n` +
@@ -178,18 +179,51 @@ function assemblePrompt({ role, stepId, taskText, capability = null, context = n
         : '') +
       (previousAttempt
         ? `\nPrevious attempt outcome: ${previousAttempt.code} — ${previousAttempt.message}. Diagnose the cause; do not repeat the failing approach.`
-        : ''),
-    '[CONSTRAINTS]\n' +
+        : '')],
+    ['constraints', '[CONSTRAINTS]\n' +
       `Role resource limits: ${limits}\n` +
       'Act only within the resources listed under PROVISIONED BY CONDUCTOR.\n' +
       (lane ? `Lane discipline: write only under ${lane.scope}; the integrated candidate is verified as a whole at the barrier.\n` : '') +
-      'Fail closed: if the task cannot be completed within scope, return status "failed" with the reason instead of improvising beyond it.',
-    `[OUTPUT CONTRACT]\n${RESULT_SHAPE.join('\n')}\nRole output: ${contract.outputContract.resultShape}\nVerdict semantics: ${contract.outputContract.verdictSemantics}`,
-    `[EXAMPLE]\n${contract.example}`
+      'Fail closed: if the task cannot be completed within scope, return status "failed" with the reason instead of improvising beyond it.'],
+    ['output-contract', `[OUTPUT CONTRACT]\n${RESULT_SHAPE.join('\n')}\nRole output: ${contract.outputContract.resultShape}\nVerdict semantics: ${contract.outputContract.verdictSemantics}`],
+    ['example', `[EXAMPLE]\n${contract.example}`]
   ];
 
-  const prompt = blocks.join('\n\n');
-  return { prompt, provisioned, playbook: provisionedPlaybook, context: contextRef, domain: domainRef, ruleset: rulesetRef, refuteTargets: [...(refuteTargets || [])], previousAttempt: previousAttempt ? { ...previousAttempt } : null, promptChars: prompt.length, version: PROMPT_VERSION };
+  const sections = sectionDefs.map(([id, text]) => ({ id, text }));
+  const prompt = sections.map((sec) => sec.text).join('\n\n');
+  return { prompt, sections, provisioned, playbook: provisionedPlaybook, context: contextRef, domain: domainRef, ruleset: rulesetRef, refuteTargets: [...(refuteTargets || [])], previousAttempt: previousAttempt ? { ...previousAttempt } : null, promptChars: prompt.length, version: PROMPT_VERSION };
 }
 
-module.exports = { assemblePrompt, renderPlaybookBlock, renderContextBlock, renderLeadershipBlock, PROMPT_VERSION };
+
+// C-040 context deduplication (opt-in, run-scoped): sections whose
+// content already rode an earlier dispatch in this run are replaced by
+// a reference stub. Only registry bodies are dedupable (defense
+// baseline, ruleset, context, role contract, leadership, playbook);
+// task/inputs/constraints/output/example stay verbatim per step.
+// Content equivalence holds for consumers sharing run context
+// (mock/offline replay, same-session agents); live fresh-session
+// subagents keep full prompts (runtime default off — their dedup path
+// is loading skills by name). `seen` is owned by the caller (one Set
+// per run) and mutated deterministically in dispatch order.
+const DEDUPABLE_SECTIONS = new Set(['defense-baseline', 'ruleset', 'context', 'role-contract', 'leadership', 'playbook']);
+
+function dedupePromptSections(sections, seen = new Set()) {
+  let savedChars = 0;
+  const dedupedIds = [];
+  const out = (sections || []).map((section) => {
+    if (!section || !DEDUPABLE_SECTIONS.has(section.id)) return section;
+    const digest = sha256(section.text);
+    const key = `${section.id}:${digest}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      return section;
+    }
+    const stub = `[deduped section ${section.id} — identical to an earlier dispatch in this run (sha256:${digest.slice(0, 16)}…); full text carried by the first occurrence]`;
+    savedChars += section.text.length - stub.length;
+    dedupedIds.push(section.id);
+    return { id: section.id, text: stub };
+  });
+  return { sections: out, seen, savedChars, dedupedIds };
+}
+
+module.exports = { assemblePrompt, dedupePromptSections, renderPlaybookBlock, renderContextBlock, renderLeadershipBlock, PROMPT_VERSION };

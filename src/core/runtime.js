@@ -16,7 +16,7 @@ const scheduler = require('./scheduler');
 const evidence = require('./evidence');
 const verifier = require('./verifier');
 const roles = require('./roles');
-const { assemblePrompt } = require('./prompt');
+const { assemblePrompt, dedupePromptSections } = require('./prompt');
 const { canonical } = require('./canonical');
 const { createLedger } = require('./ledger');
 const { resolveContainment, wrapAdapter } = require('./containment-gate');
@@ -143,7 +143,7 @@ async function dispatchWithDeadline(adapter, req, timeoutMs) {
   }
 }
 
-async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment, contextId = null, domainId = null, lanes = [] }) {
+async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment, contextId = null, domainId = null, lanes = [], contextDedup = false }) {
   const budgetError = validateBudgets(budgets);
   if (budgetError) {
     return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
@@ -175,6 +175,10 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const maxParallel = Math.min(budgets.maxParallel ?? 4, 8);
 
   const metrics = emptyMetrics();
+  // C-040 context dedup (opt-in): run-scoped registry of prompt sections
+  // already sent verbatim; later identical sections become references.
+  // Default off — fresh-session live agents always receive full prompts.
+  const seenPromptBlocks = contextDedup ? new Set() : null;
   const reasons = [];
   const diagnoses = [];
   let lastRejectionGrounds = null; // SOP-08 refutation targets from the latest reviewer rejection
@@ -615,6 +619,13 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           refuteTargets: role === 'Verifier' && lastRejectionGrounds ? lastRejectionGrounds.findings : [],
           previousAttempt: tryNo === 0 ? null : lastStepFailure
         });
+        let promptText = assembled.prompt;
+        if (contextDedup) {
+          const dd = dedupePromptSections(assembled.sections, seenPromptBlocks);
+          promptText = dd.sections.map((sec) => sec.text).join('\n\n');
+          metrics.dedupedChars = (metrics.dedupedChars || 0) + dd.savedChars;
+          metrics.dedupedBlocks = (metrics.dedupedBlocks || 0) + dd.dedupedIds.length;
+        }
         try {
           inFlightDispatches += 1;
           if (inFlightDispatches > metrics.maxConcurrentDispatches) metrics.maxConcurrentDispatches = inFlightDispatches;
@@ -623,7 +634,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
               invocationId: `${stepId}-try${dispatchAttempt}`,
               identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
               capabilityId: planned.capabilityId || 'direct',
-              inputs: { candidateHash, text, workspace, prompt: assembled.prompt, provisioned: assembled.provisioned, context: assembled.context, domain: assembled.domain, ruleset: assembled.ruleset, lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt }
+              inputs: { candidateHash, text, workspace, prompt: promptText, provisioned: assembled.provisioned, context: assembled.context, domain: assembled.domain, ruleset: assembled.ruleset, lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt }
             }, budgets.deadlineMs);
           } finally {
             inFlightDispatches -= 1;
