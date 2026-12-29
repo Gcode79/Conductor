@@ -605,7 +605,17 @@ declaration 352's owner is identified next by direct MCP enumeration
 provider call, no config secrets printed, fixture-verified over fake
 stdio and SSE-remote servers) rather than Kilo logs; the omniroute UI
 request-logs route was tried on the operator machine and exposed no
-definitive payload, so it is superseded by enumeration.
+definitive payload, so it is superseded by enumeration. **Enumeration
+result (operator machine):** direct `tools/list` succeeded only for
+cloudflare-docs (2 tools) and openrouter (18 tools), both clean; the
+other nine remote servers returned 401 unauthenticated (stripe 400) —
+Kilo reaches them with OAuth tokens from its own auth store, invisible
+to direct HTTP. Definitive identification therefore bisects with Kilo
+itself (`scripts/bisect-negatable-server.js`: phase-0 all-disabled
+builtin check, then binary search toggling only `enabled` flags;
+offender-enabled probes fail fast on the 400 with no generation quota
+spent; config backed up and restored byte-identical, sha256-verified;
+loop proven against a fake transport in sandbox).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
