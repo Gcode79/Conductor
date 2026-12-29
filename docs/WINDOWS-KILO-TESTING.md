@@ -1277,6 +1277,19 @@ successful attempt's `dispatchOrderObserved` carries the
 naming verdict. (Wrapper retry appends `--resume`; the
 domain runner records `resume=unsupported` and runs full —
 correct here, nothing to resume on a startup cooling.)
+**Phase 5a canary, wrapper-form correction:** the wrapped
+attempt never reached the runner — the wrapper's default
+toggles zapier in the real config and gates on its
+verification probe, which cooled (`RESULT=INCONCLUSIVE`,
+120s deadline) and aborted fail-closed (`CONFIG_RESTORED:
+true`, sha256 match). The wrapper retry loop therefore does
+not ride out window exhaustion for isolated arms: its probe
+is the gate. Isolated-arm probes stay direct (scratch home
+declares no MCP servers — no negatable surface — so the
+probe's schema purpose does not apply), spaced to let the
+credential window refill; two consecutive primary-startup
+coolings (`15:44:03Z`, `15:55:10Z`) measure the window, not
+the arm.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
