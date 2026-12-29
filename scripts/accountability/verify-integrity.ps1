@@ -24,12 +24,14 @@ param(
 
 # --- Deterministic module loading -------------------------------------------
 # Get-FileHash / ConvertFrom-Json / ConvertTo-Json live in
-# Microsoft.PowerShell.Utility, which this host discovers via PSModulePath.
-# When launched from a PowerShell 7 session, a Windows PowerShell 5.1 child
-# inherits PS7's PSModulePath (no $PSHOME\Modules entry), Utility fails to
-# auto-load, and the script dies mid-run ("The term 'Get-FileHash' is not
-# recognized") leaving stdout empty. Repair the path for this host and load
-# the module explicitly so behaviour never depends on the launching shell.
+# Microsoft.PowerShell.Utility. When launched from a PowerShell 7 session, a
+# Windows PowerShell 5.1 child inherits PS7's session module path (captured
+# at host startup, no $PSHOME\Modules entry for this host): Utility
+# auto-load fails and the script dies mid-run ("The term 'Get-FileHash' is
+# not recognized") leaving stdout empty. Editing $env:PSModulePath afterwards
+# does not reliably re-target discovery either. So: repair the env path for
+# child processes and, decisively, import Utility by explicit path from this
+# host's own module directory, bypassing name-based discovery entirely.
 # Only always-available cmdlets are used until the import.
 $hostModuleDir = Join-Path $PSHOME 'Modules'
 if (Test-Path -LiteralPath $hostModuleDir) {
@@ -38,8 +40,11 @@ if (Test-Path -LiteralPath $hostModuleDir) {
         $env:PSModulePath = (@($hostModuleDir) + $modulePathParts) -join ';'
     }
 }
-if (-not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) {
-    Import-Module Microsoft.PowerShell.Utility -ErrorAction Stop
+$utilityManifest = Join-Path $hostModuleDir 'Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1'
+if (Test-Path -LiteralPath $utilityManifest) {
+    Import-Module $utilityManifest -Force -ErrorAction Stop
+} else {
+    Import-Module Microsoft.PowerShell.Utility -Force -ErrorAction Stop
 }
 
 $ErrorActionPreference = "Stop"

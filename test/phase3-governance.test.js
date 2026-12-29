@@ -467,7 +467,9 @@ describe('Phase 3 item 6 - child-process containment is independent of Node perm
     }
     const ps1 = fs.readFileSync(path.join(ROOT, 'scripts/accountability/verify-integrity.ps1'), 'utf8');
     assert.match(ps1, /Join-Path \$PSHOME 'Modules'/);
-    assert.match(ps1, /Import-Module Microsoft\.PowerShell\.Utility/);
+    assert.match(ps1, /Microsoft\.PowerShell\.Utility\.psd1/);
+    assert.match(ps1, /Import-Module \$utilityManifest -Force/);
+    assert.match(ps1, /Import-Module Microsoft\.PowerShell\.Utility -Force/);
   });
 });
 
