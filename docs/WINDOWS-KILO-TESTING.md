@@ -749,9 +749,23 @@ ledgers appended, config restored each time. Pattern across retry11 +
 runs 1–5: builder artifacts always land checker-evaluable (4/5
 checker-pass; run 1 tests-pass but non-pin bytes); chain completion
 (verifier/reviewer) is what free quota denies, at whichever link the
-budget exhausts. Remaining seven tasks continue at 600 s caps.
-
-Isolated spawns inherit no credential env vars: pass `--provider-config
+budget exhausts. **Slice-4 live runs 6–9: checker PASS ×3, one missing
+artifact, reviewer link reached twice.** Run 6
+(nurture-suppression): `sequence.json` 496 B, checker pass; dispatch
+reached builder+verifier, *reviewer* cooled (11:05:06Z) — deepest
+chain yet. Run 7 (research-comparison-brief): `brief.md` 1,069 B +
+`sources-used.json` 38 B, checker pass; builder cooled late
+(11:15:03Z) after artifacts. Run 8 (scaling-bottleneck-diagnosis):
+`diagnosis.json` **missing**, checker fail — first builder-incomplete
+outcome (verifier cooling 11:26:10Z; no artifact landed). Run 9
+(security-seeded-pattern): `security-review.json` 173 B, checker
+pass; builder+verifier dispatched, reviewer cooled (11:38:06Z). All
+deadline-killed at 600 s, `ok:false` on completion only, ledgers
+appended, configs restored. Tally after 9 tasks: artifacts
+checker-pass 6, tests-pass non-pin 1 (run 1), missing 1 (run 8) —
+plus retry11's byte-exact combined builder. Chain-completion depth
+(builder-only → +verifier → +reviewer attempt) varies with budget
+timing; final three tasks continue at 600 s caps.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
