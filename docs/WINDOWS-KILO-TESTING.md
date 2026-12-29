@@ -1067,7 +1067,20 @@ files under the operator's `ECC\agents\` dir are named by agent)
 — the fallback behavior is now documented wherever `--agent`
 matters; (2) quota remains the per-run limiter in this arm too
 (no resume for domain runs yet — wrapper cooldown+full-retry is
-the available lever, recorded `resume=unsupported`).
+the available lever, recorded `resume=unsupported`). Second
+first-light run (agent still the instructional placeholder
+string, now an arbitrary unknown name): identical shape —
+`general` fallback, a *different* checker-passing
+`sequence.json` (543B vs 368B), quota DNF at the second
+dispatch (`14:31:05Z`), watchdog-attributed at 355,032ms.
+Confirmed: Kilo's unknown-agent fallback accepts ANY
+nonexistent name silently (the result `agent` field echoes the
+requested name, so identity must be verified against the P5
+ledger row or `kilo agent list`, never trusted from the echo).
+Operator recovery: extract the recorded P5 ecc-only agent from
+`sandbox/generated/conductor-comparison-results.jsonl` into
+`$EccAgent`, then re-run; canary guidance no longer ships
+fill-in placeholders in any form.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
