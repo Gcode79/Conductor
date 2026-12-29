@@ -62,6 +62,16 @@ function enabledMcpCount(cfg) {
   return Object.values(cfg.mcp).filter(v => v && v.enabled === true).length;
 }
 
+// Canonical key-sorted serialization for deep-compare of two parsed configs.
+function canonical(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+  if (v && typeof v === 'object') {
+    return '{' + Object.keys(v).sort()
+      .map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+  }
+  return JSON.stringify(v);
+}
+
 function patchFile(p) {
   if (!fs.existsSync(p)) {
     console.log('skip (absent):', p);
@@ -74,15 +84,20 @@ function patchFile(p) {
     console.log(p, '| dry-run | experimental present:', hadExp, '| MCP enabled:', before, '| NO WRITE');
     return true;
   }
+  // Expected post-edit state: identical config minus `experimental` only.
+  const expected = JSON.parse(JSON.stringify(cfg));
+  delete expected.experimental;
   delete cfg.experimental;
   fs.copyFileSync(p, p + '.bak-exp-removal');
   fs.writeFileSync(p, JSON.stringify(cfg, null, 2) + '\n');
   const check = JSON.parse(stripJsonc(fs.readFileSync(p, 'utf8')));
   const after = enabledMcpCount(check);
   const stillThere = Object.prototype.hasOwnProperty.call(check, 'experimental');
+  const preserved = canonical(check) === canonical(expected);
   console.log(p, '| parse-ok | experimental was:', hadExp, '| now present:', stillThere,
-    '| MCP enabled before/after:', before, '/', after);
-  if (after !== before || stillThere) {
+    '| MCP enabled before/after:', before, '/', after,
+    '| other sections (mcp/providers/free models) preserved:', preserved);
+  if (after !== before || stillThere || !preserved) {
     console.error('VERIFY FAILED:', p, '(backup at', p + '.bak-exp-removal)');
     return false;
   }
