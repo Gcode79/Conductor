@@ -534,7 +534,18 @@ above, retry9 on this route was not yet justified regardless. Afford
 ladder (8192/4096 tiny-prompt probes): pending. **Rung 8192: fallback** —
 HTTP 200 via emergency fallback to
 `nvidia/nemotron-3.5-super-vl-120b-a12b` (`x-omniroute-provider:
-nvidia`), so afford < 8192. Rung 4096: pending.
+nvidia`), so afford < 8192. **Rung 4096: fallback again** (emergency
+fallback to `nvidia/nemotron-3.5-super-vl-120b-a12b`), so afford <
+4096. **Ladder concluded:** OpenRouter free afford for this route is
+<4096 tokens (≈5–4095) — below combined-arm prompt mass, so no
+`max_tokens` clamp can make this route carry the combined arm.
+Decision: post-anchor retry9 on the original pinned gemini route
+(anchor `2026-12-29T07:59:59Z`, ≈21:59 HST; tiny direct-call
+pre-validation first; `experimental`-removal slimming in place), or an
+immediate different-pool retry (registered
+`groq/openai/gpt-oss-120b`, direct-validated first, documented model
+change), or close p5 combined as quota-bound on all available free
+pools.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
