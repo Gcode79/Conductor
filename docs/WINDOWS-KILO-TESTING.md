@@ -811,6 +811,26 @@ untouched. Sandbox-proven against a fake upstream: `negatable`
 stripped, SSE intact, data defaults verbatim, auth header unlogged.
 Wrapper integration + live canary (zapier enabled behind proxy) is
 Phase 3b; nothing rewrites config yet.
+**Phase 3b: wrapper `--proxy` integration shipped.** The quarantine
+wrapper gains `--proxy` (mutually exclusive with `--disable`): all
+MCP servers stay ENABLED — no quarantine deviation — while the
+provider `baseURL` on port 20128 is rewritten to the local dialect
+proxy for the run's duration (path suffix preserved; no matching
+baseURL → abort before any write, exit 2). The proxy child is spawned
+(`--proxy-port` default 20129, `--upstream` default the original
+origin), its port is awaited, and `STRIP` lines relay as `PROXY_LOG:`.
+The standard verify probe runs behind the proxy (IN → abort pointing
+at `--disable zapier` fallback). Config backup goes to
+`<config>.bak-dialect-proxy`; restore is byte-identical and
+sha256-verified in `finally`/SIGINT, and the proxy child is killed on
+exit. Sandbox-proven end-to-end with a fake transport (zapier-on +
+original port → probe IN; zapier-on + proxy port → probe OUT; runner
+observed proxy baseURL with zapier enabled; config restored identical;
+port freed) and the disable-mode path re-proven by regression
+(toggle → probe OUT → runner → byte-identical restore). The
+operator live canary — one combined task via `--proxy` with zapier
+enabled, expecting `PROXY_LOG: STRIP ...` lines — remains the final
+step of this phase; `docs/DOCTOR.md` carries the runbook.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

@@ -31,14 +31,23 @@
 // Usage (operator machine, repo root):
 //   node scripts/run-combined-without-openrouter.js -- --arm combined --task slugify --label combined-slugify --model "omniroute/gemini/gemini-3.1-flash-lite"
 //   node scripts/run-combined-without-openrouter.js --disable zapier -- --arm combined ...
+//   node scripts/run-combined-without-openrouter.js --proxy -- --arm combined ...
 //   node scripts/run-combined-without-openrouter.js --dry-run -- --arm combined ...
 // Wrapper flags (before `--`): --config <kilo.jsonc> --runner <path>
-//   --disable <server[,server...]> --skip-probe --timeout-ms <ms> --dry-run
+//   --disable <server[,server...]> --proxy [--proxy-port <p>] [--upstream <url>]
+//   --skip-probe --timeout-ms <ms> --dry-run
+//
+// --proxy mode (Phase 3b): instead of disabling servers, rewrite the
+// provider baseURL(s) on the upstream port to the local dialect proxy
+// (scripts/dialect-proxy.js) for the run's duration — ALL MCP servers
+// stay enabled at full fidelity while extension keys are stripped in
+// flight. Config is backed up and restored byte-identical either way.
 
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const net = require('node:net');
 const { stripJsonc } = require('./diagnose-negatable-tool.js');
 const { createKiloTransport } = require('./iso/kilo-transport.js');
 const {
@@ -58,7 +67,7 @@ const DEFAULT_PROBE_TIMEOUT_MS = 120000;
 // Unrecognized tokens before `--` are treated as passthrough prefix, so
 // both `-- --arm combined` and `--arm combined` forms work.
 function parseWrapperArgs(argv) {
-  const out = { config: null, runner: null, disable: null, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [] };
+  const out = { config: null, runner: null, disable: null, proxy: false, proxyPort: 20129, upstream: null, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [] };
   const dd = argv.indexOf('--');
   const head = dd >= 0 ? argv.slice(0, dd) : argv;
   const tail = dd >= 0 ? argv.slice(dd + 1) : [];
@@ -67,6 +76,9 @@ function parseWrapperArgs(argv) {
     if (a === '--config' && head[i + 1]) out.config = head[++i];
     else if (a === '--runner' && head[i + 1]) out.runner = head[++i];
     else if (a === '--disable' && head[i + 1]) out.disable = head[++i].split(',').map((s) => s.trim()).filter(Boolean);
+    else if (a === '--proxy') out.proxy = true;
+    else if (a === '--proxy-port' && head[i + 1]) out.proxyPort = Number(head[++i]) || out.proxyPort;
+    else if (a === '--upstream' && head[i + 1]) out.upstream = head[++i];
     else if (a === '--timeout-ms' && head[i + 1]) out.timeoutMs = Number(head[++i]) || DEFAULT_PROBE_TIMEOUT_MS;
     else if (a === '--skip-probe') out.skipProbe = true;
     else if (a === '--dry-run') out.dryRun = true;
@@ -100,6 +112,53 @@ function applyToggleMany(cfg, serverNames, enabled) {
   return { cfg: next, found: missing.length === 0, missing };
 }
 
+// Rewrite provider baseURL(s) whose URL port equals fromPort to
+// toOrigin (protocol://host:port), preserving any path suffix. Walks
+// only the cfg.provider subtree; provider id = first key segment.
+// Returns { cfg: clone, replaced: [{ provider, path, fromOrigin }] }.
+// Input is never mutated. Pure (unit-tested).
+function rewriteBaseUrls(cfg, fromPort, toOrigin) {
+  const next = structuredClone(cfg);
+  const replaced = [];
+  const re = new RegExp(`^http://[^/]+:${fromPort}(?=/|$)`);
+  const walk = (node, trail) => {
+    if (Array.isArray(node)) { node.forEach((v, i) => walk(v, [...trail, i])); return; }
+    if (node && typeof node === 'object') {
+      for (const [k, v] of Object.entries(node)) {
+        if (typeof v === 'string') {
+          const m = v.match(re);
+          if (m) {
+            node[k] = toOrigin + v.slice(m[0].length);
+            replaced.push({ provider: trail[0] !== undefined ? String(trail[0]) : '(root)', path: trail.concat(k).join('.'), fromOrigin: m[0] });
+            continue;
+          }
+        }
+        walk(v, [...trail, k]);
+      }
+    }
+  };
+  if (next && typeof next === 'object' && next.provider && typeof next.provider === 'object') {
+    walk(next.provider, []);
+  }
+  return { cfg: next, replaced };
+}
+
+function waitForPort(port, host = '127.0.0.1', timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + timeoutMs;
+    const attempt = () => {
+      const sock = net.connect({ port, host });
+      sock.once('connect', () => { sock.end(); resolve(); });
+      sock.once('error', () => {
+        sock.destroy();
+        if (Date.now() > deadline) reject(new Error(`port ${port} on ${host} not ready within ${timeoutMs}ms`));
+        else setTimeout(attempt, 100);
+      });
+    };
+    attempt();
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
@@ -111,6 +170,11 @@ async function main() {
     return 0;
   }
   const disabledServers = (args.disable && args.disable.length > 0) ? args.disable : [TARGET_SERVER];
+  const proxyMode = !!args.proxy;
+  if (proxyMode && args.disable) {
+    console.log('USAGE_ERROR: --proxy and --disable are mutually exclusive (proxy keeps servers enabled; disable quarantines them)');
+    return 2;
+  }
   const configPath = args.config
     || [path.join(os.homedir(), '.config', 'kilo', 'kilo.jsonc'), path.join(os.homedir(), '.kilo', 'kilo.jsonc')].find((p) => fs.existsSync(p))
     || path.join(os.homedir(), '.config', 'kilo', 'kilo.jsonc');
@@ -125,15 +189,34 @@ async function main() {
   }
   const originalHash = sha256(raw);
   const cfg = JSON.parse(stripJsonc(raw.toString('utf8')));
-  const check = applyToggleMany(cfg, disabledServers, false);
-  if (!check.found) {
-    console.log(`SERVER_NOT_FOUND: no mcp entry for ${check.missing.join(', ')} in ${configPath} — nothing toggled, aborting before any write.`);
-    return 1;
+  const proxyOrigin = `http://127.0.0.1:${args.proxyPort}`;
+  const rewrite = rewriteBaseUrls(cfg, 20128, proxyOrigin);
+  if (proxyMode) {
+    if (rewrite.replaced.length === 0) {
+      const providerIds = (cfg.provider && typeof cfg.provider === 'object') ? Object.keys(cfg.provider).join(', ') : '(none)';
+      console.log(`PROVIDER_BASEURL_NOT_FOUND: no provider baseURL on port 20128 (providers: ${providerIds}) — aborting before any write.`);
+      return 2;
+    }
+  } else {
+    const check = applyToggleMany(cfg, disabledServers, false);
+    if (!check.found) {
+      console.log(`SERVER_NOT_FOUND: no mcp entry for ${check.missing.join(', ')} in ${configPath} — nothing toggled, aborting before any write.`);
+      return 1;
+    }
   }
   console.log(`CONFIG: ${configPath}`);
-  console.log(`DISABLE_FOR_RUN: ${disabledServers.join(', ')} (bisect-identified negatable owners)`);
+  if (proxyMode) {
+    const providers = [...new Set(rewrite.replaced.map((r) => r.provider))].join(', ');
+    console.log(`PROXY_MODE: provider baseURL :20128 -> ${proxyOrigin} (providers: ${providers}); all MCP servers stay enabled`);
+  } else {
+    console.log(`DISABLE_FOR_RUN: ${disabledServers.join(', ')} (bisect-identified negatable owners)`);
+  }
   if (args.dryRun) {
-    console.log('DRY_RUN: would disable only those servers, probe, run:');
+    if (proxyMode) {
+      console.log(`DRY_RUN: would rewrite ${rewrite.replaced.length} provider baseURL(s) to ${proxyOrigin}, start dialect proxy, probe, run:`);
+    } else {
+      console.log('DRY_RUN: would disable only those servers, probe, run:');
+    }
     console.log(`  node ${runnerPath} ${args.passthrough.join(' ')}`);
     console.log('DRY_RUN: no config writes, no dispatch.');
     return 0;
@@ -150,7 +233,7 @@ async function main() {
     return 1;
   }
 
-  const backupPath = `${configPath}.bak-openrouter-toggle`;
+  const backupPath = proxyMode ? `${configPath}.bak-dialect-proxy` : `${configPath}.bak-openrouter-toggle`;
   fs.copyFileSync(configPath, backupPath);
   const restore = () => {
     fs.writeFileSync(configPath, raw);
@@ -158,8 +241,10 @@ async function main() {
   };
 
   let child = null;
+  let proxyChild = null;
   const onSigint = () => {
     try { if (child) child.kill(); } catch { /* noop */ }
+    try { if (proxyChild) proxyChild.kill(); } catch { /* noop */ }
     try { restore(); } catch { /* hash check in finally reports */ }
     console.log('\nINTERRUPTED: config restored before exit.');
     process.exit(130);
@@ -171,9 +256,36 @@ async function main() {
 
   let exitCode = 0;
   try {
-    const toggled = applyToggleMany(cfg, disabledServers, false).cfg;
-    fs.writeFileSync(configPath, JSON.stringify(toggled, null, 2) + '\n');
-    console.log(`TOGGLED: ${disabledServers.map((n) => `mcp.${n}.enabled=false`).join(' ')} (all other servers untouched; backup at ${backupPath})`);
+    if (proxyMode) {
+      fs.writeFileSync(configPath, JSON.stringify(rewrite.cfg, null, 2) + '\n');
+      for (const r of rewrite.replaced) console.log(`REWROTE provider=${r.provider} path=${r.path} :20128 -> :${args.proxyPort}`);
+      const upstreamBase = args.upstream || rewrite.replaced[0].fromOrigin || 'http://127.0.0.1:20128';
+      proxyChild = spawn(process.execPath, [path.join(__dirname, 'dialect-proxy.js'), '--port', String(args.proxyPort), '--upstream', upstreamBase], {
+        cwd: path.join(__dirname, '..'),
+        env: process.env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const pump = (stream) => {
+        let buf = '';
+        stream.on('data', (d) => {
+          buf += d;
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i);
+            buf = buf.slice(i + 1);
+            if (line.trim()) console.log(`PROXY_LOG: ${line}`);
+          }
+        });
+      };
+      pump(proxyChild.stdout);
+      pump(proxyChild.stderr);
+      await waitForPort(args.proxyPort);
+      console.log(`PROXY_READY: dialect proxy on :${args.proxyPort} -> ${upstreamBase} (backup at ${backupPath})`);
+    } else {
+      const toggled = applyToggleMany(cfg, disabledServers, false).cfg;
+      fs.writeFileSync(configPath, JSON.stringify(toggled, null, 2) + '\n');
+      console.log(`TOGGLED: ${disabledServers.map((n) => `mcp.${n}.enabled=false`).join(' ')} (all other servers untouched; backup at ${backupPath})`);
+    }
 
     if (!args.skipProbe) {
       fs.mkdirSync(workspace, { recursive: true });
@@ -188,11 +300,17 @@ async function main() {
       const verdict = res.unavailable ? 'INCONCLUSIVE'
         : classifyProbe({ text, hasTextEvent: (res.events || []).some((e) => e && e.type === 'text'), exitCode: res.exitCode });
       const matchSource = eventsEvidence ? 'events' : (matchLines.length > 0 ? 'log' : 'none');
-      console.log(`VERIFY_PROBE disabled=[${disabledServers.join(',')}] RESULT=${verdict} MATCH_SOURCE=${matchSource} session=${sessionID || 'unknown'} (exit=${res.exitCode}${res.killed ? ` killed=${String(res.killed).slice(0, 120)}` : ''})`);
+      const probeLabel = proxyMode ? 'proxy=on' : `disabled=[${disabledServers.join(',')}]`;
+      console.log(`VERIFY_PROBE ${probeLabel} RESULT=${verdict} MATCH_SOURCE=${matchSource} session=${sessionID || 'unknown'} (exit=${res.exitCode}${res.killed ? ` killed=${String(res.killed).slice(0, 120)}` : ''})`);
       if (matchLines.length > 0) console.log(`  MATCH_LINE: ${summarizeMatch(matchLines[0])}`);
       if (verdict === 'IN') {
-        console.log('ABORT: negatable still present with the identified offenders disabled — the offender search is incomplete (more owners exist).');
-        console.log(`Combined run NOT started. Next: node scripts/bisect-negatable-server.js --multi --known-offenders ${disabledServers.join(',')}`);
+        if (proxyMode) {
+          console.log('ABORT: negatable still present behind the dialect proxy — stripping did not apply (inspect PROXY_LOG STRIP lines above).');
+          console.log('Combined run NOT started. Fallback: re-run with --disable zapier (quarantine mode).');
+        } else {
+          console.log('ABORT: negatable still present with the identified offenders disabled — the offender search is incomplete (more owners exist).');
+          console.log(`Combined run NOT started. Next: node scripts/bisect-negatable-server.js --multi --known-offenders ${disabledServers.join(',')}`);
+        }
         exitCode = 2;
       } else if (verdict === 'INCONCLUSIVE') {
         console.log('ABORT: verification probe inconclusive (quota cooldown/timeout). Combined run NOT started; config restored below.');
@@ -221,6 +339,11 @@ async function main() {
     }
   } finally {
     process.removeListener('SIGINT', onSigint);
+    if (proxyChild) {
+      try { proxyChild.kill(); } catch { /* noop */ }
+      console.log('PROXY_STOPPED');
+      proxyChild = null;
+    }
     let ok = false;
     try { ok = restore(); } catch (err) { console.log(`RESTORE_ERROR: ${err.message}`); }
     console.log(`CONFIG_RESTORED: ${ok} (sha256 ${ok ? 'match' : 'MISMATCH'}; backup kept at ${backupPath})`);
@@ -232,9 +355,9 @@ async function main() {
 if (require.main === module) {
   main().then((code) => process.exit(code)).catch((err) => {
     console.error(`fatal: ${String((err && err.message) || err).slice(0, 300)}`);
-    console.error('If the config was mid-toggle, restore manually from kilo.jsonc.bak-openrouter-toggle.');
+    console.error('If the config was mid-toggle, restore manually from the .bak-* copy beside it (.bak-openrouter-toggle or .bak-dialect-proxy).');
     process.exit(1);
   });
 }
 
-module.exports = { parseWrapperArgs, applyToggle, applyToggleMany, main, TARGET_SERVER };
+module.exports = { parseWrapperArgs, applyToggle, applyToggleMany, rewriteBaseUrls, waitForPort, main, TARGET_SERVER };

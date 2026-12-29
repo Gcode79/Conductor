@@ -2,7 +2,7 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { parseWrapperArgs, applyToggle, applyToggleMany, TARGET_SERVER } = require('../scripts/run-combined-without-openrouter.js');
+const { parseWrapperArgs, applyToggle, applyToggleMany, rewriteBaseUrls, TARGET_SERVER } = require('../scripts/run-combined-without-openrouter.js');
 
 describe('parseWrapperArgs', () => {
   it('splits wrapper flags from passthrough at --', () => {
@@ -24,6 +24,15 @@ describe('parseWrapperArgs', () => {
     assert.deepEqual(a.disable, ['openrouter', 'zapier', 'resend']);
     assert.deepEqual(a.passthrough, ['--arm', 'combined']);
     assert.equal(parseWrapperArgs(['--', '--x']).disable, null);
+  });
+
+  it('parses --proxy, --proxy-port and --upstream', () => {
+    const a = parseWrapperArgs(['--proxy', '--proxy-port', '20149', '--upstream', 'http://127.0.0.1:20148', '--', '--arm', 'combined']);
+    assert.equal(a.proxy, true);
+    assert.equal(a.proxyPort, 20149);
+    assert.equal(a.upstream, 'http://127.0.0.1:20148');
+    assert.deepEqual(a.passthrough, ['--arm', 'combined']);
+    assert.equal(parseWrapperArgs(['--', '--x']).proxy, false);
   });
 
   it('parses --runner and --timeout-ms', () => {
@@ -50,6 +59,36 @@ describe('applyToggle', () => {
     const { cfg: next, found } = applyToggle(cfg, TARGET_SERVER, false);
     assert.equal(found, false);
     assert.deepEqual(next, cfg);
+  });
+});
+
+describe('rewriteBaseUrls', () => {
+  it('rewrites provider baseURLs on the upstream port, preserves paths, never mutates input', () => {
+    const cfg = {
+      provider: {
+        omniroute: { options: { baseURL: 'http://localhost:20128/v1', apiKey: 'keep-me' }, models: { 'gemini/x': {} } },
+        other: { options: { baseURL: 'http://127.0.0.1:9999/v1' } },
+      },
+      mcp: { zapier: { enabled: true } },
+    };
+    const before = JSON.stringify(cfg);
+    const { cfg: next, replaced } = rewriteBaseUrls(cfg, 20128, 'http://127.0.0.1:20129');
+    assert.equal(JSON.stringify(cfg), before, 'input untouched');
+    assert.equal(next.provider.omniroute.options.baseURL, 'http://127.0.0.1:20129/v1');
+    assert.equal(next.provider.omniroute.options.apiKey, 'keep-me');
+    assert.equal(next.provider.other.options.baseURL, 'http://127.0.0.1:9999/v1');
+    assert.equal(replaced.length, 1);
+    assert.equal(replaced[0].provider, 'omniroute');
+    assert.equal(replaced[0].path, 'omniroute.options.baseURL');
+    assert.equal(replaced[0].fromOrigin, 'http://localhost:20128');
+  });
+
+  it('returns no replacements when no baseURL matches', () => {
+    const { cfg: next, replaced } = rewriteBaseUrls({ provider: { a: { options: { baseURL: 'http://x:1/v1' } } } }, 20128, 'http://127.0.0.1:20129');
+    assert.deepEqual(replaced, []);
+    assert.equal(next.provider.a.options.baseURL, 'http://x:1/v1');
+    assert.deepEqual(rewriteBaseUrls({}, 20128, 'http://127.0.0.1:20129').replaced, []);
+    assert.deepEqual(rewriteBaseUrls(null, 20128, 'http://127.0.0.1:20129').replaced, []);
   });
 });
 

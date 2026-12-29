@@ -78,7 +78,38 @@ deviation. Point the Kilo provider baseURL at the proxy
 (`http://127.0.0.1:20129/v1` by default) for the run's duration.
 
 Status: sanitizer + proxy proven against a fake upstream in sandbox
-(strip verified, SSE intact, secrets unlogged). Wrapper integration
-(config baseURL toggle under backup/restore, verify probe, restore)
-and the live canary with zapier enabled are Phase 3b — the proxy does
-not yet rewrite any config by itself.
+(strip verified, SSE intact, secrets unlogged).
+
+## Wrapper `--proxy` mode (Phase 3b)
+
+`scripts/run-combined-without-openrouter.js --proxy` keeps **every MCP
+server enabled** (zapier included, at full fidelity) and instead
+rewrites the provider `baseURL` whose port is 20128 to the local
+dialect proxy for the run's duration:
+
+```powershell
+node scripts/run-combined-without-openrouter.js --proxy -- --arm combined ...
+```
+
+- `--proxy` and `--disable` are mutually exclusive (exit 2 if both).
+- Provider baseURLs on port 20128 are rewritten to
+  `http://127.0.0.1:<proxyPort>` (path suffix preserved); if none
+  match, the wrapper aborts before any write
+  (`PROVIDER_BASEURL_NOT_FOUND`, exit 2). Per-replacement lines name
+  provider and path only — never URLs with credentials.
+- The proxy child is spawned (`--proxy-port <p>` default 20129,
+  `--upstream <url>` default: the original baseURL origin); the
+  wrapper waits for its port before probing. Proxy `STRIP` lines are
+  relayed as `PROXY_LOG: ...`.
+- The standard verify probe runs behind the proxy; if `negatable` is
+  still IN, the wrapper aborts and points at quarantine mode
+  (`--disable zapier`).
+- Config is backed up to `<config>.bak-dialect-proxy` and restored
+  byte-identical (sha256-verified) in `finally`/SIGINT; the proxy
+  child is killed on exit.
+- Status: proven end-to-end in sandbox (fake transport: zapier-on +
+  original port → IN, zapier-on + proxy port → OUT, config restored,
+  port freed; disable-mode regression re-proven). The **live canary**
+  on the operator machine (one combined task with `--proxy`, zapier
+  enabled, expecting `PROXY_LOG: STRIP ...` lines) remains pending
+  operator execution.
