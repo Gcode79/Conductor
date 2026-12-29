@@ -44,7 +44,7 @@ const DEFAULT_WORKSPACE = path.join(ROOT, 'sandbox/generated/domain-benchmark-wo
 const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/domain-benchmark-results.jsonl');
 const DEFAULT_TIMEOUT_MS = 900000;
 
-const { DOMAIN_TASKS, taskById, buildDomainTaskPrompt, sha256Hex } = require('./domain-benchmark-tasks');
+const { DOMAIN_TASKS, DOMAIN_PROMPT_VERSION, taskById, buildDomainTaskPrompt, sha256Hex } = require('./domain-benchmark-tasks');
 const { collectDiagnostics, resolveKiloLogDir, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig, DEFAULT_HOME, ARMS } = require('./conductor-only-run');
 
 function parseArgs(argv = []) {
@@ -281,6 +281,7 @@ async function main(argv = process.argv.slice(2)) {
     model: args.model,
     agent: args.agent,
     arm: args.arm,
+    promptVersion: DOMAIN_PROMPT_VERSION,
     resume: resumeState,
     ok,
     durationMs,
@@ -312,6 +313,7 @@ async function main(argv = process.argv.slice(2)) {
     model: args.model,
     agent: args.agent,
     arm: args.arm,
+    promptVersion: DOMAIN_PROMPT_VERSION,
     resume: resumeState,
     isolation: { home: envHome, normalizedAgents: provisioned?.normalizedAgents ?? null },
     run: {

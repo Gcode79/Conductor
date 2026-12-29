@@ -1216,6 +1216,23 @@ shape); agent bodies still state role/tool intent. Next
 orchestrator run is the first with discoverable ECC agents —
 `dispatchOrderObserved` decides whether the orchestrator
 actually selects them.
+**Phase 5a canary, normalization live + orchestrator choice
+observed:** first normalized run recorded all 68 ECC agents
+in `isolation.normalizedAgents`, checker passed a fourth
+time (512B), quota DNF at `15:29:02Z` — and
+`dispatchOrderObserved` was still `general`×2. Discovery is
+proven; selection is the orchestrator's. Decision (option B,
+symmetry): the conductor audience prompt steers explicitly
+to its named roster; the generic audience now steers
+symmetrically to provisioned specialists chosen by
+description (`DOMAIN_PROMPT_VERSION` 2, recorded in domain
+result + ledger; conductor text byte-unchanged). Free-choice
+(option A) rejected for the cohort: on these task shapes it
+measures prompt/docs only, since the orchestrator maps
+unsteered roles to `general` even with a full ECC roster
+discoverable. If steering still yields `general`, that is
+behavioral evidence about the orchestrator itself and the
+next lever is naming specific ECC agents.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

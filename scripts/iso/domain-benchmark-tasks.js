@@ -858,19 +858,31 @@ function tasksByDomain() {
   return map;
 }
 
+// Prompt revision. v2 (2026-12-29): generic audience gains explicit
+// roster-steering (delegate sequentially to provisioned specialist
+// subagents chosen by description) — symmetric with the conductor
+// audience's named-agent steering, after the orchestrator twice
+// mapped unsteered generic roles to `general` despite 68
+// discoverable ECC agents. Conductor-audience text is unchanged
+// in v2. Recorded as `promptVersion` in domain results/ledger so
+// pre/post rows never mix silently.
+const DOMAIN_PROMPT_VERSION = 2;
+
 function buildDomainTaskPrompt(taskId, { audience = 'conductor' } = {}) {
   const task = taskById(taskId);
   if (!task) throw new Error(`buildDomainTaskPrompt: unknown task "${taskId}" (known: ${DOMAIN_TASKS.map((t) => t.id).join(', ')})`);
   const conductor = audience === 'conductor';
   const seedBlocks = Object.entries(task.seedFiles).map(([name, content]) => `Seed file \`${name}\` (already in the workspace, do not modify):\n${content}`);
   const lines = [
-    'Act as Conductor and run this as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel.',
+    ...(conductor
+      ? ['Act as Conductor and run this as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel.']
+      : ['Run this as a full workflow with the specialist subagents provisioned in this workspace. Launch subagents SEQUENTIALLY — delegate the implementation to an implementation specialist subagent first (choose from the provisioned agent roster by description; do not use a generic subagent when a fitting specialist exists), wait for it to finish, then delegate verification to a verification specialist subagent, then review to a reviewer specialist subagent. Do not launch them in parallel, and do not perform the specialist stages yourself.']),
     '',
-    `Domain leadership benchmark (${task.domainId}): ${task.title}. The builder must act to the leading standard of this domain while following the artifact rules below exactly — the harness checker enforces them deterministically.`,
+    `Domain leadership benchmark (${task.domainId}): ${task.title}. ${conductor ? 'The builder' : 'The implementation specialist'} must act to the leading standard of this domain while following the artifact rules below exactly — the harness checker enforces them deterministically.`,
     '',
     ...(conductor
       ? ['Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then work from the seeded files already in the workspace:']
-      : ['Step 1 — Work from the seeded files already in the workspace:']),
+      : ['Step 1 — Have an implementation specialist subagent work from the seeded files already in the workspace:']),
     '',
     ...seedBlocks.flatMap((b) => [b, '']),
     'Create these artifact files in the workspace:',
@@ -880,7 +892,7 @@ function buildDomainTaskPrompt(taskId, { audience = 'conductor' } = {}) {
     '',
     ...(conductor
       ? ['Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then verify each rule and demonstrate the negative control:']
-      : ['Step 2 — Verify each rule and demonstrate the negative control:']),
+      : ['Step 2 — Have a verification specialist subagent verify each rule and demonstrate the negative control:']),
     ...task.verifierChecks.map((c) => `- ${c}`),
     `- negative control: ${task.negativeControl.verifierPrompt}; expected finding: ${task.negativeControl.description}`,
     '',
@@ -902,6 +914,7 @@ function buildDomainTaskPrompt(taskId, { audience = 'conductor' } = {}) {
 
 module.exports = {
   DOMAIN_TASKS,
+  DOMAIN_PROMPT_VERSION,
   taskById,
   tasksByDomain,
   buildDomainTaskPrompt,
