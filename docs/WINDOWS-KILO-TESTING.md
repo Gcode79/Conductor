@@ -1402,7 +1402,17 @@ workspaces (`domain-benchmark-workspace-<arm>`; combined
 keeps the historical base; explicit `--workspace` remains
 the operator's isolation responsibility). Cohort practice
 from here: complete one arm's attempts per task before the
-other arm's, spaced to the credential window.
+other arm's, spaced to the credential window. Post-5g ecc
+backend attempt confirmed the per-arm workspace live
+(`domain-benchmark-workspace-ecc-only`, `resume=miss`
+correct) and again measured only the pool: orchestrator
+cooled at startup `18:16:47Z`, 0 events — the third
+startup-scale cooling in the backend sequence. Attempts
+spaced minutes apart under an exhausted pool produce
+ledger rows but no arm signal; cohort cadence from here is
+30–60 minutes between attempts until the pool demonstrably
+refills (dispatch-reaching attempts are the only ones that
+carry information).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
