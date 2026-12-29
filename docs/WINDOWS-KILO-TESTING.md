@@ -1431,7 +1431,12 @@ non-pin): functionally correct, byte-different. Resume
 correctly stays `miss` (checker fail ⇒ full rerun); backend
 credit requires a pin-exact landing inside one `tdd-guide`
 session — expect several full attempts, spaced, for this
-task under either arm.
+task under either arm. Immediate retry (~4 minutes after
+the `18:33:23Z` cooling) startup-cooled at `18:37:11Z`
+(0 events) — a dispatch-reaching attempt empties the window
+for the next one; cadence rule from the full episode:
+one informative attempt per refill, 30–60 minute spacing,
+measured from the last cooling timestamp.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
