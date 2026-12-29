@@ -403,7 +403,14 @@ HTTP 429 `model_cooldown` — `reset_seconds: 47237`,
 credential backing the model). Combined retries are futile until that
 reset; first post-reset action is the same direct call (expect OK),
 then the full combined retry. Case closed: quota exhaustion, zero
-Conductor/Kilo defects involved.
+Conductor/Kilo defects involved. Post-reset twist: with credentials
+verified healthy (direct omniroute call returned OK), combined retry6
+(900 s) still stalled — 2 events (plan text streamed), no builder
+dispatch. This is a distinct post-first-token stall previously masked
+by cooldown: prime suspects are the `question` tool blocking headless
+on stdin (earlier log: `asking` waited ~58 s in a terminal run) or
+subagent-session creation in the real home. Retry6's Kilo log tail is
+the discriminator; no further long runs until read.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
