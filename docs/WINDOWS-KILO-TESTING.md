@@ -545,7 +545,13 @@ pre-validation first; `experimental`-removal slimming in place), or an
 immediate different-pool retry (registered
 `groq/openai/gpt-oss-120b`, direct-validated first, documented model
 change), or close p5 combined as quota-bound on all available free
-pools.
+pools. **Advisement (operator requested advice):** post-anchor gemini
+retry9 recommended — protocol-pure (same pinned model as both passing
+isolated arms), only hours away, and materially better odds than
+retry6 (fresh credential window + `experimental`-removal slimming);
+groq model-change confounds the cohort variable, and DNF-close remains
+available afterward with stronger evidence if retry9 still trips.
+Operator confirmation pending.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
