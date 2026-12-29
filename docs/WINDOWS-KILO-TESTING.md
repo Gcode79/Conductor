@@ -599,9 +599,13 @@ error lines (`opencode.log:40237-40238`,
 cloudflare-bindings, cloudflare-builds, cloudflare-docs,
 cloudflare-observability, openrouter, resend, stripe, supabase,
 zapier); Kilo logs no per-tool registration lines for the session, so
-declaration 352's owner is identified next via the omniroute request
-inspector (~08:06:42Z payload) rather than Kilo logs. The diagnostic
-prints no config secrets (fixture-verified).
+declaration 352's owner is identified next by direct MCP enumeration
+(`scripts/find-negatable-owner.js`: per-server `initialize` +
+`tools/list`, deep-search of every tool schema for `negatable` — no
+provider call, no config secrets printed, fixture-verified over fake
+stdio and SSE-remote servers) rather than Kilo logs; the omniroute UI
+request-logs route was tried on the operator machine and exposed no
+definitive payload, so it is superseded by enumeration.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
