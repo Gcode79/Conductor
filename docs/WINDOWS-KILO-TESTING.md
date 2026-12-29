@@ -1047,6 +1047,27 @@ are PowerShell syntax errors — canary commands now use a
 `$EccAgent` variable filled from `kilo agent list` and the
 concrete P5 ECC paths `$env:USERPROFILE\ECC\skills` +
 instructions files.)
+**Phase 5a canary, first light (operator machine, ecc-only
+nurture-suppression): arm works; placeholder-agent fallback
+discovered.** The run used the unfilled `$EccAgent` placeholder
+(`FILL_FROM_KILO_AGENT_LIST`) as `--agent`. Kilo did NOT error on
+the unknown agent — it silently fell back to default
+orchestration (`general` subagents dispatched twice). The
+ECC-provisioned isolated home, generic prompt, and imported
+provider route all functioned: `sequence.json` (368B) was
+produced and the deterministic checker PASSED
+(`checker.pass: true`, zero failures) — the first ecc-only
+domain-arm data point. The chain then DNF'd on quota (second
+`general` subagent, `All credentials…` at `14:21:12Z`); the stall
+watchdog attributed it at 459,571ms against the 900s domain
+deadline, `ok:false` despite the passing checker. Caveats for
+cohort purity: (1) silent unknown-agent fallback means ecc-only
+cohort entries must use the real ECC primary agent name (agent
+files under the operator's `ECC\agents\` dir are named by agent)
+— the fallback behavior is now documented wherever `--agent`
+matters; (2) quota remains the per-run limiter in this arm too
+(no resume for domain runs yet — wrapper cooldown+full-retry is
+the available lever, recorded `resume=unsupported`).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
