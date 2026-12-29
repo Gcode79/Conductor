@@ -447,7 +447,13 @@ credential), compounded by omniroute's sticky lock: once tripped, it
 refuses even tiny calls until the daily anchor
 (`retry_after 2026-12-29T07:59:59Z`) regardless of Google-side minute
 windows. Direct-call 429s (`model_cooldown`, `credentials_cooling: 1`)
-are omniroute's own numbers, independent of any theory here.
+are omniroute's own numbers, independent of any theory here. Operator
+direction: modify `kilo.jsonc` accordingly while preserving MCPs —
+scripted backup plus removal of `experimental` (code_mode/batch_tool
+schema mass) as the first config change, `mcp` section untouched.
+Parallel sidestep consistent with the operator's tier rotation:
+omniroute also serves `openrouter/google/gemini-3.1-flash-lite`
+(separate quota pool), to be direct-call validated before any Kilo use.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
