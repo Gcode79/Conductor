@@ -343,6 +343,10 @@ describe('Slice 4 domain benchmark tasks', () => {
     assert.equal(parseArgs(['--stall-ms', '180000']).stallMs, 180000);
     assert.equal(parseArgs(['--resume']).resume, true);
     assert.deepEqual(parseArgs(['--ecc-from', 'a', '--ecc-from', 'b']).eccFroms, ['a', 'b']);
+    assert.equal(parseArgs(['--import-provider-from', 'k.jsonc']).importProviderFrom, 'k.jsonc');
+    assert.equal(parseArgs(['--provider-config', 'p.json']).providerConfigPath, 'p.json');
+    assert.equal(parseArgs(['--copy-auth-from', 'cfgdir']).copyAuthFrom, 'cfgdir');
+    assert.throws(() => parseArgs(['--provider-config', 'p.json', '--import-provider-from', 'k.jsonc']), /XOR/);
   });
 
   test('resolveArmConfig: audience/auto/isolated per arm', () => {

@@ -1030,6 +1030,23 @@ scripts/iso/domain-benchmark-run.js --arm ecc-only --agent
 wrapper via `--runner scripts/iso/domain-benchmark-run.js
 --proxy --retry-on-quota 2 --cooldown-ms 300000`); conductor-only
 cohort second.
+**Phase 5a.1: isolated-arm provider routing.** Caught before the
+first ecc-only canary: the P5 isolated-arm invocations routed via
+`--import-provider-from <kilo.jsonc>` (+ `--copy-auth-from` for
+conductor-only), which the domain runner did not yet implement —
+scratch homes would have had no provider route. The domain
+runner now mirrors `conductor-only-run.js` exactly:
+`--provider-config` XOR `--import-provider-from` (both → error),
+fragment extracted for the model's provider (`extractProviderConfig`,
+contents never printed), optional `--copy-auth-from`; errors fail
+closed at stage `provision` before dispatch. Sandbox-proven:
+ecc-only harness run writes the omniroute route + copied
+`auth.json` into both scratch config dirs. (Also corrected in
+operator canary guidance: template placeholders in angle brackets
+are PowerShell syntax errors — canary commands now use a
+`$EccAgent` variable filled from `kilo agent list` and the
+concrete P5 ECC paths `$env:USERPROFILE\ECC\skills` +
+instructions files.)
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

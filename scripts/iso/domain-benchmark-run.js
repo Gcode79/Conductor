@@ -23,7 +23,9 @@
 // Conductor-only home, conductor prompt, no --auto), --arm ecc-only
 // (isolated ECC home via --ecc-from/--ecc-skills-dir/--ecc-instructions,
 // generic prompt, requires explicit --agent <ECC primary>). Isolated
-// arms reuse conductor-only-run.js provisioning (fail-closed scans).
+// arms reuse conductor-only-run.js provisioning (fail-closed scans)
+// and route via --import-provider-from <kilo.jsonc> (or
+// --provider-config), plus optional --copy-auth-from <dir>.
 // --stall-ms passes the transport stall watchdog through. --resume
 // is accepted for wrapper-retry compatibility and recorded
 // resume=unsupported (domain-level resume is not yet implemented;
@@ -43,12 +45,13 @@ const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/domain-benchmark-resu
 const DEFAULT_TIMEOUT_MS = 900000;
 
 const { DOMAIN_TASKS, taskById, buildDomainTaskPrompt, sha256Hex } = require('./domain-benchmark-tasks');
-const { collectDiagnostics, resolveKiloLogDir, provisionConductorOnlyHome, provisionEccHome, DEFAULT_HOME, ARMS } = require('./conductor-only-run');
+const { collectDiagnostics, resolveKiloLogDir, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig, DEFAULT_HOME, ARMS } = require('./conductor-only-run');
 
 function parseArgs(argv = []) {
   const args = {
     task: null, model: null, agent: 'conductor', agentExplicit: false,
     arm: 'combined', home: DEFAULT_HOME,
+    providerConfigPath: null, importProviderFrom: null, copyAuthFrom: null,
     timeoutMs: DEFAULT_TIMEOUT_MS, stallMs: 0, resume: false,
     eccFroms: [], eccSkillsDirs: [], eccInstructions: [],
     workspace: DEFAULT_WORKSPACE, resultsPath: DEFAULT_RESULTS,
@@ -67,6 +70,9 @@ function parseArgs(argv = []) {
     else if (a === '--agent') { args.agent = next(); args.agentExplicit = true; }
     else if (a === '--arm') args.arm = next();
     else if (a === '--home') args.home = next();
+    else if (a === '--provider-config') args.providerConfigPath = next();
+    else if (a === '--import-provider-from') args.importProviderFrom = next();
+    else if (a === '--copy-auth-from') args.copyAuthFrom = next();
     else if (a === '--ecc-from') args.eccFroms.push(next());
     else if (a === '--ecc-skills-dir') args.eccSkillsDirs.push(next());
     else if (a === '--ecc-instructions') args.eccInstructions.push(next());
@@ -81,11 +87,12 @@ function parseArgs(argv = []) {
   if (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0) throw new Error('--timeout-ms must be a positive number');
   if (!ARMS.includes(args.arm)) throw new Error(`--arm must be one of ${ARMS.join('|')}, got "${args.arm}"`);
   if (args.arm === 'ecc-only' && !args.agentExplicit) throw new Error('--arm ecc-only requires --agent <ECC primary agent name> (see `kilo agent list`)');
+  if (args.providerConfigPath && args.importProviderFrom) throw new Error('pass only one provider source: --provider-config XOR --import-provider-from');
   return args;
 }
 
 function usage() {
-  console.log(`usage: node scripts/iso/domain-benchmark-run.js (--list | --task <id> [--dry-run] [--model <provider/model>] [--agent conductor] [--arm combined|conductor-only|ecc-only] [--home <dir>] [--ecc-from <dir>] [--ecc-skills-dir <dir>] [--ecc-instructions <file>] [--timeout-ms ${DEFAULT_TIMEOUT_MS}] [--stall-ms <n>] [--resume] [--workspace <dir>] [--results <path>])`);
+  console.log(`usage: node scripts/iso/domain-benchmark-run.js (--list | --task <id> [--dry-run] [--model <provider/model>] [--agent conductor] [--arm combined|conductor-only|ecc-only] [--home <dir>] [--ecc-from <dir>] [--ecc-skills-dir <dir>] [--ecc-instructions <file>] [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--timeout-ms ${DEFAULT_TIMEOUT_MS}] [--stall-ms <n>] [--resume] [--workspace <dir>] [--results <path>])`);
   console.log(`tasks: ${DOMAIN_TASKS.map((t) => t.id).join(', ')}`);
   return 0;
 }
@@ -192,16 +199,39 @@ async function main(argv = process.argv.slice(2)) {
     return 2;
   }
 
+  // Isolated arms need a provider route inside the scratch home:
+  // import the operator's provider fragment (or a standalone
+  // --provider-config file) exactly as conductor-only-run does;
+  // contents are never printed. Combined runs in the real home and
+  // ignores both (its config already routes).
+  let providerConfig = null;
+  if (args.importProviderFrom) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(args.importProviderFrom, 'utf8').replace(/^\uFEFF/, ''));
+      providerConfig = extractProviderConfig(parsed, args.model);
+    } catch (e) {
+      console.error(JSON.stringify({ ok: false, stage: 'provision', arm: args.arm, error: `provider import failed: ${e.message}` }));
+      return 1;
+    }
+  }
+  if (args.providerConfigPath) {
+    try { providerConfig = JSON.parse(fs.readFileSync(args.providerConfigPath, 'utf8')); }
+    catch (e) {
+      console.error(JSON.stringify({ ok: false, stage: 'provision', arm: args.arm, error: `provider config unreadable: ${e.message}` }));
+      return 1;
+    }
+  }
+
   // Phase 5 isolated arms: provision the scratch home (fail-closed
   // scans inside the provisioners); combined keeps the real home.
   let provisioned = null;
   let envHome = null;
   try {
     if (args.arm === 'conductor-only') {
-      provisioned = provisionConductorOnlyHome({ home: args.home, model: args.model, providerConfig: null, copyAuthFrom: null });
+      provisioned = provisionConductorOnlyHome({ home: args.home, model: args.model, providerConfig, copyAuthFrom: args.copyAuthFrom });
       envHome = provisioned.home;
     } else if (args.arm === 'ecc-only') {
-      provisioned = provisionEccHome({ home: args.home, model: args.model, providerConfig: null, eccFroms: args.eccFroms, eccSkillsDirs: args.eccSkillsDirs, eccInstructions: args.eccInstructions, copyAuthFrom: null });
+      provisioned = provisionEccHome({ home: args.home, model: args.model, providerConfig, eccFroms: args.eccFroms, eccSkillsDirs: args.eccSkillsDirs, eccInstructions: args.eccInstructions, copyAuthFrom: args.copyAuthFrom });
       envHome = provisioned.home;
     }
   } catch (e) {
