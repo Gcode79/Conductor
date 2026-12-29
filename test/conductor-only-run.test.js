@@ -224,7 +224,9 @@ describe('comparison ledger and summary', () => {
     assert.equal(e1.label, 'c1');
     assert.equal(e1.arm, 'conductor-only');
     const e2 = buildLedgerEntry({ label: 'c2', arm: 'conductor-only', task: 'median3', model: 'p/m', tier: 'free', ok: false, durationMs: 3000, exitCode: 1, events: 21, cost: 0, costKnown: true, filesOk: false, tests: { pass: 5, fail: 1 }, resultBlockPresent: false, quotesPresent: false });
-    const e3 = buildLedgerEntry({ label: 'e1', arm: 'ecc-only', task: 'median3', model: 'p/m', tier: 'free', ok: true, durationMs: 2000, exitCode: 0, events: 30, cost: null, costKnown: false, filesOk: true, tests: { pass: 6, fail: 0 }, resultBlockPresent: true, quotesPresent: null });
+    const e3 = buildLedgerEntry({ label: 'e1', arm: 'ecc-only', agent: 'ecc-primary', task: 'median3', model: 'p/m', tier: 'free', ok: true, durationMs: 2000, exitCode: 0, events: 30, cost: null, costKnown: false, filesOk: true, tests: { pass: 6, fail: 0 }, resultBlockPresent: true, quotesPresent: null });
+    assert.equal(e3.agent, 'ecc-primary', 'ledger records the requested agent (recovery after 5a canary)');
+    assert.equal(e1.agent, null, 'absent agent defaults to null');
     const summary = summarizeResults([e1, e2, e3]);
     assert.equal(summary.length, 2);
     const c = summary.find((x) => x.arm === 'conductor-only');

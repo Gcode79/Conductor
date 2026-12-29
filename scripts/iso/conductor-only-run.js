@@ -509,6 +509,7 @@ function buildLedgerEntry(f) {
     protocolVersion: Object.prototype.hasOwnProperty.call(f, 'protocolVersion') ? f.protocolVersion : PROTOCOL_VERSION,
     label: f.label,
     arm: f.arm,
+    agent: f.agent ?? null,
     task: f.task,
     model: f.model,
     tier: f.tier,
@@ -815,7 +816,7 @@ async function main(argv = process.argv.slice(2)) {
 
   const entry = buildLedgerEntry({
     protocolVersion: PROTOCOL_VERSION,
-    label, arm: args.arm, task: args.task, model: args.model, tier: args.tier,
+    label, arm: args.arm, agent, task: args.task, model: args.model, tier: args.tier,
     ok, durationMs, exitCode: raw.exitCode, killed: raw.killed || null,
     events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null,
     dispatchOrder, negativeControlVerified, eccHitsInHome: provisioned ? (provisioned.eccHits ? provisioned.eccHits.length : null) : null,

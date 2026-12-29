@@ -1081,6 +1081,19 @@ Operator recovery: extract the recorded P5 ecc-only agent from
 `sandbox/generated/conductor-comparison-results.jsonl` into
 `$EccAgent`, then re-run; canary guidance no longer ships
 fill-in placeholders in any form.
+**Phase 5a canary, ledger-extraction miss:** the suggested
+`$EccAgent` extraction printed blank — `buildLedgerEntry` in
+`conductor-only-run.js` never recorded `agent` (console result
+only), so the P5 name is unrecoverable from the comparison
+ledger by construction. Fixed additively (`agent` field +
+call-site pass-through; domain ledger already recorded it).
+Recovery path for the name itself: `kilo agent list` /
+`ECC\agents\` filenames on the operator machine — the repo
+never recorded the literal name, and scratch-home provisioning
+(`--ecc-skills-dir`/`--ecc-instructions` route) copies no agent
+files, so the primary must be a Kilo-known agent. Purity check
+remains behavioral: `dispatchOrderObserved` must not be
+`general`.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
