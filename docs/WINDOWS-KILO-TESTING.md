@@ -410,7 +410,16 @@ dispatch. This is a distinct post-first-token stall previously masked
 by cooldown: prime suspects are the `question` tool blocking headless
 on stdin (earlier log: `asking` waited ~58 s in a terminal run) or
 subagent-session creation in the real home. Retry6's Kilo log tail is
-the discriminator; no further long runs until read.
+the discriminator; no further long runs until read. **Log verdict**
+(run `9e1a84e5`, 2026-12-29T01:02Z): builder dispatch **succeeded**
+(permission allow, subagent session created), main-conductor and
+preceding direct calls succeeded, then the builder's first stream call
+was refused `cooling down` 0.6 s in — per-minute token/quota exhaustion
+from the combined arm's very large prompts (ECC + Conductor + skills +
+MCP schemas) tripping omniroute's credential cooldown mid-run, Kilo
+then retrying futilely for 900 s. Isolated arms pass because their
+prompts are smaller. Next: one tiny direct call to read current
+credential state before any further runs.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
