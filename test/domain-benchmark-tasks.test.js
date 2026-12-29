@@ -110,7 +110,9 @@ describe('Slice 4 domain benchmark tasks', () => {
     const os = require('node:os');
     const path2 = require('node:path');
     const task = taskById('nurture-suppression');
-    const ws = fs2.mkdtempSync(path2.join(os.tmpdir(), 'domain-resume-'));
+    const genBase = path2.join(__dirname, '..', 'sandbox', 'generated');
+    fs2.mkdirSync(genBase, { recursive: true });
+    const ws = fs2.mkdtempSync(path2.join(genBase, 'domain-resume-'));
     try {
       assert.equal(snapshotDomainArtifacts(task, ws), null, 'missing artifacts => no snapshot');
       fs2.writeFileSync(path2.join(ws, 'sequence.json'), JSON.stringify({ messages: [{ to: 'suppressed@example.com', subject: 'x', angle: 'y' }] }));
@@ -139,7 +141,9 @@ describe('Slice 4 domain benchmark tasks', () => {
     const fs2 = require('node:fs');
     const os = require('node:os');
     const path2 = require('node:path');
-    const ws = fs2.mkdtempSync(path2.join(os.tmpdir(), 'domain-dryrun-'));
+    const genBase = path2.join(__dirname, '..', 'sandbox', 'generated');
+    fs2.mkdirSync(genBase, { recursive: true });
+    const ws = fs2.mkdtempSync(path2.join(genBase, 'domain-dryrun-'));
     const capture = async (argv) => {
       const orig = console.log;
       let out = '';
