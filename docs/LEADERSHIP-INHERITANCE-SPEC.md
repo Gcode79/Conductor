@@ -188,6 +188,8 @@ negative controls, observed-vs-claimed dispatch):
    `--real-kilo` benchmark still 52/52-class green.
 4. **Benchmarks.** Per-domain tasks (§7) in the comparison harness;
    evidence-integrity metrics include gate compliance per domain.
+   *(Definitions + checkers + dry-run/live runner implemented
+   2026-12-29; live operator-side runs pending quota.)*
 5. **Phase 4.** JSON schemas include leadership descriptors; surface map
    renders role × capability × domain × context.
 
