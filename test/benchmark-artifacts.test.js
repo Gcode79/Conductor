@@ -44,11 +44,11 @@ describe('artifact store resolution', () => {
     assert.equal(benchmarkRunsDir({}), path.join(ROOT, 'artifacts', 'benchmark-runs'));
     assert.equal(
       benchmarkRunsDir({ CONDUCTOR_ARTIFACT_STORE: '/alt/store' }),
-      path.join('/alt/store', 'benchmark-runs')
+      path.join(path.resolve('/alt/store'), 'benchmark-runs')
     );
     assert.equal(
       benchmarkRunsDir({ CONDUCTOR_ARTIFACT_STORE: '/alt/store', CONDUCTOR_BENCHMARK_RUNS_DIR: '/elsewhere/runs' }),
-      '/elsewhere/runs'
+      path.resolve('/elsewhere/runs')
     );
   });
 });
