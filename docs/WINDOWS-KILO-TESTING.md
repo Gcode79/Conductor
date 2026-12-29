@@ -1341,7 +1341,17 @@ live), then the orchestrator primary cooled at startup
 any dispatch. Resume machinery is thereby proven end-to-end
 in production shape; chain completion remains purely
 quota-window-gated, and the pinned artifact persists across
-attempts for retry.
+attempts for retry. Second live resume attempt (10 minutes
+later) repeated the shape exactly: `applied`, checker pass,
+SHA `11096840…` unchanged, orchestrator cooled at startup
+(`16:38:53Z`, 0 events). Primary-first-token cooling across
+spaced attempts measures an exhausted credential pool
+(window/daily scale), not arm behavior; the pinned artifact
+persists byte-identical across attempts, so retries cost
+nothing but time. Guidance from here: space resume attempts
+30–60 minutes apart while the pool is in this state; each
+startup-cooled attempt is stall-bounded at ~181s and leaves
+the snapshot valid.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
