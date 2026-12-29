@@ -575,7 +575,23 @@ reasoning tokens) — route validation only. This confirms retry9's
 not yet lifted during that attempt. Retry10 on the pinned route is
 justified; note the tiny probe proves the credential unlocked, not
 that combined prompt mass fits the per-minute budget (the second
-bisected constraint) — `diagnostics.kiloStreamError` decides.
+bisected constraint) — `diagnostics.kiloStreamError` decides. **Retry10 (combined/slugify,
+post-anchor): schema-blocked, not quota.** 17,328 ms fast-fail, 1
+error event, ledger appended: `[400] Invalid JSON payload received.
+Unknown name "negatable" at
+'tools[0].function_declarations[352].parameters.properties...'`
+(Kilo log `2026-12-29T08:06:42Z`, surfaced via
+`diagnostics.kiloStreamError`). The credential lock is lifted (probe
+above; the request reached Gemini), but the combined arm runs in the
+operator's REAL home where 11 MCP servers contribute ~353 tool
+declarations; one MCP tool's schema carries a `negatable` field that
+Gemini's FunctionDeclaration validation rejects. The isolated arms
+never see this surface (fresh base config, no `mcp` section). Quota
+is exonerated for this attempt — the blocker is tool-schema
+incompatibility in the real-home MCP surface. Next: identify
+declaration 352's owning server/tool, then remedy at the source
+(patch that tool's schema) before any retry11; unchanged, the 400 is
+deterministic.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
