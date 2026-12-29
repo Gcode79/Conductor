@@ -103,3 +103,7 @@ probe-body.json
 #   evidence/session-b-freeze.json
 #   evidence/benchmark-anchor/attestation.json
 #   docs/CHECKPOINT-*.md
+
+# F-03 artifact store: benchmark trial outputs (bytes pinned by
+# baseline/freeze/benchmark-runs-artifact-manifest.json; see docs/ARTIFACT-STORE.md).
+artifacts/

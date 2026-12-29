@@ -95,3 +95,39 @@ deviation record for that break.
   manifest remains a frozen historical record and was not regenerated;
   entries for removed files now simply do not verify, consistent with the
   pre-existing migration deviation recorded above.
+
+## Addendum — 2026-12-29 (F-03 artifact store; operator-directed)
+
+Operator-directed F-03 (repo scale) executed via the H6 mechanism in
+`docs/HOUSEKEEPING.md`: successor-manifest regeneration + re-verification,
+as new files, never overwriting frozen records.
+
+- `evidence/benchmark-runs/` (29,170 tracked trial-output files) moved
+  to the gitignored artifact store at `artifacts/benchmark-runs/`.
+  Tracked files: 37,595 → ~8.4k. The only code reference was the trial
+  writer (`scripts/iso/conductor-benchmark.js`), now redirected through
+  `scripts/iso/benchmark-artifacts.js` (`benchmarkRunsDir()`).
+- Bytes remain pinned by a NEW tracked manifest,
+  `baseline/freeze/benchmark-runs-artifact-manifest.json` (29,680 files:
+  the 29,170 tracked files plus 510 untracked trial dirs created by
+  offline bench tests that were present in the directory at migration;
+  sha256 + bytes per file, store-relative paths). `node
+  scripts/iso/benchmark-artifacts.js verify` re-hashes the store
+  against it (post-move verification: 29,680 checked, 0 mismatched,
+  0 missing).
+- A dated successor manifest for the post-move tree was generated as
+  new files — `baseline/freeze/successor-20261229-immutable.sha256`,
+  `-appendonly.sha256`, `-summary.json` — via the parameterized
+  `build-successor-manifest.js` (`CONDUCTOR_SUCCESSOR_PREFIX` /
+  `CONDUCTOR_SUCCESSOR_OUT`). The frozen r10 successor manifest and
+  summary are byte-unchanged; their `evidence/benchmark-runs/` entries
+  now resolve through the artifact manifest above, consistent with the
+  pre-existing migration deviation (entries for files no longer at the
+  pinned path do not verify in place).
+- The evidence chain is unaffected: its scope is the three ledger
+  files (`evidence/accountability/`, `evidence/qualification-ledger/`),
+  which never moved. `verify('baseline/freeze/evidence-chain-current.json')`
+  returns ok after the migration.
+- Strategy and operator migration procedure: `docs/ARTIFACT-STORE.md`.
+  Housekeeping residuals (H5 checkpoints, H7 iso moves) are recorded in
+  `docs/HOUSEKEEPING.md`.

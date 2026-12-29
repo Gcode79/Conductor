@@ -22,17 +22,18 @@ because they collide with preservation doctrine (below).
   CI, docs and fingerprint records. Renaming/moving is a breaking
   change requiring a reference sweep, not a folder shuffle.
 
-## Inventory (2026-12-29, `git ls-files`)
+## Inventory (2026-12-29 post-F-03, `git ls-files`)
 
 | Area | Tracked files | Notes |
 |---|---|---|
-| `evidence/` | 29,566 (~126M) | Evidence of record; see constraints |
-| `test/` | 4,247 | Mostly fixtures |
+| `evidence/` | 382 | Evidence of record; see constraints. Trial-output bulk moved to the artifact store (H6) |
+| `test/` | 4,251 | Mostly fixtures |
 | `fixtures/` | 3,436 | Fixture trees |
-| `docs/` | 113 | Incl. 50 `CHECKPOINT-0.2B*.md` |
-| `scripts/` | 87 | 73 under `scripts/iso/` |
+| `docs/` | 117 | Incl. 50 `CHECKPOINT-0.2B*.md` |
+| `scripts/` | 90 | 75 under `scripts/iso/` |
 | `benchmark-workspace/` | 11 | Tracked broker/evidence JSON (deliberate) |
-| **Total** | **37,595** | |
+| `artifacts/` | 0 (gitignored) | F-03 store: `benchmark-runs/` trial outputs, pinned by `baseline/freeze/benchmark-runs-artifact-manifest.json` |
+| **Total** | **8,432** | Pre-F-03 total was 37,595 (see git history) |
 
 ## Items
 
@@ -41,7 +42,7 @@ Curated map of the living docs vs the archival series, so the 50-file
 checkpoint run and one-off reports stop being undiscoverable.
 
 ### H2 — `scripts/iso/` catalog (`scripts/iso/README.md`) — DONE 2026-12-29
-Grouped catalog of all 73 files. No moves/renames (see H7).
+Grouped catalog of `scripts/iso/` (75 files at F-03). No moves/renames (see H7).
 
 ### H3 — Ignore test-scratch leakage — DONE 2026-12-29
 `.gitignore` additions for reproducible scratch that tests regenerate:
@@ -62,25 +63,42 @@ runtime,resource}-test/` were removed. Verified: full battery green
 with zero `evidence/` churn in `git status` afterwards (no restore
 step). `test/fixtures/tmp-*/` also ignored for crash residue.
 
-### H5 — Checkpoint series consolidation — GATED (operator decision)
-50 `docs/CHECKPOINT-0.2B*.md` files (r2–r49b). Consolidation or
-archiving collides with the preservation doctrine above and with
-external fingerprint references. Additive indexing (H1) is the safe
-90%; any physical consolidation needs an explicit operator call.
+### H5 — Checkpoint series consolidation — INDEXED; physical step declined
+50 `docs/CHECKPOINT-0.2B*.md` files (r2–r49b). Additive indexing (H1)
+groups them in `docs/INDEX.md`. Physical consolidation was **not**
+executed under F-03: accepted checkpoints are tracked deliberately
+(preservation constraint 1), carry external fingerprint references,
+and total 50 small files — consolidating them buys no measurable repo
+scale. Revisit only on an explicit operator override naming the
+checkpoint series.
 
-### H6 — `evidence/` bulk reduction — GATED (operator decision)
-29,566 files / ~126M, dominated by the v3–v12 evidence packages.
-Deliberately rebuilt/redacted per `INTEGRITY-SUCCESSOR.md`. Any
-reduction requires successor-manifest regeneration and re-verification
-(`scripts/iso/build-successor-manifest.js`). Not a tidy-up.
+### H6 — `evidence/` bulk reduction via artifact store — DONE 2026-12-29 (F-03)
+The bulk was `evidence/benchmark-runs/` (29,170 tracked trial-output
+files, ~12.9 MB content), not the v3–v12 zips (13 files / 2.9 MB,
+still tracked as evidence of record). Executed per doctrine:
+successor-manifest regeneration and re-verification as **new dated
+files** (`baseline/freeze/successor-20261229-*` via parameterized
+`build-successor-manifest.js`; frozen r10 attestation untouched), the
+migrated tranche pinned by
+`baseline/freeze/benchmark-runs-artifact-manifest.json` (29,680 files
+re-hashed clean post-move via `benchmark-artifacts.js verify`), writer
+redirected to the gitignored `artifacts/` store. Tracked total:
+37,595 → 8,432. Deviation record: `INTEGRITY-SUCCESSOR.md` addendum
+2026-12-29 (F-03). Procedure: `docs/ARTIFACT-STORE.md`.
 
-### H7 — `scripts/iso/` reorganization — GATED (operator decision)
-73 files referenced by path from tests, CI workflows, docs and run
-records. Catalogued in H2; physical moves deferred until a reference
-sweep is budgeted as its own change.
+### H7 — `scripts/iso/` reorganization — CATALOGUED; moves deferred
+75 files referenced by path from tests, CI workflows, docs and run
+records. Catalogued in H2. Physical moves deferred: they save zero
+files (repo-scale unaffected) and require a reference sweep budgeted
+as its own change. Revisit if the directory becomes unwieldy.
 
 ## Verification
 
 - H1–H3 are additive (new docs/catalog, two ignore patterns); the
   contained battery must stay green and `git status` must show only
   the intended files. Recorded per-commit in git history.
+- F-03/H6: contained battery green post-move (proves no executable
+  consumer read the moved tranche from its old path); artifact
+  manifest verify 29,680/29,680; evidence-chain verify ok; frozen r10
+  successor manifest byte-unchanged (hash compared before/after the
+  dated generation, asserted in `test/benchmark-artifacts.test.js`).

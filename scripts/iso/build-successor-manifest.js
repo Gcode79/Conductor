@@ -12,14 +12,23 @@
 //                                    count and prefix hash recorded so growth is
 //                                    provable rather than assumed
 //
-// The original manifest is never rewritten.
+// The original manifest is never rewritten. Outputs are parameterizable
+// via CONDUCTOR_SUCCESSOR_OUT (directory, default baseline/freeze) and
+// CONDUCTOR_SUCCESSOR_PREFIX (file prefix, default 'r10-successor-') so
+// a successor manifest for the current tree lands as NEW dated files
+// (see docs/INTEGRITY-SUCCESSOR.md) instead of overwriting the r10
+// attestation. The artifact store (artifacts/) is skipped: its bytes
+// are pinned by baseline/freeze/benchmark-runs-artifact-manifest.json.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
 const ROOT = path.join(__dirname, '..', '..');
-const OUT = path.join(ROOT, 'baseline', 'freeze');
+const OUT = process.env.CONDUCTOR_SUCCESSOR_OUT
+  ? path.resolve(process.env.CONDUCTOR_SUCCESSOR_OUT)
+  : path.join(ROOT, 'baseline', 'freeze');
+const PREFIX = process.env.CONDUCTOR_SUCCESSOR_PREFIX || 'r10-successor-';
 
 // Files that legitimately grow. Matched on the normalised relative path suffix.
 const APPEND_ONLY = [
@@ -28,12 +37,12 @@ const APPEND_ONLY = [
   'evidence/accountability/accountability-evidence-ledger.md'
 ];
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'session-state', 'rollbacks']);
+const SKIP_DIRS = new Set(['node_modules', '.git', 'session-state', 'rollbacks', 'artifacts']);
 const EXT = new Set(['.js', '.json', '.jsonc', '.ps1', '.md', '.sha256', '.diff', '.bak', '.txt']);
 const SELF = new Set([
-  'r10-successor-immutable.sha256',
-  'r10-successor-appendonly.sha256',
-  'r10-successor-summary.json'
+  `${PREFIX}immutable.sha256`,
+  `${PREFIX}appendonly.sha256`,
+  `${PREFIX}summary.json`
 ]);
 
 function walk(dir, acc) {
@@ -78,8 +87,9 @@ const appText = appendOnly
   .map((f) => `${f.hash}  ${f.rel}  lines=${f.lines}  bytes=${f.bytes}`)
   .join('\n') + '\n';
 
-fs.writeFileSync(path.join(OUT, 'r10-successor-immutable.sha256'), immText);
-fs.writeFileSync(path.join(OUT, 'r10-successor-appendonly.sha256'), appText);
+fs.mkdirSync(OUT, { recursive: true });
+fs.writeFileSync(path.join(OUT, `${PREFIX}immutable.sha256`), immText);
+fs.writeFileSync(path.join(OUT, `${PREFIX}appendonly.sha256`), appText);
 
 const summary = {
   generatedAt: new Date().toISOString(),
@@ -90,5 +100,5 @@ const summary = {
   appendOnly: appendOnly.map((f) => ({ rel: f.rel, lines: f.lines, bytes: f.bytes }))
 };
 
-fs.writeFileSync(path.join(OUT, 'r10-successor-summary.json'), JSON.stringify(summary, null, 2) + '\n');
+fs.writeFileSync(path.join(OUT, `${PREFIX}summary.json`), JSON.stringify(summary, null, 2) + '\n');
 console.log(JSON.stringify(summary, null, 2));

@@ -22,6 +22,7 @@ const { createLiveTransport } = require('./opencode-transport');
 const { basePolicy } = require('../../src/harness/benchmark');
 const { evaluateRouteEligibility } = require('../../src/harness/route-eligibility');
 const { resolveTierRoute, effectiveRouteLimits, summarizeRoute } = require('../../src/harness/model-tier-registry');
+const { benchmarkRunsDir } = require('./benchmark-artifacts');
 
 const ROOT = path.join(__dirname, '..', '..');
 const LIMITS = { calls: 40, tokens: 200000, deadlineMs: 900000 };
@@ -109,7 +110,10 @@ async function runTrial({ env, taskFile, trial, model = 'openrouter/nvidia/nemot
   const tierSummary = tierResolution && tierResolution.ok ? summarizeRoute(tierResolution.route) : null;
 
   const trialId = `${env}-${path.basename(taskFile, '.md')}-trial${trial}-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
-  const outDir = path.join(ROOT, 'evidence', 'benchmark-runs', trialId);
+  // Trial outputs land in the gitignored artifact store (F-03/H6);
+  // the migrated historical tranche stays verifiable via
+  // baseline/freeze/benchmark-runs-artifact-manifest.json.
+  const outDir = path.join(benchmarkRunsDir(), trialId);
   if (fs.existsSync(outDir)) { console.error(`refusing to overwrite existing trial evidence: ${outDir}`); return { code: 2 }; }
   fs.mkdirSync(outDir, { recursive: true });
   const workspace = path.join(outDir, 'workspace');

@@ -1,1 +1,0 @@
-{"type":"error","timestamp":1798020249452,"sessionID":"ses_d5da44d9fffeDbi90Iof4v1L3u","error":{"type":"provider.no-route","message":"Model unavailable: ollama-local/llama3.2:3b"}}

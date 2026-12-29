@@ -1,7 +1,0 @@
-{
-  "trialId": "A-T4-implementation-trial41-1798104211012-8c6d",
-  "env": "A",
-  "killed": "model openrouter/nvidia/nemotron-3.5-super-vl:free does not belong to provider ollama-local - refusing dispatch",
-  "exitCode": null,
-  "durationMs": 1
-}

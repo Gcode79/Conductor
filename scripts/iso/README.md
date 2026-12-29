@@ -1,6 +1,6 @@
 # scripts/iso — Catalog
 
-Isolation/qualification harness scripts (73 files). Catalogued by
+Isolation/qualification harness scripts (75 files). Catalogued by
 `docs/HOUSEKEEPING.md` (H2); physical reorganization is gated (H7)
 because tests, CI and docs reference these paths directly.
 
@@ -10,6 +10,7 @@ because tests, CI and docs reference these paths directly.
 |---|---|
 | `conductor-only-run.js` | Protocol-5 comparison runner (conductor-only / ecc-only / combined arms) |
 | `conductor-benchmark.js` | Gated live benchmark entry (authorization + broker) |
+| `benchmark-artifacts.js` | F-03 artifact store: runs-dir resolution + migrated-tranche manifest build/verify |
 | `domain-benchmark-run.js` | Slice-4 per-domain benchmark runner (`--list` / `--dry-run` / live) |
 | `domain-benchmark-tasks.js` | Slice-4 task definitions + deterministic checkers (12 domains) |
 | `kilo-transport.js` | Real Kilo binary spawn/verify/version gate |
@@ -20,7 +21,7 @@ because tests, CI and docs reference these paths directly.
 
 ## Benchmark pipeline
 
-`benchmark-authorize.js`, `benchmark-broker.js`, `benchmark-execute.js`,
+`benchmark-artifacts.js`, `benchmark-authorize.js`, `benchmark-broker.js`, `benchmark-execute.js`,
 `benchmark-evaluate.js`, `benchmark-artifact-verify.js`,
 `benchmark-sandbox-run.js`, `build-evidence-chain.js`,
 `build-successor-manifest.js`, `package-preflight.ps1`
