@@ -454,6 +454,22 @@ schema mass) as the first config change, `mcp` section untouched.
 Parallel sidestep consistent with the operator's tier rotation:
 omniroute also serves `openrouter/google/gemini-3.1-flash-lite`
 (separate quota pool), to be direct-call validated before any Kilo use.
+**Patch applied (operator machine, 2026-12-29T01:49Z):**
+`scripts/patch-kilo-experimental.js` (`a296102e`) removed top-level
+`experimental` from `~/.config/kilo/kilo.jsonc` — `experimental was: true |
+now present: false | MCP enabled before/after: 11 / 11 | other sections
+(mcp/providers/free models) preserved: true` (deep key-sorted compare of
+all non-`experimental` sections); `~/.kilo/kilo.jsonc` had neither
+`experimental` nor `mcp` (0 / 0, preserved). Backups:
+`kilo.jsonc.bak-exp-removal` beside each config. (11 = `mcp`-section
+`enabled === true` count; the earlier "12" was a whole-file textual
+count — before/after equality plus deep-preserved is the guarantee.)
+**Direct-call validation attempt 1 (openrouter route): HTTP 400
+`Invalid JSON body`** — PowerShell mangled the inline `\"` quoting in
+`curl.exe -d`, so the request never reached the model/quota stage
+(omniroute answered `CLIENT_API`, request `4df29162…`). Quoting defect,
+not a route verdict. Retry with a file body (`-d @probe-body.json`):
+pending; combined retry7 only after a 200.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
