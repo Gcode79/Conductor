@@ -497,7 +497,21 @@ ids Kilo suggested; target absent, confirming the diagnosis) → after:
 23 ids with `openrouter/google/gemini-3.1-flash-lite` appended;
 `only-change-is-addition preserved: true`, MCP 11/11; backup
 `kilo.jsonc.bak-addmodel`; `~/.kilo/kilo.jsonc` has no `omniroute`
-provider (skipped). Retry8 on the separate-pool route: pending.
+provider (skipped). **Retry8: registry accepted, upstream free-tier
+budget wall.** 1 error event in 19,493 ms, exit 1, ledger appended:
+`[openrouter/google/gemini-3.1-flash-lite] [402]: This request requires
+more credits, or fewer max_tokens. You requested up to 32000 tokens, but
+can only afford 3583. … (reset after 2m)`. The request reached
+OpenRouter upstream (registry fix confirmed); the refusal is
+OpenRouter free-pool token budgeting against Kilo's up-to-32000
+`max_tokens` request. Cost 0, no stall, error surfaced in-stream.
+Discriminator before any config change: direct probe with
+`max_tokens: 32000` after the 2-minute reset — 200 ⇒ allowance
+replenishes past 32k and retry9 runs immediately; 402 with a fresh
+afford number ⇒ hard free-tier cap, remedy is a scripted
+`limit.output` reduction on the registered entry (Kilo then requests
+fewer max_tokens) and/or a different registered free pool, each
+direct-validated first.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
