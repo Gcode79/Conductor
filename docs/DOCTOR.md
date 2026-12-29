@@ -57,3 +57,28 @@ node scripts/run-combined-without-openrouter.js --disable <csv> -- --arm combine
   them correctly. Doctor flags them; it does not fail on them.
 - Output contains server/tool names and schema paths only — never
   env values, headers, or URLs (fixture-verified).
+
+## Dialect proxy (Phase 3a)
+
+`scripts/dialect-proxy.js` is a local stripping proxy for the
+Kilo → provider path:
+
+```
+Kilo --(OpenAI chat completions)--> dialect-proxy --> omniroute --> Gemini
+```
+
+It deletes violation-class extension keys (the `negatable` class)
+from tool parameter schemas in flight — risk-tier standard keys are
+kept for downstream conversion, and data subtrees
+(`default`/`example`/`enum` values) are preserved verbatim. Responses,
+including SSE streams, pass through untouched; every strip is logged
+as count + tool:path (never headers or bodies). With the proxy in
+path, offending servers can stay **enabled** — no quarantine
+deviation. Point the Kilo provider baseURL at the proxy
+(`http://127.0.0.1:20129/v1` by default) for the run's duration.
+
+Status: sanitizer + proxy proven against a fake upstream in sandbox
+(strip verified, SSE intact, secrets unlogged). Wrapper integration
+(config baseURL toggle under backup/restore, verify probe, restore)
+and the live canary with zapier enabled are Phase 3b — the proxy does
+not yet rewrite any config by itself.

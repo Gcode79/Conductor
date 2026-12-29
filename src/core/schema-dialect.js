@@ -78,4 +78,31 @@ function validateSchemaDialect(schema, rootName = 'inputSchema') {
   return findings;
 }
 
-module.exports = { validateSchemaDialect, classifyKey, GEMINI_SCHEMA_KEYS, STANDARD_JSON_SCHEMA_KEYS };
+// Return a deep-cloned schema with every violation-class key removed
+// (risk-class keys are KEPT: the Kilo conversion handles standard JSON
+// Schema vocabulary; only custom extension keys are proven rejected).
+// Data subtrees and property names are preserved exactly. The input is
+// never mutated. Returns { schema, stripped: [paths...] }.
+function stripDialectViolations(schema, rootName = 'inputSchema') {
+  const stripped = [];
+  const walk = (node, p, parentKey) => {
+    if (Array.isArray(node)) return node.map((item, i) => walk(item, `${p}[${i}]`, null));
+    if (node && typeof node === 'object') {
+      const namesAreMaps = parentKey !== null && NAME_MAP_KEYS.has(parentKey);
+      const out = {};
+      for (const [k, v] of Object.entries(node)) {
+        const childPath = `${p}.${k}`;
+        if (!namesAreMaps && classifyKey(k) === 'violation') {
+          stripped.push(childPath);
+          continue;
+        }
+        out[k] = SKIP_SUBTREE_KEYS.has(k) ? v : walk(v, childPath, k);
+      }
+      return out;
+    }
+    return node;
+  };
+  return { schema: walk(schema, rootName, null), stripped };
+}
+
+module.exports = { validateSchemaDialect, classifyKey, stripDialectViolations, GEMINI_SCHEMA_KEYS, STANDARD_JSON_SCHEMA_KEYS };

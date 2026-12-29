@@ -797,6 +797,20 @@ violations. Fake-server integration proven (dirty flagged by exact
 path, clean passes, disabled skipped, secrets never printed).
 Additive only — no live-path behavior changed. Next in sequence:
 sanitizer/quarantine placement decision from doctor evidence.
+**Phase 3a: sanitizer + dialect proxy (additive).** Placement
+decision: the conversion seam lives inside Kilo/omniroute (both pass
+extension keys through), so stripping belongs at a local proxy
+between Kilo and the provider. `stripDialectViolations` (same
+dialect module) deep-clones schemas removing only violation-class
+keys — risk-tier keys kept, data subtrees and property names
+preserved, input never mutated. `scripts/dialect-proxy.js` buffers
+JSON chat payloads, sanitizes `tools[].function.parameters` (and
+Gemini-style `tool.parameters`), logs `STRIP count=… tool:path`
+lines (no headers/bodies), and pipes responses including SSE
+untouched. Sandbox-proven against a fake upstream: `negatable`
+stripped, SSE intact, data defaults verbatim, auth header unlogged.
+Wrapper integration + live canary (zapier enabled behind proxy) is
+Phase 3b; nothing rewrites config yet.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
