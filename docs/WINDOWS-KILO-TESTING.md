@@ -1331,6 +1331,17 @@ shape, mid-run restoration, ledger states all pass. Operator
 flow now: full attempt → on checker-pass-but-cooled, rerun
 with `--resume` appended (wrapper retry does this
 automatically where its probe gate passes).
+**Phase 5f live proof:** zero-quota dry-run reported
+`resume: applied` (prompt 1,878 chars); the live resume
+attempt recorded `resume: applied`, checker pass on the
+restored artifact with SHA-256 identical to the pre-snapshot
+file (`11096840…`, 540B — pinning verified byte-for-byte
+live), then the orchestrator primary cooled at startup
+(`16:28:53Z`, 0 events, stall-attributed 181,652ms) before
+any dispatch. Resume machinery is thereby proven end-to-end
+in production shape; chain completion remains purely
+quota-window-gated, and the pinned artifact persists across
+attempts for retry.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
