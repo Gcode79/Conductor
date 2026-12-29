@@ -511,7 +511,23 @@ replenishes past 32k and retry9 runs immediately; 402 with a fresh
 afford number ⇒ hard free-tier cap, remedy is a scripted
 `limit.output` reduction on the registered entry (Kilo then requests
 fewer max_tokens) and/or a different registered free pool, each
-direct-validated first.
+direct-validated first. **Reset-probe (2026-12-29T02:11:00Z): 200
+contaminated by omniroute emergency fallback.** Tiny prompt +
+`max_tokens: 32000` returned HTTP 200 `OK`, but headers show fallback
+`from=openrouter/google/gemini-3.1-flash-lite
+to=nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b` (`provider=nvidia`,
+21 in / 39 out tokens): OpenRouter afford < 32000 is what triggered the
+fallback, so the 200 does not prove afford ≥ 32000 and retry9 on this
+route is not justified by it. Known bounds: afford ≥ 5 (max_tokens 5
+served by openrouter itself), afford < 32000. Next: afford ladder —
+tiny-prompt probes at `max_tokens` 8192 then 4096, success-on-openrouter
+= `x-omniroute-provider: openrouter` with no fallback header — to size a
+possible scripted `limit.output` clamp; alternatively defer combined
+completion to a post-anchor retry on the original gemini route (anchor
+`2026-12-29T07:59:59Z`), protocol-pure, with the `experimental`-removal
+prompt slimming already in place. (CI note: run `52430332182` attempt 1
+flaked on the ubuntu contained suite; identical battery green locally
+at `e24e93ce` — 772 tests, 0 fail — rerun succeeded.)
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
