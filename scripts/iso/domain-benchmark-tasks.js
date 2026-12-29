@@ -18,11 +18,7 @@
 // string content (missing key = absent artifact). Returns
 // { pass, failures[] }. Checkers are deterministic — no LLM judging.
 
-const crypto = require('node:crypto');
-
-function sha256Hex(text) {
-  return crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
-}
+const { sha256: sha256Hex } = require('../../src/core/canonical');
 
 function normalizeLf(text) {
   return String(text).replace(/\r\n/g, '\n');

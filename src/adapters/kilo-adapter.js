@@ -21,7 +21,7 @@
 const { sha256 } = require('../core/canonical');
 const { evaluateBudget, canDispatch } = require('../harness/budget-enforcement');
 const { resolveTierRoute, effectiveRouteLimits, summarizeRoute } = require('../harness/model-tier-registry');
-const { ROLE_INSTRUCTIONS } = require('./opencode-adapter');
+const { adapterTaskText } = require('../core/roles');
 
 const BACKENDS = Object.freeze(['kilo', 'opencode', 'mock']);
 
@@ -138,7 +138,7 @@ function createKiloAdapter({
 
     // SOP-03: the runtime assembles the prompt (tools/skills/resources
     // provisioned by default); fall back to legacy construction when absent.
-    const task = req.inputs?.prompt || `${ROLE_INSTRUCTIONS[req.identity.roleId] || ''}\n\nTASK:\n${req.inputs?.text || ''}`;
+    const task = adapterTaskText(req);
     const raw = await transport.run({
       model,
       agent: roleAgent,

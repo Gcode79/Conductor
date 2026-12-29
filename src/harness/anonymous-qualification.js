@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
+const { sha256Bytes } = require('../core/canonical');
 const { isDeepStrictEqual } = require('node:util');
 const { evaluateRouteEligibility } = require('./route-eligibility');
 const transport = require('./kilo-provider-transport');
@@ -11,7 +11,6 @@ const root = path.resolve(__dirname, '../..');
 const route = transport.ANONYMOUS_ROUTE_ID;
 const model = transport.ANONYMOUS_PROVIDER_MODEL;
 const catalog = 'evidence/kilo-anonymous-catalog-20261224T100952Z';
-const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const pins = Object.freeze({
   [`${catalog}.json`]: '13ead69604d6685f16717bdaf90baa49850efe6917357ac1a0ee184951476ff4',
   [`${catalog}.derived.json`]: '68379fbe54975cd702022c430b6aa7ae6f31178ede9d37054d640fc3de12391d',
@@ -23,7 +22,7 @@ function inspectEvidence(now = Date.now(), read = name => fs.readFileSync(path.j
   const files = {};
   for (const [name, digest] of Object.entries(pins)) {
     const bytes = read(name);
-    if (sha256(bytes) !== digest) throw new Error('EVIDENCE_INTEGRITY');
+    if (sha256Bytes(bytes) !== digest) throw new Error('EVIDENCE_INTEGRITY');
     files[name] = bytes.toString('utf8');
   }
   const { request, response, status } = JSON.parse(files[`${catalog}.derived.json`]);
@@ -69,7 +68,7 @@ function inspectFinancialControl(control, now = Date.now()) {
   } catch {
     return { ok: false, code: 'FINANCIAL_EVIDENCE_UNAVAILABLE' };
   }
-  if (sha256(bytes) !== control.evidenceSha256) return { ok: false, code: 'FINANCIAL_EVIDENCE_INTEGRITY' };
+  if (sha256Bytes(bytes) !== control.evidenceSha256) return { ok: false, code: 'FINANCIAL_EVIDENCE_INTEGRITY' };
   let doc;
   try {
     doc = JSON.parse(bytes.toString('utf8'));
@@ -220,7 +219,7 @@ function verifyProof(dir) {
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.nlink !== 1 || stat.size !== 2 || !isDeepStrictEqual(fs.readdirSync(dir), ['proof.txt'])) throw new Error('PROOF_TYPE');
   const bytes = fs.readFileSync(file);
-  const hash = sha256(bytes);
+  const hash = sha256Bytes(bytes);
   if (!bytes.equals(Buffer.from('OK')) || hash !== '565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3') throw new Error('PROOF_CONTENT');
   return { path: 'proof.txt', bytes: bytes.length, sha256: hash };
 }

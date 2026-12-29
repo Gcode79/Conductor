@@ -170,4 +170,24 @@ function canPerform(roleId, operation) {
   return Boolean(r && r.permittedOperations.includes(operation));
 }
 
-module.exports = { ROLES, canPerform };
+// Adapter-facing per-role task instructions. These live in core (not in
+// any one adapter) so every execution adapter — and tooling such as
+// wire-kilo — shares one source and adapters never import each other.
+const ROLE_INSTRUCTIONS = Object.freeze({
+  Builder: 'Implement the requested change in the workspace. Produce the candidate artifact.',
+  Verifier: 'Verify the candidate by running the repository tests. Report commands and their outputs.',
+  Reviewer: 'Review the candidate and its evidence. End with an explicit line "REVIEW: ACCEPT" or "REVIEW: REJECT <reason>".',
+  Scout: 'Discover relevant resources and report what you found, with sources.',
+  Architect: 'Plan the work: dependencies, steps and measurable acceptance criteria.',
+  Security: 'Evaluate the request against policy. Report findings with file:line locations.',
+  Conductor: 'Execute the task directly and report the result. Launch independent subagents in parallel in the same block and wait for every result; integrate in dependency order at a barrier — never advance on a member silence. Serialize only true dependencies (builder before verifier/reviewer) and never run parallel workers with overlapping write scopes.'
+});
+
+// Fallback task text for adapters when the runtime did not assemble a
+// prompt: role instruction header + the step's text. Shared so all
+// adapters construct the fallback identically.
+function adapterTaskText(req) {
+  return req.inputs?.prompt || `${ROLE_INSTRUCTIONS[req.identity.roleId] || ''}\n\nTASK:\n${req.inputs?.text || ''}`;
+}
+
+module.exports = { ROLES, canPerform, ROLE_INSTRUCTIONS, adapterTaskText };

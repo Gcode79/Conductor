@@ -60,4 +60,11 @@ function sha256(input) {
   return crypto.createHash('sha256').update(String(input)).digest('hex');
 }
 
-module.exports = { canonical, sha256 };
+// Byte-exact variant for Buffer/Uint8Array inputs (evidence-file digests):
+// update() semantics without string coercion, so non-UTF8 bytes hash
+// identically everywhere this is used.
+function sha256Bytes(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
+module.exports = { canonical, sha256, sha256Bytes };

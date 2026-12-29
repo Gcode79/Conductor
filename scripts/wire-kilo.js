@@ -33,8 +33,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { ROLES } = require('../src/core/roles');
-const { ROLE_INSTRUCTIONS } = require('../src/adapters/opencode-adapter');
+const { ROLES, ROLE_INSTRUCTIONS } = require('../src/core/roles');
 const { DESCRIPTORS, listCapabilities, loadPlaybook } = require('../src/core/capability');
 const { listDomains, loadLeadership } = require('../src/core/domain');
 const { listContexts, loadContext } = require('../src/core/context');

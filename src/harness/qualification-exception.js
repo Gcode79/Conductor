@@ -18,7 +18,7 @@
 // documented nonbilling assurance is recorded as DOCUMENTED, while runtime
 // enforcement of the anonymous/free-model separation stays UNVERIFIED.
 
-const crypto = require('node:crypto');
+const { sha256Bytes } = require('../core/canonical');
 const auth = require('./qualification-authorization');
 const transport = require('./kilo-provider-transport');
 
@@ -29,10 +29,6 @@ const CONTROL = 'anonymous-free-model-only-gateway';
 
 function deny(code, detail) {
   return { ok: false, code, detail: detail || null, providerContacted: false };
-}
-
-function sha256(bytes) {
-  return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
 // Pricing evidence must be fresh, bound to this exact route and model, and
@@ -117,7 +113,7 @@ module.exports = {
   PROVIDER_MODEL,
   ENDPOINT,
   CONTROL,
-  sha256,
+  sha256: sha256Bytes,
   checkPricing,
   evaluateQualificationException
 };

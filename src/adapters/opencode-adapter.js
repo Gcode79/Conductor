@@ -24,16 +24,9 @@ const { sha256 } = require('../core/canonical');
 const { evaluateBudget, canDispatch } = require('../harness/budget-enforcement');
 const { resolveTierRoute, effectiveRouteLimits, summarizeRoute } = require('../harness/model-tier-registry');
 const { checkProvenance, TRUSTED_PROVENANCE_SOURCES } = require('../harness/route-eligibility');
-
-const ROLE_INSTRUCTIONS = Object.freeze({
-  Builder: 'Implement the requested change in the workspace. Produce the candidate artifact.',
-  Verifier: 'Verify the candidate by running the repository tests. Report commands and their outputs.',
-  Reviewer: 'Review the candidate and its evidence. End with an explicit line "REVIEW: ACCEPT" or "REVIEW: REJECT <reason>".',
-  Scout: 'Discover relevant resources and report what you found, with sources.',
-  Architect: 'Plan the work: dependencies, steps and measurable acceptance criteria.',
-  Security: 'Evaluate the request against policy. Report findings with file:line locations.',
-  Conductor: 'Execute the task directly and report the result. Launch independent subagents in parallel in the same block and wait for every result; integrate in dependency order at a barrier — never advance on a member silence. Serialize only true dependencies (builder before verifier/reviewer) and never run parallel workers with overlapping write scopes.'
-});
+// Role instructions live in core (src/core/roles.js) so adapters never
+// import each other; re-exported below for back-compat consumers.
+const { ROLE_INSTRUCTIONS, adapterTaskText } = require('../core/roles');
 
 function identityHash(req) {
   return `${req.identity.roleId}:${req.identity.stepId}:${req.identity.attempt}`;
@@ -93,7 +86,7 @@ function createOpenCodeAdapter({ transport, model, provider, zeroCostModels = []
 
     // SOP-03: the runtime assembles the prompt (tools/skills/resources
     // provisioned by default); fall back to legacy construction when absent.
-    const task = req.inputs?.prompt || `${ROLE_INSTRUCTIONS[req.identity.roleId] || ''}\n\nTASK:\n${req.inputs?.text || ''}`;
+    const task = adapterTaskText(req);
     const raw = await transport.run({
       model,
       task,
