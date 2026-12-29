@@ -41,6 +41,7 @@ Dependency direction is one-way, innermost first:
 | `evidence.js` | `validateEvidence({candidateHash, contract, claims, artifacts, trustedIdentities?})`, `reviewDisposition(...)`, `sha256` | → `{accepted, reasons[]}`; exit code never satisfies a claim; producer cannot self-accept |
 | `ledger.js` | `createLedger({dir, runId})` → `{append, load, recover, hasCompleted, markCompleted}` | Hash-chained JSONL, atomic write, transition guards, tamper detection |
 | `runtime.js` | `runWorkflow({runId, text, policy, ledgerDir, adapterFactory, candidateHash, budgets})` | → `{outcome, steps[], waves[], metrics, reasons[]}` |
+| `planner.js` | `planSteps({classification, capabilities, text, lanes})`, `validateLanes(lanes)` | Pure step-graph planning (roles, lanes/scopes, capability binding); extracted from runtime (F-01) |
 | `mock-adapter.js` | `createMockAdapter({scenarioMap, candidateHash})` → `{execute, invocations}` | Deterministic structured results; 12 required scenarios + extras |
 
 ## Runtime sequence

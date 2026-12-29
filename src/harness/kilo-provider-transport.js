@@ -19,60 +19,21 @@
 //
 // No network call happens unless dispatch() is called with mode LIVE.
 
-const fs = require('node:fs');
 const https = require('node:https');
-
-const PINNED_ENDPOINT = 'https://ai-gateway.kilo.ai/api/v1';
-// Upper bound on a provider response body. The dispatch path buffers the
-// whole body in memory; without a cap a hostile or broken endpoint can
-// exhaust the host broker's memory. Responses are chat completions, never
-// legitimately anywhere near this size.
-const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
-const CHAT_PATH = '/chat/completions';
-
-// Explicit authentication modes. CREDENTIAL is the existing behaviour and the
-// default when no mode is set; ANONYMOUS is selected only by an explicit
-// operator setting and never as a fallback from a missing credential.
-const AUTH_MODES = Object.freeze(['CREDENTIAL', 'ANONYMOUS']);
-
-// The Conductor route id and the provider's model id are distinct. Anonymous
-// mode binds this exact pair; the route id is what the broker allowlists and the
-// provider model id is the only value ever placed in the outbound request body.
-const ANONYMOUS_ROUTE_ID = 'kilo/nvidia/nemotron-3.5-super-vl:free';
-const ANONYMOUS_PROVIDER_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
-
-// Pricing evidence must come from the official unauthenticated catalog endpoint
-// documented at https://kilo.ai/docs/gateway/models-and-providers. The ':free'
-// suffix alone is never accepted as pricing evidence.
-const ANONYMOUS_PRICING_SOURCE = 'kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models';
-
-// Caller-supplied fields that would steer authentication, destination, headers
-// or model binding. Refused outright in anonymous mode.
-const ANONYMOUS_FORBIDDEN_FIELDS = Object.freeze([
-  'authorized', 'approved', 'isAuthorized', 'trusted', 'budget', 'callBudget', 'remainingCalls',
-  'token', 'accessToken', 'access_token', 'credential', 'credentials', 'apiKey', 'api_key',
-  'authorization', 'endpoint', 'baseURL', 'baseUrl', 'base_url', 'providerEndpoint',
-  'authPath', 'credentialPath', 'authMode', 'authentication', 'auth', 'headers', 'cookie',
-  'cookies', 'proxy', 'httpProxy', 'httpsProxy', 'noProxy', 'modelId', 'providerModel',
-  'providerModelId', 'organizationId', 'orgId', 'byok', 'byokKey',
-  'X-KiloCode-OrganizationId', 'x-kilocode-organizationid'
-]);
-
-const MODES = Object.freeze(['MOCK', 'LIVE']);
-
-// Closed set of outcomes. Anything not listed here is a programming error.
-const OUTCOME = Object.freeze({
-  MOCK: 'MOCK_RESPONSE',
-  DENIED: 'DENIED_BEFORE_DISPATCH',
-  CONTACTED: 'PROVIDER_CONTACTED',
-  CONFIRMED: 'PROVIDER_RESPONSE_CONFIRMED',
-  USAGE_UNAVAILABLE: 'PROVIDER_USAGE_UNAVAILABLE',
-  FAILED: 'PROVIDER_FAILED',
-  UNKNOWN: 'PROVIDER_OUTCOME_UNKNOWN',
-  CANCELLED: 'PROVIDER_CANCELLED',
-  RATE_LIMITED: 'PROVIDER_RATE_LIMITED',
-  QUOTA_EXHAUSTED: 'PROVIDER_QUOTA_EXHAUSTED'
-});
+const {
+  PINNED_ENDPOINT,
+  MAX_RESPONSE_BYTES,
+  CHAT_PATH,
+  AUTH_MODES,
+  ANONYMOUS_ROUTE_ID,
+  ANONYMOUS_PROVIDER_MODEL,
+  ANONYMOUS_PRICING_SOURCE,
+  ANONYMOUS_FORBIDDEN_FIELDS,
+  MODES,
+  OUTCOME
+} = require('./kilo-provider-constants');
+const { loadCredential, redact } = require('./kilo-provider-credential');
+const { evaluateAnonymousPricingEvidence, evaluateAnonymousResponse } = require('./kilo-provider-pricing');
 
 // Fail closed: an absent, empty or unrecognised mode is not a default.
 function resolveMode(raw) {
@@ -113,67 +74,6 @@ function resolveAnonymousModel(model) {
   };
 }
 
-// Pricing evidence validation. Fail closed on missing, untrusted, stale,
-// ambiguous or nonzero evidence. A ':free' suffix is never sufficient on its
-// own: the record must bind both ids and carry explicit zero input and output
-// prices from the official catalog.
-function evaluateAnonymousPricingEvidence(evidence, opts = {}) {
-  const routeId = opts.routeId || ANONYMOUS_ROUTE_ID;
-  const providerModel = opts.providerModel || ANONYMOUS_PROVIDER_MODEL;
-  const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
-  const fail = (code, detail) => ({ ok: false, code, detail });
-
-  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
-    return fail('PRICING_EVIDENCE_UNAVAILABLE', 'pricing evidence missing');
-  }
-  if (evidence.source !== ANONYMOUS_PRICING_SOURCE) {
-    return fail('PRICING_EVIDENCE_UNTRUSTED', `pricing evidence source is not the official catalog: ${String(evidence.source)}`);
-  }
-  const retrievedAt = Date.parse(evidence.retrievedAt);
-  if (!Number.isFinite(retrievedAt)) {
-    return fail('PRICING_EVIDENCE_STALE', 'pricing evidence retrievedAt is not a valid timestamp');
-  }
-  if (!Number.isFinite(evidence.maxAgeMs) || evidence.maxAgeMs <= 0) {
-    return fail('PRICING_EVIDENCE_STALE', 'pricing evidence maxAgeMs missing or invalid');
-  }
-  const age = nowMs - retrievedAt;
-  if (age < 0) {
-    return fail('PRICING_EVIDENCE_STALE', 'pricing evidence retrievedAt is in the future');
-  }
-  if (age > evidence.maxAgeMs) {
-    return fail('PRICING_EVIDENCE_STALE', `pricing evidence expired: age ${Math.round(age / 1000)}s exceeds maxAgeMs ${Math.round(evidence.maxAgeMs / 1000)}s`);
-  }
-  if (!Array.isArray(evidence.models)) {
-    return fail('PRICING_EVIDENCE_AMBIGUOUS', 'pricing evidence has no model list');
-  }
-  const matches = evidence.models.filter((m) => m && (m.routeId === routeId || m.providerModelId === providerModel));
-  if (matches.length === 0) {
-    return fail('PRICING_EVIDENCE_UNAVAILABLE', `no pricing evidence for ${routeId}`);
-  }
-  if (matches.length > 1) {
-    return fail('PRICING_EVIDENCE_AMBIGUOUS', 'conflicting pricing evidence records');
-  }
-  const rec = matches[0];
-  if (rec.routeId !== routeId || rec.providerModelId !== providerModel) {
-    return fail('PRICING_EVIDENCE_AMBIGUOUS', 'pricing evidence model binding mismatch');
-  }
-  const inPrice = rec.inputPricePerMillion;
-  const outPrice = rec.outputPricePerMillion;
-  if (typeof inPrice !== 'number' || !Number.isFinite(inPrice)
-    || typeof outPrice !== 'number' || !Number.isFinite(outPrice)) {
-    return fail('PRICING_EVIDENCE_AMBIGUOUS', 'pricing evidence is missing numeric input/output prices');
-  }
-  if (inPrice !== 0 || outPrice !== 0) {
-    return fail('PRICING_EVIDENCE_NONZERO', `pricing evidence reports nonzero price: input=${inPrice} output=${outPrice}`);
-  }
-  for (const key of ['inputPrice', 'outputPrice', 'price', 'cost', 'costMicrodollars']) {
-    if (rec[key] !== undefined && rec[key] !== 0) {
-      return fail('PRICING_EVIDENCE_AMBIGUOUS', `pricing evidence has conflicting field ${key}=${String(rec[key])}`);
-    }
-  }
-  return { ok: true, eligible: false, scope: 'INPUT_OUTPUT_ONLY', routeId, providerModel, retrievedAt: evidence.retrievedAt };
-}
-
 // Endpoint pinning. A caller-supplied endpoint is refused rather than ignored.
 function resolveEndpoint(requested) {
   if (requested === undefined || requested === null) {
@@ -183,71 +83,6 @@ function resolveEndpoint(requested) {
     return { ok: false, code: 'ENDPOINT_NOT_AUTHORIZED', detail: 'endpoint override refused' };
   }
   return { ok: true, endpoint: PINNED_ENDPOINT };
-}
-
-// Reads the bearer token at call time from an explicitly supplied credential
-// file. Returns the token to the caller only; it is never logged and never
-// serialised into any artifact.
-//
-// Fail closed: there is no default path to Kilo's or any other tool's auth
-// store, and no credential is invented or provisioned here. Only a top-level
-// entry explicitly named "kilo" is considered, its type must be "api" (an
-// OAuth entry is never accepted), and an expiry, when present, must be in the
-// future. No documented sanctioned Kilo credential interface exists, so LIVE
-// without an explicitly supplied fixture path returns CREDENTIAL_UNAVAILABLE.
-function loadCredential(authPath, nowMs) {
-  if (typeof authPath !== 'string' || authPath.trim().length === 0) {
-    return { ok: false, code: 'CREDENTIAL_UNAVAILABLE', detail: 'no credential path supplied' };
-  }
-  let raw;
-  try {
-    raw = fs.readFileSync(authPath, 'utf8');
-  } catch (e) {
-    return { ok: false, code: 'CREDENTIAL_UNAVAILABLE', detail: `credential store unreadable: ${e.code || 'error'}` };
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return { ok: false, code: 'CREDENTIAL_UNAVAILABLE', detail: 'credential store is not JSON' };
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, code: 'CREDENTIAL_UNAVAILABLE', detail: 'credential store is not an object' };
-  }
-  const entry = parsed.kilo;
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-    return { ok: false, code: 'CREDENTIAL_UNAVAILABLE', detail: 'no Kilo credential entry' };
-  }
-  const type = typeof entry.type === 'string' ? entry.type.trim().toLowerCase() : '';
-  if (type === 'oauth') {
-    return { ok: false, code: 'CREDENTIAL_UNAVAILABLE', detail: 'oauth credential refused' };
-  }
-  if (type !== 'api') {
-    return { ok: false, code: 'CREDENTIAL_UNAVAILABLE', detail: 'unsupported Kilo credential type' };
-  }
-  const token = typeof entry.key === 'string' ? entry.key : null;
-  if (!token || token.length < 16) {
-    return { ok: false, code: 'CREDENTIAL_UNAVAILABLE', detail: 'no usable Kilo API key' };
-  }
-  if (entry.expires !== undefined && entry.expires !== null) {
-    const now = Number.isFinite(nowMs) ? nowMs : Date.now();
-    if (typeof entry.expires !== 'number' || !Number.isFinite(entry.expires) || entry.expires <= now) {
-      return { ok: false, code: 'CREDENTIAL_EXPIRED', detail: 'Kilo credential expired' };
-    }
-  }
-  return { ok: true, token };
-}
-
-// Redacts anything that looks like a bearer token from a string before it can
-// reach a log, an audit line or a response artifact.
-function redact(text) {
-  if (typeof text !== 'string') return text;
-  return text
-    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer <redacted>')
-    .replace(/\beyJ[A-Za-z0-9._~+/=-]{16,}/g, '<redacted-jwt>')
-    .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, '<redacted>')
-    .replace(/\b(?:ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|AKIA[0-9A-Z]{16})\b/g, '<redacted>')
-    .replace(/((?:api[_-]?key|access[_-]?token|authorization)\s*[:=]\s*)[^\s,;]+/gi, '$1<redacted>');
 }
 
 function buildBody(req) {
@@ -269,117 +104,6 @@ function findAnonymousOverride(req) {
     if (Object.prototype.hasOwnProperty.call(req, field)) return field;
   }
   return null;
-}
-
-// Any cost field present in an anonymous response must be a finite number equal
-// to zero. A nonzero or non-numeric cost is a financial stop.
-function inspectAnonymousCost(parsed) {
-  const candidates = [];
-  const push = (label, value) => {
-    if (value !== undefined && value !== null) candidates.push([label, value]);
-  };
-  push('cost', parsed.cost);
-  push('cost_microdollars', parsed.cost_microdollars);
-  push('costMicrodollars', parsed.costMicrodollars);
-  if (parsed.usage && typeof parsed.usage === 'object') {
-    push('usage.cost', parsed.usage.cost);
-    push('usage.cost_microdollars', parsed.usage.cost_microdollars);
-    push('usage.costMicrodollars', parsed.usage.costMicrodollars);
-    push('usage.total_cost', parsed.usage.total_cost);
-  }
-  for (const [label, value] of candidates) {
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-      return { ok: false, detail: `financial ambiguity: ${label} is not a finite number` };
-    }
-    if (value !== 0) {
-      return { ok: false, detail: `nonzero cost reported: ${label}=${value}` };
-    }
-  }
-  return { ok: true };
-}
-
-// Anonymous response validation. Stricter than credential mode: the response
-// must name the exact bound provider model, must carry usage accounting, must
-// not report BYOK or nonzero cost, and must not be a quota/rate-limit stop.
-function evaluateAnonymousResponse(status, text) {
-  const base = { providerContacted: true, providerConfirmed: false };
-  if (status === 429) {
-    let parsed = null;
-    try { parsed = JSON.parse(text); } catch { /* non-JSON body */ }
-    const errCode = parsed && parsed.error && typeof parsed.error === 'object'
-      ? parsed.error.code
-      : (parsed && parsed.error_type);
-    const quota = errCode === 'PROMOTION_MODEL_LIMIT_REACHED'
-      || /PROMOTION_MODEL_LIMIT_REACHED|quota/i.test(text);
-    return Object.assign(base, {
-      outcome: quota ? OUTCOME.QUOTA_EXHAUSTED : OUTCOME.RATE_LIMITED,
-      detail: redact(`provider rate limited (429${quota ? ', quota exhausted' : ''}): ${text.slice(0, 200)}`)
-    });
-  }
-  if (status < 200 || status >= 300) {
-    const label = status === 402
-      ? 'payment required'
-      : (status === 401 || status === 403 ? 'authentication refused' : 'provider status');
-    return Object.assign(base, {
-      outcome: OUTCOME.FAILED,
-      detail: redact(`${label} ${status}: ${text.slice(0, 200)}`)
-    });
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return Object.assign(base, { outcome: OUTCOME.UNKNOWN, detail: 'provider returned unparseable body' });
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return Object.assign(base, { outcome: OUTCOME.UNKNOWN, detail: 'provider returned non-object body' });
-  }
-  if (parsed.error !== undefined) {
-    return Object.assign(base, {
-      outcome: OUTCOME.FAILED,
-      detail: redact(`provider returned an error object: ${text.slice(0, 200)}`)
-    });
-  }
-  if (parsed.model !== ANONYMOUS_PROVIDER_MODEL) {
-    return Object.assign(base, {
-      outcome: OUTCOME.FAILED,
-      detail: `unexpected response: model mismatch (expected ${ANONYMOUS_PROVIDER_MODEL}, got ${String(parsed.model)})`
-    });
-  }
-  const cost = inspectAnonymousCost(parsed);
-  if (!cost.ok) {
-    return Object.assign(base, { outcome: OUTCOME.FAILED, detail: cost.detail });
-  }
-  const usage = parsed.usage;
-  if (usage && usage.is_byok === true) {
-    return Object.assign(base, { outcome: OUTCOME.FAILED, detail: 'unexpected response: BYOK reported on an anonymous request' });
-  }
-  const hasUsage = usage && typeof usage === 'object'
-    && Number.isFinite(usage.prompt_tokens)
-    && (Number.isFinite(usage.total_tokens) || Number.isFinite(usage.completion_tokens));
-  if (!hasUsage) {
-    return Object.assign(base, {
-      outcome: OUTCOME.FAILED,
-      detail: 'financial ambiguity: usage accounting absent from provider response'
-    });
-  }
-  if (!Array.isArray(parsed.choices) || parsed.choices.length === 0) {
-    return Object.assign(base, { outcome: OUTCOME.FAILED, detail: 'unexpected response: no choices' });
-  }
-  const choice = parsed.choices[0];
-  const message = choice && choice.message ? choice.message : null;
-  return Object.assign(base, {
-    outcome: OUTCOME.CONFIRMED,
-    detail: 'anonymous response with usage; no nonzero cost observed',
-    providerConfirmed: true,
-    usage: {
-      promptTokens: usage.prompt_tokens,
-      completionTokens: usage.completion_tokens,
-      totalTokens: usage.total_tokens
-    },
-    content: message && typeof message.content === 'string' ? redact(message.content) : null,
-    toolCalls: message && Array.isArray(message.tool_calls) ? message.tool_calls : null
-  });
 }
 
 // One attempt. Resolves with a closed-set outcome; never throws.
