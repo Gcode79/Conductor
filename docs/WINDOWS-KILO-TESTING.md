@@ -831,6 +831,26 @@ port freed) and the disable-mode path re-proven by regression
 operator live canary — one combined task via `--proxy` with zapier
 enabled, expecting `PROXY_LOG: STRIP ...` lines — remains the final
 step of this phase; `docs/DOCTOR.md` carries the runbook.
+**Live canary, first pass (operator machine, at `ab8b0204`): schema
+half PROVEN.** Proxy mode engaged end-to-end: omniroute baseURL
+rewritten `:20128 -> :20129`, proxy child listening, and
+`STRIP count=27` logged — every stripped key an `x-mcp-header`
+extension on stripe tools (`stripe_atlas_company_formation`,
+`stripe_convert_currency`, +25 more), i.e. extension keys exist
+beyond zapier's `negatable` (Kilo conversion evidently drops `x-`
+keys itself, consistent with the anchored bisect finding zapier the
+sole *rejection* owner; the proxy neutralizes the whole class
+regardless). Verify probe behind the proxy: `RESULT=OUT` with **all
+servers enabled, zapier included** — the first clean probe in
+combined configuration without any quarantine. The run itself then
+exited 2 instantly on `--model <provider/model> is required — no
+implicit route` (the operator command omitted `--model`; the runner
+has no implicit route by design). Cleanup flawless: `PROXY_STOPPED`,
+`CONFIG_RESTORED: true` (sha256 match). Full-chain proof pending one
+re-run with `--model "omniroute/gemini/gemini-3.1-flash-lite"`; an
+earlier same-day attempt on a stale checkout leaked `--proxy` into
+the runner, which motivated the fail-closed unknown-flag hardening
+(`ab8b0204`).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

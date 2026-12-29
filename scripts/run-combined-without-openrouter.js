@@ -325,7 +325,9 @@ async function main() {
         console.log('Re-run this wrapper when the gemini route answers a clean file-body probe.');
         exitCode = 2;
       } else {
-        console.log('VERIFIED: schema clean with offenders disabled — proceeding to combined run.');
+        console.log(proxyMode
+          ? 'VERIFIED: schema clean behind dialect proxy (all servers enabled) — proceeding to combined run.'
+          : 'VERIFIED: schema clean with offenders disabled — proceeding to combined run.');
       }
     } else {
       console.log('VERIFY_PROBE skipped (--skip-probe).');
