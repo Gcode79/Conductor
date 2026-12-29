@@ -458,7 +458,11 @@ guardrail hook points (SOP-05) wrap each arrow.
    the standard is corrected within budget or blocked — never waved
    through at a lower bar. Premium blindness (above) governs how results
    are judged; this section governs the bar every role must clear to
-   produce one.
+   produce one. Feasibility is enforced at planning, before any spend: a
+   plan that cannot reach acceptance within the declared budgets
+   (enforcement steps present, every step bound, per-role budgets
+   sufficient for the planned execution) blocks outright rather than
+   discovering infeasibility mid-run.
 
 ## SOP-05 Lifecycle Guardrails (Hook Points)
 

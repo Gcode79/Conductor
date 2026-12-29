@@ -336,6 +336,48 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     reasons.push(dag.reason);
     return finish('blocked');
   }
+
+  // Premium feasibility gate (SOP-04 §7): fail closed at planning, before
+  // any spend, when the premium standard is structurally unreachable within
+  // the declared budgets — enforcement steps missing from the plan, a step
+  // lacking its bound context/domain, or the plan itself exceeding the
+  // per-role budgets that acceptance minimally requires. Discovering
+  // infeasibility mid-execution would burn budget to learn what planning
+  // already knew; a run that cannot pass the gates must not start. Every
+  // condition here is necessary for acceptance, so this gate cannot block
+  // a run that would otherwise have been accepted.
+  const premiumReasons = [];
+  if (classification.verificationDepth !== 'none') {
+    const plannedRoles = new Set(steps.map((s) => s.role));
+    for (const requiredRole of ['Verifier', 'Reviewer']) {
+      if (!plannedRoles.has(requiredRole)) {
+        premiumReasons.push(`premium gate missing: ${requiredRole} step required at verification depth ${classification.verificationDepth}`);
+      }
+    }
+  }
+  for (const s of steps) {
+    if (!s.contextId || !s.domainId) {
+      premiumReasons.push(`premium gate missing: step ${s.id} has no bound context/domain`);
+    }
+  }
+  // Note: workflow steps/calls budgets are intentionally NOT checked here.
+  // Their exact boundary semantics (dispatch up to the cap, then stop) are
+  // pinned by the resource-contract regressions (R1-R10) and enforced by
+  // per-dispatch reservation; a planning-time pre-check would change that
+  // observable boundary without changing any outcome.
+  const stepsByRole = {};
+  for (const s of steps) stepsByRole[s.role] = (stepsByRole[s.role] || 0) + 1;
+  for (const [role, count] of Object.entries(stepsByRole)) {
+    const limit = roles.ROLES[role]?.resourceLimits?.maxCalls;
+    if (limit !== undefined && count > limit) {
+      premiumReasons.push(`premium gate infeasible: ${role} plan needs ${count} calls but role budget is ${limit}`);
+    }
+  }
+  if (premiumReasons.length > 0) {
+    reasons.push(...premiumReasons);
+    diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId: 'plan', role: 'Conductor', retryable: false }));
+    return finish('blocked');
+  }
   // Within-wave order follows the plan (ROLE_ORDER), not the scheduler's
   // alphabetical sort: dispatch initiation then matches the pre-parallel
   // serial order exactly, while wave members still execute concurrently.

@@ -743,4 +743,38 @@ describe('Advanced Premium standards per role', () => {
     assert.match(doctrine, /Premium blindness is non-negotiable/);
     assert.match(doctrine, /Advanced Premium standards \(operator directive/);
   });
+
+  it('premium feasibility is enforced at planning, before any spend', async () => {
+    let seq = 0;
+    const run = (overrides = {}) => runtime.runWorkflow({
+      runId: `premium-feas-${++seq}`,
+      text: 'implement a small parser function',
+      policy: basePolicy(),
+      ledgerDir: DIR,
+      adapterFactory: () => createMockAdapter({ scenarioMap: {} }),
+      budgets: {},
+      ...overrides,
+    });
+    fs.rmSync(DIR, { recursive: true, force: true });
+
+    // More Builder lanes than the Builder role budget allows: acceptance
+    // is structurally impossible (the role budget is exhausted before the
+    // plan completes), so the run blocks at planning with zero dispatches
+    // instead of discovering it after spending on earlier lanes. (Workflow
+    // steps/calls budget boundaries are deliberately not planning-gated:
+    // their exact dispatch-then-stop semantics are pinned by the
+    // resource-contract regressions R1-R10.)
+    const lanes = Array.from({ length: 11 }, (_, i) => ({ id: `lane-${i}`, scope: `src/lane-${i}` }));
+    const tooManyLanes = await run({ lanes });
+    assert.equal(tooManyLanes.outcome, 'blocked');
+    assert.equal(tooManyLanes.metrics.simulatedExecutionCalls, 0);
+    assert.ok(tooManyLanes.reasons.some((r) => /Builder plan needs 11 calls but role budget is 10/.test(r)), tooManyLanes.reasons.join(' | '));
+
+    // Control: a feasible plan passes the planning gate and reaches
+    // dispatch (it then stops at the production accountability gate,
+    // with calls spent - not at planning, with zero calls).
+    const feasible = await run({ budgets: { steps: 50, calls: 100 } });
+    assert.ok(feasible.metrics.simulatedExecutionCalls > 0, 'feasible plan must reach dispatch');
+    assert.ok(!feasible.reasons.some((r) => r.includes('premium gate')), feasible.reasons.join(' | '));
+  });
 });
