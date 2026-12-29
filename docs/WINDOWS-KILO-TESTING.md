@@ -644,7 +644,23 @@ run and restored the config (sha256 match) — the gate worked as
 designed. `bisect-negatable-server.js --multi` now searches
 recursively for ALL owners (IN = ≥1 in set) with an end-to-end
 verification probe, and the wrapper accepts `--disable <csv>` for the
-full offender list.
+full offender list. **Classifier defect found (operator re-run):** the
+multi search's phase 0 (all servers disabled) returned IN, contradicting
+the first bisect's identical phase 0 (OUT) — the probe classifier keyed
+on an *unanchored* log delta, so historical `negatable` lines in
+`opencode.log` could be re-read as fresh evidence after rotation/offset
+drift. Every conclusion downstream of the first IN probe is therefore
+**suspect until re-proven**: the `openrouter` FOUND, the second-offender
+deduction above, and the wrapper's verify IN all derive from the same
+unanchored classification. Fixed: probe evidence is now anchored to the
+probe itself (log lines must carry a timestamp ≥ probe start and the
+probe's session id from its events; the event stream is searched
+independently; each probe line reports `MATCH_SOURCE=events|log|none`,
+the session, and the first matching line). Anchoring proven in sandbox
+against a sticky-log fixture (historical + other-session `negatable`
+lines correctly excluded; genuine owner found). Owner identification
+restarts from a fresh `--multi` run under the anchored classifier;
+retry11 stays gated until that completes.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

@@ -96,6 +96,91 @@ function readSince(file, offset) {
   } catch { return ''; }
 }
 
+// --- Anchored probe evidence -------------------------------------------------
+// A probe verdict must rest on evidence from THAT probe: log lines at/after
+// the probe start timestamp and (when known) carrying the probe's session
+// id, or 'negatable' inside the probe's own event stream. An unanchored
+// log-delta read can re-surface historical negatable lines after rotation
+// or offset drift (observed: phase-0 OUT on the first bisect run, IN on a
+// later identical run), so delta text alone is never trusted directly.
+
+function snapshotLogDir(logDir) {
+  const snap = new Map();
+  let names;
+  try { names = fs.readdirSync(logDir); } catch { return snap; }
+  for (const name of names) {
+    if (!/\.log$/.test(name)) continue;
+    const full = path.join(logDir, name);
+    try {
+      const st = fs.statSync(full);
+      snap.set(full, { size: st.size, ino: st.ino });
+    } catch { /* skip unreadable */ }
+  }
+  return snap;
+}
+
+function readRange(file, start, end) {
+  try {
+    const len = Math.max(0, end - start);
+    if (len <= 0) return '';
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.alloc(len);
+      fs.readSync(fd, buf, 0, len, start);
+      return buf.toString('utf8');
+    } finally { fs.closeSync(fd); }
+  } catch { return ''; }
+}
+
+// Text appended across all .log files since the snapshot (new/shrunk files
+// contribute their full current content, capped to the last 4 MiB).
+function collectDeltaText(beforeSnap, logDir) {
+  const after = snapshotLogDir(logDir);
+  const chunks = [];
+  for (const [file, info] of after) {
+    const before = beforeSnap.get(file);
+    let start = 0;
+    if (before && before.ino === info.ino && info.size >= before.size) start = before.size;
+    else if (info.size > 4 * 1024 * 1024) start = info.size - 4 * 1024 * 1024;
+    chunks.push(readRange(file, start, info.size));
+  }
+  return chunks.join('\n');
+}
+
+function lineTimestamp(line) {
+  const m = line.match(/timestamp=(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)/)
+    || line.match(/\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\b/);
+  return m ? m[1] : null;
+}
+
+// Keep only negatable lines belonging to this probe: timestamp >= start
+// (when the line carries one) and, when sessionID is known, session match.
+function filterEvidenceLines(text, { startedAtISO, sessionID }) {
+  return String(text || '')
+    .split(/\r?\n/)
+    .filter((line) => line.includes('negatable'))
+    .filter((line) => {
+      const ts = lineTimestamp(line);
+      if (ts && startedAtISO && ts < startedAtISO) return false;
+      if (sessionID) return line.includes(sessionID);
+      return true;
+    });
+}
+
+function sessionIdFromEvents(events) {
+  for (const e of events || []) {
+    if (!e || typeof e !== 'object') continue;
+    if (typeof e.sessionID === 'string' && e.sessionID) return e.sessionID;
+    if (e.part && typeof e.part.sessionID === 'string' && e.part.sessionID) return e.part.sessionID;
+    if (e.session && typeof e.session.id === 'string' && e.session.id) return e.session.id;
+  }
+  return null;
+}
+
+function summarizeMatch(line) {
+  return String(line || '').replace(/\s+/g, ' ').slice(0, 180);
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function parseArgs(argv) {
@@ -185,25 +270,28 @@ async function main() {
 
   const probe = async (enabledNames, label) => {
     writeEnabledSet(enabledNames);
-    const logFile = newestKiloLog(logDir);
-    let offset = 0;
-    try { offset = logFile ? fs.statSync(logFile).size : 0; } catch { offset = 0; }
+    const beforeSnap = snapshotLogDir(logDir);
+    const startedAtISO = new Date().toISOString();
     const started = Date.now();
     const res = await transport.run({
       model: MODEL, agent: AGENT, task: TASK, workspace,
       timeoutMs: args.timeoutMs, auto: true,
     });
     const elapsed = Date.now() - started;
-    const logText = readSince(logFile || newestKiloLog(logDir), offset);
+    const sessionID = sessionIdFromEvents(res.events);
+    const matchLines = filterEvidenceLines(collectDeltaText(beforeSnap, logDir), { startedAtISO, sessionID });
     const eventsText = JSON.stringify(res.events || []);
-    const text = `${logText}\n${eventsText}\n${res.killed || ''}`;
+    const eventsEvidence = eventsText.includes('negatable');
+    const text = `${matchLines.join('\n')}\n${eventsEvidence ? eventsText : ''}\n${res.killed || ''}`;
     const hasTextEvent = (res.events || []).some((e) => e && e.type === 'text');
     const verdict = res.unavailable ? 'INCONCLUSIVE' : classifyProbe({ text, hasTextEvent, exitCode: res.exitCode });
     const secs = (elapsed / 1000).toFixed(1);
+    const matchSource = eventsEvidence ? 'events' : (matchLines.length > 0 ? 'log' : 'none');
     const detail = res.unavailable ? `unavailable: ${String(res.killed || '').slice(0, 120)}`
       : res.killed ? `killed: ${String(res.killed).slice(0, 120)}`
       : `exit=${res.exitCode} events=${(res.events || []).length}`;
-    console.log(`PROBE ${label} enabled=[${enabledNames.join(',')}] RESULT=${verdict} (${secs}s ${detail})`);
+    console.log(`PROBE ${label} enabled=[${enabledNames.join(',')}] RESULT=${verdict} MATCH_SOURCE=${matchSource} session=${sessionID || 'unknown'} (${secs}s ${detail})`);
+    if (matchLines.length > 0) console.log(`  MATCH_LINE: ${summarizeMatch(matchLines[0])}`);
     return verdict;
   };
 
@@ -312,4 +400,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { classifyProbe, candidatesFromConfig, sha256: sha256, main, newestKiloLog, readSince, MODEL, AGENT, TASK, parseArgs };
+module.exports = { classifyProbe, candidatesFromConfig, sha256: sha256, main, newestKiloLog, readSince, MODEL, AGENT, TASK, parseArgs, snapshotLogDir, collectDeltaText, filterEvidenceLines, sessionIdFromEvents, summarizeMatch };

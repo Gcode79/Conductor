@@ -42,7 +42,7 @@ const { spawn } = require('node:child_process');
 const { stripJsonc } = require('./diagnose-negatable-tool.js');
 const { createKiloTransport } = require('./iso/kilo-transport.js');
 const {
-  classifyProbe, newestKiloLog, readSince, sha256, MODEL, AGENT, TASK,
+  classifyProbe, snapshotLogDir, collectDeltaText, filterEvidenceLines, sessionIdFromEvents, summarizeMatch, sha256, MODEL, AGENT, TASK,
 } = require('./bisect-negatable-server.js');
 
 const TARGET_SERVER = 'openrouter';
@@ -175,14 +175,19 @@ async function main() {
 
     if (!args.skipProbe) {
       fs.mkdirSync(workspace, { recursive: true });
-      const logFile = newestKiloLog(logDir);
-      let offset = 0;
-      try { offset = logFile ? fs.statSync(logFile).size : 0; } catch { offset = 0; }
+      const beforeSnap = snapshotLogDir(logDir);
+      const startedAtISO = new Date().toISOString();
       const res = await transport.run({ model: MODEL, agent: AGENT, task: TASK, workspace, timeoutMs: args.timeoutMs, auto: true });
-      const text = `${readSince(logFile || newestKiloLog(logDir), offset)}\n${JSON.stringify(res.events || [])}\n${res.killed || ''}`;
+      const sessionID = sessionIdFromEvents(res.events);
+      const matchLines = filterEvidenceLines(collectDeltaText(beforeSnap, logDir), { startedAtISO, sessionID });
+      const eventsText = JSON.stringify(res.events || []);
+      const eventsEvidence = eventsText.includes('negatable');
+      const text = `${matchLines.join('\n')}\n${eventsEvidence ? eventsText : ''}\n${res.killed || ''}`;
       const verdict = res.unavailable ? 'INCONCLUSIVE'
         : classifyProbe({ text, hasTextEvent: (res.events || []).some((e) => e && e.type === 'text'), exitCode: res.exitCode });
-      console.log(`VERIFY_PROBE disabled=[${disabledServers.join(',')}] RESULT=${verdict} (exit=${res.exitCode}${res.killed ? ` killed=${String(res.killed).slice(0, 120)}` : ''})`);
+      const matchSource = eventsEvidence ? 'events' : (matchLines.length > 0 ? 'log' : 'none');
+      console.log(`VERIFY_PROBE disabled=[${disabledServers.join(',')}] RESULT=${verdict} MATCH_SOURCE=${matchSource} session=${sessionID || 'unknown'} (exit=${res.exitCode}${res.killed ? ` killed=${String(res.killed).slice(0, 120)}` : ''})`);
+      if (matchLines.length > 0) console.log(`  MATCH_LINE: ${summarizeMatch(matchLines[0])}`);
       if (verdict === 'IN') {
         console.log('ABORT: negatable still present with the identified offenders disabled — the offender search is incomplete (more owners exist).');
         console.log(`Combined run NOT started. Next: node scripts/bisect-negatable-server.js --multi --known-offenders ${disabledServers.join(',')}`);
