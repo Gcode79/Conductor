@@ -714,10 +714,15 @@ verify probe OUT; 20 events (builder `tool_use`×5 / `step_finish`×5);
 `median3.js` written at 340 B, sha256 `5cc1d97e…` vs pinned 269 B
 `6f25dde9…` — checker FAIL on pinned bytes, but harness tests **6/6
 pass** (semantically correct, different bytes from the canonical pin).
-No final text; killed at the 900 s deadline (901,065 ms) with
-`kiloStreamError: null` — no cooling signature captured, so this stall
-is unattributed by current diagnostics (contrast retry11's explicit
-verifier cooling line). Ledger appended to
+No final text; killed at the 900 s deadline (901,065 ms). **Stall
+attributed afterwards** (`diagnose-last-session.js`): the verifier
+subagent session (created 09:51:03Z) received repeated
+`All credentials for model gemini-3.1-flash-lite…` cooling errors on a
+~60 s Kilo retry cadence (loop steps 0–3, last error 09:54:06Z) until
+the deadline kill — the same root cause as retry11. The runner's
+`kiloStreamError: null` was a wiring bug (the domain runner omitted
+`kiloLogDir`; fixed and regression-pinned in
+`test/kilo-stream-diagnostics.test.js`), not an absence of evidence. Ledger appended to
 `domain-benchmark-results.jsonl`; config restored sha256-identical.
 Sequencing continues one task at a time with a 600 s cap recommended
 to bound stall burn (builder artifacts land early; verifier stalls

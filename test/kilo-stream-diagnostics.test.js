@@ -111,4 +111,9 @@ describe('collectDiagnostics kiloStreamError wiring', () => {
     assert.equal(d.kiloStreamError, null);
     assert.deepEqual(d.eventTypes, { step_start: 1 });
   });
+
+  it('domain-benchmark runner wires kiloLogDir into collectDiagnostics (regression: Slice-4 run 1 reported null amid an active cooling loop)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'iso', 'domain-benchmark-run.js'), 'utf8');
+    assert.match(src, /collectDiagnostics\(events,\s*\{[^}]*kiloLogDir:\s*resolveKiloLogDir\(\)/);
+  });
 });

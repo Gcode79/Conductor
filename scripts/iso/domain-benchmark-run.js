@@ -32,7 +32,7 @@ const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/domain-benchmark-resu
 const DEFAULT_TIMEOUT_MS = 900000;
 
 const { DOMAIN_TASKS, taskById, buildDomainTaskPrompt, sha256Hex } = require('./domain-benchmark-tasks');
-const { collectDiagnostics } = require('./conductor-only-run');
+const { collectDiagnostics, resolveKiloLogDir } = require('./conductor-only-run');
 
 function parseArgs(argv = []) {
   const args = {
@@ -178,7 +178,7 @@ async function main(argv = process.argv.slice(2)) {
       dispatchOrder.push(e.part?.state?.input?.subagent_type || e.part?.tool || 'task');
     }
   }
-  const diagnostics = collectDiagnostics(events);
+  const diagnostics = collectDiagnostics(events, { kiloLogDir: resolveKiloLogDir() });
   const { files, present } = readArtifacts(task, workspace);
   const verdict = task.check(files);
   const tests = runTestExpectation(task, workspace);
