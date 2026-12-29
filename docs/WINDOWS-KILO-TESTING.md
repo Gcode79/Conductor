@@ -1140,6 +1140,22 @@ task shape. Zero-inference separator: `kilo agent list` under
 the scratch `USERPROFILE` (ECC names present ⇒ hypothesis 2;
 absent ⇒ hypothesis 1), plus the head of an ECC agent file
 for frontmatter comparison.
+**Phase 5a canary, separator-probe results (partial):**
+scratch-`USERPROFILE` agent list shows copied ECC *skills*
+being read (skill permission patterns under the scratch
+config), but the `First 20` cutoff landed inside builtin
+agents' dumps — ECC agent headers inconclusive. ECC
+`planner.md` head shows frontmatter `name/description/tools:
+Read, Grep, Glob/model: opus` — **no `mode:` field** (working
+conductor files carry `mode: subagent`). Prescribed deciders:
+header-anchored full agent listing under scratch
+`USERPROFILE`, and a single-file experiment — inject
+`mode: subagent` into the scratch copy of `planner.md` only,
+re-list, observe whether `planner` appears. If yes, the fix
+belongs in `provisionEccHome` (normalize copied agent
+frontmatter: ensure `mode`, handle Claude-style
+`model:`/tool names), documented as a provisioning
+transformation.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
