@@ -92,6 +92,8 @@ test/fixtures/isolated/
 fixtures/isolated/
 evidence/phase3-test/
 evidence/benchmark-runs/
+evidence/tier-transport-test/
+probe-body.json
 
 # --- Preserved on purpose (do NOT ignore) ---------------------------------------
 # Frozen integrity manifests, accepted checkpoints, freeze records and
