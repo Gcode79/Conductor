@@ -527,7 +527,51 @@ function runSummarize(resultsPath) {
 // counts, stream errors (bounded), and the final text tail. This is what
 // makes a failed arm diagnosable from the verdict JSON alone (e.g. an
 // early real-home CLI exit with almost no events).
-function collectDiagnostics(events) {
+// Diagnostics hardening: a quota-hung run presents as zero events with
+// errors: [] because Kilo retries silently upstream. The decisive
+// evidence lives in Kilo's own log (~/.local/share/kilo/log under the
+// run's home): its last stream-error / AI_APICallError line names the
+// actual failure (e.g. credential cooldown). Best-effort only - any
+// failure yields null and never affects the run verdict.
+const KILO_STREAM_ERROR_RE = /stream error|APICallError/i;
+const KILO_LOG_TAIL_BYTES = 1 << 20;
+const KILO_LOG_MAX_FILES = 5;
+
+function resolveKiloLogDir(envHome, env = process.env) {
+  const home = envHome || env.USERPROFILE || env.HOME;
+  return home ? path.join(home, '.local', 'share', 'kilo', 'log') : null;
+}
+
+function latestKiloStreamError(logDir) {
+  try {
+    if (!logDir || !fs.existsSync(logDir)) return null;
+    const entries = fs.readdirSync(logDir, { withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => ({ name: e.name, mtimeMs: fs.statSync(path.join(logDir, e.name)).mtimeMs }))
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, KILO_LOG_MAX_FILES);
+    for (const { name } of entries) {
+      const file = path.join(logDir, name);
+      const size = fs.statSync(file).size;
+      const len = Math.min(size, KILO_LOG_TAIL_BYTES);
+      if (len === 0) continue;
+      const buf = Buffer.alloc(len);
+      const fd = fs.openSync(file, 'r');
+      try { fs.readSync(fd, buf, 0, len, size - len); } finally { fs.closeSync(fd); }
+      const lines = buf.toString('utf8').split(/\r?\n/);
+      for (let i = lines.length - 1; i >= 0; i--) {
+        if (KILO_STREAM_ERROR_RE.test(lines[i])) {
+          return { file: name, line: lines[i].trim().slice(0, 300) };
+        }
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function collectDiagnostics(events, { kiloLogDir = null } = {}) {
   const eventTypes = {};
   const errors = [];
   let finalText = '';
@@ -542,7 +586,7 @@ function collectDiagnostics(events) {
     }
     if (type === 'text' && typeof e.part?.text === 'string') finalText = e.part.text;
   }
-  return { eventTypes, errors: errors.slice(0, 5), finalText, finalTextTail: finalText.slice(-800) };
+  return { eventTypes, errors: errors.slice(0, 5), finalText, finalTextTail: finalText.slice(-800), kiloStreamError: kiloLogDir ? latestKiloStreamError(kiloLogDir) : null };
 }
 
 async function main(argv = process.argv.slice(2)) {
@@ -641,7 +685,7 @@ async function main(argv = process.argv.slice(2)) {
       dispatchOrder.push(e.part?.state?.input?.subagent_type || e.part?.tool || 'task');
     }
   }
-  const diagnostics = collectDiagnostics(events);
+  const diagnostics = collectDiagnostics(events, { kiloLogDir: resolveKiloLogDir(envHome) });
   const finalText = diagnostics.finalText;
   const eccInStream = ECC_CONTENT_RE.test(JSON.stringify(events));
 
@@ -712,7 +756,7 @@ async function main(argv = process.argv.slice(2)) {
       authCopied: provisioned ? provisioned.authCopied : null
     },
     run: { exitCode: raw.exitCode, killed: raw.killed || null, events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null, durationMs },
-    diagnostics: { eventTypes: diagnostics.eventTypes, errors: diagnostics.errors, finalTextTail: diagnostics.finalTextTail },
+    diagnostics: { eventTypes: diagnostics.eventTypes, errors: diagnostics.errors, finalTextTail: diagnostics.finalTextTail, kiloStreamError: diagnostics.kiloStreamError },
     dispatchOrderObserved: dispatchOrder,
     files,
     tests,
@@ -756,6 +800,8 @@ module.exports = {
   buildLedgerEntry,
   summarizeResults,
   collectDiagnostics,
+  latestKiloStreamError,
+  resolveKiloLogDir,
   negativeControlMatches,
   main
 };
