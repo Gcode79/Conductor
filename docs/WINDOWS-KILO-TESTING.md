@@ -1357,6 +1357,18 @@ three primary-startup coolings at `16:28:53Z`, `16:38:53Z`,
 `16:44:13Z` measure an exhausted pool refilling slower than
 the attempt cadence; spacing guidance stands (30–60 min),
 machinery needs no further change.
+**Phase 5f live, stages dispatch (primary cools closing):**
+fourth resume attempt (window partly refilled) dispatched
+`e2e-runner` then `code-reviewer` — event-based and
+log-derived orders agree — with checker pass on the pinned
+artifact (SHA unchanged). The orchestrator primary then
+cooled at `16:52:50Z` composing its final message
+(386,608ms, 12 events, empty final text, stall-killed):
+every specialist stage is now live-proven under resume;
+completion waits on the primary surviving its closing step
+within one window. Retry is the identical `--resume`
+command (snapshot re-validates the same pinned artifact);
+stage re-execution under resume is idempotent by design.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
