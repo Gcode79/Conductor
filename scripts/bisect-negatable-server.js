@@ -270,4 +270,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { classifyProbe, candidatesFromConfig, sha256: sha256, main };
+module.exports = { classifyProbe, candidatesFromConfig, sha256: sha256, main, newestKiloLog, readSince, MODEL, AGENT, TASK };

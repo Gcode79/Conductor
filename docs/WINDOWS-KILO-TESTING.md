@@ -615,7 +615,24 @@ itself (`scripts/bisect-negatable-server.js`: phase-0 all-disabled
 builtin check, then binary search toggling only `enabled` flags;
 offender-enabled probes fail fast on the 400 with no generation quota
 spent; config backed up and restored byte-identical, sha256-verified;
-loop proven against a fake transport in sandbox).
+loop proven against a fake transport in sandbox). **Bisect result
+(operator machine): FOUND server=openrouter.** Phase 0 (all disabled)
+OUT 26.4 s; calendly…cloudflare-observability subset OUT 16.9 s;
+[openrouter,resend,stripe] IN 18.7 s; [openrouter,resend] IN 17.3 s;
+[openrouter] alone IN 34.2 s (IN = `negatable` in the probe event/log
+text; Kilo exits 0 on these probes, so classification keys on the text
+signal, not the exit code). Config restored, sha256 match. Note the
+unauthenticated enumeration had shown openrouter clean (18 tools) —
+Kilo's authenticated toolset for that server evidently differs from
+the public `tools/list`. **Remedy:** the server is hosted remotely, so
+its schema cannot be patched at the source;
+`scripts/run-combined-without-openrouter.js` runs the combined arm
+with only openrouter disabled (backup + byte-identical restore),
+gated by a verification probe that must come back clean (a residual
+`negatable` would mean a second offender and aborts before the run).
+Recorded arm deviation: combined = real home minus the openrouter MCP
+server; median3/slugify use no MCP tools, so task semantics are
+unaffected. Retry11 runs under this wrapper.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
