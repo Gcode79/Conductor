@@ -677,3 +677,70 @@ describe('Phase 3 item 5 - ledger separation', () => {
     assert.match(r.stdout, /COMPLETION BLOCKED/);
   });
 });
+
+// Advanced Premium standards (operator directive 2026-12-28; SOP-04 §7):
+// every assigned role is held to the premium evidentiary standard by the
+// runtime gates, regardless of model tier. This pins the contract-level
+// half of that standard for all seven roles so no role can drift below the
+// bar (unfrozen contract, unbounded calls, missing output standard, or an
+// action outside its SOP) without CI failing. The dispatch-level half
+// (policy authorization, accountability binding, evidence contracts,
+// reviewer authority) is pinned by items 3-4 above and the adversarial
+// suites.
+describe('Advanced Premium standards per role', () => {
+  const { ROLES, canPerform } = require('../src/core/roles');
+  const ROLE_IDS = ['Conductor', 'Scout', 'Architect', 'Builder', 'Security', 'Verifier', 'Reviewer'];
+  const PLATFORM_PROHIBITED = ['network', 'child_process', 'live_agent', 'provider_call', 'credential_access'];
+
+  it('every role carries a frozen, bounded, checkable contract', () => {
+    assert.deepEqual(Object.keys(ROLES).sort(), [...ROLE_IDS].sort());
+    const allOps = new Set(ROLE_IDS.flatMap((id) => ROLES[id].permittedOperations));
+    for (const id of ROLE_IDS) {
+      const c = ROLES[id];
+      assert.ok(Object.isFrozen(c), `${id} contract must be frozen`);
+      assert.ok(Object.isFrozen(c.permittedOperations), `${id} permittedOperations must be frozen`);
+      assert.ok(Object.isFrozen(c.prohibitedOperations), `${id} prohibitedOperations must be frozen`);
+      assert.ok(c.permittedOperations.length > 0, `${id} must declare permitted operations`);
+      assert.ok(c.process.length > 0, `${id} must declare an SOP process`);
+      assert.ok(c.acceptanceCriteria.length > 0, `${id} must declare acceptance criteria`);
+      assert.ok(c.outputContract.resultShape, `${id} must declare an output result shape`);
+      assert.ok(c.outputContract.verdictSemantics, `${id} must declare verdict semantics`);
+      // Budget discipline is part of the standard: no unbounded role.
+      assert.ok(Number.isFinite(c.resourceLimits.maxCalls) && c.resourceLimits.maxCalls > 0,
+        `${id} must carry a finite positive maxCalls budget`);
+      // Platform escapes are prohibited for every role, premium or not.
+      for (const p of PLATFORM_PROHIBITED) {
+        assert.ok(c.prohibitedOperations.includes(p), `${id} must prohibit ${p}`);
+        assert.equal(canPerform(id, p), false, `${id} must not perform ${p}`);
+      }
+      // Action confinement: a role may perform exactly its SOP actions.
+      for (const op of allOps) {
+        assert.equal(canPerform(id, op), c.permittedOperations.includes(op),
+          `${id} canPerform(${op}) must match its contract exactly`);
+      }
+      // Self-dealing is never a permitted operation for any role.
+      assert.equal(canPerform(id, 'self_accept'), false, `${id} must not self-accept`);
+      assert.equal(canPerform(id, 'self_review'), false, `${id} must not self-review`);
+    }
+  });
+
+  it('gate-critical authorities are unique to their SOP role', () => {
+    const exclusive = {
+      authorize: 'Conductor', accept: 'Conductor',
+      discover: 'Scout', plan: 'Architect', define_criteria: 'Architect',
+      implement_synthetic: 'Builder', verify: 'Verifier', negative_control: 'Verifier',
+      review: 'Reviewer', reject: 'Reviewer', evaluate_policy: 'Security',
+    };
+    for (const [op, owner] of Object.entries(exclusive)) {
+      for (const id of ROLE_IDS) {
+        assert.equal(canPerform(id, op), id === owner, `only ${owner} may perform ${op} (checked ${id})`);
+      }
+    }
+  });
+
+  it('the directive itself is recorded in the doctrine (SOP-04 §6-7)', () => {
+    const doctrine = fs.readFileSync(path.join(ROOT, 'docs/DESIGN-DOCTRINE-AND-SOPS.md'), 'utf8');
+    assert.match(doctrine, /Premium blindness is non-negotiable/);
+    assert.match(doctrine, /Advanced Premium standards \(operator directive/);
+  });
+});

@@ -446,6 +446,19 @@ guardrail hook points (SOP-05) wrap each arrow.
    2026-12-28):** no gate may weight a result by the producing model's
    price tier — premium routing buys judgment capacity only, never
    authority, presumptive acceptance, or a lighter evidence standard.
+7. **Advanced Premium standards (operator directive, 2026-12-28).** Every
+   assigned role — Conductor through Reviewer — is held to the premium
+   evidentiary standard regardless of model tier: contract-bounded actions
+   only, budget/deadline discipline, independently verified evidence bound
+   to exact bytes, survival of adversarial refutation, and reviewer
+   authority over acceptance. The runtime enforces this through its gates
+   (policy authorization, accountability binding, evidence contracts,
+   ledger state machine, containment) and fail-closed defaults, and the
+   enforcing authority may use any of those means; a role that cannot meet
+   the standard is corrected within budget or blocked — never waved
+   through at a lower bar. Premium blindness (above) governs how results
+   are judged; this section governs the bar every role must clear to
+   produce one.
 
 ## SOP-05 Lifecycle Guardrails (Hook Points)
 

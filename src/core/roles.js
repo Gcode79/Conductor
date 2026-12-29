@@ -78,7 +78,7 @@ const ROLES = Object.freeze({
     prohibitedOperations: [...PLATFORM_PROHIBITED, 'implement', 'accept', 'reject'],
     acceptanceCriteria: ['Graph is acyclic', 'Every step has measurable criteria', 'Criteria match the intended requirement'],
     handoffRequirements: ['Step graph + per-step criteria to Conductor for authorization'],
-    resourceLimits: { maxSteps: 20 },
+    resourceLimits: { maxSteps: 20, maxCalls: 10 },
     failureConditions: ['Circular dependency detected'],
     escalationConditions: ['Intent ambiguity prevents measurable criteria'],
     delegationDescription: 'Planning and architecture authority. Use proactively for complex features, refactors, and any work needing measurable acceptance criteria before implementation.',
