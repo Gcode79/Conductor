@@ -64,10 +64,14 @@ const DEFAULT_PROBE_TIMEOUT_MS = 120000;
 // ---------------------------------------------------------------------------
 
 // Split argv into wrapper flags (before `--`) and runner passthrough.
-// Unrecognized tokens before `--` are treated as passthrough prefix, so
-// both `-- --arm combined` and `--arm combined` forms work.
+// Unrecognized tokens before `--` are collected as `unknown` and fail
+// closed in main() (USAGE_ERROR, exit 2, before any config write):
+// silently forwarding them to the runner turns a wrapper-flag typo
+// (or a stale build that lacks the flag) into a misleading runner
+// error after a wasted probe. Runner arguments require the `--`
+// separator — every documented invocation already uses it.
 function parseWrapperArgs(argv) {
-  const out = { config: null, runner: null, disable: null, proxy: false, proxyPort: 20129, upstream: null, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [] };
+  const out = { config: null, runner: null, disable: null, proxy: false, proxyPort: 20129, upstream: null, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [], unknown: [] };
   const dd = argv.indexOf('--');
   const head = dd >= 0 ? argv.slice(0, dd) : argv;
   const tail = dd >= 0 ? argv.slice(dd + 1) : [];
@@ -83,7 +87,7 @@ function parseWrapperArgs(argv) {
     else if (a === '--skip-probe') out.skipProbe = true;
     else if (a === '--dry-run') out.dryRun = true;
     else if (a === '--help' || a === '-h') out.help = true;
-    else out.passthrough.push(a);
+    else out.unknown.push(a);
   }
   out.passthrough.push(...tail);
   return out;
@@ -168,6 +172,10 @@ async function main() {
   if (args.help) {
     console.log('usage: node scripts/run-combined-without-openrouter.js [--config <kilo.jsonc>] [--disable <server,...>] [--skip-probe] [--dry-run] -- <combined-runner args...>');
     return 0;
+  }
+  if (args.unknown.length > 0) {
+    console.log(`USAGE_ERROR: unrecognized wrapper flag(s): ${args.unknown.join(' ')} (wrapper flags: --config --runner --disable --proxy --proxy-port --upstream --timeout-ms --skip-probe --dry-run --help; runner arguments go after '--')`);
+    return 2;
   }
   const disabledServers = (args.disable && args.disable.length > 0) ? args.disable : [TARGET_SERVER];
   const proxyMode = !!args.proxy;

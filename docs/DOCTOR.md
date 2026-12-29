@@ -92,6 +92,10 @@ node scripts/run-combined-without-openrouter.js --proxy -- --arm combined ...
 ```
 
 - `--proxy` and `--disable` are mutually exclusive (exit 2 if both).
+- Unknown wrapper flags fail closed (`USAGE_ERROR`, exit 2, before any
+  config write) — runner arguments must follow `--`. (Hardened after a
+  stale-checkout canary leaked `--proxy` into the runner as an
+  "unknown argument" only after a wasted probe.)
 - Provider baseURLs on port 20128 are rewritten to
   `http://127.0.0.1:<proxyPort>` (path suffix preserved); if none
   match, the wrapper aborts before any write

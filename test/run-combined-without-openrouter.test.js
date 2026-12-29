@@ -12,11 +12,19 @@ describe('parseWrapperArgs', () => {
     assert.deepEqual(a.passthrough, ['--arm', 'combined', '--task', 'slugify']);
   });
 
-  it('collects unrecognized head tokens as passthrough prefix (no -- form)', () => {
+  it('collects unrecognized head tokens as unknown (fail-closed; runner args require --)', () => {
     const a = parseWrapperArgs(['--arm', 'combined', '--task', 'median3']);
-    assert.deepEqual(a.passthrough, ['--arm', 'combined', '--task', 'median3']);
+    assert.deepEqual(a.unknown, ['--arm', 'combined', '--task', 'median3']);
+    assert.deepEqual(a.passthrough, []);
     assert.equal(a.skipProbe, false);
     assert.equal(a.dryRun, false);
+  });
+
+  it('flags a wrapper-flag typo as unknown instead of forwarding it to the runner', () => {
+    const a = parseWrapperArgs(['--prox', '--', '--arm', 'combined']);
+    assert.deepEqual(a.unknown, ['--prox']);
+    assert.equal(a.proxy, false);
+    assert.deepEqual(a.passthrough, ['--arm', 'combined']);
   });
 
   it('parses --disable as a trimmed csv list', () => {
