@@ -1369,6 +1369,23 @@ completion waits on the primary surviving its closing step
 within one window. Retry is the identical `--resume`
 command (snapshot re-validates the same pinned artifact);
 stage re-execution under resume is idempotent by design.
+**Phase 5f MILESTONE: first completed ecc-only domain chain
+(`ok:true` via resume).** The next spaced resume attempt
+completed end-to-end in 281,692ms: exit 0, no kill, result
+block present (`REVIEW: ACCEPT`, negative control verbatim
+"(no output)"), checker pass, artifact SHA-256
+`11096840…` byte-identical from the original `tdd-guide`
+full attempt through five snapshot/restore cycles. Both
+dispatch sources agree: `[e2e-runner, code-reviewer]`. One
+transient: `e2e-runner` cooled at `17:53:19Z` mid-run and
+recovered in-session (Kilo internal retry) — recorded in
+diagnostics, chain unaffected. The ecc-only cohort
+definition is now fully live-proven: orchestrator primary +
+prompt v3 named ECC specialists + normalized roster +
+domain resume. Remaining cohort work is quota-paced
+repetition across the other 11 tasks, then the
+conductor-only cohort, then Phase 6 learning over both
+ledgers.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
