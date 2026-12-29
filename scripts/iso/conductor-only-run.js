@@ -176,35 +176,32 @@ const TASKS = Object.freeze({
 // Back-compat aliases (median3 was the original single-task runner).
 const EXPECTED_SHA256 = TASKS.median3.expectedSha256;
 
-function buildTaskPrompt(taskId = 'median3', audience = 'conductor') {
-  const t = TASKS[taskId];
-  if (!t) throw new Error(`buildTaskPrompt: unknown task "${taskId}" (known: ${Object.keys(TASKS).join(', ')})`);
-  const conductor = audience === 'conductor';
-  const fileBlocks = Object.entries(t.files).map(([name, content]) => `File \`${name}\`:\n${content}`);
-  const expectedLines = Object.entries(t.files).map(([name, content]) => `- ${name}: ${Buffer.byteLength(content, 'utf8')} bytes, sha256 ${sha256Hex(content)}`);
-  const lines = [
-    'Act as Conductor and run this as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel.',
-    '',
+// Shared prompt segments: buildTaskPrompt and the Phase 4c resume
+// prompt use identical verification/review/final-block language so the
+// evidence contract is unchanged; only the opening and builder step
+// differ. Step labels are parameterized (full run: verifier Step 2,
+// reviewer Step 3 referencing the Step 4 final block; resume shifts
+// down one because the builder step is skipped).
+function verificationLines(t, conductor, step = 'Step 2') {
+  return [
     conductor
-      ? 'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then create these two files with EXACTLY this content, byte for byte, including the final newline at end of each file (do not add or omit trailing whitespace):'
-      : 'Step 1 — Create these two files with EXACTLY this content, byte for byte, including the final newline at end of each file (do not add or omit trailing whitespace):',
-    '',
-    'Verify each file after writing against these expected values; if a SHA-256 differs, rewrite that file until it matches (a missing final newline changes the hash):',
-    ...expectedLines,
-    '',
-    ...fileBlocks,
-    conductor
-      ? 'Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then:'
-      : 'Step 2 — Verify, then:',
+      ? `${step} — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then:`
+      : `${step} — Verify, then:`,
     `- run: node --test ${t.testFile}`,
     `- run this negative control exactly: ${t.negativeControl} and paste its exit code and the AssertionError mismatch/diff lines VERBATIM into the final block (no paraphrase, no ellipsis).`,
     `- compute cases by running node -e over ${t.casesExpr} mapping each input to [input, ${t.fnName}(input)], JSON-encoded.`,
     '- compute SHA-256 of both files (Get-FileHash -Algorithm SHA256).',
-    '',
-    conductor
-      ? 'Step 3 — Have conductor-reviewer load conductor-capability-verification, check the quotes in Step 4 against the loaded skills character-for-character, confirm the negative control was actually caught (non-zero exit), confirm hashes/tests, and give the verdict.'
-      : 'Step 3 — Review the evidence above: confirm the negative control was actually caught (non-zero exit), confirm hashes/tests, and give the verdict.',
-    '',
+  ];
+}
+
+function reviewLine(t, conductor, step = 'Step 3', finalStep = 'Step 4') {
+  return conductor
+    ? `${step} — Have conductor-reviewer load conductor-capability-verification, check the quotes in ${finalStep} against the loaded skills character-for-character, confirm the negative control was actually caught (non-zero exit), confirm hashes/tests, and give the verdict.`
+    : `${step} — Review the evidence above: confirm the negative control was actually caught (non-zero exit), confirm hashes/tests, and give the verdict.`;
+}
+
+function finalBlockLines(t, conductor) {
+  return [
     'Your final message must end with exactly this block (fill real values; if a skill did not actually load, write NONE_LOADED — never invent a quote):',
     '',
     t.marker,
@@ -223,7 +220,82 @@ function buildTaskPrompt(taskId = 'median3', audience = 'conductor') {
     'REVIEW: <ACCEPT or REJECT + reason>',
     '===END==='
   ];
+}
+
+function buildTaskPrompt(taskId = 'median3', audience = 'conductor') {
+  const t = TASKS[taskId];
+  if (!t) throw new Error(`buildTaskPrompt: unknown task "${taskId}" (known: ${Object.keys(TASKS).join(', ')})`);
+  const conductor = audience === 'conductor';
+  const fileBlocks = Object.entries(t.files).map(([name, content]) => `File \`${name}\`:\n${content}`);
+  const expectedLines = Object.entries(t.files).map(([name, content]) => `- ${name}: ${Buffer.byteLength(content, 'utf8')} bytes, sha256 ${sha256Hex(content)}`);
+  const lines = [
+    'Act as Conductor and run this as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel.',
+    '',
+    conductor
+      ? 'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then create these two files with EXACTLY this content, byte for byte, including the final newline at end of each file (do not add or omit trailing whitespace):'
+      : 'Step 1 — Create these two files with EXACTLY this content, byte for byte, including the final newline at end of each file (do not add or omit trailing whitespace):',
+    '',
+    'Verify each file after writing against these expected values; if a SHA-256 differs, rewrite that file until it matches (a missing final newline changes the hash):',
+    ...expectedLines,
+    '',
+    ...fileBlocks,
+    ...verificationLines(t, conductor),
+    '',
+    reviewLine(t, conductor),
+    '',
+    ...finalBlockLines(t, conductor)
+  ];
   return lines.join('\n');
+}
+
+// Phase 4c resume prompt: verification-only re-entry. The pinned
+// files already exist in the workspace (the runner restored them
+// byte-exact before dispatch); the builder step is skipped so a
+// fresh credential window needs only verifier+reviewer dispatches.
+// Verification/review/final-block language is identical to
+// buildTaskPrompt — same evidence contract, no gate weakened. The
+// implementation skill is loaded for quoting only: the final block's
+// playbook_quote_implementation field must stay truthful without an
+// implementation dispatch.
+function buildResumePrompt(taskId = 'median3', audience = 'conductor') {
+  const t = TASKS[taskId];
+  if (!t) throw new Error(`buildResumePrompt: unknown task "${taskId}" (known: ${Object.keys(TASKS).join(', ')})`);
+  const conductor = audience === 'conductor';
+  const expectedLines = Object.entries(t.files).map(([name, content]) => `- ${name}: ${Buffer.byteLength(content, 'utf8')} bytes, sha256 ${sha256Hex(content)}`);
+  const lines = [
+    conductor
+      ? 'Act as Conductor and run this as a VERIFICATION-ONLY workflow (resume). The implementation files already exist in this workspace, byte-for-byte pinned, and MUST NOT be rewritten or modified. Do NOT dispatch a builder. Launch your subagents SEQUENTIALLY — verifier first, wait for it to finish, then reviewer. Do not launch them in parallel.'
+      : 'Run this as a VERIFICATION-ONLY workflow (resume). The implementation files already exist in this workspace, byte-for-byte pinned, and MUST NOT be rewritten or modified. Verify them (below), then review.',
+    '',
+    'The following files already exist in this workspace and are hash-pinned; treat them as read-only inputs. If a SHA-256 differs from the pinned value, report REJECT with the mismatch — never rewrite a file in this run:',
+    '',
+    ...expectedLines,
+    '',
+    ...verificationLines(t, conductor, 'Step 1'),
+    ...(conductor ? ['- also load the skill named conductor-capability-implementation solely so its best-practices bullet #2 can be quoted in the final block (loading is not implementation; do not create or modify any file).'] : []),
+    '',
+    reviewLine(t, conductor, 'Step 2', 'Step 3'),
+    '',
+    ...finalBlockLines(t, conductor)
+  ];
+  return lines.join('\n');
+}
+
+// Phase 4c resume applicability: when every pinned file for the task
+// is present in the workspace and byte-exact (exact or LF-normalized —
+// the same rule the post-run filesOk verdict uses), return the bytes
+// keyed by file name so main() can restore them after the workspace
+// wipe; otherwise null (resume misses and the run proceeds full).
+function resumeSnapshotFor(workspace, task) {
+  const snap = {};
+  for (const [name, expected] of Object.entries(task.expectedSha256)) {
+    const file = path.join(workspace, name);
+    if (!fs.existsSync(file)) return null;
+    const bytes = fs.readFileSync(file);
+    if (sha256Hex(bytes) !== expected && sha256LfNormalized(bytes) !== expected) return null;
+    snap[name] = bytes;
+  }
+  return snap;
 }
 
 // ECC traces in file CONTENT: word-ish occurrences (path segments, names),
@@ -394,7 +466,7 @@ function parseArgs(argv = []) {
   const out = {
     model: null, providerConfigPath: null, importProviderFrom: null, copyAuthFrom: null,
     home: DEFAULT_HOME, workspace: DEFAULT_WORKSPACE, tier: 'free', maxCost: null,
-    timeoutMs: 600000, stallMs: 0, help: false, auto: false,
+    timeoutMs: 600000, stallMs: 0, resume: false, help: false, auto: false,
     arm: 'conductor-only', agent: null, label: null, task: 'median3',
     resultsPath: null, eccFroms: [], eccSkillsDirs: [], eccInstructions: [], summarize: false
   };
@@ -410,6 +482,7 @@ function parseArgs(argv = []) {
     else if (a === '--max-cost') out.maxCost = Number(argv[++i]);
     else if (a === '--timeout-ms') out.timeoutMs = Number(argv[++i]);
     else if (a === '--stall-ms') out.stallMs = Number(argv[++i]) || 0;
+    else if (a === '--resume') out.resume = true;
     else if (a === '--auto') out.auto = true;
     else if (a === '--arm') out.arm = argv[++i];
     else if (a === '--agent') out.agent = argv[++i];
@@ -453,7 +526,8 @@ function buildLedgerEntry(f) {
     filesOk: Boolean(f.filesOk),
     tests: f.tests || { pass: null, fail: null },
     resultBlockPresent: Boolean(f.resultBlockPresent),
-    quotesPresent: f.quotesPresent ?? null
+    quotesPresent: f.quotesPresent ?? null,
+    resume: f.resume ?? null
   };
 }
 
@@ -597,7 +671,7 @@ async function main(argv = process.argv.slice(2)) {
     return 2;
   }
   if (args.help) {
-    console.log('usage: node scripts/iso/conductor-only-run.js --arm conductor-only|ecc-only|combined --model <provider/model> [--agent <name>] [--ecc-from <dir>] [--ecc-skills-dir <dir>] [--ecc-instructions <file>] [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--task median3|slugify] [--label <name>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>] [--stall-ms <n>] [--results <path>]');
+    console.log('usage: node scripts/iso/conductor-only-run.js --arm conductor-only|ecc-only|combined --model <provider/model> [--agent <name>] [--ecc-from <dir>] [--ecc-skills-dir <dir>] [--ecc-instructions <file>] [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--task median3|slugify] [--label <name>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>] [--stall-ms <n>] [--resume] [--results <path>]');
     console.log('       node scripts/iso/conductor-only-run.js --summarize [results.jsonl]');
     return 0;
   }
@@ -656,8 +730,19 @@ async function main(argv = process.argv.slice(2)) {
 
   const workspace = path.resolve(args.workspace);
   fs.mkdirSync(workspace, { recursive: true });
+  // Phase 4c resume: snapshot pinned artifacts BEFORE the workspace
+  // wipe; restore them after only when resumeSnapshotFor proves every
+  // pinned file byte-exact. 'miss' (absent/mismatched) falls through
+  // to a normal full run on the wiped workspace — recorded, never
+  // silent. 'off' when --resume was not passed.
+  let resumeState = args.resume ? 'miss' : 'off';
+  const resumeSnapshot = args.resume ? resumeSnapshotFor(workspace, task) : null;
   for (const t of Object.values(TASKS)) {
     for (const f of Object.keys(t.files)) fs.rmSync(path.join(workspace, f), { force: true });
+  }
+  if (resumeSnapshot) {
+    for (const [name, bytes] of Object.entries(resumeSnapshot)) fs.writeFileSync(path.join(workspace, name), bytes);
+    resumeState = 'applied';
   }
 
   const { createKiloTransport } = require('./kilo-transport');
@@ -666,7 +751,7 @@ async function main(argv = process.argv.slice(2)) {
   const raw = await transport.run({
     model: args.model,
     agent,
-    task: buildTaskPrompt(args.task, audience),
+    task: resumeState === 'applied' ? buildResumePrompt(args.task, audience) : buildTaskPrompt(args.task, audience),
     workspace,
     timeoutMs: args.timeoutMs,
     stallMs: args.stallMs,
@@ -734,7 +819,7 @@ async function main(argv = process.argv.slice(2)) {
     ok, durationMs, exitCode: raw.exitCode, killed: raw.killed || null,
     events: events.length, cost: raw.cost ?? null, costKnown: raw.costKnown ?? null,
     dispatchOrder, negativeControlVerified, eccHitsInHome: provisioned ? (provisioned.eccHits ? provisioned.eccHits.length : null) : null,
-    eccInEventStream: eccInStream, filesOk, tests, resultBlockPresent, quotesPresent
+    eccInEventStream: eccInStream, filesOk, tests, resultBlockPresent, quotesPresent, resume: resumeState
   });
   const resultsPath = path.resolve(args.resultsPath || DEFAULT_RESULTS);
   let ledgerError = null;
@@ -751,6 +836,7 @@ async function main(argv = process.argv.slice(2)) {
     task: args.task,
     audience,
     agent,
+    resume: resumeState,
     isolation: {
       home: provisioned ? provisioned.home : null,
       eccHitsInHome: provisioned ? (provisioned.eccHits || null) : null,
@@ -792,6 +878,8 @@ module.exports = {
   PROTOCOL_VERSION,
   ECC_CONTENT_RE,
   buildTaskPrompt,
+  buildResumePrompt,
+  resumeSnapshotFor,
   scanForEcc,
   sha256Hex,
   sha256LfNormalized,

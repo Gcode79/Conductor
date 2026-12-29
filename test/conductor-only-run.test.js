@@ -13,7 +13,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const {
-  MEDIAN3_JS, MEDIAN3_TEST, SLUGIFY_JS, SLUGIFY_TEST, TASKS, EXPECTED_SHA256, buildTaskPrompt,
+  MEDIAN3_JS, MEDIAN3_TEST, SLUGIFY_JS, SLUGIFY_TEST, TASKS, EXPECTED_SHA256, buildTaskPrompt, buildResumePrompt, resumeSnapshotFor,
   scanForEcc, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig,
   parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, negativeControlMatches, main, PROTOCOL_VERSION
 } = require('../scripts/iso/conductor-only-run');
@@ -69,6 +69,54 @@ describe('pinned median3 references', () => {
       assert.ok(prompt.includes('bytes, sha256 '), `${taskId} prompt states expected hashes`);
       assert.ok(prompt.includes('rewrite that file until it matches'), `${taskId} prompt has verify-and-rewrite`);
     }
+  });
+});
+
+describe('resume prompt + snapshot (Phase 4c)', () => {
+  beforeEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
+  afterEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
+
+  it('resume prompt is verification-only with the identical evidence contract', () => {
+    const prompt = buildResumePrompt('slugify', 'conductor');
+    assert.ok(prompt.includes('VERIFICATION-ONLY'));
+    assert.ok(prompt.includes('Do NOT dispatch a builder'));
+    assert.ok(prompt.includes('MUST NOT be rewritten'));
+    assert.ok(!prompt.includes(SLUGIFY_JS), 'file contents are not embedded (they exist in the workspace)');
+    assert.ok(prompt.includes('14e72c4d1bbb0834e04e1ca19b5846b594b08e71e5e5732c0b106b9d079cb389'), 'pinned hashes stated');
+    assert.ok(prompt.includes('conductor-verifier FIRST load the skill named conductor-capability-verification'));
+    assert.ok(prompt.includes('also load the skill named conductor-capability-implementation solely'), 'implementation skill loaded for quoting only');
+    assert.ok(prompt.includes(TASKS.slugify.marker));
+    assert.ok(prompt.includes('dispatch_order:'));
+    assert.ok(prompt.includes('negative_control: exit='));
+    assert.ok(prompt.includes('playbook_quote_implementation:'));
+    assert.ok(prompt.includes('REVIEW: <ACCEPT or REJECT + reason>'));
+    assert.ok(prompt.endsWith('===END==='));
+    const generic = buildResumePrompt('slugify', 'generic');
+    assert.ok(!generic.includes('conductor-capability'), 'generic resume has no conductor skill references');
+    assert.ok(!generic.includes('playbook_quote'), 'generic resume has no playbook fields');
+    assert.ok(generic.includes(TASKS.slugify.marker));
+    assert.throws(() => buildResumePrompt('nope'), /unknown task/);
+  });
+
+  it('resumeSnapshotFor returns bytes only when every pin matches', () => {
+    const ws = path.join(TMP, 'ws');
+    fs.mkdirSync(ws, { recursive: true });
+    assert.equal(resumeSnapshotFor(ws, TASKS.slugify), null, 'absent files');
+    fs.writeFileSync(path.join(ws, 'slugify.js'), SLUGIFY_JS);
+    assert.equal(resumeSnapshotFor(ws, TASKS.slugify), null, 'one file missing');
+    fs.writeFileSync(path.join(ws, 'slugify.test.js'), SLUGIFY_TEST);
+    const snap = resumeSnapshotFor(ws, TASKS.slugify);
+    assert.ok(snap, 'both pinned');
+    assert.equal(snap['slugify.js'].toString('utf8'), SLUGIFY_JS);
+    fs.writeFileSync(path.join(ws, 'slugify.js'), SLUGIFY_JS.replace(/\n/g, '\r\n'));
+    assert.ok(resumeSnapshotFor(ws, TASKS.slugify), 'CRLF counts under the LF-normalized rule (same as filesOk)');
+    fs.writeFileSync(path.join(ws, 'slugify.js'), SLUGIFY_JS + '// tampered\n');
+    assert.equal(resumeSnapshotFor(ws, TASKS.slugify), null, 'tampered bytes');
+  });
+
+  it('parseArgs accepts --resume (default false)', () => {
+    assert.equal(parseArgs([]).resume, false);
+    assert.equal(parseArgs(['--resume']).resume, true);
   });
 });
 
