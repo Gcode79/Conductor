@@ -1436,7 +1436,12 @@ the `18:33:23Z` cooling) startup-cooled at `18:37:11Z`
 (0 events) — a dispatch-reaching attempt empties the window
 for the next one; cadence rule from the full episode:
 one informative attempt per refill, 30–60 minute spacing,
-measured from the last cooling timestamp.
+measured from the last cooling timestamp. Next attempt
+(~6 minutes later) startup-cooled at `18:43:37Z` — the
+episode's fifth startup cooling; pool refills are slower
+than the attempt cadence throughout, and only
+dispatch-reaching attempts (e.g. `18:01:00Z`, `18:33:23Z`)
+carry arm signal.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
