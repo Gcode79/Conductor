@@ -632,7 +632,19 @@ gated by a verification probe that must come back clean (a residual
 `negatable` would mean a second offender and aborts before the run).
 Recorded arm deviation: combined = real home minus the openrouter MCP
 server; median3/slugify use no MCP tools, so task semantics are
-unaffected. Retry11 runs under this wrapper.
+unaffected. Retry11 runs under this wrapper. **Retry11 verification
+(operator machine): RESULT=IN with openrouter disabled** — a second
+offending server exists (the single-offender bisect assumption was
+wrong; its probes never tested the second group without openrouter).
+Existing probe results narrow the second offender to
+{resend, stripe, supabase, zapier} (first-six subset was OUT; all-but-
+openrouter was IN), and openrouter-alone-IN confirms openrouter is
+genuinely one of ≥2 owners. The wrapper aborted before the combined
+run and restored the config (sha256 match) — the gate worked as
+designed. `bisect-negatable-server.js --multi` now searches
+recursively for ALL owners (IN = ≥1 in set) with an end-to-end
+verification probe, and the wrapper accepts `--disable <csv>` for the
+full offender list.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

@@ -2,7 +2,7 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyProbe, candidatesFromConfig } = require('../scripts/bisect-negatable-server.js');
+const { classifyProbe, candidatesFromConfig, parseArgs } = require('../scripts/bisect-negatable-server.js');
 
 describe('classifyProbe', () => {
   it('IN when negatable appears anywhere in log/events text', () => {
@@ -36,5 +36,16 @@ describe('candidatesFromConfig', () => {
     assert.deepEqual(candidatesFromConfig(cfg), ['alpha', 'gamma']);
     assert.deepEqual(candidatesFromConfig({}), []);
     assert.deepEqual(candidatesFromConfig(null), []);
+  });
+});
+
+describe('parseArgs (bisect)', () => {
+  it('parses --multi and --known-offenders csv', () => {
+    const a = parseArgs(['--multi', '--known-offenders', 'openrouter, zapier']);
+    assert.equal(a.multi, true);
+    assert.deepEqual(a.knownOffenders, ['openrouter', 'zapier']);
+    const b = parseArgs([]);
+    assert.equal(b.multi, false);
+    assert.deepEqual(b.knownOffenders, []);
   });
 });

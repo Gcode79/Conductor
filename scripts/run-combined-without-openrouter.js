@@ -3,24 +3,26 @@
 // run-combined-without-openrouter.js — retry11 remedy wrapper.
 //
 // scripts/bisect-negatable-server.js identified the `openrouter` MCP
-// server as the owner of the tool schema carrying `negatable` (the key
+// server as an owner of a tool schema carrying `negatable` (the key
 // Gemini rejects with a deterministic 400 in the combined arm's real
-// home). The server is hosted remotely, so its schema cannot be patched
-// at the source. This wrapper therefore runs the combined comparison
-// with ONLY that server disabled:
+// home); a follow-up multi-offender search (--multi) finds any further
+// owners. The servers are hosted remotely, so their schemas cannot be
+// patched at the source. This wrapper therefore runs the combined
+// comparison with ONLY the identified servers disabled:
 //
 //   1. back up kilo.jsonc (bytes + sha256; copy kept beside the config)
-//   2. set mcp.openrouter.enabled=false (only change; scripted edit)
+//   2. set enabled=false for each --disable server (default: openrouter;
+//      only change; scripted edit)
 //   3. verification probe: trivial Kilo dispatch on the pinned gemini
 //      route must come back OUT (no negatable, generation succeeds).
-//      IN => a second offender exists: abort BEFORE the combined run.
+//      IN => the offender search is incomplete: abort BEFORE the run.
 //      INCONCLUSIVE (quota cooldown) => abort; re-run when route is up.
 //   4. forward all args to scripts/iso/conductor-only-run.js (stdio inherited)
 //   5. restore the original config bytes, sha256-verified, in a finally
 //      path (and on SIGINT)
 //
 // Arm deviation (recorded in docs/WINDOWS-KILO-TESTING.md): combined runs
-// in the operator's real home MINUS the openrouter MCP server. The
+// in the operator's real home MINUS the disabled MCP servers. The
 // comparison tasks (median3/slugify) use no MCP tools, so task semantics
 // are unaffected; every other server stays enabled exactly as configured.
 // Close VS Code and Kilo before running (the extension rewrites the
@@ -28,9 +30,10 @@
 //
 // Usage (operator machine, repo root):
 //   node scripts/run-combined-without-openrouter.js -- --arm combined --task slugify --label combined-slugify --model "omniroute/gemini/gemini-3.1-flash-lite"
+//   node scripts/run-combined-without-openrouter.js --disable openrouter,zapier -- --arm combined ...
 //   node scripts/run-combined-without-openrouter.js --dry-run -- --arm combined ...
 // Wrapper flags (before `--`): --config <kilo.jsonc> --runner <path>
-//   --skip-probe --timeout-ms <ms> --dry-run
+//   --disable <server[,server...]> --skip-probe --timeout-ms <ms> --dry-run
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -53,7 +56,7 @@ const DEFAULT_PROBE_TIMEOUT_MS = 120000;
 // Unrecognized tokens before `--` are treated as passthrough prefix, so
 // both `-- --arm combined` and `--arm combined` forms work.
 function parseWrapperArgs(argv) {
-  const out = { config: null, runner: null, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [] };
+  const out = { config: null, runner: null, disable: null, skipProbe: false, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, help: false, passthrough: [] };
   const dd = argv.indexOf('--');
   const head = dd >= 0 ? argv.slice(0, dd) : argv;
   const tail = dd >= 0 ? argv.slice(dd + 1) : [];
@@ -61,6 +64,7 @@ function parseWrapperArgs(argv) {
     const a = head[i];
     if (a === '--config' && head[i + 1]) out.config = head[++i];
     else if (a === '--runner' && head[i + 1]) out.runner = head[++i];
+    else if (a === '--disable' && head[i + 1]) out.disable = head[++i].split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--timeout-ms' && head[i + 1]) out.timeoutMs = Number(head[++i]) || DEFAULT_PROBE_TIMEOUT_MS;
     else if (a === '--skip-probe') out.skipProbe = true;
     else if (a === '--dry-run') out.dryRun = true;
@@ -81,6 +85,19 @@ function applyToggle(cfg, serverName, enabled) {
   return { cfg: next, found: true };
 }
 
+// Multi-server variant: toggles every name; missing names are reported in
+// `missing` (found=false) and left absent from the clone.
+function applyToggleMany(cfg, serverNames, enabled) {
+  let next = structuredClone(cfg);
+  const missing = [];
+  for (const name of serverNames) {
+    const r = applyToggle(next, name, enabled);
+    next = r.cfg;
+    if (!r.found) missing.push(name);
+  }
+  return { cfg: next, found: missing.length === 0, missing };
+}
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
@@ -88,9 +105,10 @@ function applyToggle(cfg, serverName, enabled) {
 async function main() {
   const args = parseWrapperArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('usage: node scripts/run-combined-without-openrouter.js [--config <kilo.jsonc>] [--skip-probe] [--dry-run] -- <combined-runner args...>');
+    console.log('usage: node scripts/run-combined-without-openrouter.js [--config <kilo.jsonc>] [--disable <server,...>] [--skip-probe] [--dry-run] -- <combined-runner args...>');
     return 0;
   }
+  const disabledServers = (args.disable && args.disable.length > 0) ? args.disable : [TARGET_SERVER];
   const configPath = args.config
     || [path.join(os.homedir(), '.config', 'kilo', 'kilo.jsonc'), path.join(os.homedir(), '.kilo', 'kilo.jsonc')].find((p) => fs.existsSync(p))
     || path.join(os.homedir(), '.config', 'kilo', 'kilo.jsonc');
@@ -105,15 +123,15 @@ async function main() {
   }
   const originalHash = sha256(raw);
   const cfg = JSON.parse(stripJsonc(raw.toString('utf8')));
-  const { found } = applyToggle(cfg, TARGET_SERVER, false);
-  if (!found) {
-    console.log(`SERVER_NOT_FOUND: no mcp.${TARGET_SERVER} entry in ${configPath} — nothing to toggle, aborting before any write.`);
+  const check = applyToggleMany(cfg, disabledServers, false);
+  if (!check.found) {
+    console.log(`SERVER_NOT_FOUND: no mcp entry for ${check.missing.join(', ')} in ${configPath} — nothing toggled, aborting before any write.`);
     return 1;
   }
   console.log(`CONFIG: ${configPath}`);
-  console.log(`TARGET: mcp.${TARGET_SERVER} (bisect-identified negatable owner)`);
+  console.log(`DISABLE_FOR_RUN: ${disabledServers.join(', ')} (bisect-identified negatable owners)`);
   if (args.dryRun) {
-    console.log('DRY_RUN: would disable only openrouter, probe, run:');
+    console.log('DRY_RUN: would disable only those servers, probe, run:');
     console.log(`  node ${runnerPath} ${args.passthrough.join(' ')}`);
     console.log('DRY_RUN: no config writes, no dispatch.');
     return 0;
@@ -151,9 +169,9 @@ async function main() {
 
   let exitCode = 0;
   try {
-    const toggled = applyToggle(cfg, TARGET_SERVER, false).cfg;
+    const toggled = applyToggleMany(cfg, disabledServers, false).cfg;
     fs.writeFileSync(configPath, JSON.stringify(toggled, null, 2) + '\n');
-    console.log(`TOGGLED: mcp.${TARGET_SERVER}.enabled=false (all other servers untouched; backup at ${backupPath})`);
+    console.log(`TOGGLED: ${disabledServers.map((n) => `mcp.${n}.enabled=false`).join(' ')} (all other servers untouched; backup at ${backupPath})`);
 
     if (!args.skipProbe) {
       fs.mkdirSync(workspace, { recursive: true });
@@ -164,17 +182,17 @@ async function main() {
       const text = `${readSince(logFile || newestKiloLog(logDir), offset)}\n${JSON.stringify(res.events || [])}\n${res.killed || ''}`;
       const verdict = res.unavailable ? 'INCONCLUSIVE'
         : classifyProbe({ text, hasTextEvent: (res.events || []).some((e) => e && e.type === 'text'), exitCode: res.exitCode });
-      console.log(`VERIFY_PROBE openrouter=off RESULT=${verdict} (exit=${res.exitCode}${res.killed ? ` killed=${String(res.killed).slice(0, 120)}` : ''})`);
+      console.log(`VERIFY_PROBE disabled=[${disabledServers.join(',')}] RESULT=${verdict} (exit=${res.exitCode}${res.killed ? ` killed=${String(res.killed).slice(0, 120)}` : ''})`);
       if (verdict === 'IN') {
-        console.log('ABORT: negatable still present with openrouter disabled — a SECOND offender exists.');
-        console.log('Combined run NOT started. Next: bisect the remaining servers (scripts/bisect-negatable-server.js).');
+        console.log('ABORT: negatable still present with the identified offenders disabled — the offender search is incomplete (more owners exist).');
+        console.log(`Combined run NOT started. Next: node scripts/bisect-negatable-server.js --multi --known-offenders ${disabledServers.join(',')}`);
         exitCode = 2;
       } else if (verdict === 'INCONCLUSIVE') {
         console.log('ABORT: verification probe inconclusive (quota cooldown/timeout). Combined run NOT started; config restored below.');
         console.log('Re-run this wrapper when the gemini route answers a clean file-body probe.');
         exitCode = 2;
       } else {
-        console.log('VERIFIED: schema clean with openrouter off — proceeding to combined run.');
+        console.log('VERIFIED: schema clean with offenders disabled — proceeding to combined run.');
       }
     } else {
       console.log('VERIFY_PROBE skipped (--skip-probe).');
@@ -212,4 +230,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseWrapperArgs, applyToggle, main, TARGET_SERVER };
+module.exports = { parseWrapperArgs, applyToggle, applyToggleMany, main, TARGET_SERVER };

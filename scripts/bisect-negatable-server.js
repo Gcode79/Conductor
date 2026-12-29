@@ -99,11 +99,13 @@ function readSince(file, offset) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function parseArgs(argv) {
-  const args = { config: null, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, waitMs: DEFAULT_WAIT_MS, help: false };
+  const args = { config: null, dryRun: false, timeoutMs: DEFAULT_PROBE_TIMEOUT_MS, waitMs: DEFAULT_WAIT_MS, help: false, multi: false, knownOffenders: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--config' && argv[i + 1]) args.config = argv[++i];
     else if (argv[i] === '--timeout-ms' && argv[i + 1]) args.timeoutMs = Number(argv[++i]) || DEFAULT_PROBE_TIMEOUT_MS;
     else if (argv[i] === '--wait-ms' && argv[i + 1]) args.waitMs = Number(argv[++i]) || DEFAULT_WAIT_MS;
+    else if (argv[i] === '--known-offenders' && argv[i + 1]) args.knownOffenders = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
+    else if (argv[i] === '--multi') args.multi = true;
     else if (argv[i] === '--dry-run') args.dryRun = true;
     else if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
     else { console.error(`unknown argument: ${argv[i]}`); args.help = true; }
@@ -139,8 +141,8 @@ async function main() {
   }
   if (args.dryRun) {
     console.log('DRY_RUN: no config writes, no Kilo dispatch.');
-    console.log('PLAN: probe 1 = all candidates disabled (builtin check); then binary-search the candidate list');
-    console.log('      (~log2(n) probes), toggling only `enabled` flags between probes; config restored byte-identical at the end.');
+    console.log('PLAN: probe 1 = all candidates disabled (builtin check); then ' + (args.multi ? 'recursive multi-offender search' : 'binary search (single offender)') + ' over the candidate list,');
+    console.log('      toggling only `enabled` flags between probes; config restored byte-identical at the end.');
     return 0;
   }
 
@@ -226,6 +228,46 @@ async function main() {
       console.log('ABORT: phase-0 probe inconclusive twice (route/quota signal absent). Investigation incomplete; config restored.');
       console.log('NEXT: re-run when the gemini route is responsive (a clean file-body probe first), unchanged otherwise.');
       exitCode = 2;
+    } else if (args.multi) {
+      console.log('\nPhase 1 (multi): recursive search for ALL offenders (IN = >=1 in set, OUT = none).');
+      const offenders = [];
+      const unknownKnown = args.knownOffenders.filter((n) => !candidates.includes(n));
+      if (unknownKnown.length > 0) {
+        console.log(`ABORT: --known-offenders not in candidate list: ${unknownKnown.join(', ')}`);
+        exitCode = 2;
+      } else {
+        offenders.push(...args.knownOffenders);
+        const pool = candidates.filter((n) => !args.knownOffenders.includes(n));
+        console.log(`Known offenders (seeded, not re-probed): ${args.knownOffenders.join(', ') || '(none)'}`);
+        let aborted = false;
+        let abortList = [];
+        const search = async (list) => {
+          if (aborted || list.length === 0) return;
+          const verdict = await probeWithRetry(list, `multi-${list.length}`);
+          if (verdict === 'OUT') return;
+          if (verdict === 'INCONCLUSIVE') { aborted = true; abortList = list; return; }
+          if (list.length === 1) { offenders.push(list[0]); console.log(`OFFENDER_FOUND: ${list[0]}`); return; }
+          const half = list.slice(0, Math.ceil(list.length / 2));
+          await search(half);
+          await search(list.slice(half.length));
+        };
+        await search(pool);
+        if (aborted) {
+          console.log(`ABORT: multi search probe inconclusive twice. Offenders so far: ${offenders.join(', ') || '(none)'}. Still unknown: ${abortList.join(', ')}`);
+          console.log('Re-run later (config restored) with --known-offenders <offenders-so-far>.');
+          exitCode = 2;
+        } else {
+          const enabledFinal = candidates.filter((n) => !offenders.includes(n));
+          const verify = await probeWithRetry(enabledFinal, 'multi-verify');
+          if (verify === 'OUT') {
+            console.log(`FOUND_SERVERS: ${offenders.join(',')}`);
+            console.log('NEXT: disable exactly these servers for combined runs (scripts/run-combined-without-openrouter.js --disable <csv>).');
+          } else {
+            console.log(`VERIFY_FAILED: residual verdict=${verify} with offenders disabled — search incomplete or a builtin is also involved. Known offenders: ${offenders.join(', ')}`);
+            exitCode = 2;
+          }
+        }
+      }
     } else {
       console.log('\nPhase 1: binary search over candidates.');
       let cand = [...candidates];
@@ -270,4 +312,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { classifyProbe, candidatesFromConfig, sha256: sha256, main, newestKiloLog, readSince, MODEL, AGENT, TASK };
+module.exports = { classifyProbe, candidatesFromConfig, sha256: sha256, main, newestKiloLog, readSince, MODEL, AGENT, TASK, parseArgs };
