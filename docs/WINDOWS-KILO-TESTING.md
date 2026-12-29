@@ -1191,6 +1191,15 @@ evidence so far shows no conductor dispatch in ecc-only
 sessions (`general` chosen); `dispatchOrderObserved` remains
 the monitor, and conductor-only provenance is unaffected
 materially (identical files via scratch wiring).
+**Phase 5a canary, bisect session hiccup:** the bisect ran
+in a fresh PowerShell session — `$KiloExe` empty, both
+listings failed with `InvalidOperation`, but the file
+mutations applied in order, leaving scratch `planner.md`
+in the Test-2 state (`model:` alone). Recovery prescribed:
+re-derive `$KiloExe`, list in the current state, then swap
+to lowercase-`tools:`-alone and list again. Lesson recorded
+for canary guidance: bisect blocks must re-derive session
+variables (or verify non-empty) before mutating files.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
