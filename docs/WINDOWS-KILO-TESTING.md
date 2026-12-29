@@ -531,7 +531,10 @@ at `e24e93ce` — 772 tests, 0 fail — rerun succeeded.) **Retry9
 attempt 1: wrong-cwd `MODULE_NOT_FOUND`** (shell in `C:\Users\josho`) —
 instant fail, zero quota, no ledger entry; and on the fallback evidence
 above, retry9 on this route was not yet justified regardless. Afford
-ladder (8192/4096 tiny-prompt probes): pending.
+ladder (8192/4096 tiny-prompt probes): pending. **Rung 8192: fallback** —
+HTTP 200 via emergency fallback to
+`nvidia/nemotron-3.5-super-vl-120b-a12b` (`x-omniroute-provider:
+nvidia`), so afford < 8192. Rung 4096: pending.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
