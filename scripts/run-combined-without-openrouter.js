@@ -2,17 +2,17 @@
 
 // run-combined-without-openrouter.js — retry11 remedy wrapper.
 //
-// scripts/bisect-negatable-server.js identified the `openrouter` MCP
-// server as an owner of a tool schema carrying `negatable` (the key
-// Gemini rejects with a deterministic 400 in the combined arm's real
-// home); a follow-up multi-offender search (--multi) finds any further
-// owners. The servers are hosted remotely, so their schemas cannot be
-// patched at the source. This wrapper therefore runs the combined
-// comparison with ONLY the identified servers disabled:
+// scripts/bisect-negatable-server.js (anchored evidence, --multi)
+// identified the `zapier` MCP server as the sole owner of a tool schema
+// carrying `negatable` (the key Gemini rejects with a deterministic 400
+// in the combined arm's real home). The server is hosted remotely, so
+// its schema cannot be patched at the source. This wrapper therefore
+// runs the combined comparison with ONLY the identified servers
+// disabled (filename is legacy; --disable is generic):
 //
 //   1. back up kilo.jsonc (bytes + sha256; copy kept beside the config)
-//   2. set enabled=false for each --disable server (default: openrouter;
-//      only change; scripted edit)
+//   2. set enabled=false for each --disable server (default: zapier, the
+//      sole anchored-bisect owner; only change; scripted edit)
 //   3. verification probe: trivial Kilo dispatch on the pinned gemini
 //      route must come back OUT (no negatable, generation succeeds).
 //      IN => the offender search is incomplete: abort BEFORE the run.
@@ -30,7 +30,7 @@
 //
 // Usage (operator machine, repo root):
 //   node scripts/run-combined-without-openrouter.js -- --arm combined --task slugify --label combined-slugify --model "omniroute/gemini/gemini-3.1-flash-lite"
-//   node scripts/run-combined-without-openrouter.js --disable openrouter,zapier -- --arm combined ...
+//   node scripts/run-combined-without-openrouter.js --disable zapier -- --arm combined ...
 //   node scripts/run-combined-without-openrouter.js --dry-run -- --arm combined ...
 // Wrapper flags (before `--`): --config <kilo.jsonc> --runner <path>
 //   --disable <server[,server...]> --skip-probe --timeout-ms <ms> --dry-run
@@ -45,7 +45,9 @@ const {
   classifyProbe, snapshotLogDir, collectDeltaText, filterEvidenceLines, sessionIdFromEvents, summarizeMatch, NEGATABLE_RE, sha256, MODEL, AGENT, TASK,
 } = require('./bisect-negatable-server.js');
 
-const TARGET_SERVER = 'openrouter';
+// Default disable target: the sole owner identified by the anchored
+// multi-offender bisect (zapier). Override per run with --disable <csv>.
+const TARGET_SERVER = 'zapier';
 const DEFAULT_PROBE_TIMEOUT_MS = 120000;
 
 // ---------------------------------------------------------------------------

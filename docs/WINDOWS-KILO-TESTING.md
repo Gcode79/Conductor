@@ -676,6 +676,18 @@ fixture reproducing the created-line path false positive (phase 0 OUT,
 genuine owner still IN). Conclusions remain suspended pending a clean
 anchored `--multi` run; a phase-0 INCONCLUSIVE abort there means the
 route is cooling and the run should be repeated when it answers.
+**Anchored multi result (operator machine): FOUND_SERVERS=zapier —
+sole owner.** Phase 0 OUT (builtins clean); calendly…cloudflare-
+observability OUT; [openrouter,resend,stripe] OUT (openrouter
+exonerated — its earlier FOUND was the sticky-log artifact); zapier
+alone IN (12.5 s, declaration 65); all-but-zapier verification OUT.
+The declaration index scales with subset size (352 full / 252
+second-five / 86 supabase+zapier / 65 zapier alone), consistent with
+zapier's late position in the full tool list. Every IN carries an
+anchored MATCH_LINE (`Unknown name "negatable" … properties[2].value`).
+Retry11 proceeds under the wrapper with `--disable zapier` (now also
+the wrapper default); recorded deviation stands: combined = real home
+minus the zapier MCP server.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

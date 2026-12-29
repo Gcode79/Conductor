@@ -37,7 +37,7 @@ describe('parseWrapperArgs', () => {
 describe('applyToggle', () => {
   it('disables only the target server and does not mutate the input', () => {
     const cfg = { mcp: { openrouter: { type: 'remote', url: 'https://example.invalid/mcp', enabled: true }, resend: { enabled: true } } };
-    const { cfg: next, found } = applyToggle(cfg, TARGET_SERVER, false);
+    const { cfg: next, found } = applyToggle(cfg, 'openrouter', false);
     assert.equal(found, true);
     assert.equal(next.mcp.openrouter.enabled, false);
     assert.equal(next.mcp.openrouter.url, 'https://example.invalid/mcp');
