@@ -100,8 +100,10 @@ node scripts/run-combined-without-openrouter.js --proxy -- --arm combined ...
   forwarded request *starts* at least that far apart in the dialect
   proxy (Phase 4a availability pacing — see `docs/WINDOWS-KILO-TESTING.md`).
   Positive waits log as `PROXY_LOG: PACE wait_ms=N`. Mechanism proven
-  in sandbox; live efficacy against the free-quota credential budget
-  is measured by canary, not assumed.
+  in sandbox and live (canary: gate engaged repeatedly); efficacy
+  measured **negative** at 20s — the free-quota limiter is window
+  budget vs cumulative dispatch mass, not burst rate. Kept opt-in
+  with no efficacy claim for this route.
 - Provider baseURLs on port 20128 are rewritten to
   `http://127.0.0.1:<proxyPort>` (path suffix preserved); if none
   match, the wrapper aborts before any write

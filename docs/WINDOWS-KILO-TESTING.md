@@ -901,6 +901,28 @@ retry loop), (c) resume/retry-loop as Phase 4c contingent on pacing
 canary data — resume-at-link would need prompt-level steering
 inside Kilo (fuzzier), whole-runner retry needs no prompt changes
 but re-spends the builder dispatch.
+**Phase 4a canary (operator machine, `--pace-ms 20000`): mechanism
+proven, efficacy negative.** The gate engaged repeatedly
+(`PACE wait_ms=` 8–16s ten times — dispatch bursts were real and
+were spread), yet the chain DNF'd in the identical shape:
+builder+verifier byte-exact (third reproduction of the pins),
+reviewer credential exhaustion at `13:23:20.462Z`, 600s deadline
+kill. Falsified hypothesis: short-window burst RPM. Updated model:
+the cap is window budget vs cumulative mass — roughly 2–3 heavy
+full-context dispatches per window; the reviewer is simply where
+cumulative spend crosses it (cooled link across runs: verifier in
+retry11, reviewer in both proxy canaries; builder always lands).
+Cooling persisting through ~60s Kilo retries for the full 600s in
+every run also bounds the window well above one minute from the
+chain's perspective. Conclusion: in-run pacing at any spacing the
+600s deadline admits cannot lift this ceiling; pacing remains
+opt-in with no efficacy claim (kept: mechanism is sound, may suit
+other routes/limits, costs nothing when bursts are absent). The
+mechanism robust across limiter models is resume-at-link (Phase
+4c): re-enter at the cooled link so a fresh window needs only one
+heavy dispatch. Phase 4b (stall watchdog) lands first because it
+is certain-value: cooling runs currently burn the full deadline
+in silent retries before attributing.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
