@@ -490,7 +490,14 @@ cloned when present; backup `.bak-addmodel` + deep-preserved verify,
 MCPs/providers otherwise untouched), then retry8. Fallback if the
 registry still rejects it: a suggested known openrouter free id — but
 that changes the pinned model, so protocol comparability would need a
-fresh note.
+fresh note. **Registry patch applied (operator machine):**
+`scripts/patch-kilo-add-openrouter-model.js` — before: 22 omniroute ids
+(including `gemini/gemini-3.1-flash-lite` and the openrouter gemma free
+ids Kilo suggested; target absent, confirming the diagnosis) → after:
+23 ids with `openrouter/google/gemini-3.1-flash-lite` appended;
+`only-change-is-addition preserved: true`, MCP 11/11; backup
+`kilo.jsonc.bak-addmodel`; `~/.kilo/kilo.jsonc` has no `omniroute`
+provider (skipped). Retry8 on the separate-pool route: pending.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
