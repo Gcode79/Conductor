@@ -527,7 +527,11 @@ completion to a post-anchor retry on the original gemini route (anchor
 `2026-12-29T07:59:59Z`), protocol-pure, with the `experimental`-removal
 prompt slimming already in place. (CI note: run `52430332182` attempt 1
 flaked on the ubuntu contained suite; identical battery green locally
-at `e24e93ce` — 772 tests, 0 fail — rerun succeeded.)
+at `e24e93ce` — 772 tests, 0 fail — rerun succeeded.) **Retry9
+attempt 1: wrong-cwd `MODULE_NOT_FOUND`** (shell in `C:\Users\josho`) —
+instant fail, zero quota, no ledger entry; and on the fallback evidence
+above, retry9 on this route was not yet justified regardless. Afford
+ladder (8192/4096 tiny-prompt probes): pending.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
