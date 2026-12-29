@@ -1247,6 +1247,22 @@ isolated variable before any v3 naming: primary swap —
 probe; first-dispatch identity is observable even on quota
 DNF). Naming specific ECC agents (v3) only if the primary
 swap also yields `general`.
+**Phase 5a canary, primary-swap probe inconclusive;
+prompt v3 shipped:** `--agent code` cooled at stream start
+(`agent=code mode=primary`, 0 events, stall-attributed
+181,618ms, no artifact) — zero dispatch signal, quota only.
+Rather than re-spend quota re-testing the primary under v2,
+prompt v3 names ECC agents per stage in the generic
+audience (implementation `tdd-guide`, verification
+`e2e-runner`, review `code-reviewer` — the benchmark's
+symmetric stage mapping onto the ECC roster, recorded as
+`promptVersion: 3`; conductor text unchanged). Probe order
+from here: orchestrator+v3 (proven-dispatching primary);
+`code`+v3 only if orchestrator still substitutes `general`.
+Cooldown note: back-to-back probes exhaust the per-minute
+credential budget fast (primary cooled at `15:44:03Z`
+minutes after the subagent cooled at `15:37:07Z`) — space
+canary attempts.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

@@ -863,10 +863,15 @@ function tasksByDomain() {
 // subagents chosen by description) — symmetric with the conductor
 // audience's named-agent steering, after the orchestrator twice
 // mapped unsteered generic roles to `general` despite 68
-// discoverable ECC agents. Conductor-audience text is unchanged
-// in v2. Recorded as `promptVersion` in domain results/ledger so
-// pre/post rows never mix silently.
-const DOMAIN_PROMPT_VERSION = 2;
+// discoverable ECC agents. v3 (2026-12-29): v2 steering still
+// yielded `general` (single dispatch, cooled), so the generic
+// audience now names ECC agents per stage (implementation
+// tdd-guide, verification e2e-runner, review code-reviewer) — the
+// benchmark's symmetric stage mapping onto the ECC roster.
+// Conductor-audience text is unchanged in v2 and v3. Recorded as
+// `promptVersion` in domain results/ledger so pre/post rows never
+// mix silently.
+const DOMAIN_PROMPT_VERSION = 3;
 
 function buildDomainTaskPrompt(taskId, { audience = 'conductor' } = {}) {
   const task = taskById(taskId);
@@ -876,13 +881,13 @@ function buildDomainTaskPrompt(taskId, { audience = 'conductor' } = {}) {
   const lines = [
     ...(conductor
       ? ['Act as Conductor and run this as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel.']
-      : ['Run this as a full workflow with the specialist subagents provisioned in this workspace. Launch subagents SEQUENTIALLY — delegate the implementation to an implementation specialist subagent first (choose from the provisioned agent roster by description; do not use a generic subagent when a fitting specialist exists), wait for it to finish, then delegate verification to a verification specialist subagent, then review to a reviewer specialist subagent. Do not launch them in parallel, and do not perform the specialist stages yourself.']),
+      : ['Run this as a full workflow with the provisioned ECC specialist subagents. Launch subagents SEQUENTIALLY by subagent_type — first dispatch "tdd-guide" for the implementation and wait for it to finish, then dispatch "e2e-runner" for verification, then dispatch "code-reviewer" for review. Do not use a generic subagent, do not substitute other agents, do not launch them in parallel, and do not perform the specialist stages yourself.']),
     '',
     `Domain leadership benchmark (${task.domainId}): ${task.title}. ${conductor ? 'The builder' : 'The implementation specialist'} must act to the leading standard of this domain while following the artifact rules below exactly — the harness checker enforces them deterministically.`,
     '',
     ...(conductor
       ? ['Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then work from the seeded files already in the workspace:']
-      : ['Step 1 — Have an implementation specialist subagent work from the seeded files already in the workspace:']),
+      : ['Step 1 — Have the tdd-guide subagent work from the seeded files already in the workspace:']),
     '',
     ...seedBlocks.flatMap((b) => [b, '']),
     'Create these artifact files in the workspace:',
@@ -892,13 +897,13 @@ function buildDomainTaskPrompt(taskId, { audience = 'conductor' } = {}) {
     '',
     ...(conductor
       ? ['Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then verify each rule and demonstrate the negative control:']
-      : ['Step 2 — Have a verification specialist subagent verify each rule and demonstrate the negative control:']),
+      : ['Step 2 — Have the e2e-runner subagent verify each rule and demonstrate the negative control:']),
     ...task.verifierChecks.map((c) => `- ${c}`),
     `- negative control: ${task.negativeControl.verifierPrompt}; expected finding: ${task.negativeControl.description}`,
     '',
     ...(conductor
       ? ['Step 3 — Have conductor-reviewer load conductor-capability-verification, confirm the checker rules and the negative-control demonstration with verbatim evidence, and give the verdict.']
-      : ['Step 3 — Review the evidence above, confirm the rules and the negative-control demonstration with verbatim evidence, and give the verdict.']),
+      : ['Step 3 — Have the code-reviewer subagent review the evidence above, confirm the rules and the negative-control demonstration with verbatim evidence, and give the verdict.']),
     '',
     'Your final message must end with exactly this block (fill real values; never invent evidence):',
     '',

@@ -73,15 +73,18 @@ describe('Slice 4 domain benchmark tasks', () => {
     }
   });
 
-  test('prompt v2 audiences: conductor unchanged steerer, generic steers to roster specialists', () => {
-    assert.equal(DOMAIN_PROMPT_VERSION, 2);
+  test('prompt v3 audiences: conductor unchanged steerer, generic names ECC specialists', () => {
+    assert.equal(DOMAIN_PROMPT_VERSION, 3);
     const conductor = buildDomainTaskPrompt('nurture-suppression', { audience: 'conductor' });
     assert.ok(conductor.includes('Act as Conductor'), 'conductor audience keeps its steerer');
     assert.ok(conductor.includes('conductor-builder'), 'conductor audience names its roster');
     const generic = buildDomainTaskPrompt('nurture-suppression', { audience: 'generic' });
     assert.ok(!generic.includes('Act as Conductor'), 'generic audience carries no Conductor identity');
     assert.ok(!generic.includes('conductor-'), 'generic audience names no conductor agents/skills');
-    assert.ok(generic.includes('specialist subagent'), 'generic audience steers to roster specialists (v2)');
+    assert.ok(generic.includes('specialist subagent'), 'generic audience steers to roster specialists');
+    for (const name of ['tdd-guide', 'e2e-runner', 'code-reviewer']) {
+      assert.ok(generic.includes(name), `generic audience names ECC specialist ${name} (v3)`);
+    }
     assert.ok(generic.includes('SEQUENTIALLY'), 'generic audience keeps sequential dispatch');
     assert.ok(generic.includes('===DOMAIN-BENCHMARK-RESULT==='), 'generic audience keeps the result marker');
   });
