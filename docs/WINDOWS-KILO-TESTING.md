@@ -687,7 +687,26 @@ zapier's late position in the full tool list. Every IN carries an
 anchored MATCH_LINE (`Unknown name "negatable" … properties[2].value`).
 Retry11 proceeds under the wrapper with `--disable zapier` (now also
 the wrapper default); recorded deviation stands: combined = real home
-minus the zapier MCP server.
+minus the zapier MCP server. **Retry11 (combined/slugify, zapier
+disabled via wrapper): schema blocker resolved; quota DNF at the
+verifier.** Verify probe OUT (`MATCH_SOURCE=none`), config toggled
+and later restored sha256-identical. The combined chain finally
+executed: ECC plan emitted, `conductor-builder` dispatched (6 events),
+and the builder produced **byte-exact** outputs — `slugify.js` 189 B
+sha256 `14e72c4d…389` match, `slugify.test.js` 451 B sha256
+`97f68d2b…c982` match, harness tests 4/4 pass. It then failed at the
+*verifier* subagent: `All credentials for model gemini-3.1…` cooling
+(`2026-12-29T09:34:08Z`, agent=conductor-verifier), Kilo silently
+retried to the 600 s runner deadline (601,067 ms, exit 1). No result
+block, negative control, or reviewer verdict was recorded, so
+`ok:false` stands and the ledger entry is appended — correctly: this
+is the second bisected constraint (per-minute credential budget vs
+full-context multi-dispatch mass), not schema incompatibility and not
+task correctness. Unchanged retry would be expected to cool again at
+the verifier; options are a fresh-window attempt, further prompt-mass
+reduction (larger arm deviation), or accepting this quota DNF —
+builder byte-exact evidence — as the combined datapoint. Decision
+pending operator direction.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
