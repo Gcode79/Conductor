@@ -735,7 +735,21 @@ checker pass (no failures); verifier cooling at
 proven), chain killed at the 600 s deadline, `ok:false` on completion
 only. Pattern across retry11 and runs 1–2: builder artifacts land and
 are checker-evaluable; the verifier link cools under free quota.
-Sequencing continues one task at a time at 600 s caps.
+Sequencing continues one task at a time at 600 s caps. **Slice-4 live
+runs 3–5: checker PASS ×3, cooling point varies.** Run 3
+(frontend-component-a11y): `component.html` 480 B + `a11y-evidence.json`
+121 B, checker pass; verifier cooling 10:24:05Z. Run 4
+(webdesign-two-viewport): `landing.html` 801 B + `hierarchy.json`
+246 B, checker pass; cooling hit the *builder* subagent late
+(10:34:13Z) after artifacts landed (costKnown false that run). Run 5
+(marketing-cited-stats): `campaign-plan.md` 419 B + `claims.json`
+369 B, checker pass; cooling on the primary conductor (10:45:07Z).
+All killed at the 600 s deadline with `ok:false` on completion only;
+ledgers appended, config restored each time. Pattern across retry11 +
+runs 1–5: builder artifacts always land checker-evaluable (4/5
+checker-pass; run 1 tests-pass but non-pin bytes); chain completion
+(verifier/reviewer) is what free quota denies, at whichever link the
+budget exhausts. Remaining seven tasks continue at 600 s caps.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 
