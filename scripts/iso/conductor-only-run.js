@@ -394,7 +394,7 @@ function parseArgs(argv = []) {
   const out = {
     model: null, providerConfigPath: null, importProviderFrom: null, copyAuthFrom: null,
     home: DEFAULT_HOME, workspace: DEFAULT_WORKSPACE, tier: 'free', maxCost: null,
-    timeoutMs: 600000, help: false, auto: false,
+    timeoutMs: 600000, stallMs: 0, help: false, auto: false,
     arm: 'conductor-only', agent: null, label: null, task: 'median3',
     resultsPath: null, eccFroms: [], eccSkillsDirs: [], eccInstructions: [], summarize: false
   };
@@ -409,6 +409,7 @@ function parseArgs(argv = []) {
     else if (a === '--tier') out.tier = argv[++i];
     else if (a === '--max-cost') out.maxCost = Number(argv[++i]);
     else if (a === '--timeout-ms') out.timeoutMs = Number(argv[++i]);
+    else if (a === '--stall-ms') out.stallMs = Number(argv[++i]) || 0;
     else if (a === '--auto') out.auto = true;
     else if (a === '--arm') out.arm = argv[++i];
     else if (a === '--agent') out.agent = argv[++i];
@@ -596,7 +597,7 @@ async function main(argv = process.argv.slice(2)) {
     return 2;
   }
   if (args.help) {
-    console.log('usage: node scripts/iso/conductor-only-run.js --arm conductor-only|ecc-only|combined --model <provider/model> [--agent <name>] [--ecc-from <dir>] [--ecc-skills-dir <dir>] [--ecc-instructions <file>] [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--task median3|slugify] [--label <name>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>] [--results <path>]');
+    console.log('usage: node scripts/iso/conductor-only-run.js --arm conductor-only|ecc-only|combined --model <provider/model> [--agent <name>] [--ecc-from <dir>] [--ecc-skills-dir <dir>] [--ecc-instructions <file>] [--provider-config <file>] [--import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--task median3|slugify] [--label <name>] [--tier free|paid|local] [--max-cost <n>] [--timeout-ms <n>] [--stall-ms <n>] [--results <path>]');
     console.log('       node scripts/iso/conductor-only-run.js --summarize [results.jsonl]');
     return 0;
   }
@@ -668,6 +669,7 @@ async function main(argv = process.argv.slice(2)) {
     task: buildTaskPrompt(args.task, audience),
     workspace,
     timeoutMs: args.timeoutMs,
+    stallMs: args.stallMs,
     tier: args.tier,
     maxCost: args.tier === 'paid' ? args.maxCost : undefined,
     // combined runs in the operator's REAL home, where permissions may be

@@ -348,6 +348,49 @@ describe('kilo transport - discovery, isolation, lifecycle', () => {
     assert.match(r.killed, /deadline 5ms exceeded/);
   });
 
+  it('kills a silent child on stall and attributes it (stall watchdog)', async () => {
+    const child = fakeChild(779);
+    const killed = [];
+    const t = createKiloTransport({
+      verifyImpl: STUB,
+      killImpl: (pid) => { killed.push(pid); setImmediate(() => child.emit('close', null)); },
+      spawnImpl: () => child
+    });
+    const r = await t.run({ model: MODEL, agent: 'build', task: 'x', stallMs: 30 });
+    assert.deepEqual(killed, [779]);
+    assert.match(r.killed, /stalled: no output for 30ms/);
+  });
+
+  it('does not stall-kill a child that keeps emitting output', async () => {
+    const child = fakeChild(780);
+    const killed = [];
+    const t = createKiloTransport({
+      verifyImpl: STUB,
+      killImpl: (pid) => killed.push(pid),
+      spawnImpl: () => {
+        const iv = setInterval(() => child.stdout.emit('data', '{"type":"text","part":{"text":"tick"}}\n'), 10);
+        setTimeout(() => { clearInterval(iv); child.emit('close', 0); }, 200);
+        return child;
+      }
+    });
+    const r = await t.run({ model: MODEL, agent: 'build', task: 'x', stallMs: 120 });
+    assert.deepEqual(killed, []);
+    assert.equal(r.killed, null);
+    assert.equal(r.exitCode, 0);
+    assert.ok(r.events.length >= 3);
+  });
+
+  it('stall watchdog is off unless stallMs is set', async () => {
+    const child = fakeChild(781);
+    const t = createKiloTransport({
+      verifyImpl: STUB,
+      spawnImpl: () => { setTimeout(() => child.emit('close', 0), 40); return child; }
+    });
+    const r = await t.run({ model: MODEL, agent: 'build', task: 'x' });
+    assert.equal(r.killed, null);
+    assert.equal(r.exitCode, 0);
+  });
+
   it('cancel() kills the active tree and marks the run cancelled', async () => {
     const child = fakeChild(888);
     const killed = [];

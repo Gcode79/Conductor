@@ -2,7 +2,7 @@
 
 // Kilo execution transport. Spawns the Kilo CLI in headless JSON mode and
 // returns the raw event stream. This module owns process lifecycle only:
-// discovery, credential isolation, deadline enforcement and orphan prevention.
+// discovery, credential isolation, deadline + stall enforcement and orphan prevention.
 // It performs no policy, budget or evidence decisions - the adapter does.
 
 const fs = require('node:fs');
@@ -119,7 +119,7 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
     if (active) { active.cancelled = true; killTree(active.pid); }
   }
 
-  async function run({ model, agent, task, workspace, deadlineAt, timeoutMs, tier = 'free', maxCost, auto = false }) {
+  async function run({ model, agent, task, workspace, deadlineAt, timeoutMs, stallMs, tier = 'free', maxCost, auto = false }) {
     const verified = verify();
     if (!verified.ok) return { exitCode: null, events: [], killed: `kilo unavailable: ${verified.reason}`, unavailable: true };
     if (!agent) return { exitCode: null, events: [], killed: 'no agent selected - refusing dispatch', unavailable: true };
@@ -151,12 +151,28 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
     active = { pid: child.pid, cancelled: false };
 
     let raw = '';
-    child.stdout.on('data', (d) => { raw += d; });
-    child.stderr.on('data', (d) => { raw += d; });
+    let lastOutputAt = Date.now();
+    const noteOutput = () => { lastOutputAt = Date.now(); };
+    child.stdout.on('data', (d) => { raw += d; noteOutput(); });
+    child.stderr.on('data', (d) => { raw += d; noteOutput(); });
 
     let killed = null;
     const timer = budgetMs !== undefined
-      ? setTimeout(() => { killed = `deadline ${budgetMs}ms exceeded`; killTree(child.pid); }, budgetMs)
+      ? setTimeout(() => { if (!killed) killed = `deadline ${budgetMs}ms exceeded`; killTree(child.pid); }, budgetMs)
+      : null;
+    // Stall watchdog (opt-in, Phase 4b): a child that emits nothing for
+    // stallMs is killed and attributed as stalled instead of burning
+    // the whole deadline in a silent retry loop (observed shape:
+    // credential cooling — Kilo retries on a ~60s cadence with no
+    // stdout progress until the deadline kill). First kill reason wins.
+    const stall = Number.isFinite(stallMs) && stallMs > 0 ? Math.floor(stallMs) : 0;
+    const stallTimer = stall > 0
+      ? setInterval(() => {
+          if (!killed && Date.now() - lastOutputAt >= stall) {
+            killed = `stalled: no output for ${stall}ms`;
+            killTree(child.pid);
+          }
+        }, Math.max(10, Math.min(1000, Math.floor(stall / 4))))
       : null;
 
     const exitCode = await new Promise((resolve) => {
@@ -164,6 +180,7 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
       child.on('close', resolve);
     });
     if (timer) clearTimeout(timer);
+    if (stallTimer) clearInterval(stallTimer);
     const cancelled = active?.cancelled === true;
     active = null;
 

@@ -923,6 +923,24 @@ mechanism robust across limiter models is resume-at-link (Phase
 heavy dispatch. Phase 4b (stall watchdog) lands first because it
 is certain-value: cooling runs currently burn the full deadline
 in silent retries before attributing.
+**Phase 4b: stall watchdog shipped (opt-in).** Cooling runs burn
+the full 600s deadline in Kilo's silent retry loop before
+attributing. `kilo-transport.run()` gains `stallMs`: if the child
+emits no stdout/stderr for that long, the tree is killed and
+attributed `stalled: no output for <n>ms` (first kill reason wins
+over the deadline). Runner flag `--stall-ms` (default 0 = off;
+reaches the combined runner via wrapper passthrough after `--`).
+Value is certain wall-clock: a cooling DNF attributes at
+~stallMs + last-output gap instead of 600s, and funds the Phase 4c
+resume loop's fast cycles. Canary: combined run with
+`--stall-ms 180000` should show `run.killed` = stalled at ~3 min
+on a cooling DNF (vs `deadline 600000ms exceeded`). Sandbox-proven
+by fake-child tests (silent child → stalled kill; steadily
+emitting child → untouched; watchdog off by default). Housekeeping
+note: `test/kilo-adapter.test.js`'s runtime-integration case fails
+under direct `node --test` at pristine HEAD as well (pre-existing;
+its fake transport never reaches this code) — the contained
+battery (`npm test`) is the gate and is green.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
