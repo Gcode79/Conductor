@@ -1094,6 +1094,24 @@ never recorded the literal name, and scratch-home provisioning
 files, so the primary must be a Kilo-known agent. Purity check
 remains behavioral: `dispatchOrderObserved` must not be
 `general`.
+**Phase 5a canary, P5 purity correction (operator recovery
+outputs):** the passing P5 ecc-only ledger row's
+`dispatchOrder` is `general` ×4 — the P5 PASS also ran under
+Kilo-default orchestration; agent identity was never part of
+the PASS criteria, so the silent fallback went unnoticed
+throughout protocol 5. ECC's own `agents\` dir contains only
+subagent-style definitions (`planner`, `architect`,
+`code-reviewer`, …) — no primary/orchestrator file; and the
+`kilo` CLI is not on PATH outside the extension terminal (the
+transport's `discoverKilo` knows the real location:
+`.vscode\extensions\kilocode.kilo-code-*\bin\kilo.exe`).
+Honest restatement of the measured ecc-only treatment:
+isolated home + ECC skills/instructions wired + generic
+prompt + Kilo-default primary/subagents. A genuinely
+ECC-agent ecc-only arm needs `--ecc-from` provisioning (copies
+agent files into the scratch home) plus a Kilo-known primary
+id, verified behaviorally (`dispatchOrderObserved` showing
+ECC subagent names) — to be settled before cohort claims.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
