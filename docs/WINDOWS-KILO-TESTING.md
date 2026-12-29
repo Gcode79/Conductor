@@ -1412,7 +1412,14 @@ spaced minutes apart under an exhausted pool produce
 ledger rows but no arm signal; cohort cadence from here is
 30–60 minutes between attempts until the pool demonstrably
 refills (dispatch-reaching attempts are the only ones that
-carry information).
+carry information). Fourth startup cooling at `18:22:48Z`
+(~6 minutes later, same shape) extends the episode:
+dispatch-reaching at `18:01:00Z`, then startup coolings at
+`18:08:48Z`, `18:16:47Z`, `18:22:48Z` — pool still empty
+35+ minutes after the last successful dispatch. Next
+attempt guidance stands at a genuine 30–60 minute gap;
+the machinery needs no further change and the cohort
+resumes from the identical command when the window reopens.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
