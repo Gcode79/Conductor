@@ -15,6 +15,7 @@ grouped, not enumerated line-by-line. Housekeeping program:
 | [EXECUTION-LEDGER.md](EXECUTION-LEDGER.md) | Execution ledger / session provenance |
 | [VERIFICATION-METHODOLOGY.md](VERIFICATION-METHODOLOGY.md) | Independent-acceptance methodology (defect classes A–E) |
 | [HOUSEKEEPING.md](HOUSEKEEPING.md) | Repository housekeeping spec of record + item status |
+| [CODE-REVIEW-2026-12-29.md](CODE-REVIEW-2026-12-29.md) | Formal code review: findings F-01–F-12 + prioritized roadmap |
 | [architecture.md](architecture.md) | Architecture overview |
 | [licensing-and-provenance.md](licensing-and-provenance.md) | Licensing and provenance |
 | [rollback.md](rollback.md) | Rollback procedure |
