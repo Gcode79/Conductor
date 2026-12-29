@@ -454,6 +454,30 @@ describe('Slice 4 domain benchmark tasks', () => {
     assert.deepEqual(resolveArmConfig({ arm: 'ecc-only' }), { audience: 'generic', auto: false, isolated: true });
   });
 
+  test('default workspace is per-arm for isolated arms (resume provenance); explicit wins', async () => {
+    assert.equal(parseArgs([]).workspaceExplicit, false);
+    assert.equal(parseArgs(['--workspace', 'x']).workspaceExplicit, true);
+    const capture = async (argv) => {
+      const orig = console.log;
+      let out = '';
+      console.log = (s) => { out += String(s) + '\n'; };
+      try { await main(argv); } finally { console.log = orig; }
+      return JSON.parse(out.trim());
+    };
+    const genBase = path.join(__dirname, '..', 'sandbox', 'generated');
+    const eccDir = path.join(genBase, 'domain-benchmark-workspace-ecc-only');
+    const combDir = path.join(genBase, 'domain-benchmark-workspace');
+    try {
+      const ecc = await capture(['--task', 'nurture-suppression', '--dry-run', '--arm', 'ecc-only', '--agent', 'orchestrator']);
+      assert.ok(ecc.workspace.endsWith('domain-benchmark-workspace-ecc-only'), ecc.workspace);
+      const comb = await capture(['--task', 'nurture-suppression', '--dry-run']);
+      assert.ok(comb.workspace.endsWith('domain-benchmark-workspace') && !comb.workspace.endsWith('-ecc-only'), comb.workspace);
+    } finally {
+      fs.rmSync(eccDir, { recursive: true, force: true });
+      fs.rmSync(path.join(combDir, 'audience.json'), { force: true });
+    }
+  });
+
   test('runner materialize writes seeds and clears stale artifacts', () => {
     // Scratch under the repo's gitignored generated area: the contained
     // test runner denies writes to the OS temp dir.

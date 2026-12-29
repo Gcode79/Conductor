@@ -54,7 +54,7 @@ function parseArgs(argv = []) {
     providerConfigPath: null, importProviderFrom: null, copyAuthFrom: null,
     timeoutMs: DEFAULT_TIMEOUT_MS, stallMs: 0, resume: false,
     eccFroms: [], eccSkillsDirs: [], eccInstructions: [],
-    workspace: DEFAULT_WORKSPACE, resultsPath: DEFAULT_RESULTS,
+    workspace: DEFAULT_WORKSPACE, workspaceExplicit: false, resultsPath: DEFAULT_RESULTS,
     dryRun: false, list: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -79,7 +79,7 @@ function parseArgs(argv = []) {
     else if (a === '--timeout-ms') args.timeoutMs = Number(next());
     else if (a === '--stall-ms') args.stallMs = Number(next()) || 0;
     else if (a === '--resume') args.resume = true;
-    else if (a === '--workspace') args.workspace = next();
+    else if (a === '--workspace') { args.workspace = next(); args.workspaceExplicit = true; }
     else if (a === '--results') args.resultsPath = next();
     else if (a === '--tier' || a === '--max-cost') throw new Error(`${a} not supported here (free/local routes only; no silent spend)`);
     else throw new Error(`unknown argument "${a}"`);
@@ -187,7 +187,14 @@ async function main(argv = process.argv.slice(2)) {
     return 2;
   }
 
-  const workspace = path.resolve(args.workspace);
+  // Per-arm default workspaces (isolated arms): resume snapshots are
+  // producer-blind, so a shared default workspace would let one
+  // arm's --resume snapshot another arm's artifact. Combined keeps
+  // the historical base path; explicit --workspace is the
+  // operator's own isolation responsibility.
+  const workspace = args.workspaceExplicit
+    ? path.resolve(args.workspace)
+    : path.resolve(args.arm === 'combined' ? DEFAULT_WORKSPACE : `${DEFAULT_WORKSPACE}-${args.arm}`);
   const armCfg = resolveArmConfig(args);
   // Domain resume (mirrors the conductor runner's 4c-1 contract):
   // snapshot prior-attempt artifacts only on a full checker pass,

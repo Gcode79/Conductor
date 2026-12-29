@@ -1386,6 +1386,23 @@ domain resume. Remaining cohort work is quota-paced
 repetition across the other 11 tasks, then the
 conductor-only cohort, then Phase 6 learning over both
 ledgers.
+**Phase 5 cohort begins (backend-failing-test-fix, both
+arms):** ecc-only first attempt — `tdd-guide` dispatched
+(log order; event extraction misses tdd-guide dispatches
+consistently, log remains authoritative corroboration),
+cooled `18:01:00Z` with the seeded buggy `median3.js`
+untouched (pin fail, tests 3/6 — honest miss next attempt).
+Conductor-only first attempt minutes later cooled at
+primary startup (`18:08:48Z`, 0 events) — same exhausted
+pool. The pair exposed a provenance hazard: one shared
+default workspace + producer-blind resume snapshots would
+let a later cross-arm `--resume` snapshot the other arm's
+artifact. Fixed (5g): isolated arms default to per-arm
+workspaces (`domain-benchmark-workspace-<arm>`; combined
+keeps the historical base; explicit `--workspace` remains
+the operator's isolation responsibility). Cohort practice
+from here: complete one arm's attempts per task before the
+other arm's, spaced to the credential window.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
