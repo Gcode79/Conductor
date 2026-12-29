@@ -1156,6 +1156,24 @@ belongs in `provisionEccHome` (normalize copied agent
 frontmatter: ensure `mode`, handle Claude-style
 `model:`/tool names), documented as a provisioning
 transformation.
+**Phase 5a canary, separator results:** header-anchored
+listing under scratch `USERPROFILE` shows builtins
+(`ask/code/compaction/debug/orchestrator/plan/summary/title`
+primary; `explore/general` subagent) **plus all conductor
+agents** — despite ecc-only provisioning excluding
+conductor assets fail-closed. `planner` absent before *and
+after* `mode: subagent` injection into both scratch copies:
+`mode` is not the sole gate (suspects: `model: opus`,
+Claude-style `tools:` names), or `agent list` merges
+real-profile agents while ignoring the scratch agents dir
+(skills under scratch env *were* read earlier). Next
+separator: copy a known-good real conductor agent file into
+scratch as `probeagent.md` and re-list — appearance proves
+the scratch dir is read and ECC file fields are the culprit
+(bisect by stripping `model:`/`tools:`); absence proves a
+resolution/leak issue in the list path itself (with
+isolation implications for runs, to be checked against the
+conductor-only PASS provenance).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
