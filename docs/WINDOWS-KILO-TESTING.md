@@ -563,7 +563,19 @@ line is timestamped `2026-12-29T06:33:10Z`, **before** the
 post-anchor window if it started pre-anchor; a fresh file-body probe
 after the anchor (reading any new `retry_after` on 429) decides
 whether one more combined attempt (retry10) is justified. No blind
-retry before that probe.
+retry before that probe. **Post-anchor probe (2026-12-29T08:00:40Z):
+clean 200 on the original gemini route.** File-body probe
+(`max_tokens: 5`) 41 s after the `07:59:59Z` anchor: HTTP 200,
+`x-omniroute-provider: gemini`,
+`x-omniroute-model: gemini-3.1-flash-lite`, strategy=single, no
+emergency-fallback header, cache MISS, 2 in / 2 out tokens, cost 0
+(request `9c80953a...`). Body content empty (the 5-token cap went to
+reasoning tokens) — route validation only. This confirms retry9's
+`2026-12-29T06:33:10Z` cooling line was pre-anchor: the daily lock had
+not yet lifted during that attempt. Retry10 on the pinned route is
+justified; note the tiny probe proves the credential unlocked, not
+that combined prompt mass fits the per-minute budget (the second
+bisected constraint) — `diagnostics.kiloStreamError` decides.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
