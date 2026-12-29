@@ -419,7 +419,19 @@ from the combined arm's very large prompts (ECC + Conductor + skills +
 MCP schemas) tripping omniroute's credential cooldown mid-run, Kilo
 then retrying futilely for 900 s. Isolated arms pass because their
 prompts are smaller. Next: one tiny direct call to read current
-credential state before any further runs.
+credential state before any further runs. Post-retry6 direct call:
+429 `model_cooldown` again (`reset_seconds: 23811`,
+`retry_after: 2026-12-29T07:59:59Z`, `credentials_cooling: 1`) — the
+builder call re-tripped omniroute's sticky lock until the daily reset.
+Final verdict: on a single free credential, the combined arm's prompt
+mass (ECC instructions + Conductor system + 73 skills + MCP tool
+schemas) exceeds the per-minute token budget within ~2 calls, so
+verifier/reviewer never start; isolated arms pass on smaller prompts.
+Combined-arm p5 DNFs are quota-bound by construction, not defects.
+Options: accept DNF as measured (recommended), add a second credential
+to omniroute's pool, or a protocol-6 combined run on a different
+served route (`openrouter/google/gemini-3.1-flash-lite`) with its own
+quota. No further blind retries.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
