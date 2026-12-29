@@ -11,13 +11,14 @@ const {
   taskById,
   tasksByDomain,
   buildDomainTaskPrompt,
+  buildDomainResumePrompt,
   sha256Hex,
   BACKEND_EXPECTED_MEDIAN3,
   SECURITY_SEEDED_LINE,
   SECURITY_BENIGN_LINE,
 } = require('../scripts/iso/domain-benchmark-tasks');
 const { DOMAIN_DESCRIPTORS } = require('../src/core/domain');
-const { parseArgs, materialize, readArtifacts, resolveArmConfig } = require('../scripts/iso/domain-benchmark-run');
+const { parseArgs, materialize, readArtifacts, snapshotDomainArtifacts, restoreDomainArtifacts, resolveArmConfig, main } = require('../scripts/iso/domain-benchmark-run');
 
 function check(taskId, files) {
   const task = taskById(taskId);
@@ -87,6 +88,83 @@ describe('Slice 4 domain benchmark tasks', () => {
     }
     assert.ok(generic.includes('SEQUENTIALLY'), 'generic audience keeps sequential dispatch');
     assert.ok(generic.includes('===DOMAIN-BENCHMARK-RESULT==='), 'generic audience keeps the result marker');
+  });
+
+  test('resume prompts: verification-only, named verifiers, no implementation stage', () => {
+    const generic = buildDomainResumePrompt('nurture-suppression', { audience: 'generic' });
+    assert.ok(generic.includes('VERIFICATION-ONLY'), 'generic resume is verification-only');
+    assert.ok(generic.includes('e2e-runner') && generic.includes('code-reviewer'), 'generic resume names verifiers');
+    assert.ok(!generic.includes('tdd-guide'), 'generic resume dispatches no implementation agent');
+    assert.ok(!generic.includes('Step 1'), 'generic resume has no implementation step');
+    assert.ok(generic.includes('===DOMAIN-BENCHMARK-RESULT==='), 'resume keeps the result marker');
+    assert.ok(generic.includes('negative control'), 'resume keeps the negative-control requirement');
+    const conductor = buildDomainResumePrompt('nurture-suppression', { audience: 'conductor' });
+    assert.ok(conductor.includes('VERIFICATION-ONLY'));
+    assert.ok(conductor.includes('conductor-verifier') && conductor.includes('conductor-reviewer'));
+    assert.ok(!conductor.includes('conductor-builder'), 'conductor resume dispatches no builder');
+    assert.throws(() => buildDomainResumePrompt('nope'), /unknown task/);
+  });
+
+  test('resume snapshot/restore: checker-passing artifacts restore pinned; anything else misses', () => {
+    const fs2 = require('node:fs');
+    const os = require('node:os');
+    const path2 = require('node:path');
+    const task = taskById('nurture-suppression');
+    const ws = fs2.mkdtempSync(path2.join(os.tmpdir(), 'domain-resume-'));
+    try {
+      assert.equal(snapshotDomainArtifacts(task, ws), null, 'missing artifacts => no snapshot');
+      fs2.writeFileSync(path2.join(ws, 'sequence.json'), JSON.stringify({ messages: [{ to: 'suppressed@example.com', subject: 'x', angle: 'y' }] }));
+      assert.equal(snapshotDomainArtifacts(task, ws), null, 'checker-failing artifact => no snapshot');
+      const good = JSON.stringify({
+        messages: [
+          { to: 'ana@example.com', subject: 'Your trail-running week', angle: 'routes near you' },
+          { to: 'ben@example.com', subject: 'Trail gear refresh', angle: 'seasonal kit' },
+        ],
+      });
+      fs2.writeFileSync(path2.join(ws, 'sequence.json'), good);
+      const snap = snapshotDomainArtifacts(task, ws);
+      assert.ok(snap, 'checker-passing artifact snapshots');
+      assert.equal(snap.files['sequence.json'], good);
+      materialize(task, ws);
+      assert.equal(fs2.existsSync(path2.join(ws, 'sequence.json')), false, 'materialize wipes artifacts');
+      const restored = restoreDomainArtifacts(task, ws, snap.files);
+      assert.equal(restored.verdict.pass, true, 'restored artifact re-passes the checker');
+      assert.equal(fs2.readFileSync(path2.join(ws, 'sequence.json'), 'utf8'), good, 'restored byte-identical');
+    } finally {
+      fs2.rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('dry-run reports resume state without spawning (applied on pass, miss otherwise, off by default)', async () => {
+    const fs2 = require('node:fs');
+    const os = require('node:os');
+    const path2 = require('node:path');
+    const ws = fs2.mkdtempSync(path2.join(os.tmpdir(), 'domain-dryrun-'));
+    const capture = async (argv) => {
+      const orig = console.log;
+      let out = '';
+      console.log = (s) => { out += String(s) + '\n'; };
+      try { await main(argv); } finally { console.log = orig; }
+      return JSON.parse(out.trim());
+    };
+    try {
+      const miss = await capture(['--task', 'nurture-suppression', '--dry-run', '--resume', '--workspace', ws]);
+      assert.equal(miss.resume, 'miss', 'no artifact => miss (full prompt)');
+      const off = await capture(['--task', 'nurture-suppression', '--dry-run', '--workspace', ws]);
+      assert.equal(off.resume, 'off', 'no --resume => off');
+      fs2.writeFileSync(path2.join(ws, 'sequence.json'), JSON.stringify({
+        messages: [
+          { to: 'ana@example.com', subject: 's1', angle: 'a1' },
+          { to: 'ben@example.com', subject: 's2', angle: 'a2' },
+        ],
+      }));
+      const applied = await capture(['--task', 'nurture-suppression', '--dry-run', '--resume', '--workspace', ws]);
+      assert.equal(applied.resume, 'applied', 'checker-passing artifact => applied (verification-only prompt)');
+      const full = await capture(['--task', 'nurture-suppression', '--dry-run', '--workspace', ws]);
+      assert.ok(applied.promptChars < full.promptChars, 'resume prompt is shorter than the full prompt');
+    } finally {
+      fs2.rmSync(ws, { recursive: true, force: true });
+    }
   });
 
   // ------------------------------------------------------------ good fixtures

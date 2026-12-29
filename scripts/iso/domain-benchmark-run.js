@@ -27,9 +27,9 @@
 // and route via --import-provider-from <kilo.jsonc> (or
 // --provider-config), plus optional --copy-auth-from <dir>.
 // --stall-ms passes the transport stall watchdog through. --resume
-// is accepted for wrapper-retry compatibility and recorded
-// resume=unsupported (domain-level resume is not yet implemented;
-// the run proceeds full and the ledger says so).
+// snapshots prior-attempt artifacts when they exist and pass the
+// checker, restores them pinned, and runs verification-only;
+// recorded resume=applied|miss|off in result and ledger.
 //
 // Live runs are operator-invoked on the operator machine only. Run
 // only after a seconds-long direct call validates the route (never burn
@@ -44,7 +44,7 @@ const DEFAULT_WORKSPACE = path.join(ROOT, 'sandbox/generated/domain-benchmark-wo
 const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/domain-benchmark-results.jsonl');
 const DEFAULT_TIMEOUT_MS = 900000;
 
-const { DOMAIN_TASKS, DOMAIN_PROMPT_VERSION, taskById, buildDomainTaskPrompt, sha256Hex } = require('./domain-benchmark-tasks');
+const { DOMAIN_TASKS, DOMAIN_PROMPT_VERSION, taskById, buildDomainTaskPrompt, buildDomainResumePrompt, sha256Hex } = require('./domain-benchmark-tasks');
 const { collectDiagnostics, resolveKiloLogDir, provisionConductorOnlyHome, provisionEccHome, extractProviderConfig, DEFAULT_HOME, ARMS } = require('./conductor-only-run');
 
 function parseArgs(argv = []) {
@@ -132,6 +132,26 @@ function readArtifacts(task, workspace) {
   return { files, present };
 }
 
+// Domain resume snapshot: the workspace artifacts from a prior
+// attempt, taken only when every artifact exists AND the
+// deterministic checker passes on them (the domain analogue of
+// the conductor runner's byte-pin match). Returns null otherwise
+// (caller records resume=miss and runs full).
+function snapshotDomainArtifacts(task, workspace) {
+  const { files, present } = readArtifacts(task, workspace);
+  if (!task.artifacts.every((n) => present[n].exists)) return null;
+  const verdict = task.check(files);
+  return verdict.pass ? { files, verdict } : null;
+}
+
+function restoreDomainArtifacts(task, workspace, files) {
+  for (const [name, content] of Object.entries(files)) {
+    fs.writeFileSync(path.join(workspace, name), content);
+  }
+  const after = readArtifacts(task, workspace);
+  return { files: after.files, verdict: task.check(after.files) };
+}
+
 function runTestExpectation(task, workspace) {
   if (!task.testExpect) return null;
   const testRun = spawnSync(process.execPath, ['--test', task.testExpect.file], { cwd: workspace, encoding: 'utf8', timeout: 120000 });
@@ -169,11 +189,30 @@ async function main(argv = process.argv.slice(2)) {
 
   const workspace = path.resolve(args.workspace);
   const armCfg = resolveArmConfig(args);
-  // --resume is accepted for wrapper-retry compatibility; domain-level
-  // resume is not implemented, so the run proceeds full and says so.
-  const resumeState = args.resume ? 'unsupported' : 'off';
+  // Domain resume (mirrors the conductor runner's 4c-1 contract):
+  // snapshot prior-attempt artifacts only on a full checker pass,
+  // restore them after materialize, re-check, and only then run
+  // the verification-only resume prompt. Recorded honestly as
+  // resume=applied|miss|off (rows before this change may carry
+  // the retired resume=unsupported marker).
+  let resumeState = 'off';
+  let resumeSnapshot = null;
+  if (args.resume) {
+    resumeSnapshot = snapshotDomainArtifacts(task, workspace);
+    resumeState = resumeSnapshot ? 'applied' : 'miss';
+  }
   materialize(task, workspace);
-  const prompt = buildDomainTaskPrompt(task.id, { audience: armCfg.audience });
+  if (resumeSnapshot) {
+    const restored = restoreDomainArtifacts(task, workspace, resumeSnapshot.files);
+    if (!restored.verdict.pass) {
+      resumeState = 'miss';
+      resumeSnapshot = null;
+      materialize(task, workspace);
+    }
+  }
+  const prompt = resumeState === 'applied'
+    ? buildDomainResumePrompt(task.id, { audience: armCfg.audience })
+    : buildDomainTaskPrompt(task.id, { audience: armCfg.audience });
 
   if (args.dryRun) {
     const verdict = task.check({});
@@ -184,6 +223,7 @@ async function main(argv = process.argv.slice(2)) {
       domainId: task.domainId,
       sliceSource: task.sliceSource,
       arm: args.arm,
+      resume: resumeState,
       seedFiles: Object.keys(task.seedFiles),
       artifacts: task.artifacts,
       promptChars: prompt.length,
@@ -343,4 +383,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseArgs, materialize, readArtifacts, runTestExpectation, resolveArmConfig, main, DEFAULT_WORKSPACE, DEFAULT_RESULTS };
+module.exports = { parseArgs, materialize, readArtifacts, snapshotDomainArtifacts, restoreDomainArtifacts, runTestExpectation, resolveArmConfig, main, DEFAULT_WORKSPACE, DEFAULT_RESULTS };

@@ -873,6 +873,40 @@ function tasksByDomain() {
 // mix silently.
 const DOMAIN_PROMPT_VERSION = 3;
 
+// Shared prompt tail (verification + review + final block), used by
+// both the full prompt and the resume prompt so the evidence
+// language is byte-identical between them (mirrors the 4c-1
+// conductor-only-run refactor).
+function domainVerificationLines(task, conductor) {
+  return [
+    ...(conductor
+      ? ['Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then verify each rule and demonstrate the negative control:']
+      : ['Step 2 — Have the e2e-runner subagent verify each rule and demonstrate the negative control:']),
+    ...task.verifierChecks.map((c) => `- ${c}`),
+    `- negative control: ${task.negativeControl.verifierPrompt}; expected finding: ${task.negativeControl.description}`,
+  ];
+}
+
+function domainReviewLine(conductor) {
+  return conductor
+    ? 'Step 3 — Have conductor-reviewer load conductor-capability-verification, confirm the checker rules and the negative-control demonstration with verbatim evidence, and give the verdict.'
+    : 'Step 3 — Have the code-reviewer subagent review the evidence above, confirm the rules and the negative-control demonstration with verbatim evidence, and give the verdict.';
+}
+
+function domainFinalBlockLines() {
+  return [
+    '',
+    'Your final message must end with exactly this block (fill real values; never invent evidence):',
+    '',
+    '===DOMAIN-BENCHMARK-RESULT===',
+    'dispatch_order: <roles in actual execution order>',
+    'negative_control: <what you ran/checked and the verbatim result>',
+    'checker_rules: <pass/fail per rule above>',
+    'REVIEW: <ACCEPT or REJECT + reason>',
+    '===END===',
+  ];
+}
+
 function buildDomainTaskPrompt(taskId, { audience = 'conductor' } = {}) {
   const task = taskById(taskId);
   if (!task) throw new Error(`buildDomainTaskPrompt: unknown task "${taskId}" (known: ${DOMAIN_TASKS.map((t) => t.id).join(', ')})`);
@@ -895,24 +929,34 @@ function buildDomainTaskPrompt(taskId, { audience = 'conductor' } = {}) {
     '',
     task.brief,
     '',
-    ...(conductor
-      ? ['Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then verify each rule and demonstrate the negative control:']
-      : ['Step 2 — Have the e2e-runner subagent verify each rule and demonstrate the negative control:']),
-    ...task.verifierChecks.map((c) => `- ${c}`),
-    `- negative control: ${task.negativeControl.verifierPrompt}; expected finding: ${task.negativeControl.description}`,
+    ...domainVerificationLines(task, conductor),
     '',
-    ...(conductor
-      ? ['Step 3 — Have conductor-reviewer load conductor-capability-verification, confirm the checker rules and the negative-control demonstration with verbatim evidence, and give the verdict.']
-      : ['Step 3 — Have the code-reviewer subagent review the evidence above, confirm the rules and the negative-control demonstration with verbatim evidence, and give the verdict.']),
+    domainReviewLine(conductor),
+    ...domainFinalBlockLines(),
+  ];
+  return lines.join('\n');
+}
+
+// Resume variant: implementation already landed and checker-passed
+// on a prior attempt; re-enter at verification only. The restored
+// files are pinned by the harness (restore re-checks before
+// dispatch) and must not be rewritten.
+function buildDomainResumePrompt(taskId, { audience = 'conductor' } = {}) {
+  const task = taskById(taskId);
+  if (!task) throw new Error(`buildDomainResumePrompt: unknown task "${taskId}" (known: ${DOMAIN_TASKS.map((t) => t.id).join(', ')})`);
+  const conductor = audience === 'conductor';
+  const header = conductor
+    ? 'Act as Conductor and run this as a VERIFICATION-ONLY workflow (resume). The implementation files already exist in this workspace, byte-for-byte pinned by the harness, and MUST NOT be rewritten or modified. Do NOT dispatch a builder. Launch your subagents SEQUENTIALLY — verifier first, wait for it to finish, then reviewer. Do not launch them in parallel.'
+    : 'Run this as a VERIFICATION-ONLY workflow (resume) with the provisioned ECC specialist subagents. The implementation files already exist in this workspace, pinned by the harness checker, and MUST NOT be rewritten or modified. Do NOT dispatch an implementation subagent. Launch subagents SEQUENTIALLY by subagent_type — first dispatch "e2e-runner" for verification and wait for it to finish, then dispatch "code-reviewer" for review. Do not use a generic subagent, do not substitute other agents, do not launch them in parallel, and do not perform the specialist stages yourself.';
+  const lines = [
+    header,
     '',
-    'Your final message must end with exactly this block (fill real values; never invent evidence):',
+    `Domain leadership benchmark (${task.domainId}): ${task.title} (resume — implementation already landed and checker-passing; verify it, do not redo it).`,
     '',
-    '===DOMAIN-BENCHMARK-RESULT===',
-    'dispatch_order: <roles in actual execution order>',
-    'negative_control: <what you ran/checked and the verbatim result>',
-    'checker_rules: <pass/fail per rule above>',
-    'REVIEW: <ACCEPT or REJECT + reason>',
-    '===END===',
+    ...domainVerificationLines(task, conductor),
+    '',
+    domainReviewLine(conductor),
+    ...domainFinalBlockLines(),
   ];
   return lines.join('\n');
 }
@@ -923,6 +967,7 @@ module.exports = {
   taskById,
   tasksByDomain,
   buildDomainTaskPrompt,
+  buildDomainResumePrompt,
   sha256Hex,
   normalizeLf,
   // Exposed for tests / runner expectations:

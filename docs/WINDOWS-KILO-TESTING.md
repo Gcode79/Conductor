@@ -1309,7 +1309,28 @@ in both ledgers; event-based order remains primary when
 present. Chain completion still quota-gated (tdd-guide
 cooled after landing the artifact; verification/review
 stages pending a refill). Cohort runs proceed direct,
-spaced; rows are judged by checker + both dispatch sources.
+spaced; rows are judged by checker + both dispatch sources. Next
+attempt confirmed the corroboration live
+(`dispatchOrderFromLog: ["tdd-guide"]`, checker pass #7
+540B) and sharpened the remaining blocker: `tdd-guide`
+itself cools after landing the artifact (2 of last 2
+dispatch-reaching runs), before verification dispatches.
+**Phase 5f: domain resume shipped.** Mirrors 4c-1:
+`--resume` snapshots prior artifacts only on full checker
+pass (domain analogue of byte-pin), materialize wipes,
+restore + re-check, then verification-only prompt
+(`buildDomainResumePrompt`: generic → `e2e-runner` →
+`code-reviewer`; conductor → verifier/reviewer; evidence
+tail byte-identical, full prompts verified byte-identical
+to pre-refactor for all 12 tasks × audiences). Recorded
+`resume=applied|miss|off` (retired `unsupported` remains
+only on historical rows); dry-run reports the state with
+zero quota, so operators can verify `applied` before
+spending. Sandbox harness (fake transport): resume prompt
+shape, mid-run restoration, ledger states all pass. Operator
+flow now: full attempt → on checker-pass-but-cooled, rerun
+with `--resume` appended (wrapper retry does this
+automatically where its probe gate passes).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
