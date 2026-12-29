@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { validateDefinitions, generateSurfaceMap, EXPECTED_SCHEMAS, SURFACE_MAP_PATH } = require('../scripts/validate-definitions');
+const { validateDefinitions, generateSurfaceMap, generateStatusBlock, applyStatusBlock, EXPECTED_SCHEMAS, SURFACE_MAP_PATH, INDEX_PATH } = require('../scripts/validate-definitions');
 const { listDomains } = require('../src/core/domain');
 
 describe('definition conformance (Phase 4)', () => {
@@ -41,6 +41,16 @@ describe('definition conformance (Phase 4)', () => {
     assert.ok(a.includes('conductor-common-ruleset'));
     const committed = fs.readFileSync(SURFACE_MAP_PATH, 'utf8');
     assert.equal(committed, a, 'docs/SURFACE-MAP.md drifted; regenerate with node scripts/validate-definitions.js');
+  });
+
+  it('generated status block in docs/INDEX.md is present and current (F-12)', () => {
+    const committed = fs.readFileSync(INDEX_PATH, 'utf8');
+    const applied = applyStatusBlock(committed);
+    assert.ok(applied.applied, 'generated:status markers present in docs/INDEX.md');
+    assert.equal(applied.markdown, committed, 'docs/INDEX.md status block drifted; regenerate with node scripts/validate-definitions.js');
+    const block = generateStatusBlock();
+    assert.ok(block.includes('protocol v5'), block);
+    assert.ok(block.includes('Slice-4 domain benchmarks: 12 tasks'), block);
   });
 
   it('surface map covers every registered domain', () => {
