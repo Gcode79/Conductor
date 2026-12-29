@@ -1174,6 +1174,23 @@ the scratch dir is read and ECC file fields are the culprit
 resolution/leak issue in the list path itself (with
 isolation implications for runs, to be checked against the
 conductor-only PASS provenance).
+**Phase 5a canary, separator resolved (field-level):**
+scratch dirs hold 68 copied ECC agent files each; a
+known-good conductor file copied in as `probeagent.md`
+appears in the scratch listing (`probeagent (subagent)`) —
+the scratch agents dir is read. Stripping `model:` and
+`tools:` lines from scratch `planner.md` (which already
+carried injected `mode: subagent`) surfaces
+`planner (subagent)`. Culprit is `model: opus` and/or
+Claude-style `tools:` names; field bisect prescribed
+(lowercase `tools:` alone, then `model:` alone) before
+implementing `provisionEccHome` normalization. Side-factor,
+scoped: conductor agents also appear under scratch env in
+the list path (merge from real profile suspected) — run-path
+evidence so far shows no conductor dispatch in ecc-only
+sessions (`general` chosen); `dispatchOrderObserved` remains
+the monitor, and conductor-only provenance is unaffected
+materially (identical files via scratch wiring).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
