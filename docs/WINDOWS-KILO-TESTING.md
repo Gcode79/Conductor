@@ -1263,6 +1263,20 @@ Cooldown note: back-to-back probes exhaust the per-minute
 credential budget fast (primary cooled at `15:44:03Z`
 minutes after the subagent cooled at `15:37:07Z`) — space
 canary attempts.
+**Phase 5a canary, prompt-v3 first attempt startup-cooled:**
+0 events, orchestrator primary cooled at `15:55:10Z`
+(stall-attributed 181,527ms, no artifact) — second
+consecutive primary-startup cooling (`code` at
+`15:44:03Z`), i.e. credential-window exhaustion across
+back-to-back probes rather than per-link variance; still no
+dispatch signal for v3. Prescribed next form: the 4c-2
+wrapper (`--runner` domain runner, `--retry-on-quota 3
+--cooldown-ms 300000`) so attempts ride out the window
+automatically bounded by the 180s stall watchdog; the
+successful attempt's `dispatchOrderObserved` carries the
+naming verdict. (Wrapper retry appends `--resume`; the
+domain runner records `resume=unsupported` and runs full —
+correct here, nothing to resume on a startup cooling.)
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
