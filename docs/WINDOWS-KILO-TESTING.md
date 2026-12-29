@@ -440,7 +440,14 @@ carried forward: rate-limit walls present as silent retry hangs with
 empty event streams (surface them fast, do not burn the deadline), and
 prompt mass is a per-call token-budget cost on constrained tiers
 (smaller isolated-arm prompts completed where the combined prompt
-tripped the budget).
+tripped the budget). Attribution note (operator): the operator rarely
+uses Gemini personally and rotates free tiers — the consumption was the
+harness itself (every cohort/probe/manual run pinned this one model and
+credential), compounded by omniroute's sticky lock: once tripped, it
+refuses even tiny calls until the daily anchor
+(`retry_after 2026-12-29T07:59:59Z`) regardless of Google-side minute
+windows. Direct-call 429s (`model_cooldown`, `credentials_cooling: 1`)
+are omniroute's own numbers, independent of any theory here.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
