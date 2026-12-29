@@ -1112,6 +1112,21 @@ ECC-agent ecc-only arm needs `--ecc-from` provisioning (copies
 agent files into the scratch home) plus a Kilo-known primary
 id, verified behaviorally (`dispatchOrderObserved` showing
 ECC subagent names) — to be settled before cohort claims.
+**Phase 5a canary, cohort definition settled (option B):**
+operator registry dump shows Kilo primaries `ask`, `code`,
+`compaction`, `debug`, `orchestrator`; the real config agents
+dir holds only `conductor*.md` (ECC agents exist solely under
+`ECC\agents\`, never installed into Kilo). `wire-kilo` writes
+`<config>/agents/*.md` and conductor-only dispatches them
+live, so this Kilo discovers that subdir — `--ecc-from
+"$env:USERPROFILE\ECC"` provisioning puts real ECC agents in
+the scratch home. Domain ecc-only cohort definition: agent
+`orchestrator` + `--ecc-from` ECC root + `--ecc-instructions`
+absolute files + imported provider; purity verified
+behaviorally (`dispatchOrderObserved` shows ECC subagent
+names, not `general`). The two earlier fallen-back domain runs
+stand as skills/instructions-route data points (P5-comparable),
+not cohort entries under this definition.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
