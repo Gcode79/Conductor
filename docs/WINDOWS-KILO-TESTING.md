@@ -551,7 +551,19 @@ isolated arms), only hours away, and materially better odds than
 retry6 (fresh credential window + `experimental`-removal slimming);
 groq model-change confounds the cohort variable, and DNF-close remains
 available afterward with stronger evidence if retry9 still trips.
-Operator confirmation pending.
+Operator confirmation pending. **Retry9 proper (combined/slugify,
+original gemini route): still credentials-cooling.** 0 events, killed
+at the 900 s deadline (901,068 ms), exit 1, ledger appended; no
+artifacts written. Unlike prior DNFs the cause is now visible in-run:
+`diagnostics.kiloStreamError` surfaces the Kilo log line
+`AI_APICallError: All credentials for model gemini-3.1-flash-lite ...`
+(cooling) — the builder's first stream never opened. The captured log
+line is timestamped `2026-12-29T06:33:10Z`, **before** the
+`07:59:59Z` daily anchor, so this attempt does not test the
+post-anchor window if it started pre-anchor; a fresh file-body probe
+after the anchor (reading any new `retry_after` on 429) decides
+whether one more combined attempt (retry10) is justified. No blind
+retry before that probe.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
