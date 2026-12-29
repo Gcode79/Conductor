@@ -1290,6 +1290,26 @@ probe's schema purpose does not apply), spaced to let the
 credential window refill; two consecutive primary-startup
 coolings (`15:44:03Z`, `15:55:10Z`) measure the window, not
 the arm.
+**Phase 5a canary, NAMING WORKS (dispatch proven in log):**
+next direct attempt (window partially refilled) produced
+events, a checker-passing artifact (534B, pass #6), and a
+quota cooling whose log line reads `agent=tdd-guide
+mode=subagent` (`16:08:02Z`, 310,885ms) — the orchestrator
+dispatched ECC's `tdd-guide` by name under prompt v3. The
+ecc-only cohort definition is thereby complete
+(orchestrator + v3 naming + normalized roster). One
+observability gap exposed: event-based
+`dispatchOrderObserved` was empty despite the proven
+dispatch (extraction misses this dispatch shape; it had
+captured `general` dispatches). Fixed by log corroboration:
+`collectLogDispatchOrder` reconstructs subagent order from
+`agent=… mode=subagent` stream lines (consecutive-deduped),
+surfaced as `diagnostics.dispatchOrderFromLog` and recorded
+in both ledgers; event-based order remains primary when
+present. Chain completion still quota-gated (tdd-guide
+cooled after landing the artifact; verification/review
+stages pending a refill). Cohort runs proceed direct,
+spaced; rows are judged by checker + both dispatch sources.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

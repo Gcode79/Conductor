@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const {
   MEDIAN3_JS, MEDIAN3_TEST, SLUGIFY_JS, SLUGIFY_TEST, TASKS, EXPECTED_SHA256, buildTaskPrompt, buildResumePrompt, resumeSnapshotFor,
   scanForEcc, provisionConductorOnlyHome, provisionEccHome, normalizeEccAgentContent, extractProviderConfig,
-  parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, negativeControlMatches, main, PROTOCOL_VERSION
+  parseArgs, buildLedgerEntry, summarizeResults, collectDiagnostics, collectLogDispatchOrder, negativeControlMatches, main, PROTOCOL_VERSION
 } = require('../scripts/iso/conductor-only-run');
 
 const TMP = path.join(__dirname, 'fixtures', `tmp-conductor-only-${process.pid}`);
@@ -261,6 +261,28 @@ describe('stream diagnostics', () => {
     assert.equal(d.finalText, 'second and final');
     assert.equal(d.finalTextTail, 'second and final');
     assert.deepEqual(collectDiagnostics([]).errors, []);
+  });
+
+  it('collectLogDispatchOrder reconstructs subagent order from stream lines (log corroboration)', () => {
+    const dir = path.join(TMP, 'logdir');
+    fs.mkdirSync(dir, { recursive: true });
+    const line = (agent, mode) => `timestamp=2026-12-29T16:00:00.000Z level=INFO run=abc message="stream" providerID=p modelID=m session.id=ses_x small=false agent=${agent} mode=${mode}`;
+    const errLine = (agent) => `timestamp=2026-12-29T16:08:02.392Z level=ERROR run=abc message="stream error" providerID=p session.id=ses_x small=false agent=${agent} mode=subagent error.error="AI_APICallError: cooling"`;
+    fs.writeFileSync(path.join(dir, 'opencode.log'), [
+      line('orchestrator', 'primary'),
+      line('tdd-guide', 'subagent'),
+      line('tdd-guide', 'subagent'),
+      line('tdd-guide', 'subagent'),
+      errLine('tdd-guide'),
+      line('e2e-runner', 'subagent'),
+      line('code-reviewer', 'subagent'),
+      line('general', 'subagent'),
+      ''
+    ].join('\n'));
+    assert.deepEqual(collectLogDispatchOrder(dir), ['tdd-guide', 'e2e-runner', 'code-reviewer', 'general']);
+    assert.deepEqual(collectDiagnostics([], { kiloLogDir: dir }).dispatchOrderFromLog, ['tdd-guide', 'e2e-runner', 'code-reviewer', 'general']);
+    assert.deepEqual(collectLogDispatchOrder(path.join(TMP, 'missing-logdir')), []);
+    assert.deepEqual(collectDiagnostics([]).dispatchOrderFromLog, []);
   });
 
   it('negativeControlMatches recognizes Node numeric and string-diff output, rejects paraphrases', () => {

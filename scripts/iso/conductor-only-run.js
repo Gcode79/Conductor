@@ -587,6 +587,7 @@ function buildLedgerEntry(f) {
     cost: f.cost ?? null,
     costKnown: Boolean(f.costKnown),
     dispatchOrder: f.dispatchOrder || [],
+    dispatchOrderFromLog: f.dispatchOrderFromLog ?? null,
     negativeControlVerified: f.negativeControlVerified ?? null,
     eccHitsInHome: f.eccHitsInHome ?? null,
     eccInEventStream: f.eccInEventStream ?? null,
@@ -678,6 +679,49 @@ function runSummarize(resultsPath) {
 const KILO_STREAM_ERROR_RE = /stream error|APICallError/i;
 const KILO_LOG_TAIL_BYTES = 1 << 20;
 const KILO_LOG_MAX_FILES = 5;
+// Log-corroborated dispatch order: Kilo stream lines carry
+// `agent=<id> mode=subagent` per subagent step. The event-based
+// extraction misses some primary/dispatch shapes (observed live:
+// orchestrator dispatching ECC `tdd-guide` by name with an empty
+// event-based order), so the log is the secondary source.
+// Consecutive duplicates collapse (one session emits many stream
+// lines); parallel interleavings approximate. Best-effort only.
+const KILO_SUBAGENT_STREAM_RE = /\bagent=([A-Za-z0-9_-]+) mode=subagent\b/;
+
+function readLogTailLines(file, size) {
+  const len = Math.min(size, KILO_LOG_TAIL_BYTES);
+  if (len === 0) return [];
+  const buf = Buffer.alloc(len);
+  const fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, buf, 0, len, size - len); } finally { fs.closeSync(fd); }
+  return buf.toString('utf8').split(/\r?\n/);
+}
+
+function newestLogFiles(logDir) {
+  return fs.readdirSync(logDir, { withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => ({ name: e.name, mtimeMs: fs.statSync(path.join(logDir, e.name)).mtimeMs }))
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .slice(0, KILO_LOG_MAX_FILES);
+}
+
+function collectLogDispatchOrder(logDir) {
+  try {
+    if (!logDir || !fs.existsSync(logDir)) return [];
+    const files = newestLogFiles(logDir).reverse(); // chronological
+    const order = [];
+    for (const { name } of files) {
+      const file = path.join(logDir, name);
+      for (const line of readLogTailLines(file, fs.statSync(file).size)) {
+        const m = KILO_SUBAGENT_STREAM_RE.exec(line);
+        if (m && order[order.length - 1] !== m[1]) order.push(m[1]);
+      }
+    }
+    return order;
+  } catch {
+    return [];
+  }
+}
 
 function resolveKiloLogDir(envHome, env = process.env) {
   const home = envHome || env.USERPROFILE || env.HOME;
@@ -728,7 +772,7 @@ function collectDiagnostics(events, { kiloLogDir = null } = {}) {
     }
     if (type === 'text' && typeof e.part?.text === 'string') finalText = e.part.text;
   }
-  return { eventTypes, errors: errors.slice(0, 5), finalText, finalTextTail: finalText.slice(-800), kiloStreamError: kiloLogDir ? latestKiloStreamError(kiloLogDir) : null };
+  return { eventTypes, errors: errors.slice(0, 5), finalText, finalTextTail: finalText.slice(-800), kiloStreamError: kiloLogDir ? latestKiloStreamError(kiloLogDir) : null, dispatchOrderFromLog: kiloLogDir ? collectLogDispatchOrder(kiloLogDir) : [] };
 }
 
 async function main(argv = process.argv.slice(2)) {
@@ -958,6 +1002,7 @@ module.exports = {
   buildLedgerEntry,
   summarizeResults,
   collectDiagnostics,
+  collectLogDispatchOrder,
   latestKiloStreamError,
   resolveKiloLogDir,
   negativeControlMatches,

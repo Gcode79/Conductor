@@ -291,6 +291,7 @@ async function main(argv = process.argv.slice(2)) {
     cost: raw.cost ?? null,
     costKnown: raw.costKnown ?? null,
     dispatchOrder,
+    dispatchOrderFromLog: diagnostics.dispatchOrderFromLog ?? null,
     checker: verdict,
     tests,
     normalizedAgents: provisioned?.normalizedAgents ?? null,
