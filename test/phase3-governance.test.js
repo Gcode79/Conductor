@@ -66,7 +66,7 @@ const anchoredRegistry = (trusted) => {
 };
 
 function runGate(ledgerPath, extra = []) {
-  const r = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', GATE_SCRIPT, '-LedgerPath', ledgerPath, ...extra], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', GATE_SCRIPT, '-LedgerPath', ledgerPath, ...extra], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
   return { exitCode: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
 }
 
@@ -445,6 +445,29 @@ describe('Phase 3 item 6 - child-process containment is independent of Node perm
     assert.match(pkg.scripts.test, /run-contained\.js test/);
     const launcher = fs.readFileSync(path.join(ROOT, 'scripts', 'run-contained.js'), 'utf8');
     assert.match(launcher, /--allow-child-process/);
+  });
+
+  it('PowerShell spawns are profile-free and verify-integrity self-repairs its module path', () => {
+    // Regression (operator-local): `npm test` launched from PowerShell 7
+    // spawned 5.1 hosts inheriting a PS7-flavoured PSModulePath, so
+    // Microsoft.PowerShell.Utility (Get-FileHash) failed to auto-load and
+    // verify-integrity.ps1 died mid-run with empty stdout; a developer
+    // profile could also pollute spawn output. Pin deterministic spawns
+    // and a self-repairing script so neither depends on the launching shell.
+    const files = [
+      'test/adversarial-accountability.test.js',
+      'test/powershell-accountability.integration.test.js',
+      'test/adversarial-recovery.test.js',
+      'test/phase3-governance.test.js',
+    ];
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      assert.match(src, /spawnSync\('powershell', \[\s*'-NoProfile',\s*'-NonInteractive'/, f);
+      assert.doesNotMatch(src, /spawnSync\('powershell', \[\s*'-ExecutionPolicy'/, f);
+    }
+    const ps1 = fs.readFileSync(path.join(ROOT, 'scripts/accountability/verify-integrity.ps1'), 'utf8');
+    assert.match(ps1, /Join-Path \$PSHOME 'Modules'/);
+    assert.match(ps1, /Import-Module Microsoft\.PowerShell\.Utility/);
   });
 });
 

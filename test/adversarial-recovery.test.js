@@ -142,7 +142,7 @@ describe('Accountability: completion gate validates content, not fields', {
   let criteria;
 
   function runGate(args) {
-    const r = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', GATE_SCRIPT, ...args], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+    const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', GATE_SCRIPT, ...args], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     return { exitCode: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
   }
 

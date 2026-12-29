@@ -22,6 +22,26 @@ param(
     [string]$LedgerPath = "C:\Users\josho\Conductor\Beta-0.2A\evidence\accountability\accountability-evidence-ledger.md"
 )
 
+# --- Deterministic module loading -------------------------------------------
+# Get-FileHash / ConvertFrom-Json / ConvertTo-Json live in
+# Microsoft.PowerShell.Utility, which this host discovers via PSModulePath.
+# When launched from a PowerShell 7 session, a Windows PowerShell 5.1 child
+# inherits PS7's PSModulePath (no $PSHOME\Modules entry), Utility fails to
+# auto-load, and the script dies mid-run ("The term 'Get-FileHash' is not
+# recognized") leaving stdout empty. Repair the path for this host and load
+# the module explicitly so behaviour never depends on the launching shell.
+# Only always-available cmdlets are used until the import.
+$hostModuleDir = Join-Path $PSHOME 'Modules'
+if (Test-Path -LiteralPath $hostModuleDir) {
+    $modulePathParts = @($env:PSModulePath -split ';' | Where-Object { $_ })
+    if ($modulePathParts -notcontains $hostModuleDir) {
+        $env:PSModulePath = (@($hostModuleDir) + $modulePathParts) -join ';'
+    }
+}
+if (-not (Get-Command Get-FileHash -ErrorAction SilentlyContinue)) {
+    Import-Module Microsoft.PowerShell.Utility -ErrorAction Stop
+}
+
 $ErrorActionPreference = "Stop"
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 

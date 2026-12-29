@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
+const crypto = require('node:crypto');
 
 const ACCOUNTABILITY_DIR = path.join(__dirname, '..');
 const VERIFY_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/verify-integrity.ps1');
@@ -42,8 +43,13 @@ let FIXTURE_KILO_JSONC;
 let FIXTURE_LEDGER;
 let FIXTURE_MANIFEST;
 
+// -NoProfile/-NonInteractive: spawned hosts must be deterministic - a
+// developer profile must never pollute output and a prompt must never hang
+// the suite. The script itself also repairs its module path (see header).
 function runPs1(script, args) {
   const result = spawnSync('powershell', [
+    '-NoProfile',
+    '-NonInteractive',
     '-ExecutionPolicy', 'Bypass',
     '-File', script,
     ...args
@@ -56,12 +62,12 @@ function runPs1(script, args) {
 }
 
 function sha256File(file) {
-  const result = spawnSync('powershell', [
-    '-ExecutionPolicy', 'Bypass',
-    '-Command',
-    `(Get-FileHash -LiteralPath '${file}' -Algorithm SHA256).Hash`
-  ], { encoding: 'utf8' });
-  return result.stdout.trim();
+  // Node-side hash (uppercase hex, Get-FileHash-compatible; the script's
+  // comparisons are case-insensitive). Avoids spawning a PowerShell host
+  // just to hash a fixture: spawned hosts inherit the launching shell's
+  // environment (e.g. a PS7-flavoured PSModulePath under which 5.1 cannot
+  // auto-load Microsoft.PowerShell.Utility), which made this return ''.
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').toUpperCase();
 }
 
 function readLedger(file) {
