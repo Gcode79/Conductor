@@ -1127,6 +1127,19 @@ behaviorally (`dispatchOrderObserved` shows ECC subagent
 names, not `general`). The two earlier fallen-back domain runs
 stand as skills/instructions-route data points (P5-comparable),
 not cohort entries under this definition.
+**Phase 5a canary, orchestrator+`--ecc-from` first run:**
+checker PASSED again (third distinct artifact, 480B) and quota
+DNF at the second dispatch (`14:51:13Z`, watchdog-attributed
+407,605ms) — but `dispatchOrderObserved` is still
+`general`×2. Two hypotheses: (1) Kilo does not discover ECC's
+agent files in the scratch home — working conductor files
+carry frontmatter `description:` + `mode: subagent`
+(`wire-kilo`), ECC's Claude-style files may lack `mode`;
+(2) the orchestrator sees them but prefers `general` for this
+task shape. Zero-inference separator: `kilo agent list` under
+the scratch `USERPROFILE` (ECC names present ⇒ hypothesis 2;
+absent ⇒ hypothesis 1), plus the head of an ECC agent file
+for frontmatter comparison.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
