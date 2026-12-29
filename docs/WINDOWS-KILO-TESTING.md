@@ -979,6 +979,25 @@ attempt≥2 ledger entry shows `resume=applied` and a
 dispatch order without `conductor-builder`; clean exhaustion of
 attempts with attributed DNFs and restored config is also a
 valid (negative-efficacy) result.
+**Phase 4c canary (operator machine): FIRST COMPLETED COMBINED
+CHAIN (`ok:true`).** Attempt 1: builder cooled at `13:44:03Z`
+(stall watchdog attributed at 290s), artifacts byte-exact landed,
+tests 4/4. `QUOTA_RETRY attempt=2/4` fired on the in-band
+attribution; after the 300s cooldown attempt 2 ran with
+`resume=applied` and `dispatchOrderObserved:
+[conductor-verifier, conductor-reviewer]` — builder skipped,
+exactly the one-heavy-dispatch-per-window shape. All gates green:
+exit 0, killed null, result block present, both playbook quotes
+present (the quote-only implementation-skill load worked),
+negative control verified, `REVIEW: ACCEPT`, 535s duration (a
+transient primary stream error at `13:57:01Z` recovered
+in-session; `ok` rests on the harness's independent post-hoc
+gates). Config restored, ledger appended with resume provenance.
+The availability ceiling that DNF'd 12/12 Slice-4 chains and
+three prior canaries is lifted for this route: pacing was
+falsified, watchdog made DNFs cheap, resume+retry made chains
+complete. Zero false accepts preserved (this accept passed
+every independent gate).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
