@@ -705,8 +705,25 @@ full-context multi-dispatch mass), not schema incompatibility and not
 task correctness. Unchanged retry would be expected to cool again at
 the verifier; options are a fresh-window attempt, further prompt-mass
 reduction (larger arm deviation), or accepting this quota DNF —
-builder byte-exact evidence — as the combined datapoint. Decision
-pending operator direction.
+builder byte-exact evidence — as the combined datapoint. **Decision
+(operator): accept — no retry12, no mass reduction; Slice-4 live runs
+proceed.** **Slice-4 live run 1 (backend-failing-test-fix, via the
+zapier wrapper): functionally correct, not byte-exact, chain stalled.**
+Dry-run behaved as designed (expected missing-artifact checker). Live:
+verify probe OUT; 20 events (builder `tool_use`×5 / `step_finish`×5);
+`median3.js` written at 340 B, sha256 `5cc1d97e…` vs pinned 269 B
+`6f25dde9…` — checker FAIL on pinned bytes, but harness tests **6/6
+pass** (semantically correct, different bytes from the canonical pin).
+No final text; killed at the 900 s deadline (901,065 ms) with
+`kiloStreamError: null` — no cooling signature captured, so this stall
+is unattributed by current diagnostics (contrast retry11's explicit
+verifier cooling line). Ledger appended to
+`domain-benchmark-results.jsonl`; config restored sha256-identical.
+Sequencing continues one task at a time with a 600 s cap recommended
+to bound stall burn (builder artifacts land early; verifier stalls
+have not recovered within 600–900 s windows).
+
+Isolated spawns inherit no credential env vars: pass `--provider-config
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
