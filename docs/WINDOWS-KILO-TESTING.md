@@ -591,7 +591,17 @@ is exonerated for this attempt — the blocker is tool-schema
 incompatibility in the real-home MCP surface. Next: identify
 declaration 352's owning server/tool, then remedy at the source
 (patch that tool's schema) before any retry11; unchanged, the 400 is
-deterministic.
+deterministic. **Retry10 follow-up diagnostic (operator machine):**
+`scripts/diagnose-negatable-tool.js` (`ef0485d4`) printed the full
+error lines (`opencode.log:40237-40238`,
+`parameters.properties[2].value`, stack into the Bun-bundled
+`kilo:470`) and the 11 configured MCP servers (calendly, cloudflare,
+cloudflare-bindings, cloudflare-builds, cloudflare-docs,
+cloudflare-observability, openrouter, resend, stripe, supabase,
+zapier); Kilo logs no per-tool registration lines for the session, so
+declaration 352's owner is identified next via the omniroute request
+inspector (~08:06:42Z payload) rather than Kilo logs. The diagnostic
+prints no config secrets (fixture-verified).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
