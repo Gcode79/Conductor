@@ -1233,6 +1233,20 @@ unsteered roles to `general` even with a full ECC roster
 discoverable. If steering still yields `general`, that is
 behavioral evidence about the orchestrator itself and the
 next lever is naming specific ECC agents.
+**Phase 5a canary, prompt-v2 steering run:** `promptVersion:
+2` live, 68 agents normalized, checker passed a fifth time
+(584B) — but the only observed dispatch was `general`
+(cooled at the first subagent, `15:37:07Z`; 341,134ms,
+10 events). Steering alone does not move the Kilo
+orchestrator off builtin subagents (hypotheses: orchestrator
+hardwired to `general`/`explore`; no ECC description
+"fits" a small JSON artifact task in its judgment;
+run-context availability differs from list-context). Next
+isolated variable before any v3 naming: primary swap —
+`--agent code` under the same v2 steering (one-variable
+probe; first-dispatch identity is observable even on quota
+DNF). Naming specific ECC agents (v3) only if the primary
+swap also yields `general`.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
