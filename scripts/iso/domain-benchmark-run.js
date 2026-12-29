@@ -11,14 +11,25 @@
 //       Spawns nothing, spends nothing.
 //   node scripts/iso/domain-benchmark-run.js --task <id> \
 //       --model <provider/model> [--agent conductor] [--timeout-ms 900000]
-//       LIVE: dispatches the conductor workflow through the real Kilo
-//       binary (scripts/iso/kilo-transport.js), then runs the task's
+//       [--arm combined|conductor-only|ecc-only] [--stall-ms <n>]
+//       LIVE: dispatches the workflow through the real Kilo binary
+//       (scripts/iso/kilo-transport.js), then runs the task's
 //       deterministic checker + declared test expectations and appends
 //       to sandbox/generated/domain-benchmark-results.jsonl (kept
 //       separate from the protocol-5 comparison ledger).
 //
-// Live runs are operator-invoked on the operator machine only, like the
-// protocol-5 combined arm: real home, --auto, scratch workspace. Run
+// Arms (Phase 5): --arm combined (default; the Slice-4 mode — real
+// home, --auto, conductor prompt), --arm conductor-only (isolated
+// Conductor-only home, conductor prompt, no --auto), --arm ecc-only
+// (isolated ECC home via --ecc-from/--ecc-skills-dir/--ecc-instructions,
+// generic prompt, requires explicit --agent <ECC primary>). Isolated
+// arms reuse conductor-only-run.js provisioning (fail-closed scans).
+// --stall-ms passes the transport stall watchdog through. --resume
+// is accepted for wrapper-retry compatibility and recorded
+// resume=unsupported (domain-level resume is not yet implemented;
+// the run proceeds full and the ledger says so).
+//
+// Live runs are operator-invoked on the operator machine only. Run
 // only after a seconds-long direct call validates the route (never burn
 // a full deadline against a locked/cooldown credential).
 
@@ -32,12 +43,14 @@ const DEFAULT_RESULTS = path.join(ROOT, 'sandbox/generated/domain-benchmark-resu
 const DEFAULT_TIMEOUT_MS = 900000;
 
 const { DOMAIN_TASKS, taskById, buildDomainTaskPrompt, sha256Hex } = require('./domain-benchmark-tasks');
-const { collectDiagnostics, resolveKiloLogDir } = require('./conductor-only-run');
+const { collectDiagnostics, resolveKiloLogDir, provisionConductorOnlyHome, provisionEccHome, DEFAULT_HOME, ARMS } = require('./conductor-only-run');
 
 function parseArgs(argv = []) {
   const args = {
-    task: null, model: null, agent: 'conductor',
-    timeoutMs: DEFAULT_TIMEOUT_MS,
+    task: null, model: null, agent: 'conductor', agentExplicit: false,
+    arm: 'combined', home: DEFAULT_HOME,
+    timeoutMs: DEFAULT_TIMEOUT_MS, stallMs: 0, resume: false,
+    eccFroms: [], eccSkillsDirs: [], eccInstructions: [],
     workspace: DEFAULT_WORKSPACE, resultsPath: DEFAULT_RESULTS,
     dryRun: false, list: false,
   };
@@ -51,21 +64,41 @@ function parseArgs(argv = []) {
     else if (a === '--dry-run') args.dryRun = true;
     else if (a === '--task') args.task = next();
     else if (a === '--model') args.model = next();
-    else if (a === '--agent') args.agent = next();
+    else if (a === '--agent') { args.agent = next(); args.agentExplicit = true; }
+    else if (a === '--arm') args.arm = next();
+    else if (a === '--home') args.home = next();
+    else if (a === '--ecc-from') args.eccFroms.push(next());
+    else if (a === '--ecc-skills-dir') args.eccSkillsDirs.push(next());
+    else if (a === '--ecc-instructions') args.eccInstructions.push(next());
     else if (a === '--timeout-ms') args.timeoutMs = Number(next());
+    else if (a === '--stall-ms') args.stallMs = Number(next()) || 0;
+    else if (a === '--resume') args.resume = true;
     else if (a === '--workspace') args.workspace = next();
     else if (a === '--results') args.resultsPath = next();
     else if (a === '--tier' || a === '--max-cost') throw new Error(`${a} not supported here (free/local routes only; no silent spend)`);
     else throw new Error(`unknown argument "${a}"`);
   }
   if (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0) throw new Error('--timeout-ms must be a positive number');
+  if (!ARMS.includes(args.arm)) throw new Error(`--arm must be one of ${ARMS.join('|')}, got "${args.arm}"`);
+  if (args.arm === 'ecc-only' && !args.agentExplicit) throw new Error('--arm ecc-only requires --agent <ECC primary agent name> (see `kilo agent list`)');
   return args;
 }
 
 function usage() {
-  console.log(`usage: node scripts/iso/domain-benchmark-run.js (--list | --task <id> [--dry-run] [--model <provider/model>] [--agent conductor] [--timeout-ms ${DEFAULT_TIMEOUT_MS}] [--workspace <dir>] [--results <path>])`);
+  console.log(`usage: node scripts/iso/domain-benchmark-run.js (--list | --task <id> [--dry-run] [--model <provider/model>] [--agent conductor] [--arm combined|conductor-only|ecc-only] [--home <dir>] [--ecc-from <dir>] [--ecc-skills-dir <dir>] [--ecc-instructions <file>] [--timeout-ms ${DEFAULT_TIMEOUT_MS}] [--stall-ms <n>] [--resume] [--workspace <dir>] [--results <path>])`);
   console.log(`tasks: ${DOMAIN_TASKS.map((t) => t.id).join(', ')}`);
   return 0;
+}
+
+// Phase 5 arm wiring (pure): prompt audience follows the arm
+// (ecc-only = generic, otherwise conductor), --auto only in the real
+// home (combined), isolated arms provision a scratch home.
+function resolveArmConfig(args) {
+  return {
+    audience: args.arm === 'ecc-only' ? 'generic' : 'conductor',
+    auto: args.arm === 'combined',
+    isolated: args.arm !== 'combined',
+  };
 }
 
 function materialize(task, workspace) {
@@ -128,8 +161,12 @@ async function main(argv = process.argv.slice(2)) {
   }
 
   const workspace = path.resolve(args.workspace);
+  const armCfg = resolveArmConfig(args);
+  // --resume is accepted for wrapper-retry compatibility; domain-level
+  // resume is not implemented, so the run proceeds full and says so.
+  const resumeState = args.resume ? 'unsupported' : 'off';
   materialize(task, workspace);
-  const prompt = buildDomainTaskPrompt(task.id);
+  const prompt = buildDomainTaskPrompt(task.id, { audience: armCfg.audience });
 
   if (args.dryRun) {
     const verdict = task.check({});
@@ -139,6 +176,7 @@ async function main(argv = process.argv.slice(2)) {
       task: task.id,
       domainId: task.domainId,
       sliceSource: task.sliceSource,
+      arm: args.arm,
       seedFiles: Object.keys(task.seedFiles),
       artifacts: task.artifacts,
       promptChars: prompt.length,
@@ -154,8 +192,25 @@ async function main(argv = process.argv.slice(2)) {
     return 2;
   }
 
+  // Phase 5 isolated arms: provision the scratch home (fail-closed
+  // scans inside the provisioners); combined keeps the real home.
+  let provisioned = null;
+  let envHome = null;
+  try {
+    if (args.arm === 'conductor-only') {
+      provisioned = provisionConductorOnlyHome({ home: args.home, model: args.model, providerConfig: null, copyAuthFrom: null });
+      envHome = provisioned.home;
+    } else if (args.arm === 'ecc-only') {
+      provisioned = provisionEccHome({ home: args.home, model: args.model, providerConfig: null, eccFroms: args.eccFroms, eccSkillsDirs: args.eccSkillsDirs, eccInstructions: args.eccInstructions, copyAuthFrom: null });
+      envHome = provisioned.home;
+    }
+  } catch (e) {
+    console.error(JSON.stringify({ ok: false, stage: 'provision', arm: args.arm, error: e.message }));
+    return 1;
+  }
+
   const { createKiloTransport } = require('./kilo-transport');
-  const transport = createKiloTransport({});
+  const transport = createKiloTransport(envHome ? { envHome } : {});
   const startedAt = Date.now();
   const raw = await transport.run({
     model: args.model,
@@ -163,11 +218,13 @@ async function main(argv = process.argv.slice(2)) {
     task: prompt,
     workspace,
     timeoutMs: args.timeoutMs,
+    stallMs: args.stallMs,
     tier: 'free',
-    // Operator-invoked live run in the real home (same rationale as the
+    // Combined runs in the operator's REAL home (same rationale as the
     // protocol-5 combined arm): headless dispatch must not stall on
-    // permission prompts. Scratch workspace only.
-    auto: true,
+    // permission prompts. Isolated arms never approve (no prompts
+    // arise there by construction). Scratch workspace only.
+    auto: armCfg.auto,
   });
   const durationMs = Date.now() - startedAt;
 
@@ -178,7 +235,7 @@ async function main(argv = process.argv.slice(2)) {
       dispatchOrder.push(e.part?.state?.input?.subagent_type || e.part?.tool || 'task');
     }
   }
-  const diagnostics = collectDiagnostics(events, { kiloLogDir: resolveKiloLogDir() });
+  const diagnostics = collectDiagnostics(events, { kiloLogDir: resolveKiloLogDir(envHome) });
   const { files, present } = readArtifacts(task, workspace);
   const verdict = task.check(files);
   const tests = runTestExpectation(task, workspace);
@@ -193,6 +250,8 @@ async function main(argv = process.argv.slice(2)) {
     sliceSource: task.sliceSource,
     model: args.model,
     agent: args.agent,
+    arm: args.arm,
+    resume: resumeState,
     ok,
     durationMs,
     exitCode: raw.exitCode ?? null,
@@ -221,6 +280,9 @@ async function main(argv = process.argv.slice(2)) {
     domainId: task.domainId,
     model: args.model,
     agent: args.agent,
+    arm: args.arm,
+    resume: resumeState,
+    isolation: { home: envHome },
     run: {
       exitCode: raw.exitCode ?? null,
       killed: raw.killed || null,
@@ -247,4 +309,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseArgs, materialize, readArtifacts, runTestExpectation, main, DEFAULT_WORKSPACE, DEFAULT_RESULTS };
+module.exports = { parseArgs, materialize, readArtifacts, runTestExpectation, resolveArmConfig, main, DEFAULT_WORKSPACE, DEFAULT_RESULTS };

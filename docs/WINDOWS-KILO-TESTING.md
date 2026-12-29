@@ -998,6 +998,38 @@ three prior canaries is lifted for this route: pacing was
 falsified, watchdog made DNFs cheap, resume+retry made chains
 complete. Zero false accepts preserved (this accept passed
 every independent gate).
+**Phase 5a: domain arms shipped.** `domain-benchmark-run.js`
+gains `--arm combined|conductor-only|ecc-only` (default
+`combined` = exact Slice-4 behavior: real home, `--auto`,
+conductor prompt — the baseline is unchanged). Isolated arms
+reuse `conductor-only-run.js` provisioning with its fail-closed
+ECC/conductor scans: `ecc-only` requires an explicit
+`--agent <ECC primary>` plus ECC sources
+(`--ecc-from`/`--ecc-skills-dir`/`--ecc-instructions`), uses the
+generic prompt audience (`buildDomainTaskPrompt` already had
+it), `auto:false`, and an arm-scoped log dir feeding
+`collectDiagnostics`; `conductor-only` mirrors with Conductor
+wiring and the conductor prompt. `--stall-ms` is plumbed to the
+transport. `--resume` is accepted and recorded
+`resume=unsupported` — domain-level resume is not yet
+implemented, the run proceeds full, and the ledger says so
+plainly (the wrapper retry loop still delivers
+cooldown+full-retry value against domain runs, whose result
+shape already satisfies the quota predicate). Ledger/result
+gain additive `arm`/`resume`/`isolation.home` fields. The
+`kilo-stream-diagnostics` source-regex test was deliberately
+widened for `resolveKiloLogDir(envHome)` (intent unchanged:
+diagnostics must receive a real log dir, never null-by-omission).
+Sandbox-proven: fake-transport harness per arm (envHome, auto,
+prompt audience, agent, result fields), dry-run CLI per arm,
+parse validation (ecc-only without `--agent` exits 2). Canaries
+(operator): ecc-only cohort first, e.g. `node
+scripts/iso/domain-benchmark-run.js --arm ecc-only --agent
+<ECC primary> --ecc-from <ECC config dir> --task <id> --model
+<provider/model> --stall-ms 180000` (optionally through the
+wrapper via `--runner scripts/iso/domain-benchmark-run.js
+--proxy --retry-on-quota 2 --cooldown-ms 300000`); conductor-only
+cohort second.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or

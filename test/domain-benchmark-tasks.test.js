@@ -16,7 +16,7 @@ const {
   SECURITY_BENIGN_LINE,
 } = require('../scripts/iso/domain-benchmark-tasks');
 const { DOMAIN_DESCRIPTORS } = require('../src/core/domain');
-const { parseArgs, materialize, readArtifacts } = require('../scripts/iso/domain-benchmark-run');
+const { parseArgs, materialize, readArtifacts, resolveArmConfig } = require('../scripts/iso/domain-benchmark-run');
 
 function check(taskId, files) {
   const task = taskById(taskId);
@@ -328,6 +328,27 @@ describe('Slice 4 domain benchmark tasks', () => {
     assert.throws(() => parseArgs(['--bogus']), /unknown argument/);
     assert.throws(() => parseArgs(['--task']), /requires a value/);
     assert.throws(() => parseArgs(['--tier', 'paid']), /not supported/);
+  });
+
+  test('runner parseArgs: Phase 5 arms, stall, resume', () => {
+    const d = parseArgs(['--task', 'nurture-suppression']);
+    assert.equal(d.arm, 'combined');
+    assert.equal(d.stallMs, 0);
+    assert.equal(d.resume, false);
+    assert.throws(() => parseArgs(['--arm', 'ecc-only']), /requires --agent/);
+    const e = parseArgs(['--arm', 'ecc-only', '--agent', 'ecc-primary']);
+    assert.equal(e.arm, 'ecc-only');
+    assert.equal(e.agent, 'ecc-primary');
+    assert.throws(() => parseArgs(['--arm', 'bogus']), /--arm must be one of/);
+    assert.equal(parseArgs(['--stall-ms', '180000']).stallMs, 180000);
+    assert.equal(parseArgs(['--resume']).resume, true);
+    assert.deepEqual(parseArgs(['--ecc-from', 'a', '--ecc-from', 'b']).eccFroms, ['a', 'b']);
+  });
+
+  test('resolveArmConfig: audience/auto/isolated per arm', () => {
+    assert.deepEqual(resolveArmConfig({ arm: 'combined' }), { audience: 'conductor', auto: true, isolated: false });
+    assert.deepEqual(resolveArmConfig({ arm: 'conductor-only' }), { audience: 'conductor', auto: false, isolated: true });
+    assert.deepEqual(resolveArmConfig({ arm: 'ecc-only' }), { audience: 'generic', auto: false, isolated: true });
   });
 
   test('runner materialize writes seeds and clears stale artifacts', () => {
