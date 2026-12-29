@@ -442,7 +442,10 @@ guardrail hook points (SOP-05) wrap each arrow.
    rights. Zero-cost routes are first-class routes (see the qualification
    route registry); a free model receives the same SOP-03 prompt, the same
    correction/evidence-repair budgets, and the same fail-closed gates as
-   any other.
+   any other. **Premium blindness is non-negotiable (operator directive,
+   2026-12-28):** no gate may weight a result by the producing model's
+   price tier — premium routing buys judgment capacity only, never
+   authority, presumptive acceptance, or a lighter evidence standard.
 
 ## SOP-05 Lifecycle Guardrails (Hook Points)
 
