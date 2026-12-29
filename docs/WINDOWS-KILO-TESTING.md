@@ -431,7 +431,16 @@ Combined-arm p5 DNFs are quota-bound by construction, not defects.
 Options: accept DNF as measured (recommended), add a second credential
 to omniroute's pool, or a protocol-6 combined run on a different
 served route (`openrouter/google/gemini-3.1-flash-lite`) with its own
-quota. No further blind retries.
+quota. No further blind retries. Framing (operator): the quota wall is a
+property of this local single-free-credential omniroute pool, not of
+Conductor — the product targets universal deployment where credential
+quota is the operator's own, and combined completions under adequate
+quota are already evidenced (p2 median3, p3 slugify). Universal lessons
+carried forward: rate-limit walls present as silent retry hangs with
+empty event streams (surface them fast, do not burn the deadline), and
+prompt mass is a per-call token-budget cost on constrained tiers
+(smaller isolated-arm prompts completed where the combined prompt
+tripped the budget).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
