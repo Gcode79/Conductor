@@ -372,4 +372,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { expandTemplates, expandEnvObject, classifyServer, findNegatablePaths, extractJsonRpcMessage };
+module.exports = { expandTemplates, expandEnvObject, classifyServer, findNegatablePaths, extractJsonRpcMessage, listToolsStdio, listToolsRemote, loadMcpSection };

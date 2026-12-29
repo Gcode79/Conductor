@@ -27,6 +27,7 @@ Slice-4 domain benchmarks: 12 tasks across 12 domains
 | [HOUSEKEEPING.md](HOUSEKEEPING.md) | Repository housekeeping spec of record + item status |
 | [CODE-REVIEW-2026-12-29.md](CODE-REVIEW-2026-12-29.md) | Formal code review: findings F-01–F-12 + prioritized roadmap |
 | [POTENTIAL-REASSESSMENT-2026-12-29.md](POTENTIAL-REASSESSMENT-2026-12-29.md) | Potential revisit with complete live evidence: ceilings ranked (availability > compatibility > routing > learning) |
+| [DOCTOR.md](DOCTOR.md) | Doctor preflight: provider-dialect screening of MCP tool schemas + quarantine guidance |
 | [architecture.md](architecture.md) | Architecture overview |
 | [licensing-and-provenance.md](licensing-and-provenance.md) | Licensing and provenance |
 | [rollback.md](rollback.md) | Rollback procedure |

@@ -784,7 +784,19 @@ the real-home conductor workflow; end-to-end chain completion is
 quota-bound on the free route, attributed per-run in-band
 (`kiloStreamError`). Breadth evidence is now complete; availability
 (credential budget vs multi-dispatch pacing) is the quantified binding
-constraint, exactly the founding premise.
+constraint, exactly the founding premise. **Phase 2 (systematic
+sequence): doctor + dialect validator shipped.**
+`src/core/schema-dialect.js` classifies schema keys for the Gemini
+dialect (extension keys = violation, standard-only keys = risk; data
+subtrees and property *names* never misclassified — both walker
+defects caught by fixtures); `scripts/doctor.js` enumerates servers
+via the `find-negatable-owner` machinery, reports per-server verdicts
+(clean/violations/auth-required — never a false clean), prints a
+`--disable <csv>` quarantine recommendation, and exits 1 only on
+violations. Fake-server integration proven (dirty flagged by exact
+path, clean passes, disabled skipped, secrets never printed).
+Additive only — no live-path behavior changed. Next in sequence:
+sanitizer/quarantine placement decision from doctor evidence.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
