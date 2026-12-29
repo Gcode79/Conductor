@@ -113,7 +113,9 @@ node scripts/run-combined-without-openrouter.js --proxy -- --arm combined ...
   child is killed on exit.
 - Status: proven end-to-end in sandbox (fake transport: zapier-on +
   original port → IN, zapier-on + proxy port → OUT, config restored,
-  port freed; disable-mode regression re-proven). The **live canary**
-  on the operator machine (one combined task with `--proxy`, zapier
-  enabled, expecting `PROXY_LOG: STRIP ...` lines) remains pending
-  operator execution.
+  port freed; disable-mode regression re-proven) **and live**: the
+  operator canary ran a full combined task behind the proxy —
+  probe OUT with all servers enabled, 24 `STRIP count=27` lines,
+  builder/verifier byte-exact; the chain DNF'd only on free-quota
+  credential exhaustion (reviewer link), attributed in-band. See
+  `docs/WINDOWS-KILO-TESTING.md` for the canary record.

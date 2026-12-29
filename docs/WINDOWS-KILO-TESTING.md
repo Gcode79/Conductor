@@ -851,6 +851,21 @@ re-run with `--model "omniroute/gemini/gemini-3.1-flash-lite"`; an
 earlier same-day attempt on a stale checkout leaked `--proxy` into
 the runner, which motivated the fail-closed unknown-flag hardening
 (`ab8b0204`).
+**Live canary, full chain (operator machine): Phase 3b CLOSED.**
+Re-run with `--model`: probe OUT behind the proxy, then 24
+`STRIP count=27` lines across the run's dispatches — no `negatable`
+400 anywhere. Builder and verifier dispatched and completed with
+zapier enabled at full fidelity; artifacts byte-exact
+(`slugify.js` 189B `14e72c4d…`, `slugify.test.js` 451B `97f68d2b…` —
+the retry11 hashes, now reproduced without quarantine), tests 4/4.
+The chain then DNF'd on the known availability ceiling, not schema:
+the reviewer subagent hit `AI_APICallError: All credentials for
+model gemini-3.1…` at `13:00:10.014Z` (in-band `kiloStreamError`),
+Kilo retried on its silent ~60s cadence until the 600s deadline
+kill (duration 601,083ms, `ok:false`, ledger appended,
+`CONFIG_RESTORED: true`). The schema-compatibility ceiling is
+lifted live; credential availability is now the sole blocker —
+Phase 4 (pacing/resume) territory.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
