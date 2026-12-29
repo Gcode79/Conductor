@@ -475,8 +475,22 @@ not a route verdict. **Direct-call attempt 2 (file body,
 `ac45a73e…`). Separate-pool route validated; the cooling
 `gemini/…` credential is bypassed. **Retry7 attempt 1: wrong-cwd
 `MODULE_NOT_FOUND`** (`C:\Users\josho\scripts\iso\…`, shell in the home
-dir) — instant fail, zero quota burned; rerun from the repo dir
-pending.
+dir) — instant fail, zero quota burned. **Retry7 proper (repo dir):
+fast-fail on Kilo's model registry.** 2 error events in 10,157 ms,
+exit 1, ledger appended: `Unexpected server error` + `Model not
+found: omniroute/openrouter/google/gemini-3.1-flash-lite. Did you mean:
+gemini/gemini-3.1-flash-lite, openrouter/google/gemma-4-26b-a4b-it:free,
+openrouter/google/gemma-4-31b-it:free?` Diagnosis: omniroute serves the
+id (direct call 200 above), but Kilo's configured `omniroute` provider
+model list (`provider.omniroute.models`) lacks it — the suggestions are
+Kilo's known ids. No quota burned (10 s). Remedy:
+`scripts/patch-kilo-add-openrouter-model.js` adds exactly that id to
+`provider.omniroute.models` (object- or array-shaped; template entry
+cloned when present; backup `.bak-addmodel` + deep-preserved verify,
+MCPs/providers otherwise untouched), then retry8. Fallback if the
+registry still rejects it: a suggested known openrouter free id — but
+that changes the pinned model, so protocol comparability would need a
+fresh note.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
