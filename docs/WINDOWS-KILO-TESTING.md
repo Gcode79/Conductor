@@ -1842,6 +1842,18 @@ dispatch-reaching attempts are informative; pool probes
 must match the benchmark route (conductor +
 omniroute/gemini-3.1-flash-lite); remaining queue
 unchanged (~20 informative attempts, one per refill).
+**Route-matched probe precondition met:** `kilo agent
+list` under the real config (operator paste) shows
+`conductor (primary)` plus subagents
+`conductor-architect`, `conductor-builder`,
+`conductor-scout`, `conductor-security`,
+`conductor-verifier`, `conductor-reviewer` — conductor
+is selectable in-session with no silent-fallback risk.
+Next: select conductor + omniroute/gemini-3.1-flash-lite
+in the session and send the accuracy prompt; a PASS
+means the benchmark-route pool is serving (green light
+for the spaced conductor frontend attempt), cooling or
+silence means still dry (batch entry).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
