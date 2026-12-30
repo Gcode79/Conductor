@@ -2434,6 +2434,25 @@ verbatim profile evidence — internal divergence
 resolved in-text). Harness checker PASS:
 diagnosis.json 920B sha256 b7a3f486…. Next:
 scaling ecc arm (option-B shape).
+**Batch entry 1 addendum 28 (scaling ecc —
+checker FAIL on BOM):** ecc-only
+scaling-bottleneck-diagnosis (option-B recipe,
+nemotron-free): ok:false, exit 0, 79,462ms,
+cost 0 (known), resume=miss, 17 events
+(5 step_start / 3 text / 4 tool_use /
+5 step_finish), errors []. Dispatch
+log+observed agree [tdd-guide, e2e-runner,
+code-reviewer] (purity ✓); agent REVIEW
+ACCEPT, rules 4/4, negative control verbatim
+(profile.json line numbers cited) — harness
+checker FAILs: diagnosis.json invalid JSON
+(UTF-8 BOM prefix). diagnosis.json 736B
+sha256 d392e56f…. Ecc-arm encoding pattern
+persists (research UTF-16LE attempt 1,
+shopping BOM ×2, here BOM; research retry
+alone regenerated clean UTF-8). One
+identical retry queued; second fail →
+move on.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
