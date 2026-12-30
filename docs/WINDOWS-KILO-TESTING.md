@@ -1488,6 +1488,25 @@ claim: `aria-label="Save recipe"` missing. Resume stays
 `miss` until a checker pass exists; a spaced full retry
 needs only that one attribute's difference to flip the
 snapshot gate.
+**Frontend ecc COMPLETE (`ok:true`, full attempt):** the
+spaced retry ran the whole chain in one session
+(460,515ms, exit 0): `tdd-guide` → `e2e-runner` →
+`code-reviewer` (both dispatch sources agree; transient
+reviewer cooling `01:08:14Z` recovered in-session).
+Harness checker PASSES (`component.html` 257B,
+`a11y-evidence.json` 162B, zero failures) — the
+`aria-label="Save recipe"` attribute is present this
+time. Divergent internal verdict, recorded faithfully:
+the chain's final text carries `REVIEW: REJECT` because
+`e2e-runner`'s automated check falsely reported the
+attribute missing (false negative), which `code-reviewer`
+honored despite its own manual inspection confirming every
+requirement met. Harness `ok:true` stands on the
+deterministic checker (the benchmark's authority); the
+REJECT documents an ECC verification-stage false negative
+— evidence-rule-following reviewer, unreliable automated
+detector beneath it. Conductor frontend is the symmetry
+check next.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
