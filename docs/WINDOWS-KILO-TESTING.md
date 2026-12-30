@@ -1607,6 +1607,21 @@ then primary ×9) with no refill. Next credible attempt
 `03:26Z`). (Sandbox reset to base mid-record; recovered
 via fetch + mixed reset to origin tip `82baa6de`,
 clean-tree verified before this append.)
+**Frontend conductor attempt 11 (startup cooling,
+~93-min gap):** first genuinely spaced retry — primary
+`conductor` still cooled at first token (`03:59:21Z`,
+~93 min after attempt 10's `02:26:19Z`), 0 events, both
+dispatch sources empty, stall-killed 181,727ms, artifacts
+still missing, `resume=miss`. This breaks the simple
+30–60 min refill model: eleven samples spanning
+`01:14:37Z`–`03:59:21Z` (builder dispatched once at
+`01:14:37Z`, then primary ×10) with no successful dispatch
+since. Refill appears slower and more variable than the
+backend cohort suggested (per-credential cooldown expiry
+rather than a fixed window; cf. frontend ecc attempt 2
+succeeding ~10 min after attempt 1's cooling). Next
+credible attempt needs multi-hour spacing (≥3–4 h from
+`03:59:21Z`).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
