@@ -2077,6 +2077,24 @@ shape). Resolution there → env-bound; fallback
 fork = combined arm in real home vs scratch-state
 investigation. Not-found there → picker-row id
 screenshot settles the true id.
+**Batch entry 1 addendum 11 (real-home probe —
+kilo-auto/free is not a CLI id):** operator probe
+(real home, recorded pre-flight shape, agent
+conductor) returned the same pair —
+`Unexpected server error` + `Model not found:
+kilo-auto/free.` — at ms scale, pre-dispatch.
+Branch (b) eliminated: the id does not resolve
+even in the real home, so scratch isolation was
+never the blocker; `kilo-auto/free` is not a CLI
+model id (picker/UI-only selector or internal
+alias). The true CLI id behind picker entry
+"OpenRouter Free Models Router" remains unknown —
+display name only. Next observation: picker-row
+id (addendum 3 precedent: picker id == `-m`
+value). Attempt 20 provisioning follows the id's
+provider prefix (config provider → import/fragment
+into scratch; built-in → real-home combined fork
+returns to operator).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
