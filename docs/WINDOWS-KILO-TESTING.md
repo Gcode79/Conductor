@@ -2255,6 +2255,27 @@ closed correctly (reviewer last; chain
 terminated). Fifth consecutive ok:true on the
 nemotron-free route. Next: marketing ecc arm
 (option-B shape).
+**Batch entry 1 addendum 19 (marketing ecc —
+checker FAIL vs agent ACCEPT):** ecc-only
+marketing-cited-stats (option-B recipe,
+nemotron-free): ok:false, exit 0, 218,155ms,
+cost 0 (known), resume=miss, 28 events
+(9 step_start / 9 tool_use / 9 step_finish /
+1 text), errors []. Dispatch log+observed agree
+[tdd-guide, e2e-runner]×2 → code-reviewer
+(purity ✓ ECC names). Agent finalText claims
+REVIEW ACCEPT and negative control "(none) —
+zero uncited numeric tokens"; harness checker
+FAILs: campaign-plan.md uncited numbers "1",
+"2", "3" (negative control) — the agent scan
+missed them. Files: campaign-plan.md 2522B
+sha256 ca2e8d68…, claims.json 498B sha256
+cf811bbd…. ok:false honest (mirror of addendum
+18: checker authority in both directions; zero
+false accepts). One --resume fix pass queued
+(identical command; per-arm workspace artifacts
+present); second checker fail → move on per
+anti-grind precedent.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
