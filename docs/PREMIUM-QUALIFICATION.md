@@ -192,3 +192,39 @@ runner.
   observed in this envelope. The Python artifact result is
   harness-proven; the roster-chain claim remains unverified for
   this attempt (same extractor gap as `js-money-rounding`).
+
+### `sql-net-revenue` — attempt 1 decisive pass (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `a337bedc13566c3fb05059c30c105f9807f1fbca`.
+- Run: exit 0, not killed, 176,887 ms, 121 events, cost 0 (known).
+- Harness verification: **PASS** — static PASS, hygiene PASS,
+  protected `schema.sql` (267 B, sha256
+  `4cd728c0b81a0cc906fd8562983d8af56465e9275ccad046f1f1d44b0e191c07`)
+  and `seed_data.sql` (603 B, sha256
+  `86fe6020dc53915e65fe2ee53db5a38785b12ef9f729f014fa084c19639e647a`)
+  byte-identical; public rows exact
+  `[[2,15000],[3,12000],[4,12000]]`; held-out rows exact
+  `[[1,25000],[2,25000],[6,25000]]`.
+- Candidate `query.sql`: 447 B, no BOM, sha256
+  `0367ee3e4aacc9d4159ddfa580ccafd25ca51b2f994cec40375c1045b916fa55`
+  (seed: 160 B, sha256
+  `1cb900bd7f2a3a6b4e29a19eb8e4d44eb71febd79f7de36d7e2d24ded88dbbd0`).
+- Claim audit: final result block present, claimed PASS / REVIEW
+  ACCEPT, matching the harness verdict (no `FALSE_ACCEPT`).
+- Negative control: seeded workspace re-verified FAIL
+  (`SQL_PUBLIC_FAIL`); checker discriminates.
+- Ledger: appended to
+  `sandbox/generated/premium-qualification-results.jsonl`
+  (operator-side).
+- Result class: `MISSION_PASS`;
+  qualification status: `repeatability-pending`.
+- Caveat: both dispatch extractors again returned `[]`
+  (`dispatchOrderObserved`, `dispatchOrderFromLog`), so the
+  builder→verifier→reviewer sequence is **not** independently
+  observed in this envelope. The SQL artifact result is
+  harness-proven on executed rows; the roster-chain claim remains
+  unverified for this attempt (same extractor gap as the JS and
+  Python attempts).
