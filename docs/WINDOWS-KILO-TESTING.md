@@ -2493,6 +2493,23 @@ in FINDINGS (TOKEN-CMP-001); checker_rules 4/4;
 REVIEW ACCEPT. Harness checker PASS:
 security-review.json 200B sha256 21d97942….
 Next: security ecc arm (option-B shape).
+**Batch entry 1 addendum 31 (security ecc
+COMPLETE first-try):** ecc-only
+security-seeded-pattern (option-B recipe,
+nemotron-free): ok:true, exit 0, 85,003ms,
+cost 0 (known), resume=miss, 21 events
+(7 step_start / 6 tool_use / 7 step_finish /
+1 text), errors []. Dispatch log+observed
+agree [tdd-guide, e2e-runner, code-reviewer]
+(purity ✓); negative control verbatim (line 4
+strict === cleared, line 8 loose == finding
+TOKEN-CMP-001); checker_rules 4/4; REVIEW
+ACCEPT. Harness checker PASS:
+security-review.json 183B sha256 6cfe6b5e…
+(clean UTF-8 first try — encoding variance
+cuts both ways). Security cohort complete
+both arms same-model, both first-try ok.
+Next: dependency-audit-flags conductor arm.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
