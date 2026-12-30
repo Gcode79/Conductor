@@ -2186,6 +2186,26 @@ on the OpenRouter-free route. Next:
 webdesign-two-viewport, conductor arm then ecc
 arm; remaining queue proceeds in task-pairs,
 registry order.
+**Batch entry 1 addendum 16 (webdesign conductor
+COMPLETE):** conductor-only
+webdesign-two-viewport on the nemotron-free
+route: ok:true, exit 0, 97,281ms, cost 0
+(known), resume=miss, 22 events (7 step_start /
+7 tool_use / 7 step_finish / 1 text), errors [].
+Log-corroborated full chain [conductor-builder,
+conductor-verifier, conductor-reviewer];
+negative control heading sequence h1,h2,h3,h3,h3
+verbatim; checker_rules 3/3; REVIEW ACCEPT.
+Harness checker PASS, failures []: landing.html
+4070B sha256 3a4bbca0…, hierarchy.json 294B
+sha256 761b9a00…. Third consecutive ok:true on
+the OpenRouter-free route. Next: webdesign ecc
+arm under the settled option-B recipe
+(orchestrator primary + --ecc-from ECC root +
+--ecc-instructions AGENTS.md/INSTRUCTIONS.md
+pair + prompt v3 named specialists; purity =
+dispatchOrderObserved shows ECC names, not
+general).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
