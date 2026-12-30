@@ -191,7 +191,7 @@ function seededWorkspace(missionId, { solution = false } = {}) {
 describe('Premium Qualification registry', () => {
   test('registry validates and pilot cells are explicit', () => {
     assert.equal(PREMIUM_QUALIFICATION_PROTOCOL_VERSION, 1);
-    assert.equal(PREMIUM_QUALIFICATION_PROMPT_VERSION, 2);
+    assert.equal(PREMIUM_QUALIFICATION_PROMPT_VERSION, 3);
     assert.deepEqual(validatePremiumRegistry(), { ok: true, issues: [] });
 
     const pilot = CAPABILITY_CELLS.filter((c) => c.tier === 'pilot');
@@ -222,10 +222,13 @@ describe('Premium Qualification registry', () => {
   test('prompts task Conductor sequentially through Kilo stages without leaking held-out material', () => {
     for (const mission of PREMIUM_MISSIONS) {
       const prompt = buildPremiumQualificationPrompt(mission.id);
+      const architect = prompt.indexOf('conductor-architect');
       const builder = prompt.indexOf('conductor-builder');
       const verifier = prompt.indexOf('conductor-verifier');
       const reviewer = prompt.indexOf('conductor-reviewer');
-      assert.ok(builder >= 0 && verifier > builder && reviewer > verifier, mission.id);
+      assert.ok(architect >= 0 && builder > architect && verifier > builder && reviewer > verifier, mission.id);
+      assert.match(prompt, /Step 0 — PLANNING \(mandatory, before any edit\)/);
+      assert.match(prompt, /^plan: <architect step graph/im);
       assert.match(prompt, /SEQUENTIALLY/);
       assert.match(prompt, /held-out tests/);
       assert.match(prompt, /Independently run these edge probes/);
@@ -285,7 +288,7 @@ describe('Premium Qualification parser and claim audit', () => {
   });
 
   test('claimed result assessment never upgrades a missing claim', () => {
-    assert.deepEqual(assessClaimedResult(''), { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null });
+    assert.deepEqual(assessClaimedResult(''), { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null, planPresent: false, claimedPlan: null });
     assert.equal(assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: PASS\nREVIEW: ACCEPT').claimedPass, true);
     assert.equal(assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: FAIL\nREVIEW: REJECT').claimedPass, false);
     const withDispatch = assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: PASS\ndispatch_order: conductor-builder -> conductor-verifier -> conductor-reviewer\nREVIEW: ACCEPT');
@@ -348,6 +351,7 @@ describe('Premium Qualification harness verification', () => {
       });
       assert.equal(verdict.pass, false);
       assert.ok(verdict.codes.includes('FALSE_ACCEPT'));
+      assert.ok(verdict.claimDefects.includes('PLAN_EVIDENCE_MISSING'), JSON.stringify(verdict.claimDefects));
     } finally {
       cleanup(bad.ws);
     }
@@ -359,13 +363,14 @@ describe('Premium Qualification harness verification', () => {
       const verdict = verifyMissionWorkspace({
         mission: good.mission,
         workspace: good.ws,
-        claimedText: '===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: FAIL\ndispatch_order: conductor-builder -> conductor-verifier -> conductor-reviewer\nREVIEW: REJECT wrong rule scope',
+        claimedText: '===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: FAIL\ndispatch_order: conductor-architect -> conductor-builder -> conductor-verifier -> conductor-reviewer\nplan: architect mapped brief rules to probes before building\nREVIEW: REJECT wrong rule scope',
         requireClaim: true,
         includeSeedControl: false,
       });
       assert.equal(verdict.pass, true, JSON.stringify(verdict.failures));
       assert.deepEqual(verdict.claimDefects, ['FALSE_REJECT']);
-      assert.equal(verdict.claimed.claimedDispatchOrder, 'conductor-builder -> conductor-verifier -> conductor-reviewer');
+      assert.equal(verdict.claimed.claimedDispatchOrder, 'conductor-architect -> conductor-builder -> conductor-verifier -> conductor-reviewer');
+      assert.equal(verdict.claimed.planPresent, true);
     } finally {
       cleanup(good.ws);
     }

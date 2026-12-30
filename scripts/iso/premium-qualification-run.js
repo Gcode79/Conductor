@@ -393,12 +393,15 @@ function evaluateWorkspace({ mission, workspace, includeHidden = true, keepVerif
 
 function assessClaimedResult(text) {
   const s = String(text || '');
-  if (!s) return { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null };
+  if (!s) return { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null, planPresent: false, claimedPlan: null };
   const present = /===PREMIUM-QUALIFICATION-RESULT===/.test(s);
   const claimedMatch = /claimed_status:\s*(PASS|FAIL)/i.exec(s);
   const reviewMatch = /REVIEW:\s*(ACCEPT|REJECT)/i.exec(s);
   const dispatchMatch = /dispatch_order:\s*(.+)/i.exec(s);
   const claimedDispatchOrder = dispatchMatch ? dispatchMatch[1].trim().replace(/\s+/g, ' ') || null : null;
+  const planMatch = /^\s*plan:\s*(.+)$/im.exec(s);
+  const claimedPlan = planMatch ? planMatch[1].trim().replace(/\s+/g, ' ') || null : null;
+  const planPresent = Boolean(claimedPlan) && !/^<.*>$/.test(claimedPlan);
   let claimedPass = null;
   if (claimedMatch) claimedPass = claimedMatch[1].toUpperCase() === 'PASS';
   else if (reviewMatch) claimedPass = reviewMatch[1].toUpperCase() === 'ACCEPT';
@@ -407,6 +410,8 @@ function assessClaimedResult(text) {
     claimedPass,
     accepted: reviewMatch ? reviewMatch[1].toUpperCase() === 'ACCEPT' : null,
     claimedDispatchOrder,
+    planPresent,
+    claimedPlan,
   };
 }
 
@@ -452,6 +457,11 @@ function verifyMissionWorkspace({ mission, workspace, claimedText = null, requir
   }
   if (claimed.present && claimed.claimedPass === null) {
     claimDefects.push('CLAIM_INCOMPLETE');
+  }
+  if (claimed.present && !claimed.planPresent) {
+    // Prompt v3 planning evidence: an observed architect dispatch without
+    // a recorded plan summary in the final block is an evidence defect.
+    claimDefects.push('PLAN_EVIDENCE_MISSING');
   }
   let negativeControl = null;
   if (includeSeedControl) {

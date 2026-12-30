@@ -2,7 +2,9 @@
 
 Status: first pilot slice landed 2026-12-30 (H9/H10); prompt v2
 and dispatch-evidence instrumentation added by the same-day
-failure scan (F-01–F-06 below).
+failure scan (F-01–F-06 below); prompt v3 makes planning a
+mandatory, visible first dispatch (Step 0, `conductor-architect`)
+before any builder edit.
 
 Premium Qualification replaces the comparative conductor-vs-ECC benchmark
 cohort as the primary acceptance route. The benchmark results remain
@@ -15,7 +17,15 @@ languages or coding areas.
 
 1. **Task through Kilo.** The runner provisions an isolated Conductor-only
    Kilo home and dispatches the `conductor` agent with a sequential
-   builder → verifier → reviewer prompt.
+   architect → builder → verifier → reviewer prompt. Step 0 is planning,
+   mandatory before any edit: `conductor-architect` produces the step
+   graph, maps every brief rule to a measurable criterion and a concrete
+   probe, states the negative control, and fixes the exact write scope
+   and risks (scout consulted before the architect when discovery is
+   needed; security during planning when the mission carries a security
+   or data-rules trigger). The architect must not edit or test
+   implementation code. A final result block without a recorded plan
+   summary is audited as a `PLAN_EVIDENCE_MISSING` claim defect.
 2. **Work in a seeded workspace.** Only the mission's editable files may
    change. Protected files are hash-checked after the session.
 3. **Verify independently.** After Kilo exits, the harness copies the
@@ -39,7 +49,10 @@ A single decisive pass is recorded as:
 
 It is **not** yet premium qualification of the capability cell. Repeated
 fresh passes under the same pinned system versions are required before a
-cell may be called qualified.
+cell may be called qualified. Prompt v3 is a material change: v1/v2
+passes remain historical mission evidence and are not inherited as v3
+repeatability; each cell rebuilds its repeatability evidence under the
+v3 pins.
 
 ## First capability matrix
 

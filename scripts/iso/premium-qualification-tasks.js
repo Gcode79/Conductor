@@ -25,7 +25,12 @@ const PREMIUM_QUALIFICATION_PROTOCOL_VERSION = 1;
 // (held-out multibyte byte-length throw + FALSE_ACCEPT), the verifier must
 // run mission-specific edge probes and the reviewer must only reject on an
 // exact in-scope rule failure (marketing false-REJECT lesson).
-const PREMIUM_QUALIFICATION_PROMPT_VERSION = 2;
+// Prompt v3 (2026-12-30, operator directive "fail to plan, plan to fail"):
+// planning is a mandatory, visible first dispatch — conductor-architect
+// produces the step graph + measurable acceptance criteria before any
+// builder runs (core planner ROLE_ORDER: Scout/Architect/Security before
+// Builder). The final result block must carry the plan summary.
+const PREMIUM_QUALIFICATION_PROMPT_VERSION = 3;
 
 function freezeMission(mission) {
   for (const key of ['seedFiles', 'hiddenFiles', 'editableFiles', 'protectedFiles', 'testCommands', 'hiddenTestCommands', 'verifierProbes']) {
@@ -687,14 +692,21 @@ function buildPremiumQualificationPrompt(missionId) {
     throw new Error(`buildPremiumQualificationPrompt: unknown mission "${missionId}" (known: ${PREMIUM_MISSIONS.map((m) => m.id).join(', ')})`);
   }
   const lines = [
-    'Act as Conductor and run this Premium Qualification mission as a full workflow. Launch your subagents SEQUENTIALLY — builder first, wait for it to finish, then verifier, then reviewer. Do not launch them in parallel and do not perform the specialist stages yourself.',
+    'Act as Conductor and run this Premium Qualification mission as a full workflow. Planning comes before building — fail to plan is planning to fail. Launch your subagents SEQUENTIALLY — architect first (with scout/security planning consultations when triggered below), wait for the plan, then builder, then verifier, then reviewer. Do not launch them in parallel and do not perform the specialist stages yourself.',
     '',
     `Premium Qualification mission ${mission.id} (${mission.language} / ${mission.area} / ${mission.archetype}). This is an absolute acceptance mission, not a comparison benchmark: the harness will independently verify the final workspace after your session, including held-out tests that are not present in this workspace. Agent self-report is not acceptance.`,
+    '',
+    'Step 0 — PLANNING (mandatory, before any edit): Have conductor-architect FIRST load the skill named conductor-capability-design-direction, then produce a written plan and STOP before implementing:',
+    '- Decompose the brief into an ordered step graph with explicit dependencies (discovery → plan → build → verify → review).',
+    '- Map every brief rule to a measurable acceptance criterion and to the verifier probe/test that will prove it; name the negative control.',
+    `- State the write scope exactly: editable files (${mission.editableFiles.join(', ')}), protected files (${mission.protectedFiles.join(', ') || 'none'}), and risks/edge cases the builder must handle.`,
+    '- If the mission needs evidence discovery beyond the seeded workspace, dispatch conductor-scout BEFORE the architect and feed its findings into the plan. If it touches security risk (auth, secrets, tokens, SQL, crypto, network, filesystem), dispatch conductor-security during planning and wait for its constraints before the builder runs.',
+    '- The architect MUST NOT edit candidate files or run implementation tests. Its output is the plan the builder executes; summarize that plan in the final result block.',
     '',
     'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then work in the seeded workspace:',
     `- Editable files (only these may be changed): ${mission.editableFiles.join(', ')}`,
     `- Protected files (MUST NOT modify): ${mission.protectedFiles.join(', ') || '(none)'}`,
-    '- First reproduce the seeded failure with the visible tests/checks and keep the verbatim result for the verifier. Then make the smallest correct change that satisfies the brief. Do not modify tests, do not search for held-out tests, and do not claim success from prose.',
+    '- Execute the Step 0 architect plan. First reproduce the seeded failure with the visible tests/checks and keep the verbatim result for the verifier. Then make the smallest correct change that satisfies the brief. Do not modify tests, do not search for held-out tests, and do not claim success from prose.',
     '',
     mission.brief,
     '',
@@ -713,6 +725,7 @@ function buildPremiumQualificationPrompt(missionId) {
     `mission: ${mission.id}`,
     'claimed_status: <PASS or FAIL>',
     'dispatch_order: <roles in actual execution order>',
+    'plan: <architect step graph + acceptance criteria mapped to brief rules/probes>',
     'negative_control: <seeded failure reproduced and verbatim result>',
     'checker_rules: <pass/fail per brief rule>',
     'REVIEW: <ACCEPT or REJECT + reason>',
