@@ -2095,6 +2095,32 @@ value). Attempt 20 provisioning follows the id's
 provider prefix (config provider → import/fragment
 into scratch; built-in → real-home combined fork
 returns to operator).
+**Batch entry 1 addendum 12 (median probe landed —
+route PASS, content FAIL on CALL):** the
+06:48:47Z interactive session (conductor +
+OpenRouter Free Models Router selector) returned
+its reply in the ≈08:00Z reset window (screenshot;
+reply text transcribed by operator). Deterministic
+grade against pre-registered criteria (BUG names
+the lexicographic sort; CALL exactly 16; FIXED
+line starting `function median` executes
+correctly): BUG ✓ ("lexicographic default
+sort"); CALL ✗ — model answered 115, correct
+buggy-output is 16 ((2+30)/2 after string sort
+[10,2,30,4]; 115 = string-concat "230"/2 slip);
+FIXED ✓ (numeric comparator; executes 7 on
+[10,2,30,4], 5 on [7,2,5]). Verdict: content FAIL
+(2/3), route PASS (pool granted; reply landed).
+Content fail does not gate benchmarking — the
+harness checker, not model self-report, is
+authoritative (the slip is the canonical case).
+Outstanding: picker-row CLI id for "OpenRouter
+Free Models Router" (`kilo-auto/free` already
+falsified for CLI, addendum 11); if that id proves
+a CLI-unresolvable built-in, the benchmark fork
+(concrete omniroute/openrouter :free key vs
+combined real-home) returns to operator on
+attempt 20.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
