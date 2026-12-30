@@ -2140,6 +2140,33 @@ per-request router selection; ledger `model`
 records the exact key (comparability record).
 Swap cost is one string if the pick disagrees
 with operator intent.
+**Batch entry 1 addendum 14 (attempt 20 —
+conductor frontend COMPLETE, first ok:true on
+OpenRouter-free route):** conductor-only
+frontend-component-a11y on
+omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+(fragment-provisioned scratch home): ok:true,
+exit 0, 167,537ms, cost 0 (known), resume=miss,
+18 events (6 step_start / 5 tool_use / 6
+step_finish / 1 text), errors [].
+Log-corroborated dispatch [conductor-verifier,
+conductor-reviewer] (builder inline in primary
+session; finalText claims conductor-builder →
+verifier → reviewer chain, REVIEW ACCEPT with
+verbatim negative-control grep (no matches)).
+Harness checker PASS, failures []:
+component.html 434B sha256 801c889e…;
+a11y-evidence.json 162B sha256 0d8d3e72…
+(evidence bytes identical to ecc frontend
+attempt 2 — deterministic evidence content;
+component bytes differ). Frontend cohort
+complete both arms (ecc 460,515ms on flash-lite;
+conductor 167,537ms on nemotron-free — model
+differs, duration not attributable to arm).
+Ledger row appended. Next: conductor
+nurture-suppression (same command shape), then
+nine untouched tasks × both arms in registry
+order.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
