@@ -2231,6 +2231,30 @@ model-consistent pair in the domain cohort.
 Fourth consecutive ok:true on the
 OpenRouter-free route. Next:
 marketing-cited-stats, conductor arm.
+**Batch entry 1 addendum 18 (marketing conductor
+COMPLETE — dispatch loop + verdict divergence):**
+conductor-only marketing-cited-stats: ok:true,
+exit 0, 233,423ms, cost 0 (known), resume=miss,
+27 events (9 step_start / 8 tool_use /
+9 step_finish / 1 text), errors []. Dispatch
+loop: dispatchOrderFromLog ==
+dispatchOrderObserved == [conductor-builder,
+conductor-verifier]×3 → conductor-reviewer
+(7 dispatches; finalText undercounts at 5).
+Verdict divergence: finalText REVIEW: REJECT
+(reviewer misapplied campaign-plan.md's
+no-bare-numbers rule to claims.json, out of
+scope per artifact spec) while its own
+checker_rules line reads 4/4 PASS — and the
+harness checker PASSes (failures []):
+campaign-plan.md 1685B sha256 dc3281b5…,
+claims.json 542B sha256 68c9f122…. ok:true per
+harness checker (deterministic authority over
+agent verdicts, including a REJECT). Loop
+closed correctly (reviewer last; chain
+terminated). Fifth consecutive ok:true on the
+nemotron-free route. Next: marketing ecc arm
+(option-B shape).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
