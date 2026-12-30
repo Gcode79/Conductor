@@ -270,6 +270,42 @@ runner.
   executed held-out tests; the roster-chain claim remains
   unverified for this attempt.
 
+### `js-auth-token-safety` — attempt 2 decisive pass, prompt v2 (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `38f956a60f458c70d089ad29da3b0eeae05ec707`; prompt v2
+  (mandatory verifier edge probes + reviewer scope rule).
+- Run: exit 0, not killed, 188,618 ms, 25 events, cost 0 (known).
+- Harness verification: **PASS** — static PASS (including the new
+  string-length-guard rejection), hygiene PASS, protected
+  `auth.test.js` byte-identical (686 B, sha256
+  `86426339bf82596a82ed256ffb13c1f0f3f5259f18086478ab00d7d0800983de`),
+  visible tests 2/2 PASS, held-out tests 2/2 PASS including the
+  token edge cases that failed attempt 1.
+- Candidate `auth.js`: 808 B, no BOM, sha256
+  `38a87f31e477e4527e62d7993fcadb3dae9949e03143a883f7a944f607ff3c1d`
+  (attempt-1 candidate was 812 B, sha256 `7777dfc0…`).
+- Claim audit: final result block present, claimed PASS / REVIEW
+  ACCEPT, matching the harness verdict; `claimDefects: []`
+  (no `FALSE_ACCEPT`, no `FALSE_REJECT`).
+- Dispatch evidence: **observed** — both extractors agree
+  `[conductor-builder, conductor-verifier, conductor-reviewer]`,
+  claimed order matches, `evidenceGaps: []`. This closes the
+  F-02 observability gap for this attempt (attempt-1 and the
+  three earlier prompt-v1 envelopes remain historically
+  unverified).
+- Negative control: seeded workspace re-verified FAIL
+  (`SECURITY_PATTERN`, `VISIBLE_TEST_FAIL`); checker discriminates.
+- Ledger: appended to
+  `sandbox/generated/premium-qualification-results.jsonl`
+  (operator-side).
+- Result class: `MISSION_PASS`;
+  qualification status: `repeatability-pending`.
+  Attempt 1's `FALSE_ACCEPT` remains on record as a process
+  defect; it is not erased by this pass.
+
 ## Failure scan and resolutions (2026-12-30)
 
 Operator directive: scan the session for Conductor failures,
@@ -279,8 +315,8 @@ comparator history, not Conductor failures, and are excluded):
 
 | ID | Failure | Evaluation / root cause | Resolution |
 |---|---|---|---|
-| F-01 | `js-auth-token-safety` attempt 1: `timingSafeEqual` byte-length throw + `FALSE_ACCEPT` | Builder/verifier missed a multibyte pair with equal JS string length but unequal UTF-8 byte length; verifier ran only visible tests; claim audit correctly failed the mission. | Prompt v2: mandatory per-mission verifier edge probes (auth probe class explicit), brief now states a string-length guard is not a byte-length guard, static checker rejects `provided.length !== expected.length` guards. Live requalification still pending — no credential is claimed from code alone. |
-| F-02 | Dispatch sequence unverified on all 4 premium attempts (and shopping conductor addendum 24) | Extractors were narrow (`tool === 'task'` only; log regex only) and/or the primary executed inline. Artifact verdicts stand; chain claim does not. | `extractDispatchOrder` now recognizes task-tool casing variants, `subagent_type`/`agent` inputs, and subagent step events; envelopes record `dispatchEvidence` (`observed`/`claimed-only`/`unverified`) plus `evidenceGaps: [DISPATCH_UNVERIFIED]`, and claimed `dispatch_order` is parsed separately from observed order. A future live `observed` status is still required to close this. |
+| F-01 | `js-auth-token-safety` attempt 1: `timingSafeEqual` byte-length throw + `FALSE_ACCEPT` | Builder/verifier missed a multibyte pair with equal JS string length but unequal UTF-8 byte length; verifier ran only visible tests; claim audit correctly failed the mission. | Prompt v2: mandatory per-mission verifier edge probes (auth probe class explicit), brief now states a string-length guard is not a byte-length guard, static checker rejects `provided.length !== expected.length` guards. **Closed live by attempt 2** (prompt v2): held-out 2/2 PASS, claim defects none; attempt-1 defect remains on record. |
+| F-02 | Dispatch sequence unverified on all 4 premium attempts (and shopping conductor addendum 24) | Extractors were narrow (`tool === 'task'` only; log regex only) and/or the primary executed inline. Artifact verdicts stand; chain claim does not. | `extractDispatchOrder` now recognizes task-tool casing variants, `subagent_type`/`agent` inputs, and subagent step events; envelopes record `dispatchEvidence` (`observed`/`claimed-only`/`unverified`) plus `evidenceGaps: [DISPATCH_UNVERIFIED]`, and claimed `dispatch_order` is parsed separately from observed order. **Closed live by auth attempt 2**: event + log extractors both observed `[conductor-builder, conductor-verifier, conductor-reviewer]`, claimed order matches, no evidence gaps. Earlier envelopes remain historically unverified. |
 | F-03 | Marketing conductor: reviewer `REJECT` over a checker-PASSING artifact (addendum 18) | Reviewer misapplied the no-bare-numbers rule to `claims.json`, outside its stated artifact scope; harness correctly overruled. | Prompt v2 reviewer rule: REJECT only on an exact in-scope rule failure with verbatim evidence; all-rules-pass requires ACCEPT. Harness now records `FALSE_REJECT` in `claimDefects` instead of silently passing the claim. |
 | F-04 | Backend protocol-5 tasks: tests 6/6 PASS but pinned-bytes FAIL (both arms) | Byte-exactness against a hidden canonical file, not coding correctness. | Evaluated non-actionable as a coding failure; Premium Qualification grades executed behaviour and held-out tests, not byte pins. No checker was weakened. |
 | F-05 | Frontend conductor attempts 1–19: startup-nulls, cooling, `Model not found: kilo-auto/free` | External route availability / falsified pseudo-model-id, not Conductor task logic. | Resolved historically by the operator-locked concrete OpenRouter-free model (attempt 20 PASS); the premium runner fail-fast requires an explicit `--model` with no implicit route. |
