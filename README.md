@@ -8,6 +8,15 @@ Offline R&D prototype: **no live agents, no external inference, no network, no c
 - Node.js >= 26 (uses the built-in `node:test` runner and the `--permission` model)
 - Zero npm dependencies
 
+## Try Conductor in Kilo (any agent, any model)
+
+```
+node scripts/wire-kilo.js --skills-only          # dry-run plan, writes nothing
+node scripts/wire-kilo.js --apply --skills-only  # backup, then install skills + SOP instructions
+```
+
+Installs the skill layer only — no agent files; keep your current Kilo agent and model. Full setup paths (skill layer, conductor agent mode, offline demo), prerequisites, and undo: [docs/QUICKSTART.md](docs/QUICKSTART.md).
+
 ## Single demonstration command
 
 ```
@@ -27,8 +36,7 @@ npm test
 
 The full suite runs in-process under containment (`scripts/run-contained.js` launches `scripts/run-tests.js`), because the built-in
 `node --test` runner spawns child processes, which containment correctly denies.
-766 tests across 91 suites: 758 pass, 0 fail, 8 skipped (clean Linux checkout, Node 26; the Windows/PowerShell accountability suites additionally execute on Windows, and suite-level skips are reported with reasons). Unit, integration, contract matrices,
-qualification envelope and transport fixtures, benchmark acceptance, and Session A isolation.
+The suite covers unit, integration, contract matrices, qualification envelope and transport fixtures, benchmark acceptance, and Session A isolation (counts vary by platform — clean Linux checkout vs the Windows/PowerShell accountability suites; the run summary reports pass/fail/skip with reasons).
 
 ## Benchmarks
 

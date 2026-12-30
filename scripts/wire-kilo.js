@@ -13,6 +13,12 @@
 //                                         files only; print the config snippet
 //                                         to merge by hand (for JSONC configs
 //                                         with comments this script cannot parse)
+//   node scripts/wire-kilo.js --apply --skills-only
+//                                         skills + instructions only, NO agent
+//                                         files: Conductor as a portable skill
+//                                         layer for any agent/model the operator
+//                                         already uses (combine with
+//                                         --agents-only above for JSONC configs)
 //   node scripts/wire-kilo.js --config-dir <path>   target one config dir
 //                                                   (default: every existing
 //                                                   ~/.config/kilo and ~/.kilo)
@@ -278,10 +284,12 @@ function buildInstructions() {
 
 // Relative path -> content for everything the wiring installs under a Kilo
 // config directory.
-function buildWiringAssets() {
+function buildWiringAssets({ skillsOnly = false } = {}) {
   const files = new Map();
-  for (const role of ROLE_ORDER) {
-    files.set(path.join('agents', `${agentSlug(role)}.md`), buildAgentFile(role));
+  if (!skillsOnly) {
+    for (const role of ROLE_ORDER) {
+      files.set(path.join('agents', `${agentSlug(role)}.md`), buildAgentFile(role));
+    }
   }
   for (const name of Object.keys(SKILLS)) {
     files.set(path.join('skills', name, 'SKILL.md'), buildSkillFile(name));
@@ -362,9 +370,9 @@ function stampNow(now) {
 // Compute and (when apply=true) perform the wiring for one Kilo config dir.
 // Everything is validated before the first write: conflicts, unparseable
 // config, and unmergeable shapes refuse the whole operation.
-function applyWiring({ configDir, apply = false, force = false, agentsOnly = false, now = new Date() } = {}) {
+function applyWiring({ configDir, apply = false, force = false, agentsOnly = false, skillsOnly = false, now = new Date() } = {}) {
   if (!configDir) throw new Error('configDir is required');
-  const assets = buildWiringAssets();
+  const assets = buildWiringAssets({ skillsOnly });
   const configPath = path.join(configDir, 'kilo.jsonc');
   const skillsPath = path.join(configDir, 'skills');
   const instructionsPath = path.join(configDir, 'instructions', 'conductor-sops.md');
@@ -404,6 +412,7 @@ function applyWiring({ configDir, apply = false, force = false, agentsOnly = fal
     configDir,
     mode: apply ? 'apply' : 'dry-run',
     agentsOnly,
+    skillsOnly,
     filesToWrite: writes.map((w) => w.rel),
     configChanges,
     backupDir: null
@@ -452,11 +461,12 @@ function kiloReport() {
 }
 
 function parseArgs(argv) {
-  const out = { apply: false, force: false, agentsOnly: false, configDirs: [] };
+  const out = { apply: false, force: false, agentsOnly: false, skillsOnly: false, configDirs: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--apply') out.apply = true;
     else if (argv[i] === '--force') out.force = true;
     else if (argv[i] === '--agents-only') out.agentsOnly = true;
+    else if (argv[i] === '--skills-only') out.skillsOnly = true;
     else if (argv[i] === '--config-dir') out.configDirs.push(argv[++i]);
     else if (argv[i] === '--home') out.home = argv[++i];
   }
@@ -469,7 +479,7 @@ function main(argv = process.argv.slice(2)) {
   const reports = [];
   try {
     for (const configDir of dirs) {
-      reports.push(applyWiring({ configDir, apply: args.apply, force: args.force, agentsOnly: args.agentsOnly }));
+      reports.push(applyWiring({ configDir, apply: args.apply, force: args.force, agentsOnly: args.agentsOnly, skillsOnly: args.skillsOnly }));
     }
   } catch (e) {
     console.error(JSON.stringify({ ok: false, error: e.message }, null, 2));

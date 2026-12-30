@@ -17,6 +17,7 @@ Slice-4 domain benchmarks: 12 tasks across 12 domains
 
 | Document | What it is |
 |---|---|
+| [QUICKSTART.md](QUICKSTART.md) | First-run setup: skill-layer install for any agent/model, full agent mode, offline demo |
 | [DESIGN-DOCTRINE-AND-SOPS.md](DESIGN-DOCTRINE-AND-SOPS.md) | Normative doctrine + SOPs (incl. SOP-06 capability/leadership, SOP-07 assembly) |
 | [LEADERSHIP-INHERITANCE-SPEC.md](LEADERSHIP-INHERITANCE-SPEC.md) | Domain leadership spec; implementation status header (slices 1–5) |
 | [WINDOWS-KILO-TESTING.md](WINDOWS-KILO-TESTING.md) | Living Kilo/Windows test record, comparison cohorts, quota verdicts |

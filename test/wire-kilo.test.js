@@ -15,7 +15,7 @@ const {
   ROLE_ORDER, agentSlug, buildAgentFile, buildSkillFile, buildInstructions,
   buildPlaybookSkillFile, playbooksForRole,
   buildLeadershipSkillFile, buildContextSkillFile, buildRulesetSkillFile, leadershipForRole,
-  buildWiringAssets, mergeKiloConfig, applyWiring
+  buildWiringAssets, mergeKiloConfig, applyWiring, parseArgs
 } = require('../scripts/wire-kilo');
 const { listCapabilities } = require('../src/core/capability');
 const { listDomains, loadLeadership } = require('../src/core/domain');
@@ -192,6 +192,44 @@ describe('applyWiring against a fixture-local config dir', () => {
     assert.equal(r.agentsOnly, true);
     assert.ok(fs.existsSync(path.join(tmp, 'agents', 'conductor-builder.md')));
     assert.match(fs.readFileSync(path.join(tmp, 'kilo.jsonc'), 'utf8'), /operator comment/, 'config untouched in agents-only mode');
+  });
+
+  it('skills-only writes skills and instructions with merged config, no agent files', () => {
+    seedConfig({ model: 'prov/model-x', customKey: true });
+    const r = applyWiring({ configDir: tmp, apply: true, skillsOnly: true });
+    assert.equal(r.skillsOnly, true);
+    assert.equal(r.filesWritten, r.filesToWrite.length);
+    assert.equal(r.filesToWrite.some((f) => f.startsWith('agents')), false, 'no agent files planned');
+    assert.equal(fs.existsSync(path.join(tmp, 'agents')), false, 'no agents dir created');
+    assert.ok(fs.existsSync(path.join(tmp, 'skills', 'conductor-default-provisioning', 'SKILL.md')));
+    assert.ok(fs.existsSync(path.join(tmp, 'instructions', 'conductor-sops.md')));
+    const cfg = JSON.parse(fs.readFileSync(path.join(tmp, 'kilo.jsonc'), 'utf8'));
+    assert.equal(cfg.customKey, true, 'unrelated keys preserved');
+    assert.deepEqual(cfg.skills.paths, [path.join(tmp, 'skills')]);
+    assert.deepEqual(r.configChanges, ['skills.set', 'instructions.set']);
+  });
+
+  it('JSONC skills-only + agents-only writes skills, no agent files, config untouched', () => {
+    fs.writeFileSync(path.join(tmp, 'kilo.jsonc'), '{\n  // operator comment\n  "model": "prov/model-x"\n}\n');
+    assert.throws(() => applyWiring({ configDir: tmp, apply: true, skillsOnly: true }), /not plain JSON/);
+    const r = applyWiring({ configDir: tmp, apply: true, skillsOnly: true, agentsOnly: true });
+    assert.equal(r.skillsOnly, true);
+    assert.equal(r.agentsOnly, true);
+    assert.equal(fs.existsSync(path.join(tmp, 'agents')), false, 'no agent files in skills-only mode');
+    assert.ok(fs.existsSync(path.join(tmp, 'skills', 'conductor-default-provisioning', 'SKILL.md')));
+    assert.match(fs.readFileSync(path.join(tmp, 'kilo.jsonc'), 'utf8'), /operator comment/, 'config untouched in agents-only mode');
+  });
+});
+
+describe('wire-kilo parseArgs', () => {
+  it('defaults skillsOnly false and --skills-only sets it without affecting other flags', () => {
+    assert.equal(parseArgs([]).skillsOnly, false);
+    assert.equal(parseArgs(['--skills-only']).skillsOnly, true);
+    const both = parseArgs(['--skills-only', '--agents-only', '--apply']);
+    assert.equal(both.skillsOnly, true);
+    assert.equal(both.agentsOnly, true);
+    assert.equal(both.apply, true);
+    assert.equal(parseArgs(['--agents-only']).skillsOnly, false);
   });
 });
 
