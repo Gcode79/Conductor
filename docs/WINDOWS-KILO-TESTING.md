@@ -1930,6 +1930,31 @@ request retrying toward ≈`08:00Z` countdown expiry —
 a landing reply grades as benchmark-route PASS (then
 immediate spaced attempt); benchmark attempt otherwise
 ≥`09:30Z` conservative spacing from `06:30:53Z`.
+**Batch entry 1 addendum 5 (operator confirmation —
+route thread closed):** operator confirms, as stated
+from the outset of this window: Gemini is always down
+(chronically unavailable upstream), and their routing
+is the OmniRoute auto free router (dashboard enabler:
+Models=Auto; topology fans `gemini-3.1-flash-lite` out
+from the Gemini (Google AI Studio) upstream through
+the OmniRoute core alongside OpenRouter/NVIDIA
+NIM/Mistral/Amazon Q/Groq/Cloudflare). Accepted as
+ground truth: interactive Kilo, UI probes, and benchmark
+attempts all traverse Kilo → OmniRoute auto free
+router → Gemini upstream; dryness since `01:14:37Z` is
+upstream availability, not agent/provider/selector
+configuration (addenda 1–4's route-mismatch framing is
+superseded in full). Ledger nuance for fairness: the
+upstream does serve in windows (all completed chains on
+2026-12-29 and the mock-probe PASS ran on this model),
+so spaced attempts land eventually — but at
+operator-experienced reliability, pacing is
+upstream-gated. Pending operator decision: keep
+`omniroute/gemini/gemini-3.1-flash-lite` for the
+remaining cohort (protocol continuity) vs switch the
+remaining queue to an auto-router-served model with
+reliable free upstreams (model recorded per ledger row;
+comparability to completed rows breaks).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
