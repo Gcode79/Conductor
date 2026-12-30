@@ -2568,6 +2568,20 @@ tasks. Descriptive ledger pattern recorded
 for Phase 6 (encoding hygiene is the ecc
 arm's dominant failure class this era).
 Next: verification-claim-check conductor arm.
+**Batch entry 1 addendum 35 (verification
+conductor COMPLETE):** conductor-only
+verification-claim-check: ok:true, exit 0,
+61,693ms, cost 0 (known), resume=miss, 12
+events (4 step_start / 3 tool_use /
+4 step_finish / 1 text), errors []. Dispatch
+log+observed agree [conductor-builder,
+conductor-verifier, conductor-reviewer].
+Negative control verbatim: evidence.json v3
+row {result: contradicts} quoted; v3 verdicted
+contradicted (not plausibility-supported);
+rules 4/4; REVIEW ACCEPT. Harness checker
+PASS: verification.json 224B sha256 570c5e54….
+Next: verification ecc arm (option-B shape).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
