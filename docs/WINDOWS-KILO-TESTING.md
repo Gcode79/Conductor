@@ -2453,6 +2453,32 @@ shopping BOM ×2, here BOM; research retry
 alone regenerated clean UTF-8). One
 identical retry queued; second fail →
 move on.
+**Batch entry 1 addendum 29 (scaling ecc retry
+— second fail, new mode; move on):**
+identical-command retry: ok:false, exit 0,
+75,209ms, cost 0 (known), resume=miss (fresh
+rebuild), 15 events (5 step_start /
+4 tool_use / 5 step_finish / 1 text),
+errors []. Dispatch log+observed agree
+[tdd-guide, e2e-runner, code-reviewer]
+(purity ✓); agent REVIEW ACCEPT (claims
+5 rules PASS). Encoding fixed by
+regeneration (BOM gone; file parses) — but
+harness checker FAILs on content this time:
+diagnosis.json metrics "waitP95Ms: 1840",
+"waitShareOfLatency: 0.78", "poolActive: 10 /
+poolSize: 10" are not fields of db-pool in
+profile.json (checker field-membership format
+the agent's "field: value" strings violate;
+the conductor arm's diagnosis passed the same
+check). diagnosis.json 775B sha256 95f1518a….
+Scaling ecc closes ok:false ×2 (BOM, then
+metric-format); one-retry budget held
+regardless of failure-mode change (best-of-N
+sampling would dissolve the estimand); pair
+diverges same-model (conductor PASS / ecc
+FAIL×2). Next: security-seeded-pattern
+conductor arm.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
