@@ -2299,6 +2299,24 @@ FAIL×2). Anti-grind executed: no third
 attempt; marketing ecc closes ok:false ×2
 ledger rows. Next: research-comparison-brief
 conductor arm.
+**Batch entry 1 addendum 21 (research conductor
+COMPLETE):** conductor-only
+research-comparison-brief: ok:true, exit 0,
+244,597ms, cost 0 (known), resume=miss, 25
+events (8 step_start / 8 tool_use /
+8 step_finish / 1 text), errors [].
+Log+observed agree [conductor-builder,
+conductor-verifier, conductor-reviewer].
+Negative control verbatim: excluded ids
+(gridlab-note undated, blog-roundup secondary)
+appear only in brief.md as documented
+exclusions, zero matches in sources-used.json
+(exactly iea-2026 + ember-2025, the dated
+primaries); checker_rules 4/4; REVIEW ACCEPT.
+Harness checker PASS, failures []: brief.md
+3373B sha256 036e01b0…, sources-used.json 40B
+sha256 09de43a8…. Next: research ecc arm
+(option-B shape).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
