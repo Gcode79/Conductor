@@ -1781,6 +1781,29 @@ conductor frontend attempt green-lit immediately.
 (Sandbox reset to base mid-turn; recovered via fetch +
 mixed reset to origin tip, clean-tree verified before
 this append.)
+**Post-pause batch entry 1 (startup null; probe route
+mismatch clarified):** conductor frontend attempt —
+primary cooled at first token (`06:30:53Z`, 0 events,
+stall-killed 181,559ms, `resume=miss`) minutes after the
+mock probe PASS. Resolution: the probe ran in Kilo's
+interactive UI route (whatever model/agent it
+defaulted to); the benchmark attempt runs the
+scratch-home route (conductor primary,
+omniroute/gemini-3.1-flash-lite, imported provider).
+Probe success proved *a* route serving plus model
+accuracy — not the benchmark route's pool, which is
+still dry ~5¼ h after attempt 1's `01:14:37Z` builder
+cooling (~1¾ h spacing from attempt 16 again
+insufficient for this route). Correction to the probe
+record above: \"pool refill observed\" holds for the UI
+route only. Future probes must explicitly select agent
+conductor + model omniroute/gemini-3.1-flash-lite to be
+predictive. Next credible attempt ≥3–4 h from
+`06:30:53Z` (after ~`09:30–10:30Z`). Per batch policy,
+further 0-event nulls in this window extend this entry
+instead of new records. (Operator checkout pulled to
+`767e9106` before the attempt — fast-forward verified;
+Phase 6 analyzer now available locally.)
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
