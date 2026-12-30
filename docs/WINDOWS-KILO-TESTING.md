@@ -1507,6 +1507,20 @@ REJECT documents an ECC verification-stage false negative
 — evidence-rule-following reviewer, unreliable automated
 detector beneath it. Conductor frontend is the symmetry
 check next.
+**Frontend conductor attempt 1 (quota DNF, pool
+carryover):** ran minutes after the ecc attempt-2 chain
+had spent the window (that chain's transient cooling
+`01:08:14Z`, 460,515ms run). Log dispatch
+`["conductor-builder"]` (event-based order empty — the
+known conductor-primary event-extraction gap; log
+authoritative): builder underway (10 events, 3 `tool_use`,
+3 `step_finish`) when `conductor-builder` cooled at
+`01:14:37Z`; no artifacts written yet, stall-killed at
+201,813ms, checker FAIL both missing, `resume=miss`
+(nothing to snapshot). Reads as carryover pool exhaustion
+from the back-to-back ecc chain, not arm signal — the
+spaced conductor symmetry retry (≥30–60 min from
+`01:14:37Z`) is still owed.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
