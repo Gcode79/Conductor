@@ -2337,6 +2337,23 @@ UTF-8). Checker-authority datum again (cf.
 addenda 18/19/20 family). One identical-
 command retry queued (marketing precedent);
 second fail → move on.
+**Batch entry 1 addendum 23 (research ecc
+retry COMPLETE):** identical-command retry:
+ok:true, exit 0, 98,224ms, cost 0 (known),
+resume=miss (fresh rebuild again), 22 events
+(7 step_start / 7 tool_use / 7 step_finish /
+1 text), errors []. Dispatch log+observed
+agree [tdd-guide, e2e-runner, code-reviewer]
+(purity ✓); REVIEW ACCEPT, rules 4/4,
+negative controls empty. Harness checker
+PASS: brief.md 3289B sha256 a387c361…,
+sources-used.json 42B sha256 6705ac0d… —
+UTF-8 this time (the attempt-1 encoding
+failure was regeneration variance, not a
+systematic habit; contrast marketing's
+bare-number shape ×2). Research cohort
+complete both arms same-model. Next:
+shopping-total-cost conductor arm.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
