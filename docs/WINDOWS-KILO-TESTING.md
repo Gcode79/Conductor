@@ -2121,6 +2121,25 @@ a CLI-unresolvable built-in, the benchmark fork
 (concrete omniroute/openrouter :free key vs
 combined real-home) returns to operator on
 attempt 20.
+**Batch entry 1 addendum 13 (operator locks
+OpenRouter free; concrete key for CLI):**
+operator decision: "Openrouter free since its
+already locked in" — picker-id hunt closed by
+operator. Translation recorded honestly: the UI
+router pseudo-id is CLI-unresolvable (attempts
+18/19 + real-home probe, addenda 8/10/11), so
+the benchmark runs a concrete OpenRouter-free
+model from the locked route's configured pool
+instead of the dynamic selector. Attempt 20
+model: `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`
+(proven omniroute provider path; operator-
+generated provider fragment reused unchanged —
+only the model string differs from attempt 19).
+Deviation noted: a fixed concrete model replaces
+per-request router selection; ledger `model`
+records the exact key (comparability record).
+Swap cost is one string if the pick disagrees
+with operator intent.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
