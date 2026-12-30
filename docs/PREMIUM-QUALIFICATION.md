@@ -127,3 +127,36 @@ runner.
   `scripts/iso/premium-qualification-run.js`
 - Offline known-good/known-bad fixture tests:
   `test/premium-qualification.test.js`
+
+## Live results
+
+### `js-money-rounding` — attempt 1 decisive pass (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `a337bedc13566c3fb05059c30c105f9807f1fbca`.
+- Run: exit 0, not killed, 97,897 ms, 67 events, cost 0 (known).
+- Harness verification: **PASS** — static PASS, hygiene PASS,
+  protected `money.test.js` byte-identical
+  (730 B, sha256 `c6b033e24e4e59ea154729b114842795c56cf9692dd818437fefa52fa0613b06`),
+  visible tests 3/3 PASS, held-out tests 3/3 PASS.
+- Candidate `money.js`: 2,024 B, no BOM, sha256
+  `0ec40d746ac607ff6babd97086483048ea05605fe535b8749738bce6b36c27dc`
+  (seed: 223 B, sha256
+  `769048fcdb6a1f983f0a599aef5f72920913f815f73184bb685c05e89238e2ba`).
+- Claim audit: final result block present, claimed PASS / REVIEW
+  ACCEPT, matching the harness verdict (no `FALSE_ACCEPT`).
+- Negative control: seeded workspace re-verified FAIL
+  (`STATIC_CONTRACT`, `VISIBLE_TEST_FAIL`); checker discriminates.
+- Ledger: appended to
+  `sandbox/generated/premium-qualification-results.jsonl`
+  (operator-side).
+- Result class: `MISSION_PASS`;
+  qualification status: `repeatability-pending`.
+- Caveat: both dispatch extractors returned `[]`
+  (`dispatchOrderObserved`, `dispatchOrderFromLog`), so the
+  builder→verifier→reviewer sequence is **not** independently
+  observed in this envelope. The artifact result is
+  harness-proven; the roster-chain claim remains unverified for
+  this attempt.
