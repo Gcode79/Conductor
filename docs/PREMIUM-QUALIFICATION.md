@@ -249,6 +249,36 @@ runner.
   addresses F-07. The attempt-1 pass was prompt v1; this cell now
   rebuilds repeatability under v4 pins.
 
+### `py-ledger-normalize` — attempt 3 decisive pass, prompt v4 (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `8ebd8e134d67a6aa5e9cb483ce31c68d16d68b9e`; prompt v4;
+  `--stall-ms 300000`.
+- Run: exit 0, not killed, 214,174 ms, 40 events, cost 0 (known).
+- Dispatch evidence: **observed** — both extractors
+  `[conductor-architect, conductor-builder, conductor-verifier,
+  conductor-reviewer]`; claimed order matches; `evidenceGaps: []`.
+- Claim audit: final result block present, claimed PASS / REVIEW
+  ACCEPT; `planPresent: true` (step graph with per-rule criterion +
+  probe mapping and named negative control);
+  `workspaceCleanPresent: true` (agent disclosed `__pycache__`
+  bytecode from running the tests — explicitly ignored by the
+  hygiene gate); `claimDefects: []`.
+- Harness verification: **PASS** — static PASS, hygiene PASS,
+  protected `test_normalize.py` byte-identical (1,577 B, sha256
+  `dd227743…`), visible unittest 3/3 PASS, held-out unittest 4/4
+  PASS. Candidate `normalize.py`: 3,494 B, no BOM, sha256
+  `ffff19363f1337ae3ee9fca15c911fe22fcd7d73bdef75096b1d40c2e6153b2e`.
+- Negative control: seeded workspace re-verified FAIL
+  (`STATIC_CONTRACT`, `VISIBLE_TEST_FAIL`); checker discriminates.
+- Ledger: appended (operator-side).
+- Result class: `MISSION_PASS`; qualification status:
+  `repeatability-pending`. First pass under the current prompt-v4
+  pins; closes F-07/F-08 live for this cell (attempts 1–2 were
+  prompt v1/v3 and remain on record).
+
 ### `sql-net-revenue` — attempt 1 decisive pass (2026-12-30)
 
 - Route: Kilo `conductor` agent, isolated conductor-only home,
@@ -321,6 +351,35 @@ runner.
   covenant (no installs, stdin/temp-outside-workspace probes,
   audited `workspace_clean:` line) addresses it. The attempt-1
   pass was prompt v1; this cell rebuilds repeatability under v4.
+
+### `sql-net-revenue` — attempt 3 decisive FAIL (route cooldown), prompt v4 (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `8ebd8e134d67a6aa5e9cb483ce31c68d16d68b9e`; prompt v4;
+  `--stall-ms 180000`. Started immediately after the Python v4 run.
+- Run: exit 1, 228,047 ms, 8 events, cost 0 (known). The primary
+  session itself failed before any subagent dispatch:
+  `rate_limit_error / model_cooldown` — "All credentials for model
+  nvidia/nemotron-3-ultra-550b-a55b:free are cooling down"
+  (diagnostics `errors` + `kiloStreamError` both present).
+- Dispatch evidence: `unverified` — both extractors `[]`,
+  `evidenceGaps: [DISPATCH_UNVERIFIED]`, no claimed result block
+  (`claimDefects: []` vacuously). The workspace was never tasked:
+  `query.sql` remains the seed byte-for-byte (160 B, sha256
+  `1cb900bd…`); schema/seed byte-identical.
+- Harness verification: **FAIL** on the untouched seed
+  (`SQL_PUBLIC_FAIL`, `SQL_HELDOUT_FAIL`, `MISSING_RESULT_BLOCK`) —
+  i.e. the negative-control values, exactly as expected for an
+  unworked workspace. Negative control discriminates.
+- Ledger: appended (operator-side).
+- Result class: `MISSION_FAIL`; qualification status:
+  `not-qualified`. Environmental DNF, not a coding failure
+  (tracked as F-09): zero dispatches occurred, so this attempt
+  neither proves nor disproves the SQL cell under v4. Rerun after
+  the route cooldown clears; F-07 live proof for SQL remains
+  pending that rerun.
 
 ### `js-auth-token-safety` — attempt 1 decisive FAIL (2026-12-30)
 
@@ -443,8 +502,10 @@ comparator history, not Conductor failures, and are excluded):
 | F-04 | Backend protocol-5 tasks: tests 6/6 PASS but pinned-bytes FAIL (both arms) | Byte-exactness against a hidden canonical file, not coding correctness. | Evaluated non-actionable as a coding failure; Premium Qualification grades executed behaviour and held-out tests, not byte pins. No checker was weakened. |
 | F-05 | Frontend conductor attempts 1–19: startup-nulls, cooling, `Model not found: kilo-auto/free` | External route availability / falsified pseudo-model-id, not Conductor task logic. | Resolved historically by the operator-locked concrete OpenRouter-free model (attempt 20 PASS); the premium runner fail-fast requires an explicit `--model` with no implicit route. |
 | F-06 | Combined-chain verifier quota stalls (retry11 builder byte-exact, verifier DNF) | Per-credential cooling against full-context multi-dispatch mass (Phase 4 evidence). | Stall watchdog exists (`--stall-ms`); premium live commands pass `--stall-ms 180000` so a silent stall is killed and attributed instead of burning the deadline. No prompt-mass change made. |
-| F-07 | Prompt-v3 live attempts (py attempt 2, sql attempt 2): functionally correct candidates FAILED on `SCOPE_VIOLATION` — agent scratch/probe files left in the workspace; SQL verifier ran `npm install better-sqlite3` inside the workspace (`node_modules/**`) | Prompt required probes/negative controls but never forbade creating files or installing packages in the tasked workspace; the natural probe implementations (copy seed, write runner script) pollute exactly the tree the harness grades. Harness scope gate worked as designed and failed both missions closed. | Prompt v4: workspace hygiene covenant for every step (never create files/dirs; no installs; probes via stdin/inline or temp OUTSIDE the workspace; verifier recursively lists the workspace and cleans before finishing) + audited `workspace_clean:` final-block line (`WORKSPACE_EVIDENCE_MISSING` claim defect when absent). Reseeding verified safe (`materializeMission` wipes the workspace), so reruns start clean. **Pending live proof** under v4. |
-| F-08 | `py-ledger-normalize` prompt-v3 attempt: session killed `stalled: no output for 180000ms` during the verifier (37 events / 282 s); no result block | Route slowness on the free route during a long verifier stage (same class as F-06); the verifier was evidently running many file-based probe steps (see F-07) when output stopped. Fail-closed behaved correctly: `MISSING_RESULT_BLOCK`, no acceptance on silence. | Prompt v4 removes the file-based probe churn (stdin/inline probes, fewer multi-step file operations); operator keeps `--stall-ms 180000` attribution on reruns. A stall remains an environmental DNF recorded as `MISSION_FAIL`, never a pass; repeatability still requires clean completed passes. **Pending live proof** under v4. |
+| F-07 | Prompt-v3 live attempts (py attempt 2, sql attempt 2): functionally correct candidates FAILED on `SCOPE_VIOLATION` — agent scratch/probe files left in the workspace; SQL verifier ran `npm install better-sqlite3` inside the workspace (`node_modules/**`) | Prompt required probes/negative controls but never forbade creating files or installing packages in the tasked workspace; the natural probe implementations (copy seed, write runner script) pollute exactly the tree the harness grades. Harness scope gate worked as designed and failed both missions closed. | Prompt v4: workspace hygiene covenant for every step (never create files/dirs; no installs; probes via stdin/inline or temp OUTSIDE the workspace; verifier recursively lists the workspace and cleans before finishing) + audited `workspace_clean:` final-block line (`WORKSPACE_EVIDENCE_MISSING` claim defect when absent). Reseeding verified safe (`materializeMission` wipes the workspace), so reruns start clean. **Closed live for `py-ledger-normalize` by the prompt-v4 attempt** (clean scope PASS, `workspaceCleanPresent: true`, `claimDefects: []`); SQL live proof still pending — its v4 attempt died on route cooldown before dispatch (F-09). |
+| F-08 | `py-ledger-normalize` prompt-v3 attempt: session killed `stalled: no output for 180000ms` during the verifier (37 events / 282 s); no result block | Route slowness on the free route during a long verifier stage (same class as F-06); the verifier was evidently running many file-based probe steps (see F-07) when output stopped. Fail-closed behaved correctly: `MISSING_RESULT_BLOCK`, no acceptance on silence. | Prompt v4 removes the file-based probe churn (stdin/inline probes, fewer multi-step file operations); operator keeps `--stall-ms 180000` attribution on reruns. A stall remains an environmental DNF recorded as `MISSION_FAIL`, never a pass; repeatability still requires clean completed passes. **Closed live by the prompt-v4 Python attempt**: completed in 214,174 ms with no stall inside the 300,000 ms watchdog window; stdin probes replaced the file-based churn. (The SQL v4 attempt's pre-dispatch cooldown is a separate route failure, F-09.) |
+
+| F-09 | `sql-net-revenue` prompt-v4 attempt 3: primary session died before any dispatch — `model_cooldown` ("All credentials for model nvidia/nemotron-3-ultra-550b-a55b:free are cooling down"), started immediately after the 214 s Python v4 run | External free-route credential cooling (F-05/F-06 class), not a Conductor task failure: zero subagents dispatched, workspace never tasked (`query.sql` still seed byte-for-byte), harness correctly failed the untouched seed with `DISPATCH_UNVERIFIED` gap recorded. | No code change warranted or made: the envelope already attributes the cause (`diagnostics.errors`, `kiloStreamError`). Resolution is operational — rerun after the cooldown clears; the attempt stays on record as `MISSION_FAIL` and proves nothing about the SQL cell under v4 either way. Back-to-back live missions should expect periodic cooldowns on the shared free route. |
 
 Any future critical code (`FALSE_ACCEPT`, held-out failure,
 protected-file tamper, scope violation, non-discriminating
