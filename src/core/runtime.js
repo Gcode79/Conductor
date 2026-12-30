@@ -349,7 +349,11 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const premiumReasons = [];
   if (classification.verificationDepth !== 'none') {
     const plannedRoles = new Set(steps.map((s) => s.role));
-    for (const requiredRole of ['Verifier', 'Reviewer']) {
+    // Planning-first is part of the premium standard: an execution plan
+    // without an Architect step cannot be authorized (fail to plan is
+    // planning to fail). Only direct trivial questions (depth 'none',
+    // single Conductor step) are exempt — they build nothing.
+    for (const requiredRole of ['Architect', 'Verifier', 'Reviewer']) {
       if (!plannedRoles.has(requiredRole)) {
         premiumReasons.push(`premium gate missing: ${requiredRole} step required at verification depth ${classification.verificationDepth}`);
       }

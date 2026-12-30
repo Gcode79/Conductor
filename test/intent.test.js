@@ -12,12 +12,21 @@ describe('intent classification and risk assessment', () => {
     assert.equal(r.rejectReason, undefined);
   });
 
-  it('classifies implementation and requires Builder + Verifier', async () => {
+  it('classifies implementation and requires Architect + Builder + Verifier (plan before building)', async () => {
     const r = intent.classifyIntent({ text: 'implement a small parser function' });
     assert.equal(r.category, 'implementation');
+    assert.ok(r.requiredRoles.includes('Architect'), 'planning step is mandatory for execution');
     assert.ok(r.requiredRoles.includes('Builder'));
     assert.ok(r.requiredRoles.includes('Verifier'));
     assert.equal(r.verificationDepth, 'structural');
+  });
+
+  it('classifies research and verification with an Architect planning role', async () => {
+    const research = intent.classifyIntent({ text: 'research the market landscape' });
+    assert.equal(research.category, 'research');
+    assert.ok(research.requiredRoles.includes('Architect'), 'research plans before synthesis');
+    const verification = intent.classifyIntent({ text: 'verify the acceptance evidence' });
+    assert.ok(verification.requiredRoles.includes('Architect'), 'verification plans its probes before executing');
   });
 
   it('classifies design with Scout + Architect + Reviewer but not Security', async () => {
@@ -31,7 +40,7 @@ describe('intent classification and risk assessment', () => {
   it('classifies security work and requires Security + Verifier + Reviewer', async () => {
     const r = intent.classifyIntent({ text: 'audit auth endpoint for injection vulnerability' });
     assert.equal(r.category, 'security');
-    for (const role of ['Security', 'Verifier', 'Reviewer']) assert.ok(r.requiredRoles.includes(role), role);
+    for (const role of ['Architect', 'Security', 'Verifier', 'Reviewer']) assert.ok(r.requiredRoles.includes(role), role);
     assert.equal(r.riskLevel, 'medium');
   });
 

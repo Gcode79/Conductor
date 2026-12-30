@@ -141,8 +141,12 @@ describe('runtime contextDedup (opt-in)', () => {
     assert.ok(reduction > 0, 'dedup run sends fewer prompt chars');
     assert.equal(reduction, deduped.r.metrics.dedupedChars, 'accounting equals measured reduction (C-040 evidence)');
 
+    // Planning-first: the Architect is now the first dispatch and carries
+    // the full ruleset; the Builder (second dispatch) references it.
+    const architect = deduped.seen.find((q) => q.identity.roleId === 'Architect');
+    assert.ok(architect.inputs.prompt.includes('[COMMON RULESET'), 'first occurrence carries full ruleset');
     const builder = deduped.seen.find((q) => q.identity.roleId === 'Builder');
-    assert.ok(builder.inputs.prompt.includes('[COMMON RULESET'), 'first occurrence carries full ruleset');
+    assert.ok(builder.inputs.prompt.includes('deduped section ruleset'), 'later dispatch references the ruleset');
     const verifier = deduped.seen.find((q) => q.identity.roleId === 'Verifier');
     assert.ok(verifier.inputs.prompt.includes('deduped section ruleset'), 'later dispatch references the ruleset');
     assert.ok(!verifier.inputs.prompt.includes('[COMMON RULESET —'), 'full ruleset header not re-sent');
@@ -154,7 +158,7 @@ describe('runtime contextDedup (opt-in)', () => {
     assert.equal(first.r.outcome, 'accepted', first.r.reasons.join(' | '));
     const second = await capturingRun('dedup-on-3b', { contextDedup: true });
     assert.equal(second.r.outcome, 'accepted', second.r.reasons.join(' | '));
-    const builder = second.seen.find((q) => q.identity.roleId === 'Builder');
-    assert.ok(builder.inputs.prompt.includes('[COMMON RULESET'), 'new run first dispatch is full again');
+    const architect = second.seen.find((q) => q.identity.roleId === 'Architect');
+    assert.ok(architect.inputs.prompt.includes('[COMMON RULESET'), 'new run first dispatch is full again');
   });
 });

@@ -93,9 +93,13 @@ describe('code review findings - regressions (round 2)', () => {
   });
 
   it('ORC-020: the absolute deadline bounds retries as well as the first call', async () => {
-    const r = await run({ scenarioMap: { s1: 'recoverable_failure' }, budgets: { maxAttempts: 3, deadlineMs: 15 } });
+    // Planning-first: the Architect dispatch (10ms) precedes the builder.
+    // deadlineMs 25 admits the plan + first builder attempt (recoverable,
+    // retry counted), then the retry crosses the deadline and blocks:
+    // 3 calls total, exactly 1 recovery attempt.
+    const r = await run({ scenarioMap: { s1: 'recoverable_failure' }, budgets: { maxAttempts: 3, deadlineMs: 25 } });
     assert.equal(r.outcome, 'blocked');
-    assert.equal(r.metrics.simulatedExecutionCalls, 2);
+    assert.equal(r.metrics.simulatedExecutionCalls, 3);
     assert.equal(r.metrics.recoveryAttempts, 1);
   });
 

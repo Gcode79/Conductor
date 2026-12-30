@@ -104,7 +104,7 @@ describe('parallel wave execution', () => {
     // Evidence collection remains in plan order despite completion order:
     // within-wave dispatch and step records follow ROLE_ORDER (Verifier
     // before Reviewer), exactly as in the pre-parallel serial runtime.
-    assert.deepEqual(r.steps.map((s) => s.role), ['Builder', 'Verifier', 'Reviewer']);
+    assert.deepEqual(r.steps.map((s) => s.role), ['Architect', 'Builder', 'Verifier', 'Reviewer']);
   });
 
   it('maxParallel=1 serializes wave dispatch and still accepts', async () => {
@@ -143,9 +143,15 @@ describe('parallel wave execution', () => {
 
   it('a throwing adapter exhausts bounded retries, then fails closed with diagnoses', async () => {
     let calls = 0;
+    const ok = createMockAdapter({});
     const r = await runtime.runWorkflow(RUN({
+      // Only the Builder dispatch throws: planning (Architect) succeeds,
+      // then the builder exhausts its bounded retries and fails closed.
       adapterFactory: () => ({
-        execute: async () => { calls += 1; throw new Error('boom'); }
+        execute: async (req) => {
+          if (req.identity.roleId === 'Builder') { calls += 1; throw new Error('boom'); }
+          return ok.execute(req);
+        }
       })
     }));
     assert.equal(r.outcome, 'failed');
@@ -250,7 +256,7 @@ describe('task-set lanes (parallel builder fan-out, quality gates unchanged)', (
     assert.equal(r.outcome, 'accepted', r.reasons.join(' | '));
     assert.ok(state.peak >= 2, `builder lanes overlapped, peak=${state.peak}`);
     assert.ok(r.metrics.maxConcurrentDispatches >= 2);
-    assert.equal(r.metrics.workflowSteps, 4, '2 builder lanes + verifier + reviewer');
+    assert.equal(r.metrics.workflowSteps, 5, 'architect + 2 builder lanes + verifier + reviewer');
     const laneReqs = seen.filter((q) => q.identity.roleId === 'Builder');
     assert.equal(laneReqs.length, 2);
     for (const q of laneReqs) {

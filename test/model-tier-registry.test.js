@@ -307,7 +307,9 @@ describe('benchmark entry paid tier route (offline fixture spawn)', () => {
   });
 
   it('C: Conductor drives a paid route to acceptance with cost accounting', async () => {
+    // Planning-first: Architect + Builder + Verifier + Reviewer = 4 paid dispatches.
     const spawnImpl = createFakeSpawn([
+      { events: withCost(EVENTS.successWithTests, 0.01) },
       { events: withCost(EVENTS.successWithTests, 0.01) },
       { events: withCost(EVENTS.successWithTests, 0.01) },
       { events: withCost(EVENTS.reviewerAccept, 0.01) }
@@ -317,6 +319,6 @@ describe('benchmark entry paid tier route (offline fixture spawn)', () => {
     const result = JSON.parse(fs.readFileSync(path.join(r.outDir, 'result.json'), 'utf8'));
     assert.equal(result.outcome, 'accepted');
     assert.equal(result.tier.tier, 'paid');
-    assert.ok(Math.abs(result.metrics.simulatedResourceConsumption.cost - 0.03) < 1e-9);
+    assert.ok(Math.abs(result.metrics.simulatedResourceConsumption.cost - 0.04) < 1e-9);
   });
 });

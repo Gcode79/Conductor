@@ -13,10 +13,13 @@ const { basePolicy } = require('../src/harness/benchmark');
 const DIR = path.join(__dirname, '..', 'evidence', 'workflow-test');
 
 const WORKFLOWS = [
-  { name: 'implementation', text: 'implement a small parser function', firstStep: 's1', firstRole: 'Builder' },
+  // Planning-first: implementation and verification now open with the
+  // Architect step (ar1); design/research open with Scout discovery and
+  // security with the Security consultation, all feeding the plan.
+  { name: 'implementation', text: 'implement a small parser function', firstStep: 'ar1', firstRole: 'Architect' },
   { name: 'design', text: 'design a premium landing page direction', firstStep: 'sc1', firstRole: 'Scout' },
   { name: 'security', text: 'security audit authentication', firstStep: 'sec1', firstRole: 'Security' },
-  { name: 'verification', text: 'verify the acceptance evidence and run a negative control', firstStep: 's1', firstRole: 'Builder' },
+  { name: 'verification', text: 'verify the acceptance evidence and run a negative control', firstStep: 'ar1', firstRole: 'Architect' },
   { name: 'research', text: 'research the market landscape for orchestration products', firstStep: 'sc1', firstRole: 'Scout' }
 ];
 
@@ -61,6 +64,19 @@ describe('Finding D - workflow matrix', () => {
       assert.ok(denied, 'ledger must record the denied grant');
     });
   }
+
+  it('planning-first: every execution plan puts Architect before Builder; a question stays direct', async () => {
+    for (const wf of WORKFLOWS) {
+      const r = await run(wf);
+      assert.equal(r.outcome, 'accepted', `${wf.name}: ${JSON.stringify(r.reasons)}`);
+      const roles = r.steps.map((s) => s.role);
+      assert.ok(roles.includes('Architect'), `${wf.name}: Architect step required (${roles.join(',')})`);
+      assert.ok(roles.indexOf('Architect') < roles.indexOf('Builder'), `${wf.name}: plan precedes building (${roles.join(',')})`);
+      assert.ok(r.steps.every((s) => !s.dependsOn || !s.dependsOn.includes('ar1') || s.role === 'Builder'), `${wf.name}: only the builder consumes the plan directly`);
+    }
+    const q = runtime.planSteps({ classification: { category: 'question', riskLevel: 'low', requiredRoles: ['Conductor'], verificationDepth: 'none' }, capabilities: [] });
+    assert.deepEqual(q, [{ id: 's1', role: 'Conductor', direct: true, dependsOn: [] }]);
+  });
 
   it('minimal coordination for a simple question (no full team)', async () => {
     const r = await run({ name: 'question', text: 'what does the retry event mean?' });

@@ -72,6 +72,7 @@
       "csrf"
     ],
     "requiredRoles": [
+      "Architect",
       "Security",
       "Verifier",
       "Reviewer"
@@ -129,6 +130,7 @@
     ],
     "requiredRoles": [
       "Scout",
+      "Architect",
       "Security",
       "Reviewer"
     ],
@@ -185,6 +187,7 @@
       "feature"
     ],
     "requiredRoles": [
+      "Architect",
       "Builder",
       "Verifier"
     ],
@@ -241,6 +244,7 @@
     ],
     "requiredRoles": [
       "Scout",
+      "Architect",
       "Reviewer"
     ],
     "permittedOperations": [
@@ -291,6 +295,7 @@
       "control"
     ],
     "requiredRoles": [
+      "Architect",
       "Verifier",
       "Reviewer"
     ],

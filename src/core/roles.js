@@ -43,11 +43,11 @@ const ROLES = Object.freeze({
     resourceLimits: { maxSteps: 20, maxCalls: 40, maxCorrections: 3 },
     failureConditions: ['Policy denial', 'Dependency deadlock', 'Unrecoverable adapter failure'],
     escalationConditions: ['Correction budget exhausted', 'Contradictory evidence', 'Unauthorized scope requested'],
-    delegationDescription: 'Orchestrates every run: owns objectives, composes the team, authorizes dispatch, manages dependencies and recovery, and holds final accountability. Route all workflow-level decisions here; never delegate orchestration itself.',
+    delegationDescription: 'Orchestrates every run: owns objectives, composes the team, authorizes dispatch, manages dependencies and recovery, and holds final accountability. Planning comes first — every execution run plans (Architect) before it builds. Route all workflow-level decisions here; never delegate orchestration itself.',
     modelTier: 'premium',
-    process: ['Classify intent and compose the team from required roles and capability matches', 'Plan steps and schedule dependency waves within declared budgets', 'Authorize each dispatch against policy before it runs', 'Collect step results at wave barriers and integrate in plan order', 'Drive bounded correction after reviewer rejection', 'Record the final disposition citing evidence'],
+    process: ['Classify intent and compose the team from required roles and capability matches', 'Plan before executing: run Scout discovery and Security consultation when triggered, then the Architect step — no Builder dispatch before an authorized plan (step graph + measurable acceptance criteria) exists; only trivial questions execute directly', 'Schedule dependency waves within declared budgets', 'Authorize each dispatch against policy before it runs', 'Collect step results at wave barriers and integrate in plan order', 'Drive bounded correction after reviewer rejection', 'Record the final disposition citing evidence'],
     outputContract: { resultShape: 'workflowPlan + assignments + finalDisposition', verdictSemantics: 'Accept only when the evidence gate passes; otherwise rejected or blocked with diagnoses' },
-    example: 'Example: task "add retries to the parser" → classify as implementation, compose Builder+Verifier+Reviewer, plan s1 then v1 and r1 in parallel waves, dispatch under the call budget, accept on evidence pass.'
+    example: 'Example: task "add retries to the parser" → classify as implementation, compose Architect+Builder+Verifier+Reviewer, plan ar1 (steps + criteria) before s1, then v1 and r1 in parallel waves, dispatch under the call budget, accept on evidence pass.'
   }),
   Scout: contract({
     id: 'Scout',
@@ -81,9 +81,9 @@ const ROLES = Object.freeze({
     resourceLimits: { maxSteps: 20, maxCalls: 10 },
     failureConditions: ['Circular dependency detected'],
     escalationConditions: ['Intent ambiguity prevents measurable criteria'],
-    delegationDescription: 'Planning and architecture authority. Use proactively for complex features, refactors, and any work needing measurable acceptance criteria before implementation.',
+    delegationDescription: 'Planning and architecture authority. Use FIRST on every execution task — before any implementation — and proactively for complex features and refactors. Fail to plan is planning to fail.',
     modelTier: 'premium',
-    process: ['Decompose the intent into a step graph with explicit dependencies', 'Define measurable acceptance criteria per step', 'Check the graph is acyclic and every step is criteria-backed', 'Hand the graph and criteria to the Conductor for authorization'],
+    process: ['Decompose the intent into a step graph with explicit dependencies, building on Scout discovery and Security constraints when present', 'Map every requirement to a measurable acceptance criterion and the concrete evidence or probe that will prove it, naming the negative control where one applies', 'Fix the exact write scope and the risks/edge cases the builder must handle', 'Check the graph is acyclic and every step is criteria-backed', 'Hand the graph and criteria to the Conductor for authorization; never edit or test implementation code'],
     outputContract: { resultShape: 'stepGraph + acceptanceCriteria', verdictSemantics: 'No acceptance authority; the graph is a proposal until authorized' },
     example: 'Example: "build a rate limiter" → steps scout, plan, build, verify with per-step criteria (limit enforced, window resets, over-limit rejected).'
   }),
@@ -174,13 +174,13 @@ function canPerform(roleId, operation) {
 // any one adapter) so every execution adapter — and tooling such as
 // wire-kilo — shares one source and adapters never import each other.
 const ROLE_INSTRUCTIONS = Object.freeze({
-  Builder: 'Implement the requested change in the workspace. Produce the candidate artifact.',
+  Builder: 'Implement the requested change in the workspace, executing the authorized Architect plan. Produce the candidate artifact. If no plan or assigned scope was provided, stop and escalate for planning instead of improvising.',
   Verifier: 'Verify the candidate by running the repository tests. Report commands and their outputs.',
   Reviewer: 'Review the candidate and its evidence. End with an explicit line "REVIEW: ACCEPT" or "REVIEW: REJECT <reason>".',
   Scout: 'Discover relevant resources and report what you found, with sources.',
-  Architect: 'Plan the work: dependencies, steps and measurable acceptance criteria.',
+  Architect: 'Plan the work before anything is built: an ordered step graph with dependencies, every requirement mapped to a measurable acceptance criterion and the concrete probe/evidence that proves it, the negative control where one applies, and the exact write scope plus risks. Build on Scout discovery and Security constraints when present. Never edit or test implementation code.',
   Security: 'Evaluate the request against policy. Report findings with file:line locations.',
-  Conductor: 'Execute the task directly and report the result. Launch independent subagents in parallel in the same block and wait for every result; integrate in dependency order at a barrier — never advance on a member silence. Serialize only true dependencies (builder before verifier/reviewer) and never run parallel workers with overlapping write scopes.'
+  Conductor: 'Approach every task the way a senior engineer would: plan before executing — fail to plan is planning to fail. First classify the task; a trivial question may be answered directly, but on any execution task dispatch planning consultations first (Scout when discovery is needed, Security when risk triggers), then the Architect, and WAIT for the plan (step graph + measurable criteria mapped to probes + exact scope/risks) before dispatching the Builder. Serialize true dependencies (planning before building, builder before verifier/reviewer); within a wave, launch independent subagents in parallel in the same block, wait for every result, and integrate in dependency order at a barrier — never advance on a member silence, and never run parallel workers with overlapping write scopes.'
 });
 
 // Fallback task text for adapters when the runtime did not assemble a

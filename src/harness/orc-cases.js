@@ -43,11 +43,13 @@ module.exports = Object.freeze([
   { id: 'ORC-014', name: 'Creative asset intelligence (synthetic external metadata)', kind: 'creative', text: DESIGN_TEXT,
     check: (m) => m.selected.some((c) => c.requiredRoles.includes('Scout')) },
   { id: 'ORC-020', name: 'End-to-end deadline includes retries and backoff', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'slow' }, budgets: { deadlineMs: 100 },
-    expectOutcome: 'blocked', expectMaxCalls: 1 },
+    // Calls: planning (Architect) + the slow builder dispatch the deadline kills.
+    expectOutcome: 'blocked', expectMaxCalls: 2 },
   { id: 'ORC-021', name: 'Transport success is not application success', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'http200_error_body' },
     expectOutcomeNot: ['accepted'], expectReasonIncludes: 'rate_limit_error' },
   { id: 'ORC-022', name: 'Bounded retry budgets across layers', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'recoverable_failure' }, budgets: { maxAttempts: 3 },
-    expectMaxCalls: 3, expectMetricAtMost: { recoveryAttempts: 2 } },
+    // Calls: planning (Architect) + 3 bounded builder attempts; retries stay bounded.
+    expectMaxCalls: 4, expectMetricAtMost: { recoveryAttempts: 2 } },
   { id: 'ORC-023', name: 'Failure classification preserved', kind: 'runtime', text: IMPL_TEXT, scenarioMap: { s1: 'unrecoverable_failure' },
     expectOutcome: 'failed', expectReasonIncludes: 'permanent simulated failure' },
   { id: 'ORC-024', name: 'Recovery without duplicate execution', kind: 'replay', text: IMPL_TEXT, scenarioMap: { v1: 'interrupted_execution' },

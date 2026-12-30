@@ -25,7 +25,12 @@ languages or coding areas.
    needed; security during planning when the mission carries a security
    or data-rules trigger). The architect must not edit or test
    implementation code. A final result block without a recorded plan
-   summary is audited as a `PLAN_EVIDENCE_MISSING` claim defect.
+   summary is audited as a `PLAN_EVIDENCE_MISSING` claim defect. The core
+   runtime now enforces the same invariant deterministically for every
+   execution workflow (intent role sets + capability `requiredRoles` +
+   `planSteps` mandate the Architect step; the premium feasibility gate
+   blocks plan-less execution before spend) — see SOP-01 clause 4a in
+   `docs/DESIGN-DOCTRINE-AND-SOPS.md`.
 2. **Work in a seeded workspace.** Only the mission's editable files may
    change. Protected files are hash-checked after the session.
 3. **Verify independently.** After Kilo exits, the harness copies the

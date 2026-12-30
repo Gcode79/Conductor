@@ -2,6 +2,11 @@
 
 // Intent classification and risk assessment. Deterministic keyword rules.
 // Selects roles from task requirements - never a fixed full team.
+// Planning-first (operator directive 2026-12-30): every execution category
+// carries the Architect, so a plan (step graph + measurable criteria)
+// exists before any Builder dispatch. Only trivial questions run direct
+// under the Conductor alone — the analogue of answering a simple question
+// without convening a team, never a licence to build unplanned work.
 
 const CATEGORY_RULES = Object.freeze([
   { category: 'design', patterns: ['design', 'visual', 'landing', 'interface', 'ui', 'ux', 'brand', 'creative'] },
@@ -21,11 +26,11 @@ const RISK_SIGNALS = Object.freeze([
 
 const ROLE_SETS = Object.freeze({
   question: ['Conductor'],
-  research: ['Conductor', 'Scout'],
-  implementation: ['Conductor', 'Builder', 'Verifier'],
-  verification: ['Conductor', 'Verifier', 'Reviewer'],
+  research: ['Conductor', 'Scout', 'Architect'],
+  implementation: ['Conductor', 'Architect', 'Builder', 'Verifier'],
+  verification: ['Conductor', 'Architect', 'Verifier', 'Reviewer'],
   design: ['Conductor', 'Scout', 'Architect', 'Reviewer'],
-  security: ['Conductor', 'Security', 'Verifier', 'Reviewer']
+  security: ['Conductor', 'Architect', 'Security', 'Verifier', 'Reviewer']
 });
 
 const VERIFICATION_DEPTH = Object.freeze({

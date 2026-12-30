@@ -64,14 +64,20 @@ describe('orchestration runtime', () => {
   });
 
   it('recoverable failure is retried and can succeed; attempts are recorded', async () => {
-    const adapterState = { calls: 0 };
+    const adapterState = { builderCalls: 0 };
     const rf = () => {
       const inner = createMockAdapter({ scenarioMap: { s1: 'recoverable_failure' } });
       return {
         id: 'mock-flaky',
         execute: (req) => {
-          adapterState.calls += 1;
-          return adapterState.calls === 1 ? inner.execute(req) : createMockAdapter({ scenarioMap: {} }).execute(req);
+          // Planning-first: the Architect dispatches before the Builder, so
+          // the flaky failure is keyed to the first Builder dispatch, the
+          // step whose retry this test exercises.
+          if (req.identity.roleId === 'Builder') {
+            adapterState.builderCalls += 1;
+            return adapterState.builderCalls === 1 ? inner.execute(req) : createMockAdapter({ scenarioMap: {} }).execute(req);
+          }
+          return createMockAdapter({ scenarioMap: {} }).execute(req);
         },
         invocations: () => inner.invocations()
       };

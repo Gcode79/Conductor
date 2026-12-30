@@ -95,7 +95,9 @@ describe('wiring asset generation (from Conductor role contracts)', () => {
     assert.ok(builder.includes('provisioned by default'));
     assert.ok(builder.includes('previous attempt'));
     assert.ok(buildAgentFile('Conductor').includes('mode: primary'));
-    assert.ok(buildAgentFile('Conductor').includes('Launch independent subagents in parallel'), 'conductor carries the parallel fan-out protocol');
+    assert.ok(buildAgentFile('Conductor').includes('independent subagents in parallel'), 'conductor carries the parallel fan-out protocol');
+    assert.ok(buildAgentFile('Conductor').includes('plan before executing'), 'conductor carries the planning-first protocol');
+    assert.ok(buildAgentFile('Architect').includes('Plan before'), 'every agent file carries the planning-first non-negotiable');
     assert.ok(builder.includes('Parallel fan-out'), 'parallel protocol in non-negotiables');
   });
 

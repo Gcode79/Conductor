@@ -72,7 +72,6 @@ function planSteps({ classification, capabilities, text = '', lanes = [] }) {
 
   // Translate intent requirements into roles.
   if ((cat === 'design' || cat === 'research') && anyOps('discover')) wanted.add('Scout');
-  if (cat === 'design' && anyOps('plan')) wanted.add('Architect');
   if (cat === 'security' || ['high', 'critical'].includes(classification.riskLevel)) wanted.add('Security');
   // Conditional security dimension (SOP-01 §4): risk signals in the task
   // text, or a high-risk capability, force the Security consultation step
@@ -90,6 +89,12 @@ function planSteps({ classification, capabilities, text = '', lanes = [] }) {
   if (classification.verificationDepth === 'none' && wanted.size === 0 && lanes.length === 0) {
     return [{ id: 's1', role: 'Conductor', direct: true, dependsOn: [] }];
   }
+  // Planning-first (operator directive 2026-12-30): every non-direct plan
+  // carries an Architect step, and the Builder depends on it — fail to
+  // plan is planning to fail. The direct Conductor return above is the
+  // only unplanned path, reserved for trivial questions with no required
+  // roles, no capabilities, and no verification depth.
+  wanted.add('Architect');
   wanted.add('Builder');
   if (classification.verificationDepth !== 'none') { wanted.add('Verifier'); wanted.add('Reviewer'); }
 
@@ -97,17 +102,18 @@ function planSteps({ classification, capabilities, text = '', lanes = [] }) {
   const bound = new Set();
   // Dependency shape (specialist parallelism): discovery and security
   // review are independent and may run concurrently; the architect builds
-  // on discovery; the builder builds on planning (and on discovery/security
-  // when present); verification and review both build on the builder and
-  // may run concurrently. Scheduler wave barriers preserve every true
-  // dependency.
+  // on discovery AND on security constraints when present, so the plan
+  // already encodes the boundaries the builder must respect; the builder
+  // builds on planning (and on discovery/security when present);
+  // verification and review both build on the builder and may run
+  // concurrently. Scheduler wave barriers preserve every true dependency.
   const depsFor = (role) => {
     const has = (r) => wanted.has(r);
     const ids = (...rs) => rs.filter(has).map((r) => ROLE_STEP_ID[r]);
     switch (role) {
       case 'Scout': return [];
       case 'Security': return [];
-      case 'Architect': return ids('Scout');
+      case 'Architect': return ids('Scout', 'Security');
       case 'Builder': return ids('Architect', 'Scout', 'Security');
       case 'Verifier':
       case 'Reviewer':

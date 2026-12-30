@@ -34,7 +34,9 @@ const readResult = (outDir) => JSON.parse(fs.readFileSync(path.join(outDir, 'res
 
 describe('benchmark entry point (offline subprocess fixture)', () => {
   it('C: Conductor-controlled dispatch through the real entry point', async () => {
+    // Planning-first: the Architect dispatch opens the queue.
     const spawnImpl = createFakeSpawn([
+      { events: EVENTS.successWithTests },
       { events: EVENTS.successWithTests },
       { events: EVENTS.successWithTests },
       { events: EVENTS.reviewerAccept }
@@ -43,13 +45,13 @@ describe('benchmark entry point (offline subprocess fixture)', () => {
     assert.equal(r.code, 0);
     const result = readResult(r.outDir);
     assert.equal(result.outcome, 'accepted');
-    assert.deepEqual(result.roles, ['Builder', 'Verifier', 'Reviewer'], 'role-specific execution');
+    assert.deepEqual(result.roles, ['Architect', 'Builder', 'Verifier', 'Reviewer'], 'role-specific execution, planning first');
     // Working directory is the isolated trial workspace for every dispatch.
     for (const rec of spawnImpl.record) assert.equal(rec.opts.cwd, path.join(r.outDir, 'workspace'));
     // Task content goes through PROMPT.md, never the shell argv.
     assert.ok(spawnImpl.record.every((rec) => !rec.argv.join(' ').includes('boundary fix')));
     // Equivalent raw evidence for C.
-    for (let i = 1; i <= 3; i++) assert.ok(fs.existsSync(path.join(r.outDir, `dispatch-${i}.jsonl`)), `dispatch-${i}.jsonl`);
+    for (let i = 1; i <= 4; i++) assert.ok(fs.existsSync(path.join(r.outDir, `dispatch-${i}.jsonl`)), `dispatch-${i}.jsonl`);
   });
 
   it('A and B: direct execution preserves raw evidence', async () => {

@@ -219,6 +219,7 @@ function buildAgentFile(role) {
     '',
     '## Non-negotiables (every Conductor role)',
     '- Tools, skills, and resources are provisioned by default: use what the task needs without waiting to be asked.',
+    '- Plan before executing (fail to plan is planning to fail): on any execution task, an authorized Architect plan — step graph, measurable criteria mapped to probes, negative control, exact scope/risks — exists before any Builder dispatch; Scout discovery and Security consultation feed the plan when triggered. Only trivial questions are answered directly without a plan.',
     '- Parallel fan-out: dispatch independent subagents concurrently, wait for ALL results, then integrate in dependency order at a barrier — never advance on a member silence. Parallel workers must never share overlapping write scopes; serialize true dependencies (builder before verifier/reviewer).',
     '- Model tier never changes authority: free, paid, and local routes get identical prompts, gates, and remedy.',
     '- If a previous attempt failed, its diagnosis is in your inputs: diagnose the cause; do not repeat the failing approach.',

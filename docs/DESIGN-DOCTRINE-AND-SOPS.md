@@ -309,6 +309,16 @@ guardrail hook points (SOP-05) wrap each arrow.
    capability match, resource patterns) rather than included uniformly or
    omitted by habit. Trigger rules live in `planSteps`, are deterministic,
    and are test-covered.
+4a. **Planning dimension (always on for execution).** Conductor approaches
+   every task the way a senior engineer would: plan before executing —
+   fail to plan is planning to fail. Every non-direct plan MUST carry an
+   Architect step (intent role sets, every capability's `requiredRoles`,
+   and `planSteps` itself all enforce this), the Builder MUST depend on
+   it, and the runtime premium feasibility gate MUST block a plan that
+   lacks it before any spend. Scout discovery and the Security
+   consultation feed the plan when triggered (the Architect depends on
+   them when present). The sole exemption is the trivial direct question
+   (single Conductor step, no verification depth), which builds nothing.
 5. **Fail-closed incompleteness (P-07).** If any planned dimension fails to
    run or errors terminally, the run outcome MUST NOT be acceptance; the
    diagnosis records which step and why.
@@ -640,6 +650,19 @@ integrated in dependency order at a barrier; overlapping write scopes
 prohibited) implemented 2026-12-28 — speed through task sets with the
 evidence/reviewer gates unchanged (tests:
 `test/runtime-parallel.test.js`).
+
+**Planning-first everywhere (operator directive, 2026-12-30; implemented
+same date).** The Architect step is no longer conditional on the design
+category: intent role sets, every capability descriptor's `requiredRoles`,
+and `planSteps` itself now mandate an Architect step in every execution
+plan, with the Builder depending on it and the premium feasibility gate
+blocking plan-less execution before spend. The live-agent surface mirrors
+this (`ROLE_INSTRUCTIONS.Conductor` plans via Scout/Security → Architect
+before any Builder dispatch; every wired Kilo agent file carries the
+planning-first non-negotiable), and the Premium Qualification Kilo prompt
+v3 applies the same Step 0 discipline. Only trivial direct questions are
+exempt. Tests: `test/intent.test.js`, `test/workflows.test.js`
+(planning-first invariant), `test/runtime-parallel.test.js`.
 
 **Model-agnostic autonomy (operator directive, 2026-12-28; implemented same
 date).** Conductor helps every model — free or paid tier, local or hosted —
