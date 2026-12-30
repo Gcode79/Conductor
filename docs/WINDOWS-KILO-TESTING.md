@@ -1767,6 +1767,20 @@ generalist-principal. ~20 informative attempts remain,
 each gated on a pool refill (one dispatch-reaching
 attempt per refill, arms alternated); per-arm workspaces
 keep resume snapshots arm-pure throughout.
+**Pool probe — mock accuracy test PASS 3/3 (executed
+grading):** operator ran a read-only three-line median
+diagnosis prompt in Kilo. Reply graded exactly: BUG
+correctly named (sort without numeric comparator —
+lexicographic string sort); CALL `16` matches the buggy
+function's executed output on `[10,2,30,4]`; FIXED line
+executed verbatim in the sandbox — `[10,2,30,4]→7`,
+`[3,1,2]→2`, `[5]→5`, all correct. First serving pool
+response since frontend conductor attempt 1's builder
+cooling at `01:14:37Z`: pool refill observed, spaced
+conductor frontend attempt green-lit immediately.
+(Sandbox reset to base mid-turn; recovered via fetch +
+mixed reset to origin tip, clean-tree verified before
+this append.)
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
