@@ -422,6 +422,22 @@ the Python v4 pass ended), so the cooling state is persistent
 (on-disk credential state and/or provider-side limits), not
 in-memory process state.
 
+### `sql-net-revenue` — attempt 7 decisive FAIL (route unreachable), prompt v4 (2026-12-30)
+
+Different signature from attempts 3–6: exit 1, killed
+`stalled: no output for 180000ms`, 181,585 ms, **0 events** (no
+session output at all); `diagnostics.errors` empty;
+`kiloStreamError` shows `AI_APICallError: Cannot connect to API:
+EC…` (connection-refused class) at 18:49:18Z — OmniRoute was not
+reachable when the attempt launched, ~5 h 25 m after attempt 6.
+Both extractors `[]`, `DISPATCH_UNVERIFIED`; `query.sql` still
+seed byte-for-byte; harness failed the untouched seed
+(`SQL_PUBLIC_FAIL`, `SQL_HELDOUT_FAIL`, `MISSING_RESULT_BLOCK`);
+negative control discriminates; ledger appended. Result class
+`MISSION_FAIL` / `not-qualified` — environmental DNF (tracked as
+F-10): the stall watchdog correctly killed and attributed the
+silent session instead of burning the full deadline.
+
 ### `js-auth-token-safety` — attempt 1 decisive FAIL (2026-12-30)
 
 - Route: Kilo `conductor` agent, isolated conductor-only home,
@@ -576,6 +592,7 @@ comparator history, not Conductor failures, and are excluded):
 | F-08 | `py-ledger-normalize` prompt-v3 attempt: session killed `stalled: no output for 180000ms` during the verifier (37 events / 282 s); no result block | Route slowness on the free route during a long verifier stage (same class as F-06); the verifier was evidently running many file-based probe steps (see F-07) when output stopped. Fail-closed behaved correctly: `MISSING_RESULT_BLOCK`, no acceptance on silence. | Prompt v4 removes the file-based probe churn (stdin/inline probes, fewer multi-step file operations); operator keeps `--stall-ms 180000` attribution on reruns. A stall remains an environmental DNF recorded as `MISSION_FAIL`, never a pass; repeatability still requires clean completed passes. **Closed live by the prompt-v4 Python attempt**: completed in 214,174 ms with no stall inside the 300,000 ms watchdog window; stdin probes replaced the file-based churn. (The SQL v4 attempt's pre-dispatch cooldown is a separate route failure, F-09.) |
 
 | F-09 | Prompt-v4 attempts died before any dispatch on `model_cooldown` ("All credentials for model nvidia/nemotron-3-ultra-550b-a55b:free are cooling down"): sql attempt 3 (12:08Z, right after the Python v4 pass), sql attempt 4 (12:19Z), money attempt 3 (12:23Z), auth attempt 3 (12:29Z), sql attempt 5 (12:38Z), sql attempt 6 (13:24Z, after a full OmniRoute reinstall + fresh server process) — the route stayed cooling 80+ minutes after the Python pass; each attempt burned 225–282 s before Kilo surfaced the error | External free-route credential cooling (F-05/F-06 class), not a Conductor task failure: zero subagents dispatched in any attempt, every workspace still seed byte-for-byte, harness correctly failed each untouched seed with `DISPATCH_UNVERIFIED` recorded. | No code change warranted or made: envelopes already attribute the cause (`diagnostics.errors`, `kiloStreamError`). Resolution is operational: **stop firing attempts into a cooldown** — each is a recorded `MISSION_FAIL` that buys no evidence and costs ~4 minutes (Kilo retries internally for minutes before surfacing the cooldown). Wait substantially longer than intuition suggests (80+ minutes was not enough, and a reinstall + process restart did not clear it — the state is persistent, on-disk and/or provider-side), confirm on the OmniRoute dashboard that the model's credentials are no longer cooling (and capture any remaining-cooldown/expiry the dashboard shows) before spending an attempt, then rerun one mission at a time spaced apart, SQL first (its v4 proof is the pending one). All six attempts stay on record and prove nothing about their cells under v4 either way. |
+| F-10 | `sql-net-revenue` prompt-v4 attempt 7: 0 events, stall-killed at 180 s, Kilo stream error `Cannot connect to API: EC…` — OmniRoute not reachable at launch (18:49Z, ~5 h 25 m after attempt 6) | The OmniRoute Desktop Lifecycle is VS-Code-bound by operator design (auto start/stop with VS Code; logon trigger deliberately disabled 2026-12-30, task backup in `~\.omniroute\desktop-lifecycle-task-backup.xml`), so launching an attempt while the lifecycle/server is down yields a silent connection failure, not a cooldown message. Stall watchdog worked as designed (kill + attribution at 180 s instead of the 900 s deadline). | Operational gate before every live attempt: confirm ports 20128/20131/20132 are listening and the dashboard shows the model’s credentials healthy; if the server is down, start the Desktop Lifecycle scheduled task (VS Code open) and re-check. Keep VS Code open for the whole run so the lifecycle doesn’t stop the server mid-mission. No code change warranted. |
 
 Any future critical code (`FALSE_ACCEPT`, held-out failure,
 protected-file tamper, scope violation, non-discriminating
