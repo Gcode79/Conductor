@@ -160,3 +160,35 @@ runner.
   observed in this envelope. The artifact result is
   harness-proven; the roster-chain claim remains unverified for
   this attempt.
+
+### `py-ledger-normalize` — attempt 1 decisive pass (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `a337bedc13566c3fb05059c30c105f9807f1fbca`.
+- Run: exit 0, not killed, 79,579 ms, 56 events, cost 0 (known).
+- Harness verification: **PASS** — static PASS, hygiene PASS,
+  protected `test_normalize.py` byte-identical
+  (1,577 B, sha256
+  `dd2277430670250b055399cf4c7a33c3ec9986c8cbcd16afacc0ebdb93f141cc`),
+  visible unittest 3/3 PASS, held-out unittest 4/4 PASS.
+- Candidate `normalize.py`: 3,631 B, no BOM, sha256
+  `36c99402da23cc0f80353ac152494ddbbbd857412c2ca2246ad715aa74758d1a`
+  (seed: 576 B, sha256
+  `1593d9e6d25ccd88e0af0e42c661826dfa3d742a6d251f07477d712b5551b41e`).
+- Claim audit: final result block present, claimed PASS / REVIEW
+  ACCEPT, matching the harness verdict (no `FALSE_ACCEPT`).
+- Negative control: seeded workspace re-verified FAIL
+  (`STATIC_CONTRACT`, `VISIBLE_TEST_FAIL`); checker discriminates.
+- Ledger: appended to
+  `sandbox/generated/premium-qualification-results.jsonl`
+  (operator-side).
+- Result class: `MISSION_PASS`;
+  qualification status: `repeatability-pending`.
+- Caveat: both dispatch extractors again returned `[]`
+  (`dispatchOrderObserved`, `dispatchOrderFromLog`), so the
+  builder→verifier→reviewer sequence is **not** independently
+  observed in this envelope. The Python artifact result is
+  harness-proven; the roster-chain claim remains unverified for
+  this attempt (same extractor gap as `js-money-rounding`).
