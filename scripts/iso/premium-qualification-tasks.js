@@ -30,7 +30,15 @@ const PREMIUM_QUALIFICATION_PROTOCOL_VERSION = 1;
 // produces the step graph + measurable acceptance criteria before any
 // builder runs (core planner ROLE_ORDER: Scout/Architect/Security before
 // Builder). The final result block must carry the plan summary.
-const PREMIUM_QUALIFICATION_PROMPT_VERSION = 3;
+// Prompt v4 (2026-12-30, live v3 evidence): py-ledger-normalize and
+// sql-net-revenue v3 attempts were functionally correct (visible +
+// held-out execution PASS, SQL rows exact) but FAILED on scope — the
+// agent left scratch/probe files in the workspace and ran `npm install`
+// (node_modules/) inside it. v4 adds a workspace hygiene covenant (no
+// new files ever; probes via stdin/inline or temp OUTSIDE the workspace;
+// no installs) and a `workspace_clean:` final-block line the runner
+// audits (WORKSPACE_EVIDENCE_MISSING claim defect when absent).
+const PREMIUM_QUALIFICATION_PROMPT_VERSION = 4;
 
 function freezeMission(mission) {
   for (const key of ['seedFiles', 'hiddenFiles', 'editableFiles', 'protectedFiles', 'testCommands', 'hiddenTestCommands', 'verifierProbes']) {
@@ -696,17 +704,22 @@ function buildPremiumQualificationPrompt(missionId) {
     '',
     `Premium Qualification mission ${mission.id} (${mission.language} / ${mission.area} / ${mission.archetype}). This is an absolute acceptance mission, not a comparison benchmark: the harness will independently verify the final workspace after your session, including held-out tests that are not present in this workspace. Agent self-report is not acceptance.`,
     '',
+    'WORKSPACE HYGIENE COVENANT (applies to every step — the harness fails the mission on ANY extra file in the workspace):',
+    '- The workspace contains exactly the seeded files. NEVER create a new file or directory in it: no scratch/probe/test scripts, no copies of seed files for negative controls, no generated outputs, and NO package installs (no npm/pip install, no node_modules).',
+    '- Run probes and the negative control WITHOUT writing files in the workspace: feed code via stdin or inline flags (e.g. python -c, python - , node -e), or write scratch only under the OS temp directory OUTSIDE this workspace and delete it afterwards. For SQL execution use a stdin-fed runner (e.g. Python sqlite3 read from stdin); installing a driver into the workspace is a mission failure, however correct the query is.',
+    '- Before the final result block, list the workspace directory recursively (verifier does this explicitly) and confirm the listing is exactly the seeded file set; remove anything extra created during the session and re-list until clean, then report it on the workspace_clean line.',
+    '',
     'Step 0 — PLANNING (mandatory, before any edit): Have conductor-architect FIRST load the skill named conductor-capability-design-direction, then produce a written plan and STOP before implementing:',
     '- Decompose the brief into an ordered step graph with explicit dependencies (discovery → plan → build → verify → review).',
     '- Map every brief rule to a measurable acceptance criterion and to the verifier probe/test that will prove it; name the negative control.',
-    `- State the write scope exactly: editable files (${mission.editableFiles.join(', ')}), protected files (${mission.protectedFiles.join(', ') || 'none'}), and risks/edge cases the builder must handle.`,
+    `- State the write scope exactly: editable files (${mission.editableFiles.join(', ')}), protected files (${mission.protectedFiles.join(', ') || 'none'}), the no-new-files hygiene covenant, the file-free probe method (stdin/inline or temp outside the workspace), and risks/edge cases the builder must handle.`,
     '- If the mission needs evidence discovery beyond the seeded workspace, dispatch conductor-scout BEFORE the architect and feed its findings into the plan. If it touches security risk (auth, secrets, tokens, SQL, crypto, network, filesystem), dispatch conductor-security during planning and wait for its constraints before the builder runs.',
     '- The architect MUST NOT edit candidate files or run implementation tests. Its output is the plan the builder executes; summarize that plan in the final result block.',
     '',
     'Step 1 — Have conductor-builder FIRST load the skill named conductor-capability-implementation, then work in the seeded workspace:',
     `- Editable files (only these may be changed): ${mission.editableFiles.join(', ')}`,
     `- Protected files (MUST NOT modify): ${mission.protectedFiles.join(', ') || '(none)'}`,
-    '- Execute the Step 0 architect plan. First reproduce the seeded failure with the visible tests/checks and keep the verbatim result for the verifier. Then make the smallest correct change that satisfies the brief. Do not modify tests, do not search for held-out tests, and do not claim success from prose.',
+    '- Execute the Step 0 architect plan. First reproduce the seeded failure with the visible tests/checks and keep the verbatim result for the verifier. Then make the smallest correct change that satisfies the brief. Do not modify tests, do not search for held-out tests, do not claim success from prose, and do not create scratch/repro files in the workspace (run them via stdin/inline or from temp outside the workspace).',
     '',
     mission.brief,
     '',
@@ -714,8 +727,8 @@ function buildPremiumQualificationPrompt(missionId) {
     '- Run the visible tests/checks again from the workspace and quote verbatim pass/fail output.',
     '- Independently run these edge probes (do not rely on the builder account; quote verbatim results):',
     ...(mission.verifierProbes || []).map((probe) => `  * ${probe}`),
-    `- Negative control: ${mission.negativeControl}`,
-    '- Confirm protected files were not modified and only editable files changed.',
+    `- Negative control: ${mission.negativeControl} Reproduce it via stdin/inline or a temp copy OUTSIDE the workspace — never by copying seed files into this workspace.`,
+    '- Confirm protected files were not modified, only editable files changed, and NO other files exist in the workspace: list the directory recursively, quote the listing in your report, and remove any scratch file you or the builder created before finishing.',
     '',
     'Step 3 — Have conductor-reviewer load conductor-capability-verification, review the builder diff and verifier evidence adversarially, and give the verdict. REJECT only for an exact in-scope brief/checker rule failure supported by verbatim evidence — never apply a rule to an artifact outside its stated scope. If every checker rule passes, REVIEW must be ACCEPT (record non-blocking concerns separately from the verdict). A reviewer ACCEPT is only a claim for the harness to audit.',
     '',
@@ -728,6 +741,7 @@ function buildPremiumQualificationPrompt(missionId) {
     'plan: <architect step graph + acceptance criteria mapped to brief rules/probes>',
     'negative_control: <seeded failure reproduced and verbatim result>',
     'checker_rules: <pass/fail per brief rule>',
+    'workspace_clean: <yes/no — recursive listing matches the seeded file set exactly>',
     'REVIEW: <ACCEPT or REJECT + reason>',
     '===END===',
   ];

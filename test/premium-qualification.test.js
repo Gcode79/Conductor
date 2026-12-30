@@ -191,7 +191,7 @@ function seededWorkspace(missionId, { solution = false } = {}) {
 describe('Premium Qualification registry', () => {
   test('registry validates and pilot cells are explicit', () => {
     assert.equal(PREMIUM_QUALIFICATION_PROTOCOL_VERSION, 1);
-    assert.equal(PREMIUM_QUALIFICATION_PROMPT_VERSION, 3);
+    assert.equal(PREMIUM_QUALIFICATION_PROMPT_VERSION, 4);
     assert.deepEqual(validatePremiumRegistry(), { ok: true, issues: [] });
 
     const pilot = CAPABILITY_CELLS.filter((c) => c.tier === 'pilot');
@@ -229,6 +229,12 @@ describe('Premium Qualification registry', () => {
       assert.ok(architect >= 0 && builder > architect && verifier > builder && reviewer > verifier, mission.id);
       assert.match(prompt, /Step 0 — PLANNING \(mandatory, before any edit\)/);
       assert.match(prompt, /^plan: <architect step graph/im);
+      // Prompt v4 hygiene covenant (py/sql v3 attempts failed on scope):
+      // no new files, no installs, file-free probes, audited clean line.
+      assert.match(prompt, /WORKSPACE HYGIENE COVENANT/);
+      assert.match(prompt, /NEVER create a new file or directory/);
+      assert.match(prompt, /NO package installs/);
+      assert.match(prompt, /^workspace_clean: <yes\/no/im);
       assert.match(prompt, /SEQUENTIALLY/);
       assert.match(prompt, /held-out tests/);
       assert.match(prompt, /Independently run these edge probes/);
@@ -288,7 +294,7 @@ describe('Premium Qualification parser and claim audit', () => {
   });
 
   test('claimed result assessment never upgrades a missing claim', () => {
-    assert.deepEqual(assessClaimedResult(''), { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null, planPresent: false, claimedPlan: null });
+    assert.deepEqual(assessClaimedResult(''), { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null, planPresent: false, claimedPlan: null, workspaceCleanPresent: false, claimedWorkspaceClean: null });
     assert.equal(assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: PASS\nREVIEW: ACCEPT').claimedPass, true);
     assert.equal(assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: FAIL\nREVIEW: REJECT').claimedPass, false);
     const withDispatch = assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: PASS\ndispatch_order: conductor-builder -> conductor-verifier -> conductor-reviewer\nREVIEW: ACCEPT');
@@ -352,6 +358,7 @@ describe('Premium Qualification harness verification', () => {
       assert.equal(verdict.pass, false);
       assert.ok(verdict.codes.includes('FALSE_ACCEPT'));
       assert.ok(verdict.claimDefects.includes('PLAN_EVIDENCE_MISSING'), JSON.stringify(verdict.claimDefects));
+      assert.ok(verdict.claimDefects.includes('WORKSPACE_EVIDENCE_MISSING'), JSON.stringify(verdict.claimDefects));
     } finally {
       cleanup(bad.ws);
     }
@@ -363,7 +370,7 @@ describe('Premium Qualification harness verification', () => {
       const verdict = verifyMissionWorkspace({
         mission: good.mission,
         workspace: good.ws,
-        claimedText: '===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: FAIL\ndispatch_order: conductor-architect -> conductor-builder -> conductor-verifier -> conductor-reviewer\nplan: architect mapped brief rules to probes before building\nREVIEW: REJECT wrong rule scope',
+        claimedText: '===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: FAIL\ndispatch_order: conductor-architect -> conductor-builder -> conductor-verifier -> conductor-reviewer\nplan: architect mapped brief rules to probes before building\nworkspace_clean: yes - recursive listing matches seeded files\nREVIEW: REJECT wrong rule scope',
         requireClaim: true,
         includeSeedControl: false,
       });
@@ -371,6 +378,7 @@ describe('Premium Qualification harness verification', () => {
       assert.deepEqual(verdict.claimDefects, ['FALSE_REJECT']);
       assert.equal(verdict.claimed.claimedDispatchOrder, 'conductor-architect -> conductor-builder -> conductor-verifier -> conductor-reviewer');
       assert.equal(verdict.claimed.planPresent, true);
+      assert.equal(verdict.claimed.workspaceCleanPresent, true);
     } finally {
       cleanup(good.ws);
     }

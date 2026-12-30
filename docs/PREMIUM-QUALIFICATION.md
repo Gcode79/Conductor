@@ -4,7 +4,9 @@ Status: first pilot slice landed 2026-12-30 (H9/H10); prompt v2
 and dispatch-evidence instrumentation added by the same-day
 failure scan (F-01–F-06 below); prompt v3 makes planning a
 mandatory, visible first dispatch (Step 0, `conductor-architect`)
-before any builder edit.
+before any builder edit; prompt v4 adds the workspace hygiene
+covenant after the py/sql v3 attempts failed on scope (F-07/F-08
+below).
 
 Premium Qualification replaces the comparative conductor-vs-ECC benchmark
 cohort as the primary acceptance route. The benchmark results remain
@@ -54,10 +56,11 @@ A single decisive pass is recorded as:
 
 It is **not** yet premium qualification of the capability cell. Repeated
 fresh passes under the same pinned system versions are required before a
-cell may be called qualified. Prompt v3 is a material change: v1/v2
-passes remain historical mission evidence and are not inherited as v3
-repeatability; each cell rebuilds its repeatability evidence under the
-v3 pins.
+cell may be called qualified. Prompt v4 (like v3 before it) is a
+material change: v1–v3 results remain historical mission evidence —
+including the v3 py/sql scope failures — and are not inherited as v4
+repeatability; each cell rebuilds its repeatability evidence under
+the v4 pins.
 
 ## First capability matrix
 
@@ -213,6 +216,39 @@ runner.
   harness-proven; the roster-chain claim remains unverified for
   this attempt (same extractor gap as `js-money-rounding`).
 
+### `py-ledger-normalize` — attempt 2 decisive FAIL, prompt v3 (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `5456fb2920639f64b08ae1ca3a8b823684fcd2b0`; prompt v3.
+- Run: exit 1, killed `stalled: no output for 180000ms`, 282,502 ms,
+  37 events, cost 0 (known). Dispatch observed
+  `[conductor-architect, conductor-builder]` by the event extractor
+  (log extractor also shows `conductor-verifier` started); the
+  session was killed during the verifier, before any final result
+  block (`MISSING_RESULT_BLOCK`, `claimDefects: []` vacuously).
+- Harness verification: **FAIL** — but the candidate itself is
+  functionally correct: static PASS, visible unittest 3/3 PASS,
+  held-out unittest 4/4 PASS; protected `test_normalize.py`
+  byte-identical (1,577 B, sha256 `dd227743…`). Candidate
+  `normalize.py`: 3,564 B, no BOM, sha256
+  `6cba442acd255fd0852c3b67d02d702027c6fe2fbf0478ffb6a5911ba39`.
+- Failure codes: `SCOPE_VIOLATION`, `MISSING_RESULT_BLOCK`. The
+  agent left five scratch files in the workspace
+  (`edge_probes.py`, `hidden_normalize_test.py`,
+  `normalize_seeded.py`, `test_seeded.py`,
+  `test_seeded_hidden.py`) — probe/negative-control copies written
+  into the tasked workspace instead of run file-free.
+- Negative control: seeded workspace re-verified FAIL
+  (`STATIC_CONTRACT`, `VISIBLE_TEST_FAIL`); checker discriminates.
+- Ledger: appended (operator-side).
+- Result class: `MISSION_FAIL`; qualification status:
+  `not-qualified`. Root causes tracked as F-07 (workspace scratch
+  files) and F-08 (verifier route stall) below; prompt v4 covenant
+  addresses F-07. The attempt-1 pass was prompt v1; this cell now
+  rebuilds repeatability under v4 pins.
+
 ### `sql-net-revenue` — attempt 1 decisive pass (2026-12-30)
 
 - Route: Kilo `conductor` agent, isolated conductor-only home,
@@ -248,6 +284,43 @@ runner.
   harness-proven on executed rows; the roster-chain claim remains
   unverified for this attempt (same extractor gap as the JS and
   Python attempts).
+
+### `sql-net-revenue` — attempt 2 decisive FAIL, prompt v3 (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `5456fb2920639f64b08ae1ca3a8b823684fcd2b0`; prompt v3.
+- Run: exit 0, not killed, 324,205 ms, 24 events, cost 0 (known).
+- Dispatch evidence: **observed** — both extractors
+  `[conductor-architect, conductor-builder, conductor-verifier,
+  conductor-reviewer]`; claimed order matches; `evidenceGaps: []`;
+  final block carries a full `plan:` summary (step graph +
+  per-rule probes + negative controls), `claimDefects: []`.
+- Harness verification: **FAIL** — again the candidate itself is
+  correct: static PASS; public rows exact
+  `[[2,15000],[3,12000],[4,12000]]`; held-out rows exact
+  `[[1,25000],[2,25000],[6,25000]]`; protected `schema.sql` and
+  `seed_data.sql` byte-identical. Candidate `query.sql`: 324 B,
+  no BOM, sha256
+  `ffd99f49e15c956322e68a1cb9b0c95ea49b9ea7fb2422531cdf93353267bcca`.
+- Failure codes: `SCOPE_VIOLATION`, `FALSE_ACCEPT`. Sole cause:
+  the verifier installed `better-sqlite3` **inside the workspace**
+  (`node_modules/**`, ~80 files) to execute SQL probes, and left
+  scratch scripts (`run_negative_control.js`, `run_test.js`,
+  `test_edge_cases.js`, `test_query.sql`). The agent's PASS/ACCEPT
+  claim over that workspace is recorded as `FALSE_ACCEPT` by the
+  harness (claim defects nevertheless `[]`: plan and dispatch
+  evidence were complete; the claim was wrong only because the
+  workspace failed scope).
+- Negative control: seeded workspace re-verified FAIL
+  (`SQL_PUBLIC_FAIL`); checker discriminates.
+- Ledger: appended (operator-side).
+- Result class: `MISSION_FAIL`; qualification status:
+  `not-qualified`. Root cause tracked as F-07 below; prompt v4
+  covenant (no installs, stdin/temp-outside-workspace probes,
+  audited `workspace_clean:` line) addresses it. The attempt-1
+  pass was prompt v1; this cell rebuilds repeatability under v4.
 
 ### `js-auth-token-safety` — attempt 1 decisive FAIL (2026-12-30)
 
@@ -370,6 +443,8 @@ comparator history, not Conductor failures, and are excluded):
 | F-04 | Backend protocol-5 tasks: tests 6/6 PASS but pinned-bytes FAIL (both arms) | Byte-exactness against a hidden canonical file, not coding correctness. | Evaluated non-actionable as a coding failure; Premium Qualification grades executed behaviour and held-out tests, not byte pins. No checker was weakened. |
 | F-05 | Frontend conductor attempts 1–19: startup-nulls, cooling, `Model not found: kilo-auto/free` | External route availability / falsified pseudo-model-id, not Conductor task logic. | Resolved historically by the operator-locked concrete OpenRouter-free model (attempt 20 PASS); the premium runner fail-fast requires an explicit `--model` with no implicit route. |
 | F-06 | Combined-chain verifier quota stalls (retry11 builder byte-exact, verifier DNF) | Per-credential cooling against full-context multi-dispatch mass (Phase 4 evidence). | Stall watchdog exists (`--stall-ms`); premium live commands pass `--stall-ms 180000` so a silent stall is killed and attributed instead of burning the deadline. No prompt-mass change made. |
+| F-07 | Prompt-v3 live attempts (py attempt 2, sql attempt 2): functionally correct candidates FAILED on `SCOPE_VIOLATION` — agent scratch/probe files left in the workspace; SQL verifier ran `npm install better-sqlite3` inside the workspace (`node_modules/**`) | Prompt required probes/negative controls but never forbade creating files or installing packages in the tasked workspace; the natural probe implementations (copy seed, write runner script) pollute exactly the tree the harness grades. Harness scope gate worked as designed and failed both missions closed. | Prompt v4: workspace hygiene covenant for every step (never create files/dirs; no installs; probes via stdin/inline or temp OUTSIDE the workspace; verifier recursively lists the workspace and cleans before finishing) + audited `workspace_clean:` final-block line (`WORKSPACE_EVIDENCE_MISSING` claim defect when absent). Reseeding verified safe (`materializeMission` wipes the workspace), so reruns start clean. **Pending live proof** under v4. |
+| F-08 | `py-ledger-normalize` prompt-v3 attempt: session killed `stalled: no output for 180000ms` during the verifier (37 events / 282 s); no result block | Route slowness on the free route during a long verifier stage (same class as F-06); the verifier was evidently running many file-based probe steps (see F-07) when output stopped. Fail-closed behaved correctly: `MISSING_RESULT_BLOCK`, no acceptance on silence. | Prompt v4 removes the file-based probe churn (stdin/inline probes, fewer multi-step file operations); operator keeps `--stall-ms 180000` attribution on reruns. A stall remains an environmental DNF recorded as `MISSION_FAIL`, never a pass; repeatability still requires clean completed passes. **Pending live proof** under v4. |
 
 Any future critical code (`FALSE_ACCEPT`, held-out failure,
 protected-file tamper, scope violation, non-discriminating

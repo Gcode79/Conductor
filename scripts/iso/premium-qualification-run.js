@@ -393,7 +393,7 @@ function evaluateWorkspace({ mission, workspace, includeHidden = true, keepVerif
 
 function assessClaimedResult(text) {
   const s = String(text || '');
-  if (!s) return { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null, planPresent: false, claimedPlan: null };
+  if (!s) return { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null, planPresent: false, claimedPlan: null, workspaceCleanPresent: false, claimedWorkspaceClean: null };
   const present = /===PREMIUM-QUALIFICATION-RESULT===/.test(s);
   const claimedMatch = /claimed_status:\s*(PASS|FAIL)/i.exec(s);
   const reviewMatch = /REVIEW:\s*(ACCEPT|REJECT)/i.exec(s);
@@ -402,6 +402,12 @@ function assessClaimedResult(text) {
   const planMatch = /^\s*plan:\s*(.+)$/im.exec(s);
   const claimedPlan = planMatch ? planMatch[1].trim().replace(/\s+/g, ' ') || null : null;
   const planPresent = Boolean(claimedPlan) && !/^<.*>$/.test(claimedPlan);
+  const cleanMatch = /^\s*workspace_clean:\s*(.+)$/im.exec(s);
+  const claimedWorkspaceClean = cleanMatch ? cleanMatch[1].trim().replace(/\s+/g, ' ') || null : null;
+  // Prompt v4 hygiene evidence: an affirmative, non-placeholder
+  // workspace_clean line (the verifier's recursive listing matched the
+  // seeded set). "no ..." claims are recorded but do not count.
+  const workspaceCleanPresent = Boolean(claimedWorkspaceClean) && /^yes\b/i.test(claimedWorkspaceClean);
   let claimedPass = null;
   if (claimedMatch) claimedPass = claimedMatch[1].toUpperCase() === 'PASS';
   else if (reviewMatch) claimedPass = reviewMatch[1].toUpperCase() === 'ACCEPT';
@@ -412,6 +418,8 @@ function assessClaimedResult(text) {
     claimedDispatchOrder,
     planPresent,
     claimedPlan,
+    workspaceCleanPresent,
+    claimedWorkspaceClean,
   };
 }
 
@@ -462,6 +470,11 @@ function verifyMissionWorkspace({ mission, workspace, claimedText = null, requir
     // Prompt v3 planning evidence: an observed architect dispatch without
     // a recorded plan summary in the final block is an evidence defect.
     claimDefects.push('PLAN_EVIDENCE_MISSING');
+  }
+  if (claimed.present && !claimed.workspaceCleanPresent) {
+    // Prompt v4 hygiene evidence (py/sql v3 scope failures): the final
+    // block must affirm the workspace listing matched the seeded set.
+    claimDefects.push('WORKSPACE_EVIDENCE_MISSING');
   }
   let negativeControl = null;
   if (includeSeedControl) {
