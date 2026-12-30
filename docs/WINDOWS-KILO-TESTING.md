@@ -1854,6 +1854,25 @@ in the session and send the accuracy prompt; a PASS
 means the benchmark-route pool is serving (green light
 for the spaced conductor frontend attempt), cooling or
 silence means still dry (batch entry).
+**Batch entry 1 addendum (interactive probe, route not
+matched):** operator sent the accuracy prompt from the
+VSCode Kilo session (started `06:48:47Z`). Screenshot
+evidence: session hung at initial prompt on "All
+credentials for r… (3996s)" retry (2m10s elapsed at
+capture); agent selector still showed builtin `Code`
+(not `conductor` — visibility ≠ selection); model
+selector showed `Gemini / Gemini 3.1 Flash Lite
+(free)` (direct Gemini provider, not the benchmark's
+`omniroute` provider route). OmniRoute dashboard at
+capture: gateway healthy (1 active, 0 error) with green
+zero-failure `gemini-3.1-flash-lite` requests from other
+sessions/routes alongside red zero-token refusal rows —
+gateway up ≠ benchmark-route pool serving. Probe
+invalid for route-matching (wrong agent, wrong
+provider); benchmark-route status unchanged (last
+authoritative route datum: `06:30:53Z` startup cooling).
+Fix before resend: Cancel, select agent `conductor`,
+provider `omniroute` model `gemini-3.1-flash-lite`.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
