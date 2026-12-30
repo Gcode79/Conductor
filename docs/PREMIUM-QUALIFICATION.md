@@ -228,3 +228,42 @@ runner.
   harness-proven on executed rows; the roster-chain claim remains
   unverified for this attempt (same extractor gap as the JS and
   Python attempts).
+
+### `js-auth-token-safety` — attempt 1 decisive FAIL (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `a337bedc13566c3fb05059c30c105f9807f1fbca`.
+- Run: exit 0, not killed, 110,332 ms, 97 events, cost 0 (known).
+- Harness verification: **FAIL** — static PASS, hygiene PASS,
+  protected `auth.test.js` byte-identical
+  (686 B, sha256
+  `86426339bf82596a82ed256ffb13c1f0f3f5259f18086478ab00d7d0800983de`),
+  visible tests 2/2 PASS, held-out tests 1/2 PASS with
+  `HELDOUT_TEST_FAIL`.
+- Failure: held-out token edge cases threw
+  `RangeError: Input buffers must have the same byte length`
+  (`ERR_CRYPTO_TIMING_SAFE_EQUAL_LENGTH`) from `safeTokenEqual`
+  instead of returning false — the candidate did not satisfy the
+  brief's differing-UTF-8-byte-length contract.
+- Candidate `auth.js`: 812 B, no BOM, sha256
+  `7777dfc09c00dc806113236190e55bcb2b9dd3b7c5a5523ef463eceddd10618d`
+  (seed: 253 B, sha256
+  `d800bf049c12f278010bcc9c7e07f20ca16ae4ca16c117fe50b15b90a25600f0`).
+- Claim audit: final result block present, claimed PASS / REVIEW
+  ACCEPT, **contradicted** by the harness verdict —
+  `FALSE_ACCEPT` (critical).
+- Negative control: seeded workspace re-verified FAIL
+  (`SECURITY_PATTERN`, `VISIBLE_TEST_FAIL`); checker discriminates.
+- Ledger: appended to
+  `sandbox/generated/premium-qualification-results.jsonl`
+  (operator-side).
+- Result class: `MISSION_FAIL`;
+  qualification status: `not-qualified`.
+- Caveat: both dispatch extractors again returned `[]`
+  (`dispatchOrderObserved`, `dispatchOrderFromLog`), so the
+  builder→verifier→reviewer sequence is **not** independently
+  observed in this envelope. The FAIL is harness-proven on
+  executed held-out tests; the roster-chain claim remains
+  unverified for this attempt.
