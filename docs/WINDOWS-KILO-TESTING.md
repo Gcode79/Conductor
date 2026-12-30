@@ -1895,6 +1895,18 @@ provider `omniroute` (agent stays `conductor`), resend;
 if still hanging, retry once just after ≈`08:00Z`
 countdown expiry; benchmark attempt on probe PASS or
 conservative ≥`09:30Z` spacing from `06:30:53Z`.
+**Batch entry 1 addendum 3 (omniroute entry found in
+picker):** model picker screenshot shows the benchmark
+route as a selectable entry — "Gemini / Gemini 3.1
+Flash Lite" under provider OmniRoute, tooltip model id
+`gemini/gemini-3.1-flash-lite` (omniroute provider +
+that model = benchmark route verbatim), also listed
+under Most used. Session selector still on the
+`(free)`-suffixed entry at capture; prior request still
+retrying behind the picker (5m42s). Action: Cancel,
+select the OmniRoute entry (agent already `conductor`),
+resend accuracy prompt — first genuinely route-matched
+interactive probe.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
