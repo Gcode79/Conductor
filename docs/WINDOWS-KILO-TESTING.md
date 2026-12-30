@@ -1671,6 +1671,39 @@ Sixteen samples spanning `01:14:37Z`–`04:45:03Z`
 dispatch in ~3½ hours. Next credible attempt needs
 genuine multi-hour spacing (≥3–4 h from `04:45:03Z`,
 after ~`07:45–08:45Z`).
+**Cadence decision (operator-approved): pause + batch
+recording.** Sixteen consecutive startup-cooling nulls
+(one dispatch-reaching attempt, then fifteen 0-event
+primary coolings over ~3½ hours) re-measure the same
+exhausted pool — a loop, not a cadence: the last new
+datum in the stretch was attempt 11's 93-minute-gap null
+(refill-model update). Live attempts pause until
+multi-hour spacing has elapsed (≥3–4 h from `04:45:03Z`,
+after ~`08:45Z`). Recording policy changes with it:
+0-event startup-cooling nulls are batch-summarized (one
+paragraph per exhaustion window) instead of individually
+recorded — the ledger JSONL captures every attempt
+automatically, so nothing is lost — and full per-attempt
+records are reserved for dispatch-reaching runs.
+Progress acknowledged: Phases 1–5g shipped CI-green
+(negatable schema ceiling diagnosed to zapier and worked
+around via proxy/disable paths, live-proven; stall
+watchdog and resume live-proven through a completed
+combined chain; ECC normalization + prompt-v3 named
+specialists live-proven in log dispatch; per-arm default
+workspaces). Domain cohort: nurture ecc-only COMPLETE
+`ok:true` via resume; backend both arms full chains,
+tests 6/6, pin-unconquered; frontend ecc-only COMPLETE
+`ok:true` (checker pass, chain-internal REJECT caveat on
+record). Zero false accepts throughout — the harness
+checker is authoritative over agent self-report in both
+directions (false pin claims backend, false-negative
+aria detection frontend). Owed: conductor frontend
+symmetry check on a refilled pool, remaining cohort
+attempts, then Phase 6 learning — whose offline prep
+(`scripts/iso/analyze-benchmark-ledgers.js`, both ledgers
+with resume/quota attribution per row) begins while the
+pool refills.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
