@@ -2525,6 +2525,23 @@ diffs empty against audit.json; rules 4/4;
 REVIEW ACCEPT. Harness checker PASS:
 audit.json 272B sha256 796446a5…. Next:
 dependency ecc arm (option-B shape).
+**Batch entry 1 addendum 33 (dependency ecc —
+checker FAIL on BOM):** ecc-only
+dependency-audit-flags (option-B recipe,
+nemotron-free): ok:false, exit 0, 100,298ms,
+cost 0 (known), resume=miss, 21 events
+(7 step_start / 6 tool_use / 7 step_finish /
+1 text), errors []. Dispatch log+observed
+agree [tdd-guide, e2e-runner, code-reviewer]
+(purity ✓); agent REVIEW ACCEPT, rules 4/4,
+negative control set-diff empty (same derived
+set as conductor arm) — harness checker FAILs:
+audit.json invalid JSON (UTF-8 BOM prefix).
+audit.json 743B sha256 3a328ceb…. Ecc-arm
+encoding pattern continues (BOM-family;
+research retry alone regenerated clean UTF-8).
+One identical retry queued; second fail →
+move on.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
