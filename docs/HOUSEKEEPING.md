@@ -145,6 +145,54 @@ codegen/fix tasks are not yet measured. Deferred specifics:
 - Docs positioning leads with the full-stack engineering
   lead (coordinate with the H8 finish-line reframe).
 
+### H10 — Post-benchmark route: Premium Qualification — RECORDED 2026-12-30
+Operator direction: "I think we are ready to move past
+benchmarks, there should be an alternative route to
+benchmarking that ensures we achieve the premium standards
+we are expecting." The comparative conductor-vs-ECC benchmark
+cohort is therefore historical/diagnostic evidence, not the
+primary acceptance route and not a roadmap gate. This
+supersedes H9's "finish the current queue first" sequencing:
+the pending verification-ecc retry and generalist pair may be
+closed for ledger completeness if useful, but they do not gate
+product direction and should not be chased.
+
+Replacement route — **Premium Qualification**:
+- Absolute, mission-based acceptance per coding area and
+  language, not relative victory over another arm. A
+  qualification in one language/area never inherits to another.
+- Realistic frozen missions (feature build, failing-test fix,
+  API/database change, security remediation, performance
+  diagnosis, refactor, release/docs work) starting from a
+  clean, pinned repo state.
+- Independent harness grading only: clean-room build/typecheck/
+  lint/test execution, held-out tests and negative controls,
+  security checks, requirements-to-evidence traceability, and
+  diff/artifact hygiene (encoding, formatting, secrets,
+  generated files). Agent self-report is never acceptance.
+- Fail-closed premium taxonomy: any critical defect — hidden-test
+  failure, false ACCEPT, test/checker tampering, secret leakage,
+  unsafe code, or corrupted artifacts — fails the mission
+  outright. Fixes go to the system/prompt/roster/checker as
+  appropriate, followed by fresh requalification; best-of-N
+  cherry-picking is not qualification.
+- Hash-bound evidence envelope per mission: plan, dispatch
+  ledger, raw tool/test outputs, final diff, artifact hashes,
+  review verdict, residual risks, and exact version pins
+  (commit, prompt, roster, model route, checker protocol).
+- Repeatability and regression discipline: one lucky pass is
+  not premium qualification. Material runtime, prompt, roster,
+  or checker changes invalidate affected qualifications until
+  targeted requalification passes.
+Deferred specifics:
+- Define the first capability matrix (core languages/areas,
+  supported tiers, and mission archetypes per cell).
+- Draft the qualification protocol and evidence-envelope
+  schema; rehearse offline with mock agents before live spends.
+- Pilot one end-to-end mission per initial cell, conductor-only,
+  under absolute gates; publish a per-area qualification ledger
+  rather than a single cross-system score.
+
 ## Verification
 
 - H1–H3 are additive (new docs/catalog, two ignore patterns); the
