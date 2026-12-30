@@ -2167,6 +2167,25 @@ Ledger row appended. Next: conductor
 nurture-suppression (same command shape), then
 nine untouched tasks × both arms in registry
 order.
+**Batch entry 1 addendum 15 (nurture conductor
+COMPLETE):** conductor-only nurture-suppression
+on the nemotron-free route: ok:true, exit 0,
+85,734ms, cost 0 (known), resume=miss, 18 events
+(6 step_start / 5 tool_use / 6 step_finish / 1
+text), errors []. Log-corroborated full chain
+[conductor-builder, conductor-verifier,
+conductor-reviewer]; REVIEW ACCEPT with verbatim
+negative control (grep suppressed@example.com →
+empty); harness checker PASS, failures []:
+sequence.json 581B sha256 284ac240…. Nurture
+cohort complete both arms (ecc 281,692ms on
+flash-lite via resume; conductor 85,734ms on
+nemotron-free — model differs, duration not
+attributable to arm). Second consecutive ok:true
+on the OpenRouter-free route. Next:
+webdesign-two-viewport, conductor arm then ecc
+arm; remaining queue proceeds in task-pairs,
+registry order.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
