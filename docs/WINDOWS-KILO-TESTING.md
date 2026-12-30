@@ -1462,6 +1462,21 @@ moves on after a symmetric conductor attempt rather than
 grinding this pin — it is a byte-precision barrier, not a
 capability signal, and both arms' functionally-correct
 variants are on record.
+**Backend conductor-only, symmetric full chain (same
+verdict):** one uninterrupted session (317,129ms, exit 0):
+builder (dispatched repeatedly per event order; log order
+dedupes to builder→verifier→reviewer), verifier performed
+a proper revert-to-seeded negative control (`3 !== 2.5`
+verbatim), reviewer transient cooling `00:47:52Z` recovered
+in-session. File 318B `522bf9a6…`, tests 6/6 — checker pin
+FAIL again, and the final text again falsely claims
+"sha256 matches the pinned expected value: PASS" over its
+own hash. Cross-arm finding for Phase 6: agent self-reported
+hash/integrity lines are unreliable in *both* systems; only
+the harness checker is authoritative. Backend task stands
+pin-unconquered in both arms with functionally correct
+variants on record (ecc 319B/331B, conductor 318B/340B);
+cohort proceeds to frontend tasks.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
