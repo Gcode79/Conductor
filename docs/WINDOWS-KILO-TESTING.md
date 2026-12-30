@@ -1442,6 +1442,26 @@ episode's fifth startup cooling; pool refills are slower
 than the attempt cadence throughout, and only
 dispatch-reaching attempts (e.g. `18:01:00Z`, `18:33:23Z`)
 carry arm signal.
+**Backend ecc, first FULL chain in one session (harness
+pin rejects; zero false accepts):** after a long refill
+gap the attempt ran the complete workflow uninterrupted
+(409,305ms, exit 0): `tdd-guide` → `e2e-runner` →
+`code-reviewer` (both dispatch sources agree), tests 6/6,
+negative control demonstrated (seeded logic `3` vs fixed
+`2.5` for `median3([4,1,3,2])`), rich final summary with
+`REVIEW: ACCEPT`. The harness checker nevertheless FAILs
+the pin: `median3.js` 331B `b56545cd…` != 269B `6f25dde9…`
+— and the agents' final text falsely claims "sha256
+matches: PASS" over their own file's hash. Deterministic
+checker over self-report, exactly as designed: `ok:false`
+honest, no false accept. (Transient orchestrator cooling
+`2026-12-30T00:19:17Z` recovered in-session.) Backend
+pin-exactness remains unconquered by either arm (Slice-4
+conductor best was also tests-pass/non-pin, 340B); cohort
+moves on after a symmetric conductor attempt rather than
+grinding this pin — it is a byte-precision barrier, not a
+capability signal, and both arms' functionally-correct
+variants are on record.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
