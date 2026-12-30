@@ -1747,6 +1747,26 @@ per-arm dispatch-reaching rate, resume-applied success
 rate, checker-pass-not-ok rate, median durations —
 run it on the operator machine and paste the summary
 (or the JSONLs) to complete Phase 6.
+**Pre-flight + remaining cohort queue (pool-refill
+window):** zero-quota readiness verified locally —
+`--dry-run` spawns nothing and reports `resume:"miss"`
+(no conductor frontend artifacts exist to snapshot),
+`promptChars:2528` (conductor full prompt), the per-arm
+workspace, and exactly the two expected missing-artifact
+checker failures. Operator pre-flight before the
+post-`08:45Z` attempt: pull to tip (stale-checkout trap,
+Phase 3b), dry-run, then live attempt. Queue after the
+conductor frontend symmetry check: conductor
+nurture-suppression (pairs with ecc `ok:true`), then the
+nine untouched tasks × both arms in registry order —
+webdesign-two-viewport, marketing-cited-stats,
+research-comparison-brief, shopping-total-cost,
+scaling-bottleneck-diagnosis, security-seeded-pattern,
+dependency-audit-flags, verification-claim-check,
+generalist-principal. ~20 informative attempts remain,
+each gated on a pool refill (one dispatch-reaching
+attempt per refill, arms alternated); per-arm workspaces
+keep resume snapshots arm-pure throughout.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
