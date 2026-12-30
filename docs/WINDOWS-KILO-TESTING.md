@@ -2374,6 +2374,26 @@ this run (extraction gap or primary-inline
 execution); checker+exit0 gate stands
 regardless. Next: shopping ecc arm
 (option-B shape).
+**Batch entry 1 addendum 25 (shopping ecc —
+checker FAIL on BOM):** ecc-only
+shopping-total-cost (option-B recipe,
+nemotron-free): ok:false, exit 0, 78,838ms,
+cost 0 (known), resume=miss, 18 events
+(6 step_start / 5 tool_use / 6 step_finish /
+1 text), errors []. Dispatch log+observed
+agree [tdd-guide, e2e-runner, code-reviewer]
+(purity ✓); agent REVIEW ACCEPT, rules 4/4,
+negative-control arithmetic correct — harness
+checker FAILs: shortlist.json invalid JSON
+(UTF-8 BOM prefix; checker parse is
+BOM-strict). shortlist.json 601B sha256
+02293326…. Encoding-hygiene pattern: ecc-arm
+JSON writes carry BOM/UTF-16 (research
+attempt 1 UTF-16LE+BOM; here UTF-8+BOM)
+while conductor-arm writes clean UTF-8 —
+artifact-shape difference, checker-gated
+honestly. One identical retry queued;
+second fail → move on.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
