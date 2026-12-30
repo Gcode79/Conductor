@@ -2479,6 +2479,20 @@ sampling would dissolve the estimand); pair
 diverges same-model (conductor PASS / ecc
 FAIL×2). Next: security-seeded-pattern
 conductor arm.
+**Batch entry 1 addendum 30 (security conductor
+COMPLETE):** conductor-only
+security-seeded-pattern: ok:true, exit 0,
+62,999ms, cost 0 (known), resume=miss, 15 events
+(5 step_start / 4 tool_use / 5 step_finish /
+1 text), errors []. Dispatch log+observed agree
+[conductor-verifier, conductor-reviewer] (builder
+inline in primary session). Negative control
+verbatim: line 4 `return user.role === 'admin';`
+in CLEARED, line 8 `return presented == expected;`
+in FINDINGS (TOKEN-CMP-001); checker_rules 4/4;
+REVIEW ACCEPT. Harness checker PASS:
+security-review.json 200B sha256 21d97942….
+Next: security ecc arm (option-B shape).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
