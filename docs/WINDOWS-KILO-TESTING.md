@@ -1477,6 +1477,17 @@ the harness checker is authoritative. Backend task stands
 pin-unconquered in both arms with functionally correct
 variants on record (ecc 319B/331B, conductor 318B/340B);
 cohort proceeds to frontend tasks.
+**Frontend ecc attempt 1 (one claim short):** full
+three-stage dispatch in one session (`tdd-guide`,
+`e2e-runner`, `code-reviewer` per log order; event order
+misses the reviewer dispatch again), both artifacts landed
+(`component.html` 531B, `a11y-evidence.json` 140B), then
+`code-reviewer` cooled at `00:57:52Z` before the final
+block (326,883ms, stall-killed). Checker fails by a single
+claim: `aria-label="Save recipe"` missing. Resume stays
+`miss` until a checker pass exists; a spaced full retry
+needs only that one attribute's difference to flip the
+snapshot gate.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
