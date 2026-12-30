@@ -2542,6 +2542,32 @@ encoding pattern continues (BOM-family;
 research retry alone regenerated clean UTF-8).
 One identical retry queued; second fail →
 move on.
+**Batch entry 1 addendum 34 (dependency ecc
+retry — second BOM fail; move on):**
+identical-command retry: ok:false again,
+exit 0, 75,871ms, cost 0 (known), resume=miss
+(fresh rebuild), 18 events (6 step_start /
+5 tool_use / 6 step_finish / 1 text),
+errors []. Dispatch log+observed agree
+[tdd-guide, e2e-runner, code-reviewer]
+(purity ✓); agent again REVIEW ACCEPT —
+harness checker FAILs identically:
+audit.json invalid JSON (UTF-8 BOM prefix).
+audit.json 209B sha256 75739b2b….
+Anti-grind executed: dependency ecc closes
+ok:false ×2; pair diverges same-model
+(conductor PASS / ecc FAIL×2). Era tally
+(ecc JSON-producing tasks, nemotron route):
+first-attempt encoding failures — research
+UTF-16LE (retry regenerated clean → PASS),
+shopping BOM ×2, scaling BOM then
+metric-format, dependency BOM ×2; clean
+first-try — webdesign, security. Conductor
+arm: zero encoding failures across all JSON
+tasks. Descriptive ledger pattern recorded
+for Phase 6 (encoding hygiene is the ecc
+arm's dominant failure class this era).
+Next: verification-claim-check conductor arm.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
