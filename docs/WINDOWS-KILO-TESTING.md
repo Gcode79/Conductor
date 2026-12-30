@@ -1972,7 +1972,33 @@ hanging minutes past `08:00Z` falsifies grant-at-reset
 the next probe/attempt gate (≥`09:30Z` conservative
 spacing otherwise unchanged). Model-strategy decision
 (A stay / B switch remaining queue) still pending
-operator.
+operator.)
+**Batch entry 1 addendum 7 (operator decision —
+Gemini out; remaining queue on Kilo auto free):**
+operator directs: take Gemini out of the equation
+and proceed with Kilo auto free for benchmarking.
+Option B adopted in full — no flash-lite symmetry
+attempt; the pinned `omniroute/gemini/gemini-3.1-flash-lite`
+entry is retired from the benchmark route. Remaining
+queue (conductor frontend, conductor nurture-
+suppression, nine untouched tasks × both arms in
+registry order) runs `--model kilo-auto/free` (Kilo's
+built-in auto selector; upstream chosen per request by
+the router, not recorded per row beyond the selector
+string). Mechanics verified in code: `transport.run`
+has no model allowlist (free tier needs no spend cap);
+isolated-home provisioning tolerates a null provider
+fragment (`baseConfigFor` → `{model}` only), so
+`--import-provider-from` must be OMITTED for
+`kilo-auto/free` (no provider block exists to import;
+the import would fail fast at provision, naming
+available providers, before any dispatch);
+`--copy-auth-from` still supplies Kilo auth into the
+scratch home. Comparability to completed flash-lite
+rows (backend both arms, frontend ecc, nurture ecc)
+breaks by operator decision; ledger `model` per row
+remains the comparability record. Next live run:
+conductor frontend attempt 18 on kilo-auto/free.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
