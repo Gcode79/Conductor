@@ -1622,6 +1622,15 @@ rather than a fixed window; cf. frontend ecc attempt 2
 succeeding ~10 min after attempt 1's cooling). Next
 credible attempt needs multi-hour spacing (≥3–4 h from
 `03:59:21Z`).
+**Frontend conductor attempt 12 (startup cooling):**
+twelfth consecutive null — primary `conductor` cooled at
+first token (`04:18:14Z`, ~19 min after attempt 11), 0
+events, both dispatch sources empty, stall-killed
+181,582ms, artifacts still missing, `resume=miss`. Twelve
+samples spanning `01:14:37Z`–`04:18:14Z` (builder once,
+then primary ×11) with no successful dispatch in ~3
+hours. Next credible attempt needs genuine multi-hour
+spacing (≥3–4 h from `04:18:14Z`, after ~`07:18–08:18Z`).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
