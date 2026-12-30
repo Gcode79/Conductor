@@ -1907,6 +1907,29 @@ retrying behind the picker (5m42s). Action: Cancel,
 select the OmniRoute entry (agent already `conductor`),
 resend accuracy prompt — first genuinely route-matched
 interactive probe.
+**Batch entry 1 addendum 4 (provider-route correction —
+supersedes addenda 1–3 provider characterization):**
+operator confirms Kilo is using OmniRoute Gemini.
+Evidence: OmniRoute dashboard recent-requests rows are
+Kilo's attempts (green served with token counts, red
+zero-token refused) contemporaneous with the hanging
+session, and the picker entry id
+`gemini/gemini-3.1-flash-lite` under provider OmniRoute
+matches the selector's `(free)`-suffixed entry. Retracted:
+the "(direct provider, not omniroute)" reading of that
+selector label. The interactive probes were
+provider-route-matched throughout; the only route dim
+ever wrong was agent (`Code` → `conductor`, fixed by
+addendum 2's screenshot). Unchanged conclusions:
+omniroute→Gemini-upstream credential pool
+intermittent/dry since `01:14:37Z` (green rows are
+grants between refusals); ~1 h countdown hypothesis
+(3996s→3574s across screenshots) stands. Revised
+handling: leave the current conductor+omniroute UI
+request retrying toward ≈`08:00Z` countdown expiry —
+a landing reply grades as benchmark-route PASS (then
+immediate spaced attempt); benchmark attempt otherwise
+≥`09:30Z` conservative spacing from `06:30:53Z`.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
