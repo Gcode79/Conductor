@@ -1641,6 +1641,16 @@ Thirteen samples spanning `01:14:37Z`–`04:25:44Z`
 dispatch in ~3¼ hours. Next credible attempt needs
 genuine multi-hour spacing (≥3–4 h from `04:25:44Z`,
 after ~`07:25–08:25Z`).
+**Frontend conductor attempt 14 (startup cooling):**
+fourteenth consecutive null — primary `conductor` cooled
+at first token (`04:31:00Z`, ~5 min after attempt 13), 0
+events, both dispatch sources empty, stall-killed
+181,559ms, artifacts still missing, `resume=miss`.
+Fourteen samples spanning `01:14:37Z`–`04:31:00Z`
+(builder once, then primary ×13) with no successful
+dispatch in ~3¼ hours. Next credible attempt needs
+genuine multi-hour spacing (≥3–4 h from `04:31:00Z`,
+after ~`07:31–08:31Z`).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
