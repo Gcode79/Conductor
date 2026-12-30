@@ -1999,6 +1999,29 @@ rows (backend both arms, frontend ecc, nurture ecc)
 breaks by operator decision; ledger `model` per row
 remains the comparability record. Next live run:
 conductor frontend attempt 18 on kilo-auto/free.
+**Batch entry 1 addendum 8 (attempt 18 —
+kilo-auto/free not found in scratch home):** first
+auto-free run (conductor frontend, `--model
+kilo-auto/free`, no provider import per addendum 7
+mechanics) reached the server in 10,646ms and
+returned 2 error events (`Unexpected server
+error...` + `Model not found: kilo-auto/free.`),
+exit 1, cost 0, resume=miss, checker FAIL (no
+artifacts; nothing dispatched, dispatchOrder []).
+Ledger row appended (model kilo-auto/free). Auth
+copies into the scratch home as in prior omniroute
+runs, but `kilo-auto/free` does not resolve there
+without a provider block — addendum 7's "built-in
+needs no import" assumption is falsified for the
+isolated home. Next: attempt 19 re-adds
+`--import-provider-from` (a `kilo-auto` block in the
+real kilo.jsonc would provision into the scratch
+home; its absence fails fast at provision, naming
+available providers, before dispatch, with no
+ledger row). If attempt 19 still returns
+model-not-found, the selector is real-home-only and
+the fallback (combined arm in real home vs alternate
+selector) returns to operator.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
