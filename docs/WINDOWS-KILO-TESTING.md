@@ -1804,6 +1804,44 @@ further 0-event nulls in this window extend this entry
 instead of new records. (Operator checkout pulled to
 `767e9106` before the attempt — fast-forward verified;
 Phase 6 analyzer now available locally.)
+**Phase 6 quantified findings (both ledgers, analyzer
+output pasted by operator; 0 parse errors either
+ledger):** *Domain (54 rows):* ok 2, checker-pass 23,
+dispatch-reaching 28 (51.9%), startup-null 26 (48.1% —
+nearly half of all domain attempts never reached a
+first token), mid-run-stall 12. By arm: ecc-only 23 runs
+(ok 2, checker-pass 13 = 56.5%, dispatch 14 = 60.9%,
+startup-null 9); conductor-only 19 runs (ok 0,
+checker-pass 0, dispatch 2 = 10.5%, startup-null 17 =
+89.5% — 17 of the 19 are the frontend exhaustion-window
+stretch, so the arm gap is a pool-timing confound, not
+measurable arm signal); unknown-arm 12 rows are the
+Slice-4 combined-era set (1/task, ~601s timeout kills:
+10 checker-pass-not-ok, backend+scaling checker-fail).
+Backend head-to-head: ecc 7 runs (3 dispatch, tests-pass
+2, checker-pass 0 — pin) vs conductor 2 runs (1 dispatch,
+tests-pass 1, checker-pass 0 — pin): functionally
+equivalent where chains complete (tests 6/6 in all three
+full chains), pin-unconquered in both. Resume: domain
+5 applied / 1 ok — the 3 non-ok applied rows include
+startup nulls (pool), and both applied rows that reached
+dispatch produced verification dispatch/completion
+(nurture attempts 4–5), so resume is pool-gated, not
+resume-gated. *Comparison (41 rows):* ok 12,
+negative-control-verified 11 (9 on ok runs + 2 on DNF
+runs — retry11-class evidence that builder+verifier
+executed despite chain cooling), startup-null 8 (all
+protocol-5 combined slugify: 8/19 runs, median 601s
+timeout-bound era), resume 1/1 ok (Phase 4c canary).
+*Verdict:* no statistically meaningful arm difference is
+measurable from current ledgers — conductor's domain
+sample is concentrated in a known exhausted window and
+n is tiny outside it. Learning actions stand: score
+pin-exactness separately from functional pass; only
+dispatch-reaching attempts are informative; pool probes
+must match the benchmark route (conductor +
+omniroute/gemini-3.1-flash-lite); remaining queue
+unchanged (~20 informative attempts, one per refill).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
