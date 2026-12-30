@@ -116,11 +116,19 @@ Deferred specifics (finish line):
 ### H9 — Product direction: full-stack engineering lead — RECORDED 2026-12-30
 Operator direction: "My main concern is lead full stack
 engineering, basically every language coding.. This is where I
-want Conductor to thrive.." Conductor's primary arena is
-leading full-stack engineering work across languages — the
-conductor-primary + specialist-roster dispatch shape under
-deterministic checker accountability. Evidence note (same
-date): the nemotron-era conductor chain went 10/10 first-try
+want Conductor to thrive.. Every area of coding has to be
+advanced and at a premium standard.." Conductor's primary
+arena is leading full-stack engineering work across languages
+— the conductor-primary + specialist-roster dispatch shape
+under deterministic checker accountability. "Advanced and at
+a premium standard" is an outcome bar for the engineering
+work itself in every coding area, complementing SOP-04 §7's
+premium evidentiary standard: correctness, executable tests,
+security, maintainability, and artifact hygiene must clear
+the same bar regardless of language, task area, or model
+price tier; no area gets a relaxed checker or a narrative
+pass. Evidence note (same date): the nemotron-era conductor
+chain went 10/10 first-try
 checker PASS incl. code-bearing tasks (frontend build,
 security review); the one unconquered coding artifact is the
 protocol-5 backend byte-pin (both arms tests 6/6, pin FAIL —
