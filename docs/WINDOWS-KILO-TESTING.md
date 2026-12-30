@@ -2022,6 +2022,39 @@ ledger row). If attempt 19 still returns
 model-not-found, the selector is real-home-only and
 the fallback (combined arm in real home vs alternate
 selector) returns to operator.
+**Batch entry 1 addendum 9 (selector mapping —
+"OpenRouter Free Models Router" is not a config
+key):** operator screenshot shows Kilo selector
+`Conductor | OpenRouter Free Models Router` (old
+median-probe request still retrying, 1228s to the
+≈08:00Z reset) and directs: use this model.
+Name/key inventory of the real kilo.jsonc
+(operator-run, key+name pairs only): `omniroute`
+provider carries gemini/groq/nvidia/cloudflare keys
+plus nine `openrouter/...:free` keys (display names
+`OpenRouter / <model> (free)`); direct `openrouter`
+provider carries two `:free` nemotron keys; direct
+anthropic/openai/groq providers also present. NO
+key's display name is "OpenRouter Free Models
+Router" and no `kilo`/`kilo-auto` provider block
+exists — the selector entry is Kilo's built-in
+auto-free router, presumed CLI id `kilo-auto/free`
+(test-suite selector inventory corroborates).
+Hypothesis for attempt 18's scratch-home failure:
+built-in auto resolution consults configured free
+providers, none present in the minimal scratch
+config. Attempt 19 tests this with no code change:
+operator-generated fragment (omniroute+openrouter
+provider blocks lifted from real kilo.jsonc into
+`provider-fragment.json` under the gitignored
+generated dir; only provider key NAMES ever
+printed) via `--provider-config`, model
+`kilo-auto/free`, `--import-provider-from` omitted
+(prefix extraction would throw for the built-in
+selector; runner enforces XOR). If attempt 19
+still returns model-not-found, next is a real-home
+CLI probe of the selector id, then the combined-
+arm fallback decision returns to operator.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
