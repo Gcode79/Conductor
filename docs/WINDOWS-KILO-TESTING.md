@@ -2317,6 +2317,26 @@ Harness checker PASS, failures []: brief.md
 3373B sha256 036e01b0…, sources-used.json 40B
 sha256 09de43a8…. Next: research ecc arm
 (option-B shape).
+**Batch entry 1 addendum 22 (research ecc —
+checker FAIL on JSON encoding):** ecc-only
+research-comparison-brief (option-B recipe,
+nemotron-free): ok:false, exit 0, 104,784ms,
+cost 0 (known), resume=miss, 12 events
+(4 step_start / 3 tool_use / 4 step_finish /
+1 text), errors []. Dispatch log+observed
+agree [tdd-guide, e2e-runner, code-reviewer]
+(purity ✓). Agent claims REVIEW ACCEPT, all
+rules PASS, negative controls empty; harness
+checker FAILs: sources-used.json invalid JSON
+(UTF-16LE+BOM bytes — UTF-8 parse chokes on
+null-interleaved text). Files: brief.md 4056B
+sha256 e796a6f4…, sources-used.json 82B
+sha256 0229bb80… (UTF-16 encoding of the
+40B-class payload the conductor arm wrote as
+UTF-8). Checker-authority datum again (cf.
+addenda 18/19/20 family). One identical-
+command retry queued (marketing precedent);
+second fail → move on.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
