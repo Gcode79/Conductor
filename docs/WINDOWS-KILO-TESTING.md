@@ -1542,6 +1542,15 @@ the pool has not refilled on a minutes scale. Next
 attempt must wait ≥30–60 min from `01:27:00Z` (after
 `01:57Z`, ideally `02:27Z`); further minutes-apart retries
 only re-measure exhaustion at ~3 min each.
+**Frontend conductor attempt 4 (startup cooling, same
+window):** fourth consecutive null — primary `conductor`
+cooled at first token (`01:33:23Z`, ~6 min after attempt
+3), 0 events, both dispatch sources empty, stall-killed
+181,596ms, artifacts still missing, `resume=miss`. Four
+samples spanning `01:14:37Z`–`01:33:23Z` (builder once,
+then primary ×3) confirm no refill on a minutes scale.
+Next credible attempt ≥30–60 min from `01:33:23Z` (after
+`02:03Z`, ideally `02:33Z`).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
