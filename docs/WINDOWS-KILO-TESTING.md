@@ -2276,6 +2276,29 @@ false accepts). One --resume fix pass queued
 (identical command; per-arm workspace artifacts
 present); second checker fail → move on per
 anti-grind precedent.
+**Batch entry 1 addendum 20 (marketing ecc
+retry — second checker fail; move on):**
+identical command re-run: ok:false again,
+exit 0, 80,353ms, cost 0 (known), resume=miss
+(NOT applied — workspace artifacts alone are
+not a resume snapshot; fresh rebuild:
+campaign-plan.md 1277B sha256 e63d30e5…,
+claims.json 499B sha256 5d143579…), 19 events
+(6 step_start / 6 tool_use / 6 step_finish /
+1 text), errors []. Dispatch log+observed
+agree [tdd-guide, e2e-runner, code-reviewer]
+(purity ✓). Agent again claims REVIEW ACCEPT
+with negative control "[none found]"; harness
+checker FAILs identically (uncited "1", "2",
+"3"). Two independent ecc builds both emit
+bare 1/2/3 the agent scan misses — systematic
+artifact-shape habit vs the conductor arm's
+clean plan (addendum 18): marketing pair
+diverges same-model (conductor PASS / ecc
+FAIL×2). Anti-grind executed: no third
+attempt; marketing ecc closes ok:false ×2
+ledger rows. Next: research-comparison-brief
+conductor arm.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
