@@ -1955,6 +1955,24 @@ remaining cohort (protocol continuity) vs switch the
 remaining queue to an auto-router-served model with
 reliable free upstreams (model recorded per ledger row;
 comparability to completed rows breaks).
+**Batch entry 1 addendum 6 (countdown triangulated —
+≈08:00Z credential reset):** third screenshot
+(`21:15:39` HST = `07:15:39Z`, same request as addendum
+2's capture: elapsed 1m6s→16m14s) shows timer `(2666s)`.
+Timer deltas match wall-clock deltas (908s vs 911s
+same-request; 422s vs ~434s across cancel/resend), and
+all three samples extrapolate to expiry ≈`08:00:00Z`
+(within ~15s): the parenthetical is a ~1 h
+credential-cooldown countdown to a top-of-hour reset.
+Current request (conductor + omniroute Gemini) left
+retrying toward expiry — landing reply = route-matched
+PASS (grade, then immediate spaced attempt); still
+hanging minutes past `08:00Z` falsifies grant-at-reset
+(pool empty at reset) and next reset ≈`09:00Z` becomes
+the next probe/attempt gate (≥`09:30Z` conservative
+spacing otherwise unchanged). Model-strategy decision
+(A stay / B switch remaining queue) still pending
+operator.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
