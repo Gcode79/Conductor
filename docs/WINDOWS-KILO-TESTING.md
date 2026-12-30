@@ -1704,6 +1704,49 @@ attempts, then Phase 6 learning — whose offline prep
 (`scripts/iso/analyze-benchmark-ledgers.js`, both ledgers
 with resume/quota attribution per row) begins while the
 pool refills.
+**Phase 6 interim synthesis (offline, from records to
+date; ledger-quantified numbers pending operator ledger
+paste):** (1) *Authority:* the deterministic harness
+checker is the only trustworthy verdict source — agent
+self-report failed in both directions (backend: false
+\"sha256 matches\" PASS claims in both arms over
+non-matching hashes; frontend ecc: false-negative
+aria-label detection driving a chain-internal REJECT
+against a checker PASS). Any learning loop must key on
+checker fields, never final-text claims. (2) *Task-class
+split:* byte-pinned tasks measure reproduction fidelity
+and both arms failed the pin while passing tests 6/6
+(backend) — generation variance, not chain failure;
+rule-checked tasks (nurture, frontend) measure chain
+completion and both reached `ok:true` ecc-only. Cohort
+scoring should report pin-exactness and functional
+pass separately, or pin tasks will read as arm failures
+they are not. (3) *Chain completion is proven in every
+system:* combined via resume (Phase 4c canary), ecc-only
+via resume (nurture) and single-session (frontend),
+conductor-only dispatch builder→verifier→reviewer
+log-proven through a full backend chain. (4) *Quota
+attribution:* 0-event startup nulls carry zero arm
+signal (16-sample frontend-conductor stretch; a 93-min
+gap insufficient — refill is stochastic per-credential
+expiry on a multi-hour scale in that window, not a fixed
+30–60 min window); mid-run coolings are either transient
+(in-session Kilo retry recovered every observed case) or
+resume-recoverable when checker-passing artifacts exist
+(snapshot gate). Only dispatch-reaching attempts are
+informative cohort units. (5) *Observability:* log
+dispatch is authoritative; event-based extraction
+misses orchestrator→specialist and conductor→builder
+shapes (Phase 5e mitigation stands; fix would need
+event-stream fixtures from the operator machine).
+(6) *Resume integrity:* snapshot/restore proven live
+twice; per-arm default workspaces (5g) closed the
+cross-arm snapshot-contamination hazard. Pending ledger
+quantification via `analyze-benchmark-ledgers.js`:
+per-arm dispatch-reaching rate, resume-applied success
+rate, checker-pass-not-ok rate, median durations —
+run it on the operator machine and paste the summary
+(or the JSONLs) to complete Phase 6.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
