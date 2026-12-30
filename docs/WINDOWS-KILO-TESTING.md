@@ -1873,6 +1873,28 @@ provider); benchmark-route status unchanged (last
 authoritative route datum: `06:30:53Z` startup cooling).
 Fix before resend: Cancel, select agent `conductor`,
 provider `omniroute` model `gemini-3.1-flash-lite`.
+**Batch entry 1 addendum 2 (conductor selected; Gemini
+provider still dry; countdown observed):** resend with
+agent selector now `Conductor` (screenshot-confirmed —
+selection fixed) but model still `Gemini / Gemini 3.1
+Flash Lite (free)` (direct provider, omniroute provider
+not selected). Same credential hang: "All credentials
+for m… (3574s)", 1m6s elapsed. Operator note, correct
+on the evidence: Gemini routes rarely work — both
+interactive attempts hung on Gemini-free credentials,
+and OmniRoute topology routes `gemini-3.1-flash-lite`
+primarily to that same Gemini (Google AI Studio)
+upstream, consistent with benchmark-route dryness since
+`01:14:37Z` despite OmniRoute's intermittent green
+rows. New datum: the parenthetical timer decreased
+3996s→3574s across the two screenshots (~7¼ min wall),
+matching a ~1 h credential-cooldown countdown expiring
+≈`08:00Z` (inferred from truncated UI text — hypothesis,
+not established semantics). Next: Cancel, select
+provider `omniroute` (agent stays `conductor`), resend;
+if still hanging, retry once just after ≈`08:00Z`
+countdown expiry; benchmark attempt on probe PASS or
+conservative ≥`09:30Z` spacing from `06:30:53Z`.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
