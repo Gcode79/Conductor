@@ -2582,6 +2582,25 @@ contradicted (not plausibility-supported);
 rules 4/4; REVIEW ACCEPT. Harness checker
 PASS: verification.json 224B sha256 570c5e54….
 Next: verification ecc arm (option-B shape).
+**Batch entry 1 addendum 36 (verification ecc
+— checker FAIL on BOM):** ecc-only
+verification-claim-check (option-B recipe,
+nemotron-free): ok:false, exit 0, 75,539ms,
+cost 0 (known), resume=miss, 22 events
+(7 step_start / 7 tool_use / 7 step_finish /
+1 text), errors []. Dispatch log+observed
+agree [tdd-guide, e2e-runner, code-reviewer]
+(purity ✓); agent REVIEW ACCEPT, rules 4/4,
+negative control v3 verbatim — harness
+checker FAILs: verification.json invalid JSON
+(UTF-8 BOM prefix). verification.json 229B
+sha256 69514c28…. Ecc encoding tally updated:
+first-attempt BOM/UTF-16 failures on 5 of 7
+JSON-producing tasks (research, shopping,
+scaling, dependency, verification); clean
+first-try webdesign + security. One identical
+retry queued; second fail → move on to the
+final pair (generalist-triage).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
