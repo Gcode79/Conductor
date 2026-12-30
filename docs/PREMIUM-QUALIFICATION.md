@@ -407,20 +407,18 @@ the Python v4 pass ended (~12:04Z). Result class `MISSION_FAIL` /
 
 ### `sql-net-revenue` — attempt 6 decisive FAIL (route cooldown), prompt v4 (2026-12-30)
 
-Sixth consecutive F-09 DNF, after a full OmniRoute reinstall
-(`omniroute@3.8.56`, same version; install scripts then allowed
-and run) and a fresh server process via the Desktop Lifecycle
-scheduled task: exit 1, 229,966 ms, 5 events, `model_cooldown`
+Sixth consecutive F-09 DNF (the full local OmniRoute reinstall
+and process restart that preceded it are **not** in this route's
+path per the operator correction in F-09 — local OmniRoute is
+not connected to the Kilo → OpenRouter API/free-router route): exit 1, 229,966 ms, 5 events, `model_cooldown`
 stream error at 13:24:01Z before any dispatch; both extractors
 `[]`, `DISPATCH_UNVERIFIED`; `query.sql` still seed byte-for-byte;
 harness failed the untouched seed (`SQL_PUBLIC_FAIL`,
 `SQL_HELDOUT_FAIL`, `MISSING_RESULT_BLOCK`); negative control
 discriminates; ledger appended. Result class `MISSION_FAIL` /
-`not-qualified` — environmental DNF. Key new evidence: reinstall +
-process restart did **not** clear the cooldown (~80 minutes after
-the Python v4 pass ended), so the cooling state is persistent
-(on-disk credential state and/or provider-side limits), not
-in-memory process state.
+`not-qualified` — environmental DNF. Persistence (~80 minutes after the Python v4
+pass ended; ~7 h by attempt 9) points provider-side: OpenRouter
+free-tier quota/rate-limit state, not local process state.
 
 ### `sql-net-revenue` — attempt 7 decisive FAIL (route unreachable), prompt v4 (2026-12-30)
 
@@ -428,8 +426,10 @@ Different signature from attempts 3–6: exit 1, killed
 `stalled: no output for 180000ms`, 181,585 ms, **0 events** (no
 session output at all); `diagnostics.errors` empty;
 `kiloStreamError` shows `AI_APICallError: Cannot connect to API:
-EC…` (connection-refused class) at 18:49:18Z — OmniRoute was not
+EC…` (connection-refused class) at 18:49:18Z — the API was not
 reachable when the attempt launched, ~5 h 25 m after attempt 6.
+(Attribution corrected 2026-12-30: the benchmark route does not
+traverse local OmniRoute — see F-10.)
 Both extractors `[]`, `DISPATCH_UNVERIFIED`; `query.sql` still
 seed byte-for-byte; harness failed the untouched seed
 (`SQL_PUBLIC_FAIL`, `SQL_HELDOUT_FAIL`, `MISSING_RESULT_BLOCK`);
@@ -440,8 +440,8 @@ silent session instead of burning the full deadline.
 
 ### `sql-net-revenue` — attempt 8 decisive FAIL (route cooldown), prompt v4 (2026-12-30)
 
-Back to the F-09 signature (and proof the F-10 gate worked: the
-server was up and answered): exit 1, 231,842 ms, 5 events,
+Back to the F-09 signature (the API answered and returned the
+cooldown): exit 1, 231,842 ms, 5 events,
 `model_cooldown` stream error at 18:58:50Z before any dispatch;
 both extractors `[]`, `DISPATCH_UNVERIFIED`; `query.sql` still
 seed byte-for-byte; harness failed the untouched seed
@@ -451,14 +451,14 @@ negative control discriminates; ledger appended. Result class
 span is now ~6 h 50 m from the Python v4 pass (~12:04Z), across a
 reinstall and many hours — consistent with a daily free-tier quota
 window (reset at a day boundary) rather than a short cooldown
-timer. No further attempts should be spent until the dashboard
-shows the credentials healthy.
+timer. No further attempts should be spent until the
+provider-side quota/cooldown has reset (see F-09).
 
 ### `sql-net-revenue` — attempt 9 decisive FAIL (route cooldown), prompt v4 (2026-12-30)
 
-F-09 signature again, with the pre-attempt gate partially
-observed: operator confirmed ports 20128/20131/20132 listening
-before launching (server up, F-10 satisfied); exit 1, 228,368 ms,
+F-09 signature again (the pre-launch local OmniRoute port checks
+performed at the time attest only local state, which is not in
+this route's path — see F-09/F-10): exit 1, 228,368 ms,
 5 events, `model_cooldown` stream error at 19:07:15Z before any
 dispatch; both extractors `[]`, `DISPATCH_UNVERIFIED`;
 `query.sql` still seed byte-for-byte; harness failed the untouched
@@ -466,8 +466,8 @@ seed (`SQL_PUBLIC_FAIL`, `SQL_HELDOUT_FAIL`,
 `MISSING_RESULT_BLOCK`); negative control discriminates; ledger
 appended. Result class `MISSION_FAIL` / `not-qualified` —
 environmental DNF. Cooling span now ~7 h 03 m from the Python v4
-pass (~12:04Z). The dashboard credential-state readout (remaining
-cooldown/expiry) was not captured for this attempt; that readout
+pass (~12:04Z). No provider-side quota/cooldown readout was
+captured for this attempt; confirming that reset provider-side
 is the required gate before attempt 10.
 
 ### `js-auth-token-safety` — attempt 1 decisive FAIL (2026-12-30)
@@ -623,8 +623,8 @@ comparator history, not Conductor failures, and are excluded):
 | F-07 | Prompt-v3 live attempts (py attempt 2, sql attempt 2): functionally correct candidates FAILED on `SCOPE_VIOLATION` — agent scratch/probe files left in the workspace; SQL verifier ran `npm install better-sqlite3` inside the workspace (`node_modules/**`) | Prompt required probes/negative controls but never forbade creating files or installing packages in the tasked workspace; the natural probe implementations (copy seed, write runner script) pollute exactly the tree the harness grades. Harness scope gate worked as designed and failed both missions closed. | Prompt v4: workspace hygiene covenant for every step (never create files/dirs; no installs; probes via stdin/inline or temp OUTSIDE the workspace; verifier recursively lists the workspace and cleans before finishing) + audited `workspace_clean:` final-block line (`WORKSPACE_EVIDENCE_MISSING` claim defect when absent). Reseeding verified safe (`materializeMission` wipes the workspace), so reruns start clean. **Closed live for `py-ledger-normalize` by the prompt-v4 attempt** (clean scope PASS, `workspaceCleanPresent: true`, `claimDefects: []`); SQL live proof still pending — its v4 attempt died on route cooldown before dispatch (F-09). |
 | F-08 | `py-ledger-normalize` prompt-v3 attempt: session killed `stalled: no output for 180000ms` during the verifier (37 events / 282 s); no result block | Route slowness on the free route during a long verifier stage (same class as F-06); the verifier was evidently running many file-based probe steps (see F-07) when output stopped. Fail-closed behaved correctly: `MISSING_RESULT_BLOCK`, no acceptance on silence. | Prompt v4 removes the file-based probe churn (stdin/inline probes, fewer multi-step file operations); operator keeps `--stall-ms 180000` attribution on reruns. A stall remains an environmental DNF recorded as `MISSION_FAIL`, never a pass; repeatability still requires clean completed passes. **Closed live by the prompt-v4 Python attempt**: completed in 214,174 ms with no stall inside the 300,000 ms watchdog window; stdin probes replaced the file-based churn. (The SQL v4 attempt's pre-dispatch cooldown is a separate route failure, F-09.) |
 
-| F-09 | Prompt-v4 attempts died before any dispatch on `model_cooldown` ("All credentials for model nvidia/nemotron-3-ultra-550b-a55b:free are cooling down"): sql attempt 3 (12:08Z, right after the Python v4 pass), sql attempt 4 (12:19Z), money attempt 3 (12:23Z), auth attempt 3 (12:29Z), sql attempt 5 (12:38Z), sql attempt 6 (13:24Z, after a full OmniRoute reinstall + fresh server process), sql attempt 8 (18:58Z, server up under the F-10 gate), sql attempt 9 (19:07Z, ports confirmed listening pre-launch) — the route stayed cooling ~7 h after the Python pass; each attempt burned 225–282 s before Kilo surfaced the error | External free-route credential cooling (F-05/F-06 class), not a Conductor task failure: zero subagents dispatched in any attempt, every workspace still seed byte-for-byte, harness correctly failed each untouched seed with `DISPATCH_UNVERIFIED` recorded. Operator dashboard corroboration (localhost:20128, OmniRoute v3.8.56): Provider Topology reads “0 active · 1 error” with OpenRouter in Error state, and Recent Requests shows repeated Nemotron rows at 0 tokens — the multiple rows per attempt are Kilo’s internal retries, explaining the 225–282 s durations. Operator ran the OpenRouter connection test (`/dashboard/providers/openrouter`): **“OpenRouter Primary” OK, 69 ms, 1 passed** — the credential itself is valid and the provider is reachable, so the Error/cooldown state is a model-scoped rate-limit (cooldown manager), not a broken or expired key; a passing connection test does not by itself clear a model cooldown. | No code change warranted or made: envelopes already attribute the cause (`diagnostics.errors`, `kiloStreamError`). Resolution is operational: **stop firing attempts into a cooldown** — each is a recorded `MISSION_FAIL` that buys no evidence and costs ~4 minutes (Kilo retries internally for minutes before surfacing the cooldown). Wait substantially longer than intuition suggests (~7 hours was not enough, and a reinstall + process restart did not clear it — the state is persistent, on-disk and/or provider-side, most consistent with a daily free-tier quota window), confirm on the OmniRoute dashboard that the model's credentials are no longer cooling (and capture any remaining-cooldown/expiry the dashboard shows) before spending an attempt, then rerun one mission at a time spaced apart, SQL first (its v4 proof is the pending one). All eight F-09 attempts stay on record and prove nothing about their cells under v4 either way. |
-| F-10 | `sql-net-revenue` prompt-v4 attempt 7: 0 events, stall-killed at 180 s, Kilo stream error `Cannot connect to API: EC…` — OmniRoute not reachable at launch (18:49Z, ~5 h 25 m after attempt 6) | The OmniRoute Desktop Lifecycle is VS-Code-bound by operator design (auto start/stop with VS Code; logon trigger deliberately disabled 2026-12-30, task backup in `~\.omniroute\desktop-lifecycle-task-backup.xml`), so launching an attempt while the lifecycle/server is down yields a silent connection failure, not a cooldown message. Stall watchdog worked as designed (kill + attribution at 180 s instead of the 900 s deadline). | Operational gate before every live attempt: confirm ports 20128/20131/20132 are listening and the dashboard shows the model’s credentials healthy; if the server is down, start the Desktop Lifecycle scheduled task (VS Code open) and re-check. Keep VS Code open for the whole run so the lifecycle doesn’t stop the server mid-mission. No code change warranted. |
+| F-09 | Prompt-v4 attempts died before any dispatch on `model_cooldown` ("All credentials for model nvidia/nemotron-3-ultra-550b-a55b:free are cooling down"): sql attempt 3 (12:08Z, right after the Python v4 pass), sql attempt 4 (12:19Z), money attempt 3 (12:23Z), auth attempt 3 (12:29Z), sql attempt 5 (12:38Z), sql attempt 6 (13:24Z, after a full OmniRoute reinstall + fresh server process), sql attempt 8 (18:58Z, server up under the F-10 gate), sql attempt 9 (19:07Z, ports confirmed listening pre-launch) — the route stayed cooling ~7 h after the Python pass; each attempt burned 225–282 s before Kilo surfaced the error | External free-route credential cooling (F-05/F-06 class), not a Conductor task failure: zero subagents dispatched in any attempt, every workspace still seed byte-for-byte, harness correctly failed each untouched seed with `DISPATCH_UNVERIFIED` recorded. Operator correction (2026-12-30): the benchmark route is Kilo → OpenRouter API / OpenRouter free router directly and is **not connected to the local OmniRoute gateway** (localhost:20128). Earlier readings of the OmniRoute dashboard — Provider Topology “0 active · 1 error” with OpenRouter in Error, repeated Nemotron rows at 0 tokens in Recent Requests, and the OpenRouter Primary connection test (“OK, 69 ms, 1 passed”) — describe OmniRoute's own separate OpenRouter connector and are **withdrawn as evidence about these attempts**; likewise the local reinstall/lifecycle/port history is not in this route's path. The cooldown sits provider-side (OpenRouter free-tier quota/rate-limit state), consistent with ~7 h persistence and with the Python v4 pass succeeding on the same route hours earlier. | No code change warranted or made: envelopes already attribute the cause (`diagnostics.errors`, `kiloStreamError`). Resolution is operational: **stop firing attempts into a cooldown** — each is a recorded `MISSION_FAIL` that buys no evidence and costs ~4 minutes (Kilo retries internally for minutes before surfacing the cooldown). Wait substantially longer than intuition suggests (~7 hours was not enough; the state is provider-side, most consistent with a daily free-tier quota window resetting at a day boundary), confirm provider-side that the quota/cooldown has reset (OpenRouter-side activity/limits for the key — the local OmniRoute dashboard and ports are not in this route's path and prove nothing about it) before spending an attempt, then rerun one mission at a time spaced apart, SQL first (its v4 proof is the pending one). All eight F-09 attempts stay on record and prove nothing about their cells under v4 either way. |
+| F-10 | `sql-net-revenue` prompt-v4 attempt 7: 0 events, stall-killed at 180 s, Kilo stream error `Cannot connect to API: EC…` — API unreachable at launch (18:49Z, ~5 h 25 m after attempt 6; causal attribution corrected below) | Originally attributed to the local OmniRoute lifecycle being down (VS-Code-bound by operator design; logon trigger disabled 2026-12-30, backup in `~\.omniroute\desktop-lifecycle-task-backup.xml`). Operator correction (2026-12-30): the benchmark route (Kilo → OpenRouter API / free router) is not connected to local OmniRoute, so that causal attribution is **withdrawn** — the lifecycle coincidence proves nothing; the direct-route connection failure's cause is unresolved (transient reachability most likely). What stands: the stall watchdog worked as designed (kill + attribution at 180 s instead of the 900 s deadline), and the failure signature (0 events, `Cannot connect to API`) differs from F-09's answered-then-cooldown signature. | Operational gate before every live attempt is provider reachability on the direct OpenRouter route (e.g. a minimal Kilo probe that returns promptly), not local OmniRoute ports/dashboard/VS Code state, which are not in this route's path. No code change warranted. |
 
 Any future critical code (`FALSE_ACCEPT`, held-out failure,
 protected-file tamper, scope violation, non-discriminating
