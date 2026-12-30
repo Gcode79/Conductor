@@ -94,6 +94,25 @@ records. Catalogued in H2. Physical moves deferred: they save zero
 files (repo-scale unaffected) and require a reference sweep budgeted
 as its own change. Revisit if the directory becomes unwieldy.
 
+### H8 — Onboarding install levels — both kept; framing deferred to finish line
+Operator decision 2026-12-30: keep both install levels. `--skills-only`
+writes the knowledge layer only (`skills/` + `instructions/`; advisory —
+no dispatch, no acceptance enforcement). Full `--apply` adds the
+`conductor` primary agent + `conductor-*` subagents on top of the same
+skills/instructions. Skills-only is a subset of full, and upgrading is
+an additive, idempotent re-apply. Accurate description: Conductor is an
+agent/orchestration system whose knowledge layer ships as skills.
+Deferred specifics (finish line):
+- Reframe `docs/QUICKSTART.md` + README from "Path 1 vs Path 2" to
+  "one install, two levels" (skills-only first, add agents anytime);
+  lead with the agent-accurate description and label skills-only
+  advisory.
+- Document `--agents-only` semantics explicitly (skip config merge,
+  print snippet; does not filter assets).
+- Optional `--uninstall` for a clean try/remove story (currently
+  manual restore from the timestamped backup dir under
+  `<configDir>/backups/`).
+
 ## Verification
 
 - H1–H3 are additive (new docs/catalog, two ignore patterns); the
