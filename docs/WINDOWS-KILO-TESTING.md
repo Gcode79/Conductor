@@ -1569,6 +1569,15 @@ samples spanning `01:14:37Z`–`01:47:39Z` (builder once,
 then primary ×5) with no refill. Next credible attempt
 ≥30–60 min from `01:47:39Z` (after `02:17Z`, ideally
 `02:47Z`).
+**Frontend conductor attempt 7 (startup cooling, same
+window):** seventh consecutive null — primary `conductor`
+cooled at first token (`02:01:26Z`, ~14 min after attempt
+6; even a doubled gap insufficient), 0 events, both
+dispatch sources empty, stall-killed 181,649ms, artifacts
+still missing, `resume=miss`. Seven samples spanning
+`01:14:37Z`–`02:01:26Z` (builder once, then primary ×6)
+with no refill. Next credible attempt ≥30–60 min from
+`02:01:26Z` (after `02:31Z`, ideally `03:01Z`).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
