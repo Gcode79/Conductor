@@ -2416,6 +2416,24 @@ shopping ecc closes ok:false ×2; pair
 diverges same-model (conductor PASS / ecc
 FAIL×2, cf. marketing addenda 18–20). Next:
 scaling-bottleneck-diagnosis conductor arm.
+**Batch entry 1 addendum 27 (scaling conductor
+COMPLETE):** conductor-only
+scaling-bottleneck-diagnosis: ok:true, exit 0,
+94,100ms, cost 0 (known), resume=miss, 21 events
+(7 step_start / 6 tool_use / 7 step_finish /
+1 text), errors []. Dispatch log+observed agree
+[conductor-builder, conductor-verifier,
+conductor-reviewer]. Negative control verbatim:
+api-cpu decoy excluded (91% CPU but autoscale
+2→6 replicas with no improvement; db-pool
+waitP95Ms 1840 ≈78% of 2100ms p95, pool 10/10);
+checker_rules 4/4; REVIEW ACCEPT (finalText
+notes an initial reviewer rejection on
+misreading, overturned by the verifier's
+verbatim profile evidence — internal divergence
+resolved in-text). Harness checker PASS:
+diagnosis.json 920B sha256 b7a3f486…. Next:
+scaling ecc arm (option-B shape).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
