@@ -1531,6 +1531,17 @@ re-confirming the `01:14:37Z` exhaustion (the backend
 cadence lesson — minutes-apart retries only re-measure
 the exhausted pool). Credible retry is spaced ≥30–60 min
 from `01:20:43Z`.
+**Frontend conductor attempt 3 (startup cooling, same
+window again):** third consecutive same-window attempt —
+primary `conductor` cooled at first token (`01:27:00Z`,
+~6 min after attempt 2), 0 events, both dispatch sources
+empty, stall-killed 181,557ms, artifacts still missing,
+`resume=miss`. Identical null measurement (builder
+`01:14:37Z` → primary `01:20:43Z` → primary `01:27:00Z`):
+the pool has not refilled on a minutes scale. Next
+attempt must wait ≥30–60 min from `01:27:00Z` (after
+`01:57Z`, ideally `02:27Z`); further minutes-apart retries
+only re-measure exhaustion at ~3 min each.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
