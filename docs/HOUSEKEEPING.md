@@ -193,6 +193,16 @@ Deferred specifics:
   under absolute gates; publish a per-area qualification ledger
   rather than a single cross-system score.
 
+First slice landed 2026-12-30: `docs/PREMIUM-QUALIFICATION.md`
+plus `scripts/iso/premium-qualification-tasks.js` /
+`premium-qualification-run.js` implement four pilot cells
+(JavaScript backend money rounding, Python ledger normalization,
+SQL net revenue, JavaScript auth/token safety) tasked through
+Kilo's conductor-only home and verified by the harness with
+held-out tests injected only into a post-session verification
+copy. A decisive pass records `MISSION_PASS` /
+`repeatability-pending`, not cell qualification.
+
 ## Verification
 
 - H1–H3 are additive (new docs/catalog, two ignore patterns); the
