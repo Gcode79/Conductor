@@ -2510,6 +2510,21 @@ security-review.json 183B sha256 6cfe6b5e…
 cuts both ways). Security cohort complete
 both arms same-model, both first-try ok.
 Next: dependency-audit-flags conductor arm.
+**Batch entry 1 addendum 32 (dependency
+conductor COMPLETE):** conductor-only
+dependency-audit-flags: ok:true, exit 0,
+70,391ms, cost 0 (known), resume=miss, 15
+events (5 step_start / 4 tool_use /
+5 step_finish / 1 text), errors []. Dispatch
+log+observed agree [conductor-verifier,
+conductor-reviewer] (builder inline in primary
+session). Negative control verbatim:
+independently derived flagged set
+[copyleft-kit, old-parser, share-alike-lib]
+diffs empty against audit.json; rules 4/4;
+REVIEW ACCEPT. Harness checker PASS:
+audit.json 272B sha256 796446a5…. Next:
+dependency ecc arm (option-B shape).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
