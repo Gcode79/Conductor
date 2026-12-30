@@ -1521,6 +1521,16 @@ authoritative): builder underway (10 events, 3 `tool_use`,
 from the back-to-back ecc chain, not arm signal — the
 spaced conductor symmetry retry (≥30–60 min from
 `01:14:37Z`) is still owed.
+**Frontend conductor attempt 2 (startup cooling, same
+window):** re-run ~6 minutes later inside the same
+exhausted pool — primary `conductor` cooled at first
+token (`01:20:43Z`), 0 events, both dispatch sources
+empty, stall-killed 181,678ms, artifacts still missing,
+`resume=miss`. Zero arm signal: a pool-state measurement
+re-confirming the `01:14:37Z` exhaustion (the backend
+cadence lesson — minutes-apart retries only re-measure
+the exhausted pool). Credible retry is spaced ≥30–60 min
+from `01:20:43Z`.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
