@@ -2055,6 +2055,28 @@ selector; runner enforces XOR). If attempt 19
 still returns model-not-found, next is a real-home
 CLI probe of the selector id, then the combined-
 arm fallback decision returns to operator.
+**Batch entry 1 addendum 10 (attempt 19 —
+provider-fragment hypothesis falsified):**
+attempt 19 (conductor frontend, kilo-auto/free,
+omniroute+openrouter provider blocks provisioned
+via operator-generated `--provider-config`
+fragment, auth copied) failed identically in
+13,834ms: `Unexpected server error` + `Model not
+found: kilo-auto/free.`, exit 1, cost 0,
+resume=miss, checker FAIL (nothing dispatched).
+Ledger row appended. The configured-providers
+hypothesis is dead: providers present in scratch
+did not make the built-in selector resolve. Open:
+(a) id wrong for CLI (picker entry's true id still
+unknown — display name only), or (b) id right but
+real-home-only resolution (scratch env lacks Kilo
+built-in catalog/account state beyond auth.json +
+provider blocks). Discriminator queued: real-home
+CLI probe `-m kilo-auto/free` (recorded pre-flight
+shape). Resolution there → env-bound; fallback
+fork = combined arm in real home vs scratch-state
+investigation. Not-found there → picker-row id
+screenshot settles the true id.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
