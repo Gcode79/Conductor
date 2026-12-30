@@ -2354,6 +2354,26 @@ systematic habit; contrast marketing's
 bare-number shape ×2). Research cohort
 complete both arms same-model. Next:
 shopping-total-cost conductor arm.
+**Batch entry 1 addendum 24 (shopping conductor
+COMPLETE — dispatch unverified):** conductor-only
+shopping-total-cost: ok:true, exit 0, 46,855ms
+(fastest complete run), cost 0 (known),
+resume=miss, 30 events (10 step_start /
+9 tool_use / 10 step_finish / 1 text),
+errors []. finalText claims builder → verifier
+→ reviewer chain, REVIEW ACCEPT, negative
+control verbatim (opt-decoy
+149+60+3·210·0.18=322.4; sticker-cheapest
+correctly ranked 3rd); checker_rules 4/4.
+Harness checker PASS, failures []:
+shortlist.json 293B sha256 55f78620….
+Caveat recorded: BOTH dispatch extractors
+empty (dispatchOrderFromLog [], observed [])
+despite 30 events — chain claim unverified
+this run (extraction gap or primary-inline
+execution); checker+exit0 gate stands
+regardless. Next: shopping ecc arm
+(option-B shape).
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
