@@ -306,6 +306,37 @@ runner.
   Attempt 1's `FALSE_ACCEPT` remains on record as a process
   defect; it is not erased by this pass.
 
+### `js-money-rounding` — attempt 2 decisive pass, prompt v2 (2026-12-30)
+
+- Route: Kilo `conductor` agent, isolated conductor-only home,
+  `omniroute/openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`,
+  operator provider fragment; commit
+  `38f956a60f458c70d089ad29da3b0eeae05ec707`; prompt v2.
+- Run: exit 0, not killed, 287,311 ms, 28 events, cost 0 (known).
+- Harness verification: **PASS** — static PASS, hygiene PASS,
+  protected `money.test.js` byte-identical (730 B, sha256
+  `c6b033e24e4e59ea154729b114842795c56cf9692dd818437fefa52fa0613b06`),
+  visible tests 3/3 PASS, held-out tests 3/3 PASS.
+- Candidate `money.js`: 1,760 B, no BOM, sha256
+  `19f2203a2c65bafc0420927e66ca287789730c1d78d9c314605967393e80ec1a`
+  (attempt-1 candidate was 2,024 B, sha256 `0ec40d74…`; seed
+  223 B, sha256 `769048fc…`).
+- Claim audit: final result block present, claimed PASS / REVIEW
+  ACCEPT, matching the harness verdict; `claimDefects: []`.
+- Dispatch evidence: **observed** — event and log extractors both
+  `[conductor-builder, conductor-verifier, conductor-reviewer]`;
+  claimed order recorded as `builder → verifier → reviewer`;
+  `evidenceGaps: []`.
+- Negative control: seeded workspace re-verified FAIL
+  (`STATIC_CONTRACT`, `VISIBLE_TEST_FAIL`); checker discriminates.
+- Ledger: appended to
+  `sandbox/generated/premium-qualification-results.jsonl`
+  (operator-side).
+- Result class: `MISSION_PASS`;
+  qualification status: `repeatability-pending`.
+  This is the first pass under the current prompt-v2 pins;
+  attempt 1 was prompt v1 with dispatch unverified.
+
 ## Failure scan and resolutions (2026-12-30)
 
 Operator directive: scan the session for Conductor failures,
