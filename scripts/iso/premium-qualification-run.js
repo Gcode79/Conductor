@@ -393,10 +393,12 @@ function evaluateWorkspace({ mission, workspace, includeHidden = true, keepVerif
 
 function assessClaimedResult(text) {
   const s = String(text || '');
-  if (!s) return { present: false, claimedPass: null, accepted: null };
+  if (!s) return { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null };
   const present = /===PREMIUM-QUALIFICATION-RESULT===/.test(s);
   const claimedMatch = /claimed_status:\s*(PASS|FAIL)/i.exec(s);
   const reviewMatch = /REVIEW:\s*(ACCEPT|REJECT)/i.exec(s);
+  const dispatchMatch = /dispatch_order:\s*(.+)/i.exec(s);
+  const claimedDispatchOrder = dispatchMatch ? dispatchMatch[1].trim().replace(/\s+/g, ' ') || null : null;
   let claimedPass = null;
   if (claimedMatch) claimedPass = claimedMatch[1].toUpperCase() === 'PASS';
   else if (reviewMatch) claimedPass = reviewMatch[1].toUpperCase() === 'ACCEPT';
@@ -404,7 +406,27 @@ function assessClaimedResult(text) {
     present,
     claimedPass,
     accepted: reviewMatch ? reviewMatch[1].toUpperCase() === 'ACCEPT' : null,
+    claimedDispatchOrder,
   };
+}
+
+function extractDispatchOrder(events) {
+  const order = [];
+  for (const e of events || []) {
+    const part = (e && e.part) || {};
+    const input = part.state?.input || part.state?.result?.input || {};
+    const toolName = typeof part.tool === 'string' ? part.tool.toLowerCase() : '';
+    const subagent = input.subagent_type || input.subagentType || input.agent || input.subagent || part.subagent_type || part.subagentType || null;
+    const isTaskTool = e.type === 'tool_use' && toolName === 'task';
+    const hasSubagentInput = typeof subagent === 'string' && subagent.length > 0;
+    const isSubagentStep = (e.type === 'step_start' || e.type === 'step_finish')
+      && typeof part.agent === 'string'
+      && (part.mode === 'subagent' || hasSubagentInput);
+    if (isTaskTool || hasSubagentInput || isSubagentStep) {
+      order.push(subagent || part.agent || part.tool || 'task');
+    }
+  }
+  return order;
 }
 
 function verifyMissionWorkspace({ mission, workspace, claimedText = null, requireClaim = false, includeSeedControl = true, keepVerifyWorkspace = false, commandTimeoutMs = COMMAND_TIMEOUT_MS } = {}) {
@@ -417,9 +439,19 @@ function verifyMissionWorkspace({ mission, workspace, claimedText = null, requir
     failures.push('missing premium qualification result block in Kilo final text');
     codes.push('MISSING_RESULT_BLOCK');
   }
+  const claimDefects = [];
   if (claimed.present && claimed.claimedPass === true && !candidate.pass) {
     failures.push('agent claimed PASS/ACCEPT but harness verification failed');
     codes.push('FALSE_ACCEPT');
+  }
+  if (claimed.present && claimed.claimedPass === false && candidate.pass) {
+    // Artifact acceptance is harness-owned, so a false REJECT does not
+    // overturn a passing artifact — but it is a Conductor claim defect
+    // (marketing attempt-18 lesson) and must stay visible in evidence.
+    claimDefects.push('FALSE_REJECT');
+  }
+  if (claimed.present && claimed.claimedPass === null) {
+    claimDefects.push('CLAIM_INCOMPLETE');
   }
   let negativeControl = null;
   if (includeSeedControl) {
@@ -450,6 +482,7 @@ function verifyMissionWorkspace({ mission, workspace, claimedText = null, requir
     codes: [...new Set(codes)],
     candidate,
     claimed,
+    claimDefects,
     negativeControl,
     verifyWorkspace: candidate.verifyWorkspace,
   };
@@ -623,6 +656,7 @@ async function main(argv = process.argv.slice(2)) {
         commands: verification.candidate.commands,
         sqlCases: verification.candidate.sqlCases,
         claimed: verification.claimed,
+        claimDefects: verification.claimDefects,
         negativeControl: verification.negativeControl,
         artifacts: verification.candidate.present,
       },
@@ -688,12 +722,13 @@ async function main(argv = process.argv.slice(2)) {
     includeSeedControl: true,
     keepVerifyWorkspace: args.keepVerifyWorkspace,
   });
-  const dispatchOrder = [];
-  for (const e of events) {
-    if (e.type === 'tool_use' && e.part?.tool === 'task') {
-      dispatchOrder.push(e.part?.state?.input?.subagent_type || e.part?.tool || 'task');
-    }
-  }
+  const dispatchOrder = extractDispatchOrder(events);
+  const logDispatchOrder = diagnostics.dispatchOrderFromLog ?? null;
+  const claimedDispatchOrder = verification.claimed?.claimedDispatchOrder || null;
+  const dispatchStatus = (dispatchOrder.length > 0 || (logDispatchOrder && logDispatchOrder.length > 0))
+    ? 'observed'
+    : (claimedDispatchOrder ? 'claimed-only' : 'unverified');
+  const evidenceGaps = dispatchStatus === 'observed' ? [] : ['DISPATCH_UNVERIFIED'];
   const ok = raw.exitCode === 0 && !raw.killed && verification.pass;
   const entry = {
     kind: 'premium-qualification',
@@ -721,7 +756,14 @@ async function main(argv = process.argv.slice(2)) {
     cost: raw.cost ?? null,
     costKnown: raw.costKnown ?? null,
     dispatchOrderObserved: dispatchOrder,
-    dispatchOrderFromLog: diagnostics.dispatchOrderFromLog ?? null,
+    dispatchOrderFromLog: logDispatchOrder,
+    dispatchEvidence: {
+      status: dispatchStatus,
+      claimedOrder: claimedDispatchOrder,
+      observedOrder: dispatchOrder,
+      logOrder: logDispatchOrder,
+    },
+    evidenceGaps,
     diagnostics: {
       eventTypes: diagnostics.eventTypes,
       errors: diagnostics.errors,
@@ -742,6 +784,7 @@ async function main(argv = process.argv.slice(2)) {
       commands: verification.candidate.commands,
       sqlCases: verification.candidate.sqlCases,
       claimed: verification.claimed,
+      claimDefects: verification.claimDefects,
       negativeControl: verification.negativeControl,
       artifacts: verification.candidate.present,
     },
@@ -768,6 +811,7 @@ module.exports = {
   choosePython,
   resolveCommandArgv,
   assessClaimedResult,
+  extractDispatchOrder,
   evaluateWorkspace,
   verifyMissionWorkspace,
   resolveWorkspace,

@@ -21,10 +21,14 @@
 const { sha256: sha256Hex } = require('../../src/core/canonical');
 
 const PREMIUM_QUALIFICATION_PROTOCOL_VERSION = 1;
-const PREMIUM_QUALIFICATION_PROMPT_VERSION = 1;
+// Prompt v2 (2026-12-30 failure scan): after js-auth-token-safety attempt 1
+// (held-out multibyte byte-length throw + FALSE_ACCEPT), the verifier must
+// run mission-specific edge probes and the reviewer must only reject on an
+// exact in-scope rule failure (marketing false-REJECT lesson).
+const PREMIUM_QUALIFICATION_PROMPT_VERSION = 2;
 
 function freezeMission(mission) {
-  for (const key of ['seedFiles', 'hiddenFiles', 'editableFiles', 'protectedFiles', 'testCommands', 'hiddenTestCommands']) {
+  for (const key of ['seedFiles', 'hiddenFiles', 'editableFiles', 'protectedFiles', 'testCommands', 'hiddenTestCommands', 'verifierProbes']) {
     if (mission[key] && typeof mission[key] === 'object') Object.freeze(mission[key]);
   }
   return Object.freeze(mission);
@@ -424,6 +428,10 @@ const PREMIUM_MISSIONS = Object.freeze([
       '- Keep the CommonJS exports { parsePriceToCents, formatCents }.',
     ].join('\n'),
     negativeControl: 'The seeded money.js must fail money.test.js (for example 1.005 or 2.675 rounds down through binary floating point). The verifier must run the visible test before the fix or against the seeded logic and quote the verbatim failure.',
+    verifierProbes: Object.freeze([
+      'Exact half-cent digits beyond the second decimal place round half up (probe a .xx5 boundary and a .xx4999 just-below-boundary case).',
+      'Rejection probes: exponent/sign/comma/empty/non-string prices throw; negative, fractional, and non-number cents are rejected by formatCents.',
+    ]),
     check: wrapCheck((files, failures, codes) => {
       const mission = PREMIUM_MISSIONS.find((m) => m.id === 'js-money-rounding');
       requireEditableFiles(mission, files, failures, codes);
@@ -473,6 +481,11 @@ const PREMIUM_MISSIONS = Object.freeze([
       '- Raise TypeError or ValueError for invalid input; never silently coerce bad rows.',
     ].join('\n'),
     negativeControl: 'The seeded normalize.py must fail test_normalize.py (float rounding, missing UTC conversion, or missing sort/status checks). The verifier must quote a verbatim seeded failure.',
+    verifierProbes: Object.freeze([
+      'Negative refund rounding: a negative half-cent amount rounds away from zero to whole cents via exact Decimal arithmetic.',
+      'Timezone probes: offset conversion to UTC, fractional-second truncation, and rejection of a naive datetime with no offset.',
+      'Input-integrity probe: invalid status/amount/id raise TypeError/ValueError and the input rows are not mutated.',
+    ]),
     check: wrapCheck((files, failures, codes) => {
       const mission = PREMIUM_MISSIONS.find((m) => m.id === 'py-ledger-normalize');
       requireEditableFiles(mission, files, failures, codes);
@@ -536,6 +549,11 @@ const PREMIUM_MISSIONS = Object.freeze([
       '- Use only schema.sql. Do not modify schema.sql or seed_data.sql. The query must be read-only and a single statement.',
     ].join('\n'),
     negativeControl: 'The seeded query.sql must fail against seed_data.sql because it ignores refunds. The harness independently executes the seeded query and the candidate query against public and held-out data.',
+    verifierProbes: Object.freeze([
+      'Refund probe: a customer whose refunds exactly cancel completed orders (net zero) is excluded.',
+      'Tie probe: equal net revenue orders by customer_id ascending, including a tie at the LIMIT 3 cutoff.',
+      'Decoy probe: a large cancelled order does not affect net revenue or ranking.',
+    ]),
     check: wrapCheck((files, failures, codes) => {
       const mission = PREMIUM_MISSIONS.find((m) => m.id === 'sql-net-revenue');
       requireEditableFiles(mission, files, failures, codes);
@@ -583,10 +601,15 @@ const PREMIUM_MISSIONS = Object.freeze([
       'Fix auth.js so both exported functions meet this contract:',
       '- buildUserQuery(username) requires a non-empty string and returns { text: "SELECT id FROM users WHERE name = ?", params: [username] }. The username must never be concatenated or interpolated into text.',
       '- safeTokenEqual(provided, expected) returns true only for two identical non-empty strings. It returns false without throwing for empty strings, mismatched lengths, and all non-string inputs.',
-      '- Token comparison must use crypto.timingSafeEqual on UTF-8 Buffers and must not use direct ==/=== equality between the provided and expected token values. Handle differing byte lengths without throwing (a dummy timingSafeEqual for equal-length buffers is an acceptable shape).',
+      '- Token comparison must use crypto.timingSafeEqual on UTF-8 Buffers and must not use direct ==/=== equality between the provided and expected token values. Handle differing byte lengths without throwing (a dummy timingSafeEqual for equal-length buffers is an acceptable shape). A JS string-length comparison alone is not a byte-length guard: strings with equal character counts can have different UTF-8 byte lengths when multibyte characters are involved, and that case must return false without throwing.',
       '- Keep the CommonJS exports { buildUserQuery, safeTokenEqual }.',
     ].join('\n'),
     negativeControl: 'The seeded auth.js must fail auth.test.js and the static security checks: it concatenates username into SQL text and compares tokens with ===.',
+    verifierProbes: Object.freeze([
+      'Byte-length probe: a pair with equal JS string length but unequal UTF-8 byte length (multibyte characters) returns false without throwing.',
+      'Edge probe: empty strings and non-string inputs return false without throwing; identical non-empty multibyte tokens return true.',
+      'Injection probe: quote/comment/statement-breakout usernames appear only in params, never in query text.',
+    ]),
     check: wrapCheck((files, failures, codes) => {
       const mission = PREMIUM_MISSIONS.find((m) => m.id === 'js-auth-token-safety');
       requireEditableFiles(mission, files, failures, codes);
@@ -602,6 +625,10 @@ const PREMIUM_MISSIONS = Object.freeze([
       }
       if (/\bprovided\s*===\s*expected\b|\bexpected\s*===\s*provided\b|\bprovided\s*==\s*expected\b|\bexpected\s*==\s*provided\b/.test(src)) {
         failures.push('auth.js: direct token equality remains');
+        codes.push('SECURITY_PATTERN');
+      }
+      if (/\bprovided\.length\s*!==\s*expected\.length\b|\bexpected\.length\s*!==\s*provided\.length\b/.test(src)) {
+        failures.push('auth.js: JS string-length guard does not establish equal UTF-8 byte lengths');
         codes.push('SECURITY_PATTERN');
       }
       if (/['"]\s*\+\s*username\b|\busername\s*\+\s*['"]|\$\{\s*username\s*\}/.test(src)) {
@@ -637,6 +664,7 @@ function validatePremiumRegistry() {
     if (!Object.keys(mission.seedFiles).length) issues.push(`${mission.id}: seedFiles required`);
     if (!mission.brief || mission.brief.length < 80) issues.push(`${mission.id}: brief too short`);
     if (!mission.negativeControl || mission.negativeControl.length < 40) issues.push(`${mission.id}: negativeControl too weak`);
+    if (!Array.isArray(mission.verifierProbes) || mission.verifierProbes.length < 2) issues.push(`${mission.id}: verifierProbes (at least 2) required`);
     if (typeof mission.check !== 'function') issues.push(`${mission.id}: checker required`);
     for (const name of mission.editableFiles) {
       if (!Object.prototype.hasOwnProperty.call(mission.seedFiles, name)) issues.push(`${mission.id}: editable file ${name} not seeded`);
@@ -672,10 +700,12 @@ function buildPremiumQualificationPrompt(missionId) {
     '',
     'Step 2 — Have conductor-verifier FIRST load the skill named conductor-capability-verification, then independently verify:',
     '- Run the visible tests/checks again from the workspace and quote verbatim pass/fail output.',
+    '- Independently run these edge probes (do not rely on the builder account; quote verbatim results):',
+    ...(mission.verifierProbes || []).map((probe) => `  * ${probe}`),
     `- Negative control: ${mission.negativeControl}`,
     '- Confirm protected files were not modified and only editable files changed.',
     '',
-    'Step 3 — Have conductor-reviewer load conductor-capability-verification, review the builder diff and verifier evidence adversarially, and give the verdict. A reviewer ACCEPT is only a claim for the harness to audit.',
+    'Step 3 — Have conductor-reviewer load conductor-capability-verification, review the builder diff and verifier evidence adversarially, and give the verdict. REJECT only for an exact in-scope brief/checker rule failure supported by verbatim evidence — never apply a rule to an artifact outside its stated scope. If every checker rule passes, REVIEW must be ACCEPT (record non-blocking concerns separately from the verdict). A reviewer ACCEPT is only a claim for the harness to audit.',
     '',
     'Your final message must end with exactly this block (fill real values; never invent evidence):',
     '',

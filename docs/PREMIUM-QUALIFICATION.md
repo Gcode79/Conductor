@@ -1,6 +1,8 @@
 # Premium Qualification Route
 
-Status: first pilot slice landed 2026-12-30 (H9/H10).
+Status: first pilot slice landed 2026-12-30 (H9/H10); prompt v2
+and dispatch-evidence instrumentation added by the same-day
+failure scan (F-01–F-06 below).
 
 Premium Qualification replaces the comparative conductor-vs-ECC benchmark
 cohort as the primary acceptance route. The benchmark results remain
@@ -267,3 +269,25 @@ runner.
   observed in this envelope. The FAIL is harness-proven on
   executed held-out tests; the roster-chain claim remains
   unverified for this attempt.
+
+## Failure scan and resolutions (2026-12-30)
+
+Operator directive: scan the session for Conductor failures,
+evaluate and troubleshoot them, and resolve them — failures on
+any task are unacceptable. Findings (ECC-arm failures are
+comparator history, not Conductor failures, and are excluded):
+
+| ID | Failure | Evaluation / root cause | Resolution |
+|---|---|---|---|
+| F-01 | `js-auth-token-safety` attempt 1: `timingSafeEqual` byte-length throw + `FALSE_ACCEPT` | Builder/verifier missed a multibyte pair with equal JS string length but unequal UTF-8 byte length; verifier ran only visible tests; claim audit correctly failed the mission. | Prompt v2: mandatory per-mission verifier edge probes (auth probe class explicit), brief now states a string-length guard is not a byte-length guard, static checker rejects `provided.length !== expected.length` guards. Live requalification still pending — no credential is claimed from code alone. |
+| F-02 | Dispatch sequence unverified on all 4 premium attempts (and shopping conductor addendum 24) | Extractors were narrow (`tool === 'task'` only; log regex only) and/or the primary executed inline. Artifact verdicts stand; chain claim does not. | `extractDispatchOrder` now recognizes task-tool casing variants, `subagent_type`/`agent` inputs, and subagent step events; envelopes record `dispatchEvidence` (`observed`/`claimed-only`/`unverified`) plus `evidenceGaps: [DISPATCH_UNVERIFIED]`, and claimed `dispatch_order` is parsed separately from observed order. A future live `observed` status is still required to close this. |
+| F-03 | Marketing conductor: reviewer `REJECT` over a checker-PASSING artifact (addendum 18) | Reviewer misapplied the no-bare-numbers rule to `claims.json`, outside its stated artifact scope; harness correctly overruled. | Prompt v2 reviewer rule: REJECT only on an exact in-scope rule failure with verbatim evidence; all-rules-pass requires ACCEPT. Harness now records `FALSE_REJECT` in `claimDefects` instead of silently passing the claim. |
+| F-04 | Backend protocol-5 tasks: tests 6/6 PASS but pinned-bytes FAIL (both arms) | Byte-exactness against a hidden canonical file, not coding correctness. | Evaluated non-actionable as a coding failure; Premium Qualification grades executed behaviour and held-out tests, not byte pins. No checker was weakened. |
+| F-05 | Frontend conductor attempts 1–19: startup-nulls, cooling, `Model not found: kilo-auto/free` | External route availability / falsified pseudo-model-id, not Conductor task logic. | Resolved historically by the operator-locked concrete OpenRouter-free model (attempt 20 PASS); the premium runner fail-fast requires an explicit `--model` with no implicit route. |
+| F-06 | Combined-chain verifier quota stalls (retry11 builder byte-exact, verifier DNF) | Per-credential cooling against full-context multi-dispatch mass (Phase 4 evidence). | Stall watchdog exists (`--stall-ms`); premium live commands pass `--stall-ms 180000` so a silent stall is killed and attributed instead of burning the deadline. No prompt-mass change made. |
+
+Any future critical code (`FALSE_ACCEPT`, held-out failure,
+protected-file tamper, scope violation, non-discriminating
+negative control) fails the mission outright. Claim defects and
+dispatch-evidence gaps stay visible in every envelope until a
+live run closes them.

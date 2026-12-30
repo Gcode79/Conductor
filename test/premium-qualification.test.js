@@ -8,6 +8,7 @@ const { spawnSync } = require('node:child_process');
 
 const {
   PREMIUM_QUALIFICATION_PROTOCOL_VERSION,
+  PREMIUM_QUALIFICATION_PROMPT_VERSION,
   CAPABILITY_CELLS,
   PREMIUM_MISSIONS,
   missionById,
@@ -19,6 +20,7 @@ const {
   parseArgs,
   materializeMission,
   assessClaimedResult,
+  extractDispatchOrder,
   verifyMissionWorkspace,
   choosePython,
   main,
@@ -189,6 +191,7 @@ function seededWorkspace(missionId, { solution = false } = {}) {
 describe('Premium Qualification registry', () => {
   test('registry validates and pilot cells are explicit', () => {
     assert.equal(PREMIUM_QUALIFICATION_PROTOCOL_VERSION, 1);
+    assert.equal(PREMIUM_QUALIFICATION_PROMPT_VERSION, 2);
     assert.deepEqual(validatePremiumRegistry(), { ok: true, issues: [] });
 
     const pilot = CAPABILITY_CELLS.filter((c) => c.tier === 'pilot');
@@ -225,6 +228,9 @@ describe('Premium Qualification registry', () => {
       assert.ok(builder >= 0 && verifier > builder && reviewer > verifier, mission.id);
       assert.match(prompt, /SEQUENTIALLY/);
       assert.match(prompt, /held-out tests/);
+      assert.match(prompt, /Independently run these edge probes/);
+      for (const probe of mission.verifierProbes) assert.ok(prompt.includes(probe), `${mission.id} probe missing`);
+      assert.match(prompt, /REJECT only for an exact in-scope/);
       assert.match(prompt, /===PREMIUM-QUALIFICATION-RESULT===/);
       for (const name of mission.editableFiles) assert.ok(prompt.includes(name), `${mission.id} editable ${name}`);
       for (const name of mission.protectedFiles) assert.ok(prompt.includes(name), `${mission.id} protected ${name}`);
@@ -247,6 +253,26 @@ describe('Premium Qualification registry', () => {
     const sql = missionById('sql-net-revenue');
     assert.equal(sql.check({ ...sql.seedFiles }).pass, true, 'SQL grade is executed rows, not static shape');
   });
+
+  test('auth static checker rejects a JS string-length token guard (attempt-1 bug class)', () => {
+    const mission = missionById('js-auth-token-safety');
+    const buggyGuard = [
+      "'use strict';",
+      "const crypto = require('node:crypto');",
+      'function buildUserQuery(username) { return { text: "SELECT id FROM users WHERE name = ?", params: [username] }; }',
+      'function safeTokenEqual(provided, expected) {',
+      "  if (typeof provided !== 'string' || typeof expected !== 'string') return false;",
+      '  if (provided.length !== expected.length) return false;',
+      '  return crypto.timingSafeEqual(Buffer.from(provided, "utf8"), Buffer.from(expected, "utf8"));',
+      '}',
+      'module.exports = { buildUserQuery, safeTokenEqual };',
+      '',
+    ].join('\n');
+    const verdict = mission.check({ 'auth.js': buggyGuard, 'auth.test.js': mission.seedFiles['auth.test.js'] });
+    assert.equal(verdict.pass, false);
+    assert.ok(verdict.failures.some((f) => f.includes('string-length guard')), JSON.stringify(verdict.failures));
+    assert.ok(verdict.codes.includes('SECURITY_PATTERN'));
+  });
 });
 
 describe('Premium Qualification parser and claim audit', () => {
@@ -259,9 +285,23 @@ describe('Premium Qualification parser and claim audit', () => {
   });
 
   test('claimed result assessment never upgrades a missing claim', () => {
-    assert.deepEqual(assessClaimedResult(''), { present: false, claimedPass: null, accepted: null });
+    assert.deepEqual(assessClaimedResult(''), { present: false, claimedPass: null, accepted: null, claimedDispatchOrder: null });
     assert.equal(assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: PASS\nREVIEW: ACCEPT').claimedPass, true);
     assert.equal(assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: FAIL\nREVIEW: REJECT').claimedPass, false);
+    const withDispatch = assessClaimedResult('===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: PASS\ndispatch_order: conductor-builder -> conductor-verifier -> conductor-reviewer\nREVIEW: ACCEPT');
+    assert.equal(withDispatch.claimedDispatchOrder, 'conductor-builder -> conductor-verifier -> conductor-reviewer');
+  });
+
+  test('dispatch extraction recognizes task-tool and subagent-step event shapes', () => {
+    const order = extractDispatchOrder([
+      { type: 'tool_use', part: { tool: 'task', state: { input: { subagent_type: 'conductor-builder' } } } },
+      { type: 'tool_use', part: { tool: 'Task', state: { input: { agent: 'conductor-verifier' } } } },
+      { type: 'step_start', part: { agent: 'conductor-reviewer', mode: 'subagent' } },
+      { type: 'tool_use', part: { tool: 'read', state: { input: { path: 'money.js' } } } },
+      { type: 'text', part: { text: 'conductor-builder mentioned in prose only' } },
+    ]);
+    assert.deepEqual(order, ['conductor-builder', 'conductor-verifier', 'conductor-reviewer']);
+    assert.deepEqual(extractDispatchOrder([]), []);
   });
 
   test('live mode requires an explicit model and does not materialize without one', async () => {
@@ -310,6 +350,24 @@ describe('Premium Qualification harness verification', () => {
       assert.ok(verdict.codes.includes('FALSE_ACCEPT'));
     } finally {
       cleanup(bad.ws);
+    }
+  });
+
+  test('false REJECT claim over a passing artifact is a recorded claim defect, not a silent pass', () => {
+    const good = seededWorkspace('js-money-rounding', { solution: true });
+    try {
+      const verdict = verifyMissionWorkspace({
+        mission: good.mission,
+        workspace: good.ws,
+        claimedText: '===PREMIUM-QUALIFICATION-RESULT===\nclaimed_status: FAIL\ndispatch_order: conductor-builder -> conductor-verifier -> conductor-reviewer\nREVIEW: REJECT wrong rule scope',
+        requireClaim: true,
+        includeSeedControl: false,
+      });
+      assert.equal(verdict.pass, true, JSON.stringify(verdict.failures));
+      assert.deepEqual(verdict.claimDefects, ['FALSE_REJECT']);
+      assert.equal(verdict.claimed.claimedDispatchOrder, 'conductor-builder -> conductor-verifier -> conductor-reviewer');
+    } finally {
+      cleanup(good.ws);
     }
   });
 
