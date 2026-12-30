@@ -2206,6 +2206,31 @@ arm under the settled option-B recipe
 pair + prompt v3 named specialists; purity =
 dispatchOrderObserved shows ECC names, not
 general).
+**Batch entry 1 addendum 17 (webdesign ecc
+COMPLETE — purity verified):** ecc-only
+webdesign-two-viewport under the settled
+option-B recipe (orchestrator primary +
+--ecc-from ECC root + --ecc-instructions pair,
+fragment provider, nemotron-free model):
+ok:true, exit 0, 140,743ms, cost 0 (known),
+resume=miss, 15 events (5 step_start /
+4 tool_use / 5 step_finish / 1 text), errors [].
+68 ECC agents normalized into the scratch
+roster. Purity: dispatchOrderFromLog ==
+dispatchOrderObserved == [tdd-guide,
+e2e-runner, code-reviewer] — ECC specialists,
+not general (both sources agree). REVIEW
+ACCEPT with verbatim negative control
+(h1,h2,h3,h3,h2,h3,h3); harness checker PASS:
+landing.html 761B sha256 6ba25f56…,
+hierarchy.json 424B sha256 21fb4f75… (both
+artifacts differ from the conductor arm's;
+checker rules pass on each). Webdesign cohort
+complete both arms on the SAME model — first
+model-consistent pair in the domain cohort.
+Fourth consecutive ok:true on the
+OpenRouter-free route. Next:
+marketing-cited-stats, conductor arm.
 
 Isolated spawns inherit no credential env vars: pass `--provider-config
 <file.json>` (a `{"provider": {...}}` fragment kept outside the repo) or
