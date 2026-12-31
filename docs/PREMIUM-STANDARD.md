@@ -204,6 +204,16 @@ tokens (type, color, spacing, motion) defined before markup; no pure
 | H5 | First-paint visibility | Hero text/CTA/media visible on first paint; reveals below the fold only, never delaying LCP **[house]** |
 | H6 | Mobile-first composition | Stacked at 375px with headline, CTA, proof visible without scrolling; desktop expands from mobile **[industry]** |
 | H7 | Judged on the downstream event | Primary conversion event (booking/trial/purchase) declared pre-build; scroll depth/clicks are diagnostics **[industry]** |
+| H8 | Rendered headline breaks | At every target width the key phrase never hyphen-splits across lines and the last line never strands a single word; breaks fall at phrase boundaries (manual break spans, measure capped in `ch`, or `text-wrap: balance`), verified in rendered output — break points move with viewport, source inspection cannot prove them **[house]** |
+
+### Layout & spacing standard (capability: design-direction)
+
+| # | Criterion | Threshold |
+|---|---|---|
+| S1 | Container + measure discipline | One container shared by every section; a block narrower than ~60% of the container is centered (`margin-inline: auto`) or deliberately paired in an intentional multi-column layout — narrow blocks hugging the container's edge with dead space at the other side are defects unless asymmetry is the documented design **[house]** |
+| S2 | Section rhythm | Vertical section padding and head-to-content gaps come from one spacing scale (token steps) applied consistently across sections; per-section arbitrary values are defects **[house]** |
+| S3 | Internal alignment | Panel footers sit inside the panel's padding; label/value pairs share an intentional baseline or center alignment; no control floats outside its container's box **[house]** |
+| S4 | Rendered layout proof | Hero and every section screenshot-inspected at each declared target width (desktop, mobile, breakpoint±1) on the exact final bytes; DOM/console verification alone never discharges layout criteria, and a screenshot alone is never evidence without hash binding plus executed probes **[house]** |
 
 ### Motion standard (capability: motion-design)
 

@@ -111,5 +111,14 @@ describe('role contracts', () => {
     assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /every hunk mapped/.test(c)));
     assert.ok(roles.ROLES.Reviewer.acceptanceCriteria.some((c) => /No ACCEPT while any core reachable path is unverified/.test(c)));
     assert.ok(roles.ROLES.Conductor.acceptanceCriteria.some((c) => /gate-table ticks cite their evidence/.test(c)));
+    // Rendered layout (RapidFix post-acceptance screenshots): DOM walks
+    // cannot see headline breaks, dead space, or off-scale spacing.
+    assert.match(ins.Verifier, /rendered screenshots of the hero and every section/);
+    assert.match(ins.Verifier, /hyphen-split headline phrases/);
+    assert.match(ins.Verifier, /single-word orphan lines/);
+    assert.match(ins.Builder, /hyphen-split key phrase, single-word orphan line/);
+    assert.match(ins.Architect, /headline break discipline at every target width/);
+    assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /Rendered-layout evidence/.test(c)));
+    assert.ok(roles.ROLES.Builder.acceptanceCriteria.some((c) => /Rendered layout as built/.test(c)));
   });
 });

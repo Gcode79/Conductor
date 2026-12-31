@@ -21,8 +21,8 @@
 |---|---|---|---|
 | advertising | Advertising & creative performance | Scout, Architect, Builder, Verifier | v1 |
 | dependency-audit | Dependency and licensing audit | Scout, Architect, Security, Reviewer | v1 |
-| design-direction | Premium design direction | Scout, Architect, Reviewer | v4 |
-| hero-design | Hero section systems | Scout, Architect, Builder, Verifier | v1 |
+| design-direction | Premium design direction | Scout, Architect, Reviewer | v5 |
+| hero-design | Hero section systems | Scout, Architect, Builder, Verifier | v2 |
 | implementation | Synthetic implementation | Architect, Builder, Verifier | v4 |
 | marketing | Marketing strategy & funnel | Scout, Architect, Builder, Verifier | v1 |
 | motion-design | Advanced motion systems | Architect, Builder, Verifier | v1 |
@@ -62,7 +62,7 @@
 
 | Ruleset | Version | Rules | Categories | Digest |
 |---|---|---|---|---|
-| conductor-common-ruleset | v6 | 15 | evidence, security, style, testing, workflow | d41912ba62fc0386060bd25c6810ce81dfcae2792f0ab26d24b1618ce56cb731 |
+| conductor-common-ruleset | v7 | 15 | evidence, security, style, testing, workflow | 97960691bb44a84459784b1ec6bdf639ce865ee0d620034891152f9db952dbac |
 
 ## Counts
 

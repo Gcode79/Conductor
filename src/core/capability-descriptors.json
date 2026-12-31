@@ -38,17 +38,17 @@
       ]
     },
     "playbook": {
-      "version": 4,
+      "version": 5,
       "useWhen": "Use when the task asks for a user-facing visual or interface result — pages, screens, components, brand direction — where hierarchy, consistency, and rendered quality decide acceptance.",
       "bestPractices": [
         "State the visual hierarchy before styling: one primary action or message per view, then secondary content in reading order. Premium type discipline: extreme display/body scale contrast (at least 10:1), negative tracking on display type, deliberate line breaks at key breakpoints, real photography over stock clichés — typography carries hierarchy before color does.",
-        "Reuse the workspace's existing design tokens, components, and spacing rhythm; introduce a new token only when the task requires it and say why.",
-        "Inspect the rendered result (browser/screenshot/render output) at the target viewport(s) before claiming completion; code-only review is not rendered inspection. Specify exactly one signature moment per surface (trigger, phases, timing, mobile version, reduced-motion version, static fallback); twenty scattered effects read as noise and cost both design and usability.",
+        "Reuse the workspace's existing design tokens, components, and spacing rhythm; introduce a new token only when the task requires it and say why. One container serves every section and vertical section padding follows one spacing scale: a block narrower than ~60% of the container is centered (margin-inline: auto) or deliberately paired in a multi-column layout — narrow blocks hugging the container edge with dead space opposite fail, unless asymmetric composition is the documented design.",
+        "Inspect the rendered result (browser/screenshot/render output) at the target viewport(s) before claiming completion; code-only review is not rendered inspection. Capture and inspect a rendered screenshot of the hero and of every section at each declared target width (desktop, mobile, breakpoint±1) on the exact final bytes: headline line breaks (no hyphen-split key phrase, no single-word orphan last line — breaks fall at phrase boundaries via manual break spans, a measure cap in ch, or text-wrap: balance), overflow/clipping, dead-space orphan blocks, panel-internal alignment, and each section's inventory against its brief clause are layout defects a DOM walk cannot see; bind captures to the candidate hash and pair them with executed probes — a screenshot alone is never evidence. Specify exactly one signature moment per surface (trigger, phases, timing, mobile version, reduced-motion version, static fallback); twenty scattered effects read as noise and cost both design and usability.",
         "Check contrast, focus visibility, and target sizes against WCAG AA as the floor, and label any deliberate deviation. Compute contrast per text style actually used (size/weight/foreground/background pairs — ≥4.5:1 normal text, ≥3:1 large) for every token in use, not a spot-check of the primary token. Performance budgets bind design: hero content visible on first paint (reveals below the fold only, never delaying the LCP candidate), LCP under 1.5s target / 2.5s ceiling, CLS under 0.05 target, first-view page weight under 3MB.",
         "Cover empty, loading, error, and long-content states for every new surface; a happy-path-only design is incomplete. Walk every reachable control and selectable option end-to-end at each target viewport before claiming completion (menus open, every card/radio/select choice completes its flow); a control that never appears or an option that crashes fails rendered inspection. Pin per-component breakpoint visibility (at/above/below each threshold) in the plan and probe at threshold±1 widths; simulate every interaction modality (pointer across the full target area, keyboard, touch), not only the primary input path. Mobile is designed, not shrunk: stack vertically (never preserve a desktop split-screen), keep the primary CTA and proof in the first viewport at 375px, and give every hover reveal a touch and keyboard equivalent."
       ],
       "antiPatterns": [
-        "Claiming rendered_inspection without actually rendering and looking at the result.",
+        "Claiming rendered_inspection without actually rendering and looking at the result; equally, claiming layout verified from DOM/console probes alone, which cannot observe line breaks, dead space, or alignment.",
         "Decorative gradients, stock imagery, or motion added without a hierarchy or comprehension purpose.",
         "Pixel-chasing a reference while breaking the existing component system or accessibility. Implementing visibility/state two different ways across components (e.g. class toggling in one, attribute toggling in another) with no cross-layer check that each mechanism actually shows and hides is the same class of failure."
       ],
@@ -577,17 +577,17 @@
       ]
     },
     "playbook": {
-      "version": 1,
+      "version": 2,
       "useWhen": "Use when the task is a hero section or landing-page entry view — where comprehension in five seconds and one clear action decide whether anything below the fold gets seen at all.",
       "bestPractices": [
         "Write the one-sentence concept statement first (what it is about, for whom, emotional register), then choose exactly ONE hero idea and specify it precisely: trigger, phases, timing, mobile version, reduced-motion version, static fallback. Twenty scattered effects are noise; one signature moment is the design.",
-        "Above the fold must answer outcome + audience + why-you within a five-second exposure: headline states the concrete outcome in the visitor's language (5–8 words target, 25 max), a supporting line names audience or mechanism, exactly one primary CTA labelled with the result ('Get my free quote', not 'Submit'), and one proof element (metric, rating, logo strip, tied quote) adjacent to the claim — fewer than 4 of 5 test respondents recalling all three means the hero fails.",
+        "Above the fold must answer outcome + audience + why-you within a five-second exposure: headline states the concrete outcome in the visitor's language (5–8 words target, 25 max), a supporting line names audience or mechanism, exactly one primary CTA labelled with the result ('Get my free quote', not 'Submit'), and one proof element (metric, rating, logo strip, tied quote) adjacent to the claim — fewer than 4 of 5 test respondents recalling all three means the hero fails. Control the rendered headline breaks: the key phrase must never hyphen-split across lines and the last line must never strand a single word — pin breaks at phrase boundaries (manual line-break spans, a measure cap in ch, or text-wrap: balance) and verify in rendered output at 375px, desktop, and every breakpoint width, since break points move with viewport.",
         "Hero content is visible on first paint and hero media obeys LCP discipline: no reveal animation delays headline, CTA, or LCP image; pin the hero-image weight and first-view page weight (under 3MB target), reserve aspect ratios (CLS under 0.05 target).",
         "Design mobile first: stack vertically (never preserve a desktop split-screen), keep headline large, and CTA plus proof visible without scrolling at 375px; every hover reveal gets touch and keyboard equivalents; desktop expands from mobile and is proven at threshold±1 widths.",
         "Match the archetype to the business model and declare the downstream conversion event (booking, trial, purchase, inquiry) the hero is judged on before building: outcome+proof-led for local services, product-led for SaaS, editorial/photographic for ecommerce, immersive signature for portfolio/agency, typography-first for personal brand."
       ],
       "antiPatterns": [
-        "Headlines naming features or mechanisms in company language ('streamline your solutions') instead of the concrete outcome the visitor wants.",
+        "Headlines naming features or mechanisms in company language ('streamline your solutions') instead of the concrete outcome the visitor wants, or a headline whose uncontrolled wrapping splits its highlighted phrase at a hyphen or strands one word on the last line at a target width.",
         "Multiple competing CTAs above the fold, or proof buried below the fold while the claim sits above it.",
         "Reveal-on-load choreography that hides the hero or delays LCP behind animation — beauty purchased with comprehension and Core Web Vitals."
       ],

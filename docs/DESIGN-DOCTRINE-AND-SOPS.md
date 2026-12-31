@@ -719,6 +719,31 @@ implemented at the named seam — never scattered ad hoc through step bodies.
     pattern-matched without normative confirmation — the same
     false-positive cluster as the previous round, now addressed
     at the reporting layer rather than the execution layer.
+11. **Rendered layout is executed behavior — DOM walks cannot see it.**
+    For UI candidates, acceptance requires rendered inspection of the
+    hero and every section at each declared target width (desktop,
+    mobile, breakpoint±1) on the exact final bytes, each capture bound
+    to the candidate hash and paired with executed probes (a screenshot
+    alone is never evidence). Layout defects a DOM/console walk cannot
+    observe MUST be probed visually: headline key phrases hyphen-split
+    across lines or single-word orphan last lines (breaks belong at
+    phrase boundaries — manual break spans, a `ch` measure cap, or
+    `text-wrap: balance`); narrow blocks hugging the container edge
+    with dead space opposite (center them or pair them intentionally —
+    cf. blueprint §8 S1); section padding drifting off the one spacing
+    scale; panel controls floating outside their container. The
+    rendered pass also inventories each section against its brief
+    clause (card/step/option counts, pinned values) — deviations
+    invisible to functional probes surface here.
+    Rationale (2026-12-30 RapidFix post-acceptance screenshots,
+    graded 2026-12-31): the page passed every functional probe
+    (23/23) yet rendered with the hero's highlighted phrase split
+    `like- / new` across lines stranding `hour.` alone, an estimator
+    panel and FAQ list left-hugging their container with ~40% dead
+    space while the carousel correctly centered its narrower measure,
+    and a 4-step process timeline against the brief's 5 steps. The
+    defect class is perceptual, so the confirming probe must be
+    rendered inspection (blueprint §8 H8/S1–S4), not another DOM walk.
 
 ## SOP-09 Change & Conformance
 
