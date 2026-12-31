@@ -247,6 +247,20 @@ jobs weight 2×). Conservation rules, in force from 2026-12-31:
 Quota resets on the 1st of the month; after reset, dispatch
 `regression.yml` on the branch (`gh workflow run regression.yml
 --ref <branch>`) rather than pushing noise commits to retrigger.
+- **$0 pivot (2026-12-31):** verification gravity moves off hosted
+  minutes. (1) Local battery is the primary gate — agent sandbox and
+  operator Windows both run the identical contained suite for $0;
+  local-green is required before push. (2) Hosted CI becomes
+  milestone confirmation only (batched, manual dispatch; default
+  pushes carry `[skip ci]`). (3) `regression-selfhosted.yml`
+  (manual dispatch, label `conductor-win`) runs the same contained
+  suite on the operator's own Windows PC via a registered
+  self-hosted runner — zero hosted minutes; setup steps are in the
+  workflow header. Whether GitHub serves self-hosted jobs while
+  hosted quota is exhausted is unverified until first dispatch;
+  post-reset it preserves hosted minutes indefinitely either way.
+  Everything else was already $0: zero npm dependencies, no secrets,
+  read-only tokens, free-tier model route for benchmark/Kilo work.
 
 ## Verification
 
