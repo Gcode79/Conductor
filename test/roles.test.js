@@ -87,5 +87,17 @@ describe('role contracts', () => {
     assert.match(ins.Verifier, /Static substring presence is never behavior evidence/);
     assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /never re-implemented logic/.test(c)));
     assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /threshold±1/.test(c)));
+    // Final-bytes binding + load probe + change traceability (RapidFix repair round).
+    assert.match(ins.Verifier, /load probe/);
+    assert.match(ins.Verifier, /zero console errors/);
+    assert.match(ins.Verifier, /any edit after your walk voids it/);
+    assert.match(ins.Verifier, /regression probes of paths that passed before/);
+    assert.match(ins.Builder, /must map to a confirmed defect/);
+    assert.match(ins.Builder, /scope violations/);
+    assert.match(ins.Builder, /only the final bytes are verified/);
+    assert.match(ins.Architect, /from the enumerated matrix/);
+    assert.ok(roles.ROLES.Builder.acceptanceCriteria.some((c) => /no unmapped edits/.test(c)));
+    assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /Load probe clean/.test(c)));
+    assert.ok(roles.ROLES.Conductor.acceptanceCriteria.some((c) => /final candidate bytes/.test(c)));
   });
 });

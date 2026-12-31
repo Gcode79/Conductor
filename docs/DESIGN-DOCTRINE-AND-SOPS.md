@@ -663,6 +663,23 @@ implemented at the named seam — never scattered ad hoc through step bodies.
    only on the knob (modality area unspecified), and a `--faint` token
    at 3.08:1 shipped at 12px (contrast spot-checked on the primary
    token, never computed per style).
+9. **Evidence binds to final bytes; changes trace to defects.**
+   Verification begins with a load probe (the artifact parses and
+   runs with zero console errors); a load failure rejects without
+   further claims. Evidence binds to the exact candidate bytes
+   verified — any edit after the walk voids it pending re-execution,
+   including regression probes of previously passing paths. Every
+   change must map to a confirmed defect with probe evidence;
+   unmapped changes are scope violations, however plausible.
+   Rationale (2026-12-31 RapidFix repair round): a one-token typo
+   (`queryQuerySelectorAll`) introduced by editing shipped
+   unverified — the load throw disabled the wizard, FAQ, and
+   carousel while the walk evidently never re-ran on final bytes;
+   unmapped "fixes" removed ARIA ArrowUp/Down handling, altered
+   calendar timezone semantics, and rewrote brief-correct "from"
+   prices (a from-minimum misread as a single-variant price).
+   Aggregate display values derive from the enumerated matrix
+   (SOP-08 §7/§8), never from one variant.
 
 ## SOP-09 Change & Conformance
 

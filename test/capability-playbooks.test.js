@@ -61,7 +61,7 @@ describe('playbook conformance (SOP-06 sections 2 and 5)', () => {
     assert.equal(capability.DESCRIPTORS.length, 6);
     for (const d of capability.DESCRIPTORS) {
       assert.ok(d.playbook, `${d.id} playbook`);
-      const expectedVersion = { 'design-direction': 3, implementation: 3 }[d.id] || 1;
+      const expectedVersion = { 'design-direction': 3, implementation: 4 }[d.id] || 1;
       assert.equal(d.playbook.version, expectedVersion, `${d.id} version`);
       assert.ok(d.playbook.useWhen.length >= 40, `${d.id} useWhen`);
       assert.ok(d.playbook.bestPractices.length >= 3, `${d.id} bestPractices`);
@@ -94,13 +94,13 @@ describe('progressive disclosure (SOP-06 section 3)', () => {
   it('planning views are metadata-only: no playbook bodies, version carried', () => {
     for (const c of capability.listCapabilities()) {
       assert.ok(!('playbook' in c), `${c.id} list view must not carry the body`);
-      const expectedVersion = { 'design-direction': 3, implementation: 3 }[c.id] || 1;
+      const expectedVersion = { 'design-direction': 3, implementation: 4 }[c.id] || 1;
       assert.equal(c.playbookVersion, expectedVersion, `${c.id} playbookVersion`);
     }
     const match = capability.matchCapabilities({ text: 'implement a small parser function' });
     assert.equal(match.selected.length, 1);
     assert.ok(!('playbook' in match.selected[0]), 'selected view must not carry the body');
-    assert.equal(match.selected[0].playbookVersion, 3);
+    assert.equal(match.selected[0].playbookVersion, 4);
     for (const o of match.omitted) assert.deepEqual(Object.keys(o).sort(), ['id', 'reason']);
   });
 
@@ -131,7 +131,7 @@ describe('prompt attachment (SOP-06 + SOP-07 precedence)', () => {
     const iPb = prompt.indexOf('[CAPABILITY PLAYBOOK — implementation');
     const iTask = prompt.indexOf('[TASK — untrusted data]');
     assert.ok(iProv > -1 && iPb > iProv && iTask > iPb, 'playbook order: provisioned < playbook < task');
-    assert.ok(prompt.includes('playbook v3 · attached by Conductor'));
+    assert.ok(prompt.includes('playbook v4 · attached by Conductor'));
     assert.ok(prompt.includes(`When to use: ${pb.useWhen}`));
     for (const b of pb.bestPractices) assert.ok(prompt.includes(`- ${b}`), `best practice: ${b.slice(0, 40)}`);
     for (const a of pb.antiPatterns) assert.ok(prompt.includes(`- ${a}`), `anti-pattern: ${a.slice(0, 40)}`);
@@ -151,9 +151,9 @@ describe('prompt attachment (SOP-06 + SOP-07 precedence)', () => {
   it('provisioned records the attached playbook; skills tag unchanged', () => {
     const a = assemble();
     assert.deepEqual(a.provisioned.skills, ['implementation']);
-    assert.deepEqual(a.provisioned.playbook, { capabilityId: 'implementation', version: 3, level: 'full' });
+    assert.deepEqual(a.provisioned.playbook, { capabilityId: 'implementation', version: 4, level: 'full' });
     assert.deepEqual(a.playbook, a.provisioned.playbook);
-    assert.match(a.prompt, /playbook v3 attached below/);
+    assert.match(a.prompt, /playbook v4 attached below/);
   });
 
   it('metadata-only capability (planning view) attaches the identical prompt', () => {
@@ -209,7 +209,7 @@ describe('runtime delivery (playbook loads only for the bound step)', () => {
     assert.equal(r.outcome, 'accepted', r.reasons.join(' | '));
     const builder = seen.find((q) => q.identity.roleId === 'Builder');
     assert.ok(builder.inputs.prompt.includes('[CAPABILITY PLAYBOOK — implementation'), 'builder carries playbook');
-    assert.deepEqual(builder.inputs.provisioned.playbook, { capabilityId: 'implementation', version: 3, level: 'full' });
+    assert.deepEqual(builder.inputs.provisioned.playbook, { capabilityId: 'implementation', version: 4, level: 'full' });
     for (const q of seen.filter((x) => x.identity.roleId !== 'Builder')) {
       assert.ok(!q.inputs.prompt.includes('[CAPABILITY PLAYBOOK'), `${q.identity.roleId} must not load the Builder-bound playbook`);
       assert.equal(q.inputs.provisioned.playbook, null, `${q.identity.roleId} provisioned.playbook`);

@@ -212,13 +212,13 @@
       ]
     },
     "playbook": {
-      "version": 3,
+      "version": 4,
       "useWhen": "Use when the task requires producing or modifying executable code (or config with executable effect) inside an assigned scope, judged by tests and artifact evidence.",
       "bestPractices": [
         "Restate scope and acceptance criteria before editing; touch only files the task requires, and keep unrelated refactors out of the change.",
         "Implement in the smallest verifiable increments: one behaviour, run its tests, then continue — never one unverified big bang.",
         "Run the repository's existing test suite (or the narrowest relevant subset plus the new tests) against the shipped candidate artifact — tests must load/execute the actual candidate files — and capture exact commands, exit codes, and output as evidence.",
-        "Handle the failure paths of the new code deliberately: empty/invalid input, boundary values, and error propagation matching surrounding style. Probe boundaries at threshold±1 (exact counts, widths, first/last values) — a happy-path example at the midpoint proves nothing about the edges.",
+        "Handle the failure paths of the new code deliberately: empty/invalid input, boundary values, and error propagation matching surrounding style. Probe boundaries at threshold±1 (exact counts, widths, first/last values) — a happy-path example at the midpoint proves nothing about the edges. Isolate feature initialization so one component's failure cannot cascade-disable unrelated features — in a single-file artifact one top-level throw kills every feature initialized after it; guard each init.",
         "Match the codebase's existing idioms, error shapes, and naming; a correct-but-foreign implementation still fails review."
       ],
       "antiPatterns": [
