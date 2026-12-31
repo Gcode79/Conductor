@@ -173,6 +173,10 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.equal(fs.readFileSync(path.join(folder, 'baseline.html'), 'utf8'), 'hello\n');
     assert.equal(m.requiredCaptures.length, 2);
     assert.equal(m.requiredCaptures[0].file, 'roundx-375-hero.png');
+    // Missing starting file fails cleanly (JSON error, exit 2), no stack trace.
+    const missing = spawnSync(process.execPath, [script, '--init', '--starting-file', path.join(dir, 'nope.html'), '--test-folder', path.join(dir, 'round-missing')], { encoding: 'utf8' });
+    assert.equal(missing.status, 2, missing.stdout + missing.stderr);
+    assert.ok(JSON.parse(missing.stdout).errors.some((e) => e.startsWith('starting-file-unreadable')));
     // A dedicated folder is never re-initialized over an existing round.
     const again = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--final-file', 'index.html', '--test-folder', folder], { encoding: 'utf8' });
     assert.equal(again.status, 2, again.stdout + again.stderr);

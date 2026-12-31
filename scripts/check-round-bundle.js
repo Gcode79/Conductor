@@ -608,7 +608,12 @@ function main() {
         out = outAbs;
       }
     }
-    const data = fs.readFileSync(startingFile);
+    let data = null;
+    try { data = fs.readFileSync(startingFile); }
+    catch (e) {
+      console.log(JSON.stringify({ ok: false, errors: [`starting-file-unreadable: ${startingFile} (${e.code || e.message})`] }));
+      process.exit(2);
+    }
     if (testFolder) {
       fs.copyFileSync(startingFile, path.join(testFolder, 'baseline.html'));
       startingFile = 'baseline.html';
