@@ -587,6 +587,19 @@ implemented at the named seam — never scattered ad hoc through step bodies.
    affirmative and evidenced.
 6. **Contradiction handling.** Contradictory evidence escalates (role
    contract escalation condition) rather than being averaged away.
+7. **Artifact-exercised verification.** Probes MUST load and execute the
+   shipped candidate artifact; logic re-implemented inside a test proves
+   only the copy and is invalid evidence (mutation control: altering the
+   shipped artifact must fail the probe). Plans MUST enumerate every
+   variant/option/state — including zero/null cases — with a criterion per
+   reachable path to completion or an explicit exclusion, and verification
+   MUST walk those paths (for UI work, in the rendered page at target
+   viewports). Rationale (2026-12-30 RapidFix extension test): a
+   clone-logic verifier passed 11/11 while the shipped page crashed on the
+   diagnostics path (lookup table incomplete for a caller-visible key),
+   the mobile menu/CTA never rendered (attribute-vs-class state
+   mismatch), and the 9:00 .ics date was invalid (display string reused
+   as a machine value).
 
 ## SOP-09 Change & Conformance
 

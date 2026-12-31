@@ -20,8 +20,8 @@
 | Capability | Name | Required roles | Playbook |
 |---|---|---|---|
 | dependency-audit | Dependency and licensing audit | Scout, Architect, Security, Reviewer | v1 |
-| design-direction | Premium design direction | Scout, Architect, Reviewer | v1 |
-| implementation | Synthetic implementation | Architect, Builder, Verifier | v1 |
+| design-direction | Premium design direction | Scout, Architect, Reviewer | v2 |
+| implementation | Synthetic implementation | Architect, Builder, Verifier | v2 |
 | research-discovery | Research and evidence discovery | Scout, Architect, Reviewer | v1 |
 | security-review | Security review | Architect, Security, Verifier, Reviewer | v1 |
 | verification | Verification and acceptance | Architect, Verifier, Reviewer | v1 |
@@ -55,8 +55,8 @@
 
 | Ruleset | Version | Rules | Categories | Digest |
 |---|---|---|---|---|
-| conductor-common-ruleset | v1 | 12 | evidence, security, style, testing, workflow | 044ad64749bd0201205495a1eb5d776f5ebc4e6c65fcce8d428eb91d556c6a00 |
+| conductor-common-ruleset | v2 | 13 | evidence, security, style, testing, workflow | 25e8fa7bd586122ff16e4656eb8ad20d99a3fa9c62080f340bf79f151181b3d0 |
 
 ## Counts
 
-- Roles: 7 · Capabilities: 6 · Domains: 12 · Contexts: 3 · Rules: 12
+- Roles: 7 · Capabilities: 6 · Domains: 12 · Contexts: 3 · Rules: 13

@@ -66,4 +66,18 @@ describe('role contracts', () => {
     assert.equal(roles.canPerform('Verifier', 'accept'), false);
     assert.equal(roles.canPerform('Nope', 'verify'), false);
   });
+
+  it('adapter instructions require artifact-exercised verification and enumerated variant coverage (RapidFix extension-test regression)', async () => {
+    const ins = roles.ROLE_INSTRUCTIONS;
+    assert.match(ins.Verifier, /shipped artifact itself/);
+    assert.match(ins.Verifier, /Never re-implement candidate logic/);
+    assert.match(ins.Verifier, /mutation control/);
+    assert.match(ins.Architect, /Enumerate every variant/);
+    assert.match(ins.Architect, /zero\/null/);
+    assert.match(ins.Architect, /mutation negative control/);
+    assert.match(ins.Builder, /complete for every key any caller can pass/);
+    assert.match(ins.Builder, /canonical machine values/);
+    assert.match(ins.Builder, /dedicated live region/);
+    assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /never re-implemented logic/.test(c)));
+  });
 });

@@ -152,7 +152,8 @@ describe('OpenCode execution adapter - async contract', () => {
     const reviewerTask = transport.lastRequest.task;
     assert.notEqual(builderTask, verifierTask);
     assert.notEqual(verifierTask, reviewerTask);
-    assert.match(verifierTask, /tests/i);
+    assert.match(verifierTask, /shipped artifact itself/);
+    assert.match(verifierTask, /Never re-implement candidate logic/);
     assert.match(reviewerTask, /REVIEW: ACCEPT/);
   });
 

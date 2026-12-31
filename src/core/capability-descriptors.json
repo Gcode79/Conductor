@@ -38,19 +38,19 @@
       ]
     },
     "playbook": {
-      "version": 1,
+      "version": 2,
       "useWhen": "Use when the task asks for a user-facing visual or interface result — pages, screens, components, brand direction — where hierarchy, consistency, and rendered quality decide acceptance.",
       "bestPractices": [
         "State the visual hierarchy before styling: one primary action or message per view, then secondary content in reading order.",
         "Reuse the workspace's existing design tokens, components, and spacing rhythm; introduce a new token only when the task requires it and say why.",
         "Inspect the rendered result (browser/screenshot/render output) at the target viewport(s) before claiming completion; code-only review is not rendered inspection.",
         "Check contrast, focus visibility, and target sizes against WCAG AA as the floor, and label any deliberate deviation.",
-        "Cover empty, loading, error, and long-content states for every new surface; a happy-path-only design is incomplete."
+        "Cover empty, loading, error, and long-content states for every new surface; a happy-path-only design is incomplete. Walk every reachable control and selectable option end-to-end at each target viewport before claiming completion (menus open, every card/radio/select choice completes its flow); a control that never appears or an option that crashes fails rendered inspection."
       ],
       "antiPatterns": [
         "Claiming rendered_inspection without actually rendering and looking at the result.",
         "Decorative gradients, stock imagery, or motion added without a hierarchy or comprehension purpose.",
-        "Pixel-chasing a reference while breaking the existing component system or accessibility."
+        "Pixel-chasing a reference while breaking the existing component system or accessibility. Implementing visibility/state two different ways across components (e.g. class toggling in one, attribute toggling in another) with no cross-layer check that each mechanism actually shows and hides is the same class of failure."
       ],
       "relatedCapabilities": [
         "implementation",
@@ -212,17 +212,17 @@
       ]
     },
     "playbook": {
-      "version": 1,
+      "version": 2,
       "useWhen": "Use when the task requires producing or modifying executable code (or config with executable effect) inside an assigned scope, judged by tests and artifact evidence.",
       "bestPractices": [
         "Restate scope and acceptance criteria before editing; touch only files the task requires, and keep unrelated refactors out of the change.",
         "Implement in the smallest verifiable increments: one behaviour, run its tests, then continue — never one unverified big bang.",
-        "Run the repository's existing test suite (or the narrowest relevant subset plus the new tests) and capture exact commands, exit codes, and output as evidence.",
+        "Run the repository's existing test suite (or the narrowest relevant subset plus the new tests) against the shipped candidate artifact — tests must load/execute the actual candidate files — and capture exact commands, exit codes, and output as evidence.",
         "Handle the failure paths of the new code deliberately: empty/invalid input, boundary values, and error propagation matching surrounding style.",
         "Match the codebase's existing idioms, error shapes, and naming; a correct-but-foreign implementation still fails review."
       ],
       "antiPatterns": [
-        "Claiming tests pass, or test_executed evidence, without actually running them in this session.",
+        "Claiming tests pass, or test_executed evidence, without actually running them in this session. Re-implementing the candidate's logic inside the test and asserting the copy (clone-testing) proves only the copy while the shipped artifact may be broken; a mutation control (alter the shipped artifact, the probe must fail) exposes it.",
         "Scope creep: opportunistic fixes, formatting sweeps, or dependency changes outside the assignment.",
         "Silencing errors, weakening tests, or special-casing test inputs to make a run green."
       ],
