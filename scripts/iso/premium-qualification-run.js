@@ -70,6 +70,7 @@ function parseArgs(argv = []) {
     verify: false,
     list: false,
     keepVerifyWorkspace: false,
+    skipPreflight: false,
   };
   const needValue = (flag, i) => {
     if (i + 1 >= argv.length) throw new Error(`${flag} requires a value`);
@@ -81,6 +82,7 @@ function parseArgs(argv = []) {
     else if (a === '--dry-run') args.dryRun = true;
     else if (a === '--verify') args.verify = true;
     else if (a === '--keep-verify-workspace') args.keepVerifyWorkspace = true;
+    else if (a === '--skip-preflight') args.skipPreflight = true;
     else if (a === '--mission') { args.mission = needValue(a, i); i++; }
     else if (a === '--model') { args.model = needValue(a, i); i++; }
     else if (a === '--agent') { args.agent = needValue(a, i); args.agentExplicit = true; i++; }
@@ -108,7 +110,7 @@ function parseArgs(argv = []) {
 
 function usage() {
   return [
-    'usage: node scripts/iso/premium-qualification-run.js (--list | --mission <id> [--dry-run | --verify --workspace <dir> | --model <provider/model> [--agent conductor] [--provider-config <file> | --import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--timeout-ms 900000] [--stall-ms <n>] [--workspace <dir>] [--results <path>]])',
+    'usage: node scripts/iso/premium-qualification-run.js (--list | --mission <id> [--dry-run | --verify --workspace <dir> | --model <provider/model> [--agent conductor] [--provider-config <file> | --import-provider-from <kilo.jsonc>] [--copy-auth-from <dir>] [--timeout-ms 900000] [--stall-ms <n>] [--workspace <dir>] [--results <path>] [--transcript <path>] [--skip-preflight]])',
     `missions: ${PREMIUM_MISSIONS.map((m) => m.id).join(', ')}`,
   ].join('\n');
 }
@@ -711,6 +713,31 @@ async function main(argv = process.argv.slice(2)) {
     return 1;
   }
 
+  // Route preflight (F-10 gate): one minimal inference request proves
+  // the route answers BEFORE any dispatch — a cooling/unreachable
+  // provider fails here in seconds with attribution, instead of
+  // burning a full attempt inside Kilo retries (F-09 DNFs). Bypass is
+  // explicit (--skip-preflight) and recorded in the entry.
+  let preflight = { skipped: true };
+  if (!args.skipPreflight) {
+    const { resolveRouteProbeTarget, probeRoute } = require('./route-preflight');
+    try {
+      const target = resolveRouteProbeTarget({ providerConfig, model: args.model, provisionedDirs: provisioned.dirs });
+      preflight = { skipped: false, ...(await probeRoute({ ...target, timeoutMs: Number(process.env.CONDUCTOR_PREFLIGHT_TIMEOUT_MS) || undefined })) };
+    } catch (e) {
+      preflight = { skipped: false, ok: false, code: e.code || 'ROUTE_PREFLIGHT_UNCONFIGURED', status: null, detail: e.message, latencyMs: null };
+    }
+    if (!preflight.ok) {
+      console.error(JSON.stringify({
+        ok: false, stage: 'preflight', mission: mission.id, model: args.model,
+        error: `route preflight failed (${preflight.code})`, code: preflight.code,
+        detail: preflight.detail ?? null, latencyMs: preflight.latencyMs ?? null,
+        hint: 'zero dispatches made; resolve route/quota/auth, or pass --skip-preflight to bypass explicitly',
+      }));
+      return 1;
+    }
+  }
+
   let materialized;
   try {
     materialized = materializeMission(mission, workspace);
@@ -792,6 +819,7 @@ async function main(argv = process.argv.slice(2)) {
       errors: diagnostics.errors,
       kiloStreamError: diagnostics.kiloStreamError,
     },
+    preflight,
     isolation: {
       home: provisioned.home,
       authCopied: provisioned.authCopied ?? null,
