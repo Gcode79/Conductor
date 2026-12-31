@@ -51,7 +51,11 @@ const CAP_OUTPUTS = Object.freeze({
   'research-discovery': [['source_cited', 'key-source']],
   scaling: [['slo_defined', 'key-slo'], ['capacity_verified', 'key-capacity'], ['observability_verified', 'key-obs']],
   marketing: [['audience_evidenced', 'key-audience'], ['funnel_instrumented', 'key-funnel'], ['baseline_measured', 'key-baseline']],
-  advertising: [['creative_scored', 'key-cqs'], ['performance_baseline', 'key-perf'], ['kill_rules_defined', 'key-kill']]
+  advertising: [['creative_scored', 'key-cqs'], ['performance_baseline', 'key-perf'], ['kill_rules_defined', 'key-kill']],
+  'hero-design': [['hero_concept_defined', 'key-concept'], ['value_proposition_pinned', 'key-vp'], ['above_fold_verified', 'key-fold']],
+  'motion-design': [['motion_system_defined', 'key-motion'], ['frame_budget_verified', 'key-frame'], ['reduced_motion_verified', 'key-rm']],
+  'web3d-experiences': [['scene_budget_verified', 'key-scene'], ['fallback_verified', 'key-fallback'], ['interaction_verified', 'key-interact']],
+  'photographic-direction': [['art_direction_defined', 'key-art'], ['image_budget_verified', 'key-imgbudget'], ['responsive_imagery_verified', 'key-responsive']]
 });
 
 function capabilityOutputs(req) {

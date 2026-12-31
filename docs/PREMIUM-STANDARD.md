@@ -4,7 +4,7 @@ Normative annex to SOP-04 §8 (DESIGN-DOCTRINE-AND-SOPS.md). Every phase
 exit criterion in this system derives from a row of this blueprint; a
 phase may not exit on producer prose — each row demands its named
 evidence artifact. Thresholds are labeled **[industry]** (externally
-benchmarked, sources in §8) or **[house]** (Conductor floor, stricter or
+benchmarked, sources in §9) or **[house]** (Conductor floor, stricter or
 equal). Deviations require an explicit, labeled accepted-risk record
 (owner + expiry), never a silent lower bar.
 
@@ -167,7 +167,75 @@ owner, deadline, verification), **No-Go** (blocker open) — with the
 approver and evidence set recorded. Anything not exercised is reported
 as unverified; silence is never coverage.
 
-## 8. Sources
+## 8. Design arsenal — by business-model intent
+
+Design capability is selected by what the business must make the
+visitor do. The arsenal (capabilities `design-direction`,
+`hero-design`, `motion-design`, `web3d-experiences`,
+`photographic-direction`) composes per intent; every surface ships
+exactly **one signature moment** specified precisely (trigger, phases,
+timing, mobile version, reduced-motion version, static fallback) —
+scattered effects are noise, and usability (load, responsiveness,
+accessibility, Core Web Vitals) is a design constraint, not a QA phase
+below the line. Type is the design: display/body scale contrast
+≥ 10:1, negative tracking on display, deliberate line breaks,
+tokens (type, color, spacing, motion) defined before markup; no pure
+#000/#fff (use warm physical variants).
+
+| Business model | Primary metric | Hero archetype | Lead capabilities |
+|---|---|---|---|
+| Local service | Bookings / calls | Outcome- + proof-led | hero-design, photographic-direction, motion-design (restrained) |
+| SaaS / product | Trials / signups | Product-led (real UI or product scene) | hero-design, web3d-experiences, motion-design |
+| Ecommerce / DTC | Purchases | Editorial / photographic product hero | photographic-direction, hero-design, web3d-experiences (viewer) |
+| Portfolio / agency / creative | Inquiries / shortlist | Immersive signature (3D/WebGL, kinetic type) | web3d-experiences, motion-design, hero-design |
+| Personal brand / expert | Calls / follows | Typography-first editorial | design-direction, photographic-direction, hero-design |
+
+### Hero standard (capability: hero-design)
+
+| # | Criterion | Threshold |
+|---|---|---|
+| H1 | Five-second comprehension | Outcome + audience + why-you answerable above the fold; < 4/5 respondents recalling all three = rework **[industry]** |
+| H2 | Headline discipline | Concrete outcome in visitor language; 5–8 words target, ≤ 25 max; two sentences max **[industry]** |
+| H3 | One primary CTA | Single visually unmistakable action; label describes the result ("Get my free quote"), not the mechanism **[industry]** |
+| H4 | Proof adjacency | One checkable proof element (metric, rating, logo strip, tied quote) in the same above-fold section as the claim **[industry]** |
+| H5 | First-paint visibility | Hero text/CTA/media visible on first paint; reveals below the fold only, never delaying LCP **[house]** |
+| H6 | Mobile-first composition | Stacked at 375px with headline, CTA, proof visible without scrolling; desktop expands from mobile **[industry]** |
+| H7 | Judged on the downstream event | Primary conversion event (booking/trial/purchase) declared pre-build; scroll depth/clicks are diagnostics **[industry]** |
+
+### Motion standard (capability: motion-design)
+
+| # | Criterion | Threshold |
+|---|---|---|
+| M1 | Compositor-only animation | transform + opacity only in scroll-driven motion; never width/height/top/left/margin/box-shadow/filter per frame **[industry]** |
+| M2 | Frame budget | ~10ms JS per 60fps frame; verified by 4× CPU-throttled scroll recording with no layout/paint bands **[industry]** |
+| M3 | Hidden states in JS | CSS never hides content pending animation; no-JS / reduced-motion = fully visible **[house]** |
+| M4 | Reduced motion engineered | Fades without travel/parallax/scrub; scrubbed media frozen on best frame; matchMedia auto-reverts on OS change **[industry]** |
+| M5 | Orchestration economy | Batched triggers (not per-element), measured-once geometry, pin spacing reserved in CSS, will-change scoped + removed after use **[industry]** |
+| M6 | Device truth | Sustained 60fps on a named mid-range device; desktop-only smoothness is unproven **[house]** |
+
+### 3D standard (capability: web3d-experiences)
+
+| # | Criterion | Threshold |
+|---|---|---|
+| T1 | Scene budget table | glb < ~1.5MB mobile target (≤ 3–5MB ceiling), triangles 5k–25k mobile, draw calls < ~25 mobile / ~50 ceiling, textures ≤ 1024 (2048 single hero max) KTX2/WebP, Draco/Meshopt **[industry]** |
+| T2 | Pixel-ratio cap | `Math.min(devicePixelRatio, 2)` (1.5 for background shaders); never uncapped 3–4× **[industry]** |
+| T3 | Render discipline | Pause off-screen/hidden; render-on-demand for static scenes; shadows/post-processing degrade first on low tiers **[industry]** |
+| T4 | Designed fallback | Poster still in reserved aspect box, real HTML copy/CTA, contextlost/no-WebGL/reduced-motion all land on the poster intact; lazy-mount near viewport, never blocking LCP **[industry]** |
+| T5 | GPU hygiene | Dispose geometry/material/texture/renderer on unmount/switch; no leak across mount cycles **[industry]** |
+| T6 | Thermal proof | ≥ 60 seconds sustained on a named mid-range phone (heat throttling) **[house]** |
+
+### Photography standard (capability: photographic-direction)
+
+| # | Criterion | Threshold |
+|---|---|---|
+| F1 | Art direction first | Concept, focal subject, grade/treatment tokens defined before sourcing; one consistent grade system across all imagery **[house]** |
+| F2 | Real over cliché | Real photography for people/places/products/proof; no stock clichés, no placeholder imagery ships **[industry: award practice]** |
+| F3 | Responsive art direction | srcset (w descriptors + sizes), distinct focal-preserving mobile crops, AVIF/WebP + fallback, below-fold lazy **[industry]** |
+| F4 | Weight + layout budgets | Hero image managed as LCP candidate; aspect-ratio reserved everywhere (CLS < 0.05 target); first-view imagery inside the page-weight budget **[house]** |
+| F5 | Alt discipline | Content alt conveys meaning; decoration alt=""; provenance credited where it matters **[industry: WCAG]** |
+| F6 | Proof adjacency | Imagery shows the actual outcome/place/product/people behind the claim, next to the claim **[house]** |
+
+## 9. Sources
 
 - DORA 2024 elite/high/medium/low bands (lead time, frequency, fail
   rate, recovery): https://www.teamretro.com/guides/agile-metrics/dora-metrics/ ;
@@ -187,6 +255,18 @@ as unverified; silence is never coverage.
 - Hook/hold/CTR bands, fatigue, min-volume and kill rules:
   https://hawky.ai/blog/tools-to-evaluate-creative-performance ;
   https://runneth.com/blog/key-creative-performance-metrics
+- Design/motion/3D/hero standards (award rubrics, compositor budgets,
+  WebGL scene budgets, five-second test):
+  https://github.com/SandroHub013/awwwards-skill/blob/main/SKILL.md ;
+  https://github.com/wondelai/skills/blob/main/top-design/SKILL.md ;
+  https://createsomething.io/experiments/awwwards-patterns ;
+  https://github.com/greensock/gsap-skills/blob/aed9cfd3277740755f6bfc1155c7aa645403b760/skills/gsap-performance/SKILL.md ;
+  https://kaev.ai/blog/scroll-driven-animation-without-killing-performance ;
+  https://goodhandover.co.uk/guides/threejs-webgl-performance-guide/ ;
+  https://altshift.agency/journal/webgl-performance-budget ;
+  https://optiwolf.com/academy/value-proposition-five-second-test ;
+  https://framerwebsites.com/blog/hero-section-design-best-practices ;
+  https://canvasbuilder.co/blog/above-the-fold-landing-page-five-second-test
 - Business-metric primacy, break-even math, baselines/triggers:
   https://mhigrowthengine.com/blog/ad-creative-terms-glossary/ ;
   https://adlibrary.com/posts/meta-ads-performance-benchmarks

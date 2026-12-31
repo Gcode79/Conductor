@@ -38,14 +38,14 @@
       ]
     },
     "playbook": {
-      "version": 3,
+      "version": 4,
       "useWhen": "Use when the task asks for a user-facing visual or interface result — pages, screens, components, brand direction — where hierarchy, consistency, and rendered quality decide acceptance.",
       "bestPractices": [
-        "State the visual hierarchy before styling: one primary action or message per view, then secondary content in reading order.",
+        "State the visual hierarchy before styling: one primary action or message per view, then secondary content in reading order. Premium type discipline: extreme display/body scale contrast (at least 10:1), negative tracking on display type, deliberate line breaks at key breakpoints, real photography over stock clichés — typography carries hierarchy before color does.",
         "Reuse the workspace's existing design tokens, components, and spacing rhythm; introduce a new token only when the task requires it and say why.",
-        "Inspect the rendered result (browser/screenshot/render output) at the target viewport(s) before claiming completion; code-only review is not rendered inspection.",
-        "Check contrast, focus visibility, and target sizes against WCAG AA as the floor, and label any deliberate deviation. Compute contrast per text style actually used (size/weight/foreground/background pairs — ≥4.5:1 normal text, ≥3:1 large) for every token in use, not a spot-check of the primary token.",
-        "Cover empty, loading, error, and long-content states for every new surface; a happy-path-only design is incomplete. Walk every reachable control and selectable option end-to-end at each target viewport before claiming completion (menus open, every card/radio/select choice completes its flow); a control that never appears or an option that crashes fails rendered inspection. Pin per-component breakpoint visibility (at/above/below each threshold) in the plan and probe at threshold±1 widths; simulate every interaction modality (pointer across the full target area, keyboard, touch), not only the primary input path."
+        "Inspect the rendered result (browser/screenshot/render output) at the target viewport(s) before claiming completion; code-only review is not rendered inspection. Specify exactly one signature moment per surface (trigger, phases, timing, mobile version, reduced-motion version, static fallback); twenty scattered effects read as noise and cost both design and usability.",
+        "Check contrast, focus visibility, and target sizes against WCAG AA as the floor, and label any deliberate deviation. Compute contrast per text style actually used (size/weight/foreground/background pairs — ≥4.5:1 normal text, ≥3:1 large) for every token in use, not a spot-check of the primary token. Performance budgets bind design: hero content visible on first paint (reveals below the fold only, never delaying the LCP candidate), LCP under 1.5s target / 2.5s ceiling, CLS under 0.05 target, first-view page weight under 3MB.",
+        "Cover empty, loading, error, and long-content states for every new surface; a happy-path-only design is incomplete. Walk every reachable control and selectable option end-to-end at each target viewport before claiming completion (menus open, every card/radio/select choice completes its flow); a control that never appears or an option that crashes fails rendered inspection. Pin per-component breakpoint visibility (at/above/below each threshold) in the plan and probe at threshold±1 widths; simulate every interaction modality (pointer across the full target area, keyboard, touch), not only the primary input path. Mobile is designed, not shrunk: stack vertically (never preserve a desktop split-screen), keep the primary CTA and proof in the first viewport at 375px, and give every hover reveal a touch and keyboard equivalent."
       ],
       "antiPatterns": [
         "Claiming rendered_inspection without actually rendering and looking at the result.",
@@ -530,6 +530,254 @@
       ],
       "relatedCapabilities": [
         "marketing",
+        "design-direction"
+      ]
+    }
+  },
+  {
+    "id": "hero-design",
+    "name": "Hero section systems",
+    "tags": [
+      "hero",
+      "headline",
+      "fold",
+      "landing",
+      "proposition"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "hero_concept_defined",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "value_proposition_pinned",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "above_fold_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task is a hero section or landing-page entry view — where comprehension in five seconds and one clear action decide whether anything below the fold gets seen at all.",
+      "bestPractices": [
+        "Write the one-sentence concept statement first (what it is about, for whom, emotional register), then choose exactly ONE hero idea and specify it precisely: trigger, phases, timing, mobile version, reduced-motion version, static fallback. Twenty scattered effects are noise; one signature moment is the design.",
+        "Above the fold must answer outcome + audience + why-you within a five-second exposure: headline states the concrete outcome in the visitor's language (5–8 words target, 25 max), a supporting line names audience or mechanism, exactly one primary CTA labelled with the result ('Get my free quote', not 'Submit'), and one proof element (metric, rating, logo strip, tied quote) adjacent to the claim — fewer than 4 of 5 test respondents recalling all three means the hero fails.",
+        "Hero content is visible on first paint and hero media obeys LCP discipline: no reveal animation delays headline, CTA, or LCP image; pin the hero-image weight and first-view page weight (under 3MB target), reserve aspect ratios (CLS under 0.05 target).",
+        "Design mobile first: stack vertically (never preserve a desktop split-screen), keep headline large, and CTA plus proof visible without scrolling at 375px; every hover reveal gets touch and keyboard equivalents; desktop expands from mobile and is proven at threshold±1 widths.",
+        "Match the archetype to the business model and declare the downstream conversion event (booking, trial, purchase, inquiry) the hero is judged on before building: outcome+proof-led for local services, product-led for SaaS, editorial/photographic for ecommerce, immersive signature for portfolio/agency, typography-first for personal brand."
+      ],
+      "antiPatterns": [
+        "Headlines naming features or mechanisms in company language ('streamline your solutions') instead of the concrete outcome the visitor wants.",
+        "Multiple competing CTAs above the fold, or proof buried below the fold while the claim sits above it.",
+        "Reveal-on-load choreography that hides the hero or delays LCP behind animation — beauty purchased with comprehension and Core Web Vitals."
+      ],
+      "relatedCapabilities": [
+        "design-direction",
+        "motion-design"
+      ]
+    }
+  },
+  {
+    "id": "motion-design",
+    "name": "Advanced motion systems",
+    "tags": [
+      "motion",
+      "animation",
+      "scroll",
+      "parallax",
+      "gsap",
+      "transition",
+      "choreography"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "motion_system_defined",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "frame_budget_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "reduced_motion_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task asks for scroll choreography, page transitions, or interaction motion — where premium means compositor-cheap, orchestrated, and honest about reduced-motion users, never effects for their own sake.",
+      "bestPractices": [
+        "Animate transform and opacity only (the compositor thread): never width, height, top, left, margin, box-shadow, or filter in scroll-driven motion; budget about 10ms of JS per 60fps frame and prove it with a 4x-CPU-throttled scroll recording showing no layout or paint bands.",
+        "Set hidden states in JavaScript inside the motion branch, never in CSS: no-JS and reduced-motion states are fully visible by definition; reduced motion swaps travel, parallax, and scrub for short fades, freezes scrubbed media on its best frame, and auto-reverts via matchMedia when the OS setting flips mid-visit.",
+        "Orchestrate instead of scattering: custom easing curves over browser defaults, stagger/batch grouped reveals instead of dozens of separate triggers, measure geometry once and cache it (no layout reads inside write loops), debounce resize recalculation, reserve pin spacing in CSS before scripts run.",
+        "Scope will-change to the animation's duration and remove it after; dozens of permanently promoted layers exhaust GPU memory on phones. Sustained 60fps on a named mid-range device is the acceptance bar, not a desktop browser.",
+        "Every motion answers 'why does this move?': purpose over decoration, custom curves over defaults, orchestration over isolation — and every hover reveal ships touch and keyboard equivalents."
+      ],
+      "antiPatterns": [
+        "Animating layout properties on scroll — the library is fast, but the chosen property decides the cost.",
+        "CSS-hidden reveal states that leave content invisible when JavaScript fails or reduced motion is on.",
+        "Blanket will-change layer promotion and one ScrollTrigger per element across hundreds of items instead of batching."
+      ],
+      "relatedCapabilities": [
+        "design-direction",
+        "hero-design"
+      ]
+    }
+  },
+  {
+    "id": "web3d-experiences",
+    "name": "3D & WebGL experiences",
+    "tags": [
+      "3d",
+      "webgl",
+      "threejs",
+      "immersive",
+      "shader",
+      "glb"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "medium"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "scene_budget_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "fallback_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "interaction_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task includes a WebGL/Three.js scene, product viewer, or immersive hero — judged on a published scene budget and a designed static path, because mobile GPUs are not desktop GPUs.",
+      "bestPractices": [
+        "Budget the scene before building it and report the table as evidence: compressed .glb under about 1.5MB mobile target (3–5MB hard ceiling), triangles 5k–25k mobile target, draw calls under about 25 mobile / 50 ceiling, textures at most 1024 (2048 single hero texture) as KTX2/WebP, geometry via Draco or Meshopt.",
+        "Cap pixel ratio at Math.min(devicePixelRatio, 2) (1.5 for background shaders — an uncapped 3x phone renders 9x the pixels), pause rendering off-screen and when hidden (IntersectionObserver + visibilitychange), render on demand for static viewers, and degrade shadows/post-processing first on low tiers.",
+        "The 2D path is a design, not an error state: designed poster still in a reserved aspect-ratio box, headline/copy/CTA in real HTML rendering without WebGL, and context-lost, no-WebGL, and reduced-motion paths all land on the poster with layout intact; lazy-mount the engine near the viewport so 3D never blocks LCP or hydration.",
+        "Dispose geometry, material, texture, and renderer on unmount or model switch (garbage collection does not free GPU memory), handle webglcontextlost/restored explicitly, and prove no GPU leak across mount/unmount cycles in DevTools.",
+        "Interaction parity and thermal truth: drag/rotate by touch and pointer, keyboard-operable equivalents for every 3D action, reduced motion disables auto-rotation/damping — acceptance is a named mid-range phone holding frame rate for at least 60 seconds, not five seconds on a flagship."
+      ],
+      "antiPatterns": [
+        "Uncapped pixel ratio, an unconditional animation loop, or bloom/shadows left enabled for low-end devices.",
+        "The black rectangle: no poster fallback, no context-loss handling, content locked inside the canvas.",
+        "Testing only on a desktop GPU — mobile tile-based GPUs can drop tenfold in frame rate and throttle on heat."
+      ],
+      "relatedCapabilities": [
+        "motion-design",
+        "photographic-direction"
+      ]
+    }
+  },
+  {
+    "id": "photographic-direction",
+    "name": "Photographic direction & imagery systems",
+    "tags": [
+      "photography",
+      "imagery",
+      "photoshoot",
+      "art-direction"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "art_direction_defined",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "image_budget_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "responsive_imagery_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when imagery carries the design — hero photography, product/editorial imagery, or proof visuals — where art direction, responsive crops, and weight budgets decide whether the page looks premium or assembled.",
+      "bestPractices": [
+        "Art-direct before sourcing: concept, focal subject, and grade/treatment tokens (one consistent color grade, overlay or duotone system) defined up front; decide where photography must be real (people, places, products, proof) versus illustrated — stock clichés and placeholder imagery never ship.",
+        "Responsive art direction per breakpoint: srcset with width descriptors and sizes, distinct mobile crops that preserve the focal point (object-position verified at 375px, subject never amputated by a shrunk desktop crop), AVIF/WebP with fallbacks, lazy loading below the fold.",
+        "Weight and layout budgets: the hero image is managed as the LCP candidate (priority fetch, no reveal delay), aspect-ratio reserved on every image (CLS under 0.05 target), and first-view imagery kept inside the page-weight budget.",
+        "Treatment consistency: one grade system (temperature, contrast, overlay opacity tokens) across all imagery so the page reads as one brand; alt text conveys content for content images and stays empty for decoration; provenance credited where it matters.",
+        "Proof over decoration where intent is commercial: imagery shows the actual outcome, place, product, or people behind the claim, placed adjacent to the claim it supports — generic beauty shots disconnected from the offer are cut."
+      ],
+      "antiPatterns": [
+        "Stock clichés or generic generated imagery disconnected from the subject the page claims to be about.",
+        "One desktop crop shrunk to mobile with the subject amputated, no srcset, or unreserved aspect ratios shifting layout.",
+        "Mixed grades and filters per image, making the surface look assembled from different brands."
+      ],
+      "relatedCapabilities": [
+        "hero-design",
         "design-direction"
       ]
     }

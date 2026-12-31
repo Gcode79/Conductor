@@ -534,7 +534,9 @@ guardrail hook points (SOP-05) wrap each arrow.
    from blueprint rows; the Reviewer discharges the blueprint
    row-by-row against evidence (SOP-01 §4b). The `scaling`,
    `marketing`, and `advertising` capabilities carry their aspect
-   standards in playbooks conforming to the blueprint. A threshold
+   standards in playbooks conforming to the blueprint. The design
+   arsenal (hero, motion, 3D, photographic direction — selected by
+   business-model intent and primary metric) follows blueprint §8. A threshold
    may be deviated from only via a labeled accepted-risk record
    (owner + expiry) — never a silently lowered bar (premium blindness
    §6 governs judgment; this blueprint governs the bar).
