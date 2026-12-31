@@ -225,6 +225,46 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.equal(r.ok, true, JSON.stringify(r.errors));
   });
 
+  it('contrast probes are recomputed from recorded fg/bg and token-checked', (t) => {
+    const { parseColor, contrastRatioOf } = require('../scripts/check-round-bundle');
+    function build(probe) {
+      const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+      t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+      const text = ':root{--faint:#7a7e88;--dim:#a8acb8}\nbody{background:#0e0f12}\n';
+      fs.writeFileSync(path.join(dir, 'baseline.html'), text);
+      fs.writeFileSync(path.join(dir, 'index.html'), text);
+      fs.writeFileSync(path.join(dir, 'round-375-hero.png'), pngBuffer(375));
+      const manifest = initManifest({
+        startingFile: 'baseline.html', startingData: Buffer.from(text), finalFile: 'index.html',
+        captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'contrastnonce',
+      });
+      fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+      const finalHash = sha256(Buffer.from(text));
+      const disposition = {
+        startingSha256: manifest.startingSha256, finalSha256: finalHash, hunks: [],
+        captures: [{ file: 'round-375-hero.png', width: 375, capturedForSha256: finalHash }],
+        probes: [
+          { id: 'load', observedAt: '2026-12-31T12:00:00Z', nonce: 'contrastnonce', output: 'ok' },
+          probe,
+        ],
+        verdict: 'accept',
+      };
+      fs.writeFileSync(path.join(dir, 'report.md'), `# R\n\nREVIEW: ACCEPT\n\`\`\`conductor-disposition\n${JSON.stringify(disposition, null, 2)}\n\`\`\`\n`);
+      return checkBundle({ manifestPath: 'manifest.json', reportPath: 'report.md', baseDir: dir });
+    }
+    const round2 = (n) => Math.round(n * 100) / 100;
+    const goodRatio = round2(contrastRatioOf(parseColor('#7a7e88'), parseColor('#0e0f12')));
+    const good = build({ id: 'contrast:faint-text', observedAt: '2026-12-31T12:01:00Z', nonce: 'contrastnonce', output: { fg: 'rgb(122,126,136)', bg: '#0e0f12', contrastRatio: goodRatio } });
+    assert.equal(good.ok, true, JSON.stringify(good.errors));
+    const dimRatio = round2(contrastRatioOf(parseColor('#a8acb8'), parseColor('#0e0f12')));
+    const wrongToken = build({ id: 'contrast:faint-text', observedAt: '2026-12-31T12:01:00Z', nonce: 'contrastnonce', output: { fg: 'rgb(168,172,184)', bg: '#0e0f12', contrastRatio: dimRatio } });
+    assert.equal(wrongToken.ok, false);
+    assert.ok(wrongToken.errors.some((e) => e.startsWith('contrast-fg-mismatch-token')), JSON.stringify(wrongToken.errors));
+    const transp = build({ id: 'contrast:faint-text', observedAt: '2026-12-31T12:01:00Z', nonce: 'contrastnonce', output: { fg: '#7a7e88', bg: 'rgba(0,0,0,0)', contrastRatio: 9.26 } });
+    assert.equal(transp.ok, false);
+    assert.ok(transp.errors.some((e) => e.startsWith('contrast-transparent')), JSON.stringify(transp.errors));
+  });
+
   it('--build-report refuses an ACCEPT verdict while captures are missing', (t) => {
     const { buildReport } = require('../scripts/check-round-bundle');
     const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));

@@ -206,6 +206,37 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
   };
 }
 
+// Color parsing + WCAG contrast recomputation for probe verification:
+// a contrast claim is only evidence if its recorded fg/bg actually
+// produce the recorded ratio (Round 7/8 probes recorded a ratio against
+// a transparent background, for the wrong design token).
+function parseColor(str) {
+  if (typeof str !== 'string') return null;
+  const s = str.trim().toLowerCase();
+  let m = s.match(/^#([0-9a-f]{6})$/);
+  if (m) { const n = parseInt(m[1], 16); return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 }; }
+  m = s.match(/^#([0-9a-f]{3})$/);
+  if (m) { const [r, g, b] = m[1].split('').map((c) => parseInt(c + c, 16)); return { r, g, b, a: 1 }; }
+  m = s.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+%?))?\s*\)$/);
+  if (m) {
+    let a = m[4] == null ? 1 : parseFloat(m[4]);
+    if (String(m[4] || '').endsWith('%')) a /= 100;
+    return { r: +m[1], g: +m[2], b: +m[3], a };
+  }
+  return null;
+}
+
+function relativeLuminance({ r, g, b }) {
+  const f = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+
+function contrastRatioOf(fg, bg) {
+  const l1 = relativeLuminance(fg);
+  const l2 = relativeLuminance(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
 function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) {
   const errors = [];
   const checks = { identity: false, diffMap: false, captures: false, freshness: false, verdictConsistent: false };
@@ -414,6 +445,42 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
           freshnessOk = false;
         }
       });
+    }
+    // Contrast probes are recomputed, not trusted: fg/bg must be recorded
+    // (transparent bg is unverifiable), the recorded ratio must match the
+    // WCAG computation, and an fg token named in the probe id (e.g.
+    // "faint" in contrast:faint-text) must match that custom property's
+    // value in the candidate — Round 7/8 recorded --dim's color under a
+    // "faint-text" label against a transparent background.
+    if (Array.isArray(probes)) {
+      const finalText = actualFinalData ? actualFinalData.toString('utf8') : '';
+      for (const p of probes) {
+        const pid = String((p && (p.id || p.check)) || '');
+        if (!/contrast/i.test(pid)) continue;
+        const out = (p && typeof p.output === 'object' && p.output !== null) ? p.output : null;
+        const fgS = out && (out.fg || out.foreground || out.color);
+        const bgS = out && (out.bg || out.background);
+        const recorded = out && (out.contrastRatio != null ? out.contrastRatio : out.ratio);
+        const fg = parseColor(fgS);
+        const bg = parseColor(bgS);
+        if (!fg || !bg) { errors.push(`contrast-unverifiable: ${pid} must record fg and bg colors`); freshnessOk = false; continue; }
+        if (fg.a === 0 || bg.a === 0) { errors.push(`contrast-transparent: ${pid} cannot be verified against a transparent color`); freshnessOk = false; continue; }
+        const computed = contrastRatioOf(fg, bg);
+        if (recorded == null || Number.isNaN(Number(recorded)) || Math.abs(Number(recorded) - computed) > 0.2) {
+          errors.push(`contrast-ratio-mismatch: ${pid} recorded ${recorded} != computed ${computed.toFixed(2)} from recorded fg/bg`);
+          freshnessOk = false;
+        }
+        for (const tok of pid.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)) {
+          const m = finalText.match(new RegExp(`--${tok}\\s*:\\s*(#[0-9a-fA-F]{3,6})`));
+          if (!m) continue;
+          const tc = parseColor(m[1]);
+          if (tc && (Math.abs(tc.r - fg.r) > 2 || Math.abs(tc.g - fg.g) > 2 || Math.abs(tc.b - fg.b) > 2)) {
+            errors.push(`contrast-fg-mismatch-token: ${pid} fg ${fgS} does not match --${tok} ${m[1]} in candidate`);
+            freshnessOk = false;
+          }
+          break;
+        }
+      }
     }
     if (previousReportPath) {
       let prevText = '';
@@ -664,4 +731,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, extractFreshnessTokens, sha256 };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, parseColor, contrastRatioOf, extractFreshnessTokens, sha256 };
