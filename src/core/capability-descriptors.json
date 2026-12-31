@@ -339,5 +339,199 @@
         "security-review"
       ]
     }
+  },
+  {
+    "id": "scaling",
+    "name": "Scaling & reliability engineering",
+    "tags": [
+      "scale",
+      "scaling",
+      "load",
+      "throughput",
+      "capacity",
+      "slo",
+      "reliability",
+      "autoscaling",
+      "latency",
+      "stress"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "medium"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "slo_defined",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "capacity_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "observability_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task touches capacity, performance under load, reliability targets, or production readiness — where the premium bar is measured in SLOs, error budgets, and rehearsed recovery, not vibes.",
+      "bestPractices": [
+        "Define SLIs/SLOs before scaling work: availability (default 99.9% over 30 days = 0.1% error budget), latency thresholds per service, each with measurement source, window, owner, and approver. Alert on error-budget burn rate (short + long windows), never on static CPU/memory thresholds.",
+        "Instrument RED (rate, errors, duration) on every request-driven service and USE (utilization, saturation, errors) on every resource; every alert links a runbook and a named owner.",
+        "Prove capacity with load tests at expected peak and stress tests at least 50% beyond peak, reporting the bottleneck and saturation point, not a headline request rate; validate autoscaling by triggering scale events and measuring response and stability.",
+        "Every outbound call gets an explicit timeout (3s or less by default), retries only on idempotent operations with exponential backoff and jitter, bounded connection pools and queues, circuit breakers or fallbacks, and graceful degradation proven by failure injection.",
+        "Classify production readiness on evidence as Go / Conditional-Go / No-Go with blockers named by owner and deadline: rollback rehearsed and timed (under 5 minutes), PITR backups where state is owned, restore exercised against stated RTO/RPO, schema changes backward-compatible or with tested rollback."
+      ],
+      "antiPatterns": [
+        "Adding instances before finding the bottleneck and saturation point — headroom purchased without diagnosis.",
+        "Unbounded retries, timeouts, or queues, and alerting on infrastructure thresholds instead of user-impacting error-budget burn.",
+        "Declaring production-ready on a green deploy: no rollback rehearsal, no restore exercise, no tested failure mode."
+      ],
+      "relatedCapabilities": [
+        "implementation",
+        "verification"
+      ]
+    }
+  },
+  {
+    "id": "marketing",
+    "name": "Marketing strategy & funnel",
+    "tags": [
+      "marketing",
+      "funnel",
+      "conversion",
+      "audience",
+      "positioning",
+      "copywriting",
+      "seo"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "audience_evidenced",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "funnel_instrumented",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "baseline_measured",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task is marketing strategy, funnel design, positioning, or conversion work — judged on business outcomes against precomputed break-even economics, never on platform vanity metrics.",
+      "bestPractices": [
+        "Optimize business outcomes — new customers, LTV:CAC, MER — and treat platform ROAS/CTR as diagnostics only; compute break-even CPA/ROAS from margin before any spend (break-even ROAS = 1 / gross margin) and judge every channel against it.",
+        "Instrument the full funnel (impression, click, landing, conversion, retained) from one source of truth before optimizing anything; an uninstrumented funnel cannot be optimized, only guessed at.",
+        "Baseline with medians over 30–90 days excluding learning periods (about 7 days after any change); investigate any core metric deviating more than 30% from its 30-day median for 3+ consecutive days — diagnosis before budget moves.",
+        "Keep one promise per funnel stage: creative, landing page, and offer continue the same narrative; high CTR with poor conversion is diagnosed as promise/landing mismatch before audience or bid changes.",
+        "Test systematically: one variable per test, predeclared hypothesis, success metric, and minimum volume/duration before any kill or scale decision — never change budget or targeting on single-day noise."
+      ],
+      "antiPatterns": [
+        "Optimizing platform-reported ROAS or CTR while acquisition economics (CAC versus LTV) lose money.",
+        "Scaling spend on uninstrumented or unbaselined funnels, or reacting to one-day noise with budget changes.",
+        "Generic positioning copy with no evidenced audience, differentiator, or proof — brand claims without sources."
+      ],
+      "relatedCapabilities": [
+        "advertising",
+        "design-direction"
+      ]
+    }
+  },
+  {
+    "id": "advertising",
+    "name": "Advertising & creative performance",
+    "tags": [
+      "advertising",
+      "ads",
+      "paid-media",
+      "creative",
+      "ppc",
+      "campaign"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "creative_scored",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "performance_baseline",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "kill_rules_defined",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task is paid advertising or ad creative — where assets are scored before spend, attention metrics gate action metrics, and kill/scale decisions follow predeclared rules, not impulses.",
+      "bestPractices": [
+        "Score every asset against a creative-quality checklist before spend (hook within 3 seconds, brand early, single clear CTA, native format, legible text/captions): target the top-third quality band (at least 67% of best-practice signals present) — top-third creative runs about 15% cheaper CPM with higher ad recall than bottom-third.",
+        "Judge attention before action: hook rate (3-second plays / impressions; 25–30% solid, above 40% elite), hold rate (15-second / 3-second plays; 40–50% typical, above 60% strong), then CTR judged within placement and format (feed structurally beats reels/stories on link CTR).",
+        "Predeclare kill/scale rules per asset (for example kill when CTR falls below 50% of control or CPA runs more than 25% worse than target sustained 48–72 hours) and minimum test volume/duration (at least 3 days, roughly 2,000 impressions or 50–100 clicks) before evaluating — never kill or crown on noise.",
+        "Watch fatigue explicitly: frequency past about 2.5–3.0 on cold audiences with rising CPM means refresh the creative or expand the audience; never raise bids into fatigue.",
+        "Every ad maps to a landing experience that continues its promise (headline, offer, visual); verify message match post-click before touching targeting or bids, and judge CPA against break-even economics, checking incrementality with holdouts where feasible."
+      ],
+      "antiPatterns": [
+        "Scaling spend behind bottom-third creative and compensating with targeting or bid sophistication.",
+        "Killing or crowning ads before minimum volume/duration, or changing variables mid-test without re-baselining.",
+        "Platform vanity metrics (impressions or CTR alone) with no CPA-versus-break-even or incrementality check."
+      ],
+      "relatedCapabilities": [
+        "marketing",
+        "design-direction"
+      ]
+    }
   }
 ]

@@ -57,8 +57,24 @@ describe('playbook conformance (SOP-06 sections 2 and 5)', () => {
     assert.deepEqual(v.issues, []);
   });
 
+  it('premium aspect capabilities carry blueprint thresholds (scaling/marketing/advertising)', () => {
+    const practices = (id) => byId(id).playbook.bestPractices.join('\n');
+    assert.match(practices('scaling'), /99\.9%/, 'scaling: availability SLO default');
+    assert.match(practices('scaling'), /error-budget burn/, 'scaling: burn-rate alerting');
+    assert.match(practices('scaling'), /50% beyond peak/, 'scaling: stress headroom');
+    assert.match(practices('marketing'), /break-even ROAS = 1 \/ gross margin/, 'marketing: break-even economics first');
+    assert.match(practices('marketing'), /30-day median/, 'marketing: median baselines + triggers');
+    assert.match(practices('advertising'), /67%/, 'advertising: top-third creative-quality band');
+    assert.match(practices('advertising'), /hook rate/, 'advertising: attention metrics');
+    assert.match(practices('advertising'), /kill/i, 'advertising: predeclared kill rules');
+    const claims = (id) => byId(id).evidenceContract.requiredClaims.map((c) => c.claimType);
+    assert.ok(claims('scaling').includes('slo_defined'));
+    assert.ok(claims('marketing').includes('funnel_instrumented'));
+    assert.ok(claims('advertising').includes('creative_scored'));
+  });
+
   it('every descriptor carries when-to-use, best practices, anti-patterns, related', () => {
-    assert.equal(capability.DESCRIPTORS.length, 6);
+    assert.equal(capability.DESCRIPTORS.length, 9);
     for (const d of capability.DESCRIPTORS) {
       assert.ok(d.playbook, `${d.id} playbook`);
       const expectedVersion = { 'design-direction': 3, implementation: 4 }[d.id] || 1;

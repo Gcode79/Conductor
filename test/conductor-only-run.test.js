@@ -124,7 +124,7 @@ describe('isolated home provisioning', () => {
   beforeEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
   afterEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
-  it('wires both config dirs (32 files each), preserves explicit model + provider, zero ECC hits', () => {
+  it('wires both config dirs (35 files each), preserves explicit model + provider, zero ECC hits', () => {
     const prov = provisionConductorOnlyHome({
       home: home(),
       model: 'prov/test-model:free',
@@ -138,7 +138,7 @@ describe('isolated home provisioning', () => {
       assert.ok(cfg.provider.prov, 'provider fragment preserved through wiring merge');
       assert.deepEqual(cfg.skills.paths, [path.join(dir, 'skills')]);
       assert.equal(fs.readdirSync(path.join(dir, 'agents')).length, 7, '7 role agents');
-      assert.equal(fs.readdirSync(path.join(dir, 'skills')).length, 24, '2 generic + 6 playbook + 12 leadership + 3 context + 1 ruleset skills');
+      assert.equal(fs.readdirSync(path.join(dir, 'skills')).length, 27, '2 generic + 9 playbook + 12 leadership + 3 context + 1 ruleset skills');
       assert.ok(fs.existsSync(path.join(dir, 'skills', 'conductor-leadership-scaling', 'SKILL.md')));
       assert.ok(fs.existsSync(path.join(dir, 'skills', 'conductor-capability-implementation', 'SKILL.md')));
       assert.ok(fs.existsSync(path.join(dir, 'instructions', 'conductor-sops.md')));

@@ -15,14 +15,17 @@
 | Reviewer | mid | review, reject | 7 |
 | Security | mid | evaluate_policy, protect_boundary | 7 |
 
-## Capabilities (6)
+## Capabilities (9)
 
 | Capability | Name | Required roles | Playbook |
 |---|---|---|---|
+| advertising | Advertising & creative performance | Scout, Architect, Builder, Verifier | v1 |
 | dependency-audit | Dependency and licensing audit | Scout, Architect, Security, Reviewer | v1 |
 | design-direction | Premium design direction | Scout, Architect, Reviewer | v3 |
 | implementation | Synthetic implementation | Architect, Builder, Verifier | v4 |
+| marketing | Marketing strategy & funnel | Scout, Architect, Builder, Verifier | v1 |
 | research-discovery | Research and evidence discovery | Scout, Architect, Reviewer | v1 |
+| scaling | Scaling & reliability engineering | Architect, Builder, Verifier | v1 |
 | security-review | Security review | Architect, Security, Verifier, Reviewer | v1 |
 | verification | Verification and acceptance | Architect, Verifier, Reviewer | v1 |
 
@@ -59,4 +62,4 @@
 
 ## Counts
 
-- Roles: 7 · Capabilities: 6 · Domains: 12 · Contexts: 3 · Rules: 15
+- Roles: 7 · Capabilities: 9 · Domains: 12 · Contexts: 3 · Rules: 15

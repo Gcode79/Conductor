@@ -48,7 +48,10 @@ const CAP_OUTPUTS = Object.freeze({
   'security-review': [['finding_with_location', 'key-finding'], ['negative_control_attempted', 'key-negctl']],
   'dependency-audit': [['license_identified', 'key-license'], ['attribution_recorded', 'key-attrib']],
   verification: [['verification_methodology', 'key-method'], ['negative_control_attempted', 'key-negctl']],
-  'research-discovery': [['source_cited', 'key-source']]
+  'research-discovery': [['source_cited', 'key-source']],
+  scaling: [['slo_defined', 'key-slo'], ['capacity_verified', 'key-capacity'], ['observability_verified', 'key-obs']],
+  marketing: [['audience_evidenced', 'key-audience'], ['funnel_instrumented', 'key-funnel'], ['baseline_measured', 'key-baseline']],
+  advertising: [['creative_scored', 'key-cqs'], ['performance_baseline', 'key-perf'], ['kill_rules_defined', 'key-kill']]
 });
 
 function capabilityOutputs(req) {
