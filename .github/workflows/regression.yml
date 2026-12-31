@@ -11,6 +11,13 @@ name: regression
 # enabled 2026-12-28 once containment became portable and the suite passed
 # green under it locally (see docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md
 # addendum). acceptance/integrity/security remain manual-dispatch.
+#
+# $0 BUDGET (operator hard constraint, 2026-12-31): GitHub free tier only —
+# the account spending limit stays $0, so when free Actions minutes are
+# exhausted jobs REFUSE TO START ("recent account payments have failed...")
+# instead of billing. That annotation means quota, not code failure.
+# Conserve minutes: batch commits, `[skip ci]` for docs/infra-only pushes,
+# no rerun loops. Quota resets monthly. See docs/HOUSEKEEPING.md H12.
 
 on:
   workflow_dispatch:

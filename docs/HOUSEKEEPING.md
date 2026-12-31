@@ -226,6 +226,28 @@ Standing rules from here on:
   restore them (`git checkout -- evidence/`) before committing, or
   the commit sweeps churn in with real changes.
 
+### H12 — GitHub Actions $0 budget (free tier, hard constraint) — DONE 2026-12-31
+Operator constraint: **$0 spend, always.** The account runs GitHub's
+free tier with a $0 spending limit — by design, when free Actions
+minutes run out, jobs refuse to start ("recent account payments have
+failed or your spending limit needs to be increased") rather than
+bill. That annotation is quota exhaustion, never a code failure
+(2026-12-31: all three regression jobs failed with zero steps started
+while the identical tree was locally green 1024/1015/0/9).
+Free minutes are a shared, scarce, monthly-reset budget (Windows
+jobs weight 2×). Conservation rules, in force from 2026-12-31:
+- Batch commits per step; do not push per micro-edit.
+- Docs/infra-only pushes carry `[skip ci]` in the commit message.
+- No rerun loops: a billing-refused run stays refused until reset;
+  diagnose from annotations/step conclusions, not retries.
+- Local battery is the primary gate (free); CI confirms. Never push
+  a tree whose local battery is red to "see what CI says".
+- Workflow design stays zero-spend: read-only token, no installs,
+  no secrets, concurrency cancel-in-progress, job timeouts.
+Quota resets on the 1st of the month; after reset, dispatch
+`regression.yml` on the branch (`gh workflow run regression.yml
+--ref <branch>`) rather than pushing noise commits to retrigger.
+
 ## Verification
 
 - H1–H3 are additive (new docs/catalog, two ignore patterns); the
