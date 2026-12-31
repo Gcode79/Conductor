@@ -203,6 +203,29 @@ held-out tests injected only into a post-session verification
 copy. A decisive pass records `MISSION_PASS` /
 `repeatability-pending`, not cell qualification.
 
+### H11 — Lean tree (standing rule) — DONE 2026-12-31 (supersedes H5's declined physical step)
+Operator directive: keep the repo lean permanently — tracked-file
+count and bulk directly tax clone/index/scan time for every model.
+The 2026-12-31 consolidation (commit `c6fe0475`) took tracked files
+8,462 → 4,960: committed `mkdtemp` test scratch under the
+already-gitignored `fixtures/isolated` / `test/fixtures/isolated`
+roots deleted (real seeds kept: `anchors/`, `chain-*.md`), 85 stale
+docs deleted (CHECKPOINT series except hash-pinned r20, dated
+snapshots, superseded versions), zero-reference evidence junk and
+byte-identical manifest duplicates deleted; integrity anchors kept.
+Standing rules from here on:
+- Test scratch NEVER enters git: scratch roots stay gitignored, and
+  `test/lean-tree.test.js` fails the battery if tracked scratch/dup
+  patterns reappear (exceptions are deliberate, named, and pinned).
+- New docs enter only as living doctrine or specs of record; dated
+  one-off reports are summarized into the living doc (or git history)
+  instead of new files.
+- Evidence of record and hash-pinned artifacts are exempt BY NAME
+  (see Preservation constraints) — leanness never deletes the anchor.
+- Battery runs may rewrite tracked `evidence/*.jsonl` (H4 churn):
+  restore them (`git checkout -- evidence/`) before committing, or
+  the commit sweeps churn in with real changes.
+
 ## Verification
 
 - H1–H3 are additive (new docs/catalog, two ignore patterns); the
