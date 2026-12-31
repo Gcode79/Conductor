@@ -107,3 +107,4 @@ probe-body.json
 # F-03 artifact store: benchmark trial outputs (bytes pinned by
 # baseline/freeze/benchmark-runs-artifact-manifest.json; see docs/ARTIFACT-STORE.md).
 artifacts/
+evidence/qa-gates-test/
