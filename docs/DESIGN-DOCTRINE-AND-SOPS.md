@@ -19,6 +19,16 @@ on agent discipline and prose contracts; Conductor enforces the same outcomes
 with deterministic planning, machine-checked contracts, budgets, evidence
 gates, and an append-only ledger.
 
+**Core mission — reliability and premium at every phase.** Reliability:
+fail closed, evidence bound to exact candidate bytes, reproducible under
+negative control. Premium: the measurable blueprint bar (Premium
+Standard), never producer prose. Both bars bind at *every* phase gate
+(G0 plan, G1 build, G2 verify, G3 review): work that is merely
+functional has not passed, and work that is polished without evidence
+has not passed. When a gate cannot be discharged, Conductor improves
+its own gates and tooling in this repo — it never expects the producer
+to fix itself.
+
 How to use this document:
 
 - **Part I** is evidence: what the studied system actually consists of.

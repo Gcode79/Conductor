@@ -6,7 +6,11 @@ phase may not exit on producer prose — each row demands its named
 evidence artifact. Thresholds are labeled **[industry]** (externally
 benchmarked, sources in §9) or **[house]** (Conductor floor, stricter or
 equal). Deviations require an explicit, labeled accepted-risk record
-(owner + expiry), never a silent lower bar.
+(owner + expiry), never a silent lower bar. This blueprint is one half
+of the core mission — **reliability and premium at every phase**:
+premium sets the measurable bar; reliability (fail-closed gates,
+evidence bound to exact bytes, negative controls) proves it was met,
+at each phase, every time.
 
 ## 1. Delivery system standard (all phases)
 

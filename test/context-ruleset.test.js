@@ -104,7 +104,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
     assert.deepEqual(ruleset.validateRuleset(), { ok: true, issues: [] });
     const meta = ruleset.rulesetMetadata();
     assert.equal(meta.id, 'conductor-common-ruleset');
-    assert.equal(meta.version, 8);
+    assert.equal(meta.version, 9);
     assert.equal(meta.ruleCount, ruleset.COMMON_RULESET.rules.length);
     assert.match(meta.digest, /^[0-9a-f]{64}$/);
     assert.equal(ruleset.rulesetDigest(), meta.digest);
@@ -120,7 +120,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
     copy.version = 99;
     const fresh = ruleset.loadRuleset();
     assert.notEqual(fresh.rules[0].text, copy.rules[0].text);
-    assert.equal(fresh.version, 8);
+    assert.equal(fresh.version, 9);
     assert.equal(ruleset.rulesetDigest(fresh), ruleset.rulesetMetadata().digest);
   });
 
@@ -138,7 +138,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
 
   it('rendered block declares always-on subordinate rules', () => {
     const block = ruleset.renderRulesetBlock();
-    assert.ok(block.includes('[COMMON RULESET — conductor-common-ruleset · v8 · always-on]'));
+    assert.ok(block.includes('[COMMON RULESET — conductor-common-ruleset · v9 · always-on]'));
     assert.ok(block.includes('[SEC-01 · security]'));
     assert.ok(block.includes('never widen authority'));
     assert.ok(block.includes('re-implements candidate logic proves only the copy'), 'TST-01 forbids clone-testing');
@@ -149,6 +149,8 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
     assert.ok(block.includes('DOM-only evidence never discharges layout claims'), 'TST-03 forbids DOM-only layout verification');
     assert.ok(block.includes('[TST-04 · testing]'), 'QA phase-gate rule present');
     assert.ok(block.includes('no build before an authorized complete plan (G0)'), 'TST-04 names the phase gates');
+    assert.ok(block.includes('Core mission at every phase'), 'TST-04 carries the core mission into every prompt');
+    assert.ok(block.includes('reliability (fail-closed, evidence-bound) and premium (the blueprint bar)'), 'TST-04 states both mission bars');
     assert.ok(block.includes('load probe'), 'TST-01 requires a zero-console-error load probe');
     assert.ok(block.includes('[TST-05 · testing]'), 'change-traceability rule present');
     assert.ok(block.includes('unmapped changes are scope violations'), 'TST-05 forbids unmapped edits');
