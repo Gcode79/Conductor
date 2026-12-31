@@ -792,7 +792,19 @@ implemented at the named seam — never scattered ad hoc through step bodies.
     Round 5 while width and binding checks passed. The checker output
     — not the producer's verdict line — is the G2 evidence for
     standalone rounds (blueprint G2 V6); ACCEPT over a rejected or
-    prose-only bundle is invalid. Rationale (2026-12-31 RapidFix
+    prose-only bundle is invalid. Required probes are pinned in the
+    manifest at dispatch (`--init --require-probe id1,id2,...`): the
+    checker fails the bundle (`probe-missing`) when a pinned probe id
+    is absent from `probe-log.json`, so probe *presence* is mechanical
+    exactly like capture presence — probe *semantics* beyond the
+    recomputed contrast check (recorded fg/bg must reproduce the
+    claimed ratio against a non-transparent background, and an fg
+    naming a design token must match that token's value in the
+    candidate) remain reviewer-judged from the artifacts. The
+    assembled test folder is delivered as a single archive (zip):
+    platform attachment caps truncated RapidFix Rounds 6–8 uploads to
+    6–13 of 37 PNGs, and truncation surfaces as `capture-missing`
+    failures on grading — never as a pass. Rationale (2026-12-31 RapidFix
     rounds 2–4, third recurrence of the reporting-integrity class):
     instructions told the producer exactly what to do each time; only
     a gate that inspects artifacts makes compliance cheaper than

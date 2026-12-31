@@ -38,15 +38,19 @@ Copy-Item ".\evidence\rapidfix-hero-remedy\index.html" "C:\Users\josho\Desktop\p
 Fresh dedicated folder, verification-only (no edits), same gates:
 
 ```powershell
-node scripts/check-round-bundle.js --init --starting-file "C:\Users\josho\Desktop\phone-repair-landing\index.html" --final-file index.html --test-folder "C:\Users\josho\Desktop\phone-repair-landing\rapidfix-round9-test" --capture-widths 375,768,1440,1920 --capture-sections hero,services,pricing,process,reviews,faq,booking,footer --capture-prefix round9
+node scripts/check-round-bundle.js --init --starting-file "C:\Users\josho\Desktop\phone-repair-landing\index.html" --final-file index.html --test-folder "C:\Users\josho\Desktop\phone-repair-landing\rapidfix-round9-test" --capture-widths 375,768,1440,1920 --capture-sections hero,services,pricing,process,reviews,faq,booking,footer --capture-prefix round9 --require-probe liveness,load,estimator:named-combinations,estimator:after-cta,invalid-phone-rejection,persistence:reload,ics:canonical,schedule:count-no-sunday,unavailable-slot-rule,slider:pointer-drag,slider:keyboard,faq:aria-toggle,carousel:auto-manual,nav:mobile-toggle,contrast:faint-text,nav:instant-arrival
 ```
 
 Kilo task: same Round 8 pipeline against `rapidfix-round9-test`
 (liveness → exact-width captures incl. 1023/1024-hero and 639/640/641
 mobilecta → full probe-log → `--build-report --verdict accept` → checker
-with `--previous-report` pointing at the Round 8 report), plus one probe:
-click "Get an estimate" and a service "Book" button and record that the
-booking section is in view immediately (no scroll animation) — e.g.
+with `--previous-report` pointing at the Round 8 report). Record probes
+with exactly the ids pinned above (a missing pinned probe fails the
+bundle, `probe-missing`); the contrast probe must record real fg/bg
+colors (the checker recomputes the ratio and token-matches the fg).
+Plus one new probe, `nav:instant-arrival`: click "Get an estimate" and
+a service "Book" button and record that the booking section is in view
+immediately (no scroll animation) — e.g.
 `getComputedStyle(document.documentElement).scrollBehavior === 'auto'`
 and the target's bounding rect at/above the viewport top on the next
 frame after the click. Upload the PNGs as a zip (or ≤20-file batches);

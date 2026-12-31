@@ -265,6 +265,29 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(transp.errors.some((e) => e.startsWith('contrast-transparent')), JSON.stringify(transp.errors));
   });
 
+  it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {
+    const missing = run(t, ({ manifest, disposition }) => {
+      manifest.requiredProbes = ['load', 'contrast:faint-text', 'nav:instant-arrival'];
+    });
+    assert.equal(missing.ok, false);
+    assert.ok(missing.errors.some((e) => e.startsWith('probe-missing: contrast:faint-text')), JSON.stringify(missing.errors));
+    assert.ok(missing.errors.some((e) => e.startsWith('probe-missing: nav:instant-arrival')), JSON.stringify(missing.errors));
+    const satisfied = run(t, ({ manifest, disposition }) => {
+      manifest.requiredProbes = ['load'];
+    });
+    assert.equal(satisfied.ok, true, JSON.stringify(satisfied.errors));
+    const m = initManifest({
+      startingFile: 'b.html', startingData: Buffer.from('x\n'), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'n2',
+      requiredProbes: [' load ', 'nav:instant-arrival'],
+    });
+    assert.deepEqual(m.requiredProbes, ['load', 'nav:instant-arrival']);
+    const bare = initManifest({
+      startingFile: 'b.html', startingData: Buffer.from('x\n'), finalFile: 'index.html', nonce: 'n3',
+    });
+    assert.equal('requiredProbes' in bare, false);
+  });
+
   it('--build-report refuses an ACCEPT verdict while captures are missing', (t) => {
     const { buildReport } = require('../scripts/check-round-bundle');
     const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));

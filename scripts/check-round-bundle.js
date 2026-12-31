@@ -12,6 +12,8 @@
 //     results live there and evidence must resolve under it)
 //     [--capture-widths 375,768,1440] [--capture-sections hero,faq]
 //     [--capture-prefix round5] [--nonce <string>]
+//     [--require-probe id1,id2,...]  (pinned probe ids; a pinned id absent
+//     from probe-log fails the bundle as probe-missing)
 //   node scripts/check-round-bundle.js --build-report --manifest <manifest.json>
 //     [--probe-log <probe-log.json>] [--verdict accept|reject] [--out <report.md>] [--force]
 //     (scaffolds report.md + conductor-disposition from disk — the producer
@@ -29,7 +31,9 @@
 // blank/error-page diversity signature, fail — a dead local server
 // produced exactly that in Round 5 while width/binding passed), and
 // probe freshness (nonce + observedAt, no recycled
-// DTSTAMP/booking-ref/ISO tokens from the previous round's report).
+// DTSTAMP/booking-ref/ISO tokens from the previous round's report);
+// contrast probes are recomputed from recorded fg/bg (transparent bg,
+// ratio mismatch, or token-mismatched fg fail).
 // Output is one JSON object; exit 0 iff ok, 1 iff bundle fails, 2 usage.
 
 const fs = require('node:fs');
@@ -185,7 +189,7 @@ function extractFreshnessTokens(text) {
   };
 }
 
-function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce }) {
+function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes }) {
   const widths = (captureWidths || [375, 1440]).map(Number);
   const sections = captureSections || ['hero'];
   const prefix = capturePrefix || 'round';
@@ -195,7 +199,7 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
       requiredCaptures.push({ file: `${prefix}-${width}-${section}.png`, width, section });
     }
   }
-  return {
+  const manifest = {
     generatedBy: 'check-round-bundle.js --init',
     startingFile,
     finalFile: finalFile || 'index.html',
@@ -204,6 +208,13 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
     roundNonce: nonce || crypto.randomBytes(8).toString('hex'),
     requiredCaptures,
   };
+  // Required probes pinned at dispatch: the checker fails the bundle if
+  // any pinned probe id is absent from probe-log (presence, like a
+  // missing capture, is mechanical — semantics stay reviewer-judged,
+  // except contrast which is recomputed below).
+  const rp = (requiredProbes || []).map((s) => String(s).trim()).filter(Boolean);
+  if (rp.length) manifest.requiredProbes = rp;
+  return manifest;
 }
 
 // Color parsing + WCAG contrast recomputation for probe verification:
@@ -445,6 +456,14 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
           freshnessOk = false;
         }
       });
+    }
+    // Required probes pinned in the manifest at --init must be present —
+    // a missing pinned probe is a missing capture, not a judgment call.
+    if (manifest && Array.isArray(manifest.requiredProbes) && manifest.requiredProbes.length && Array.isArray(probes)) {
+      const present = new Set(probes.map((p) => String((p && (p.id || p.check)) || '')));
+      for (const pid of manifest.requiredProbes) {
+        if (!present.has(pid)) { errors.push(`probe-missing: ${pid} required by manifest`); freshnessOk = false; }
+      }
     }
     // Contrast probes are recomputed, not trusted: fg/bg must be recorded
     // (transparent bg is unverifiable), the recorded ratio must match the
@@ -693,10 +712,11 @@ function main() {
       captureSections: args['capture-sections'] ? String(args['capture-sections']).split(',').map((s) => s.trim()).filter(Boolean) : undefined,
       capturePrefix: args['capture-prefix'],
       nonce: args.nonce,
+      requiredProbes: args['require-probe'] ? String(args['require-probe']).split(',') : undefined,
     });
     if (testFolder) manifest.testFolder = testFolder;
     fs.writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
-    console.log(JSON.stringify({ ok: true, manifest: out, ...(testFolder ? { testFolder } : {}), startingSha256: manifest.startingSha256, roundNonce: manifest.roundNonce, requiredCaptures: manifest.requiredCaptures.length }));
+    console.log(JSON.stringify({ ok: true, manifest: out, ...(testFolder ? { testFolder } : {}), startingSha256: manifest.startingSha256, roundNonce: manifest.roundNonce, requiredCaptures: manifest.requiredCaptures.length, ...(manifest.requiredProbes ? { requiredProbes: manifest.requiredProbes.length } : {}) }));
     return;
   }
   if (args['build-report']) {
