@@ -600,6 +600,20 @@ implemented at the named seam — never scattered ad hoc through step bodies.
    the mobile menu/CTA never rendered (attribute-vs-class state
    mismatch), and the 9:00 .ics date was invalid (display string reused
    as a machine value).
+8. **Boundary semantics must be pinned, then probed at ±1.** Counts
+   (window vs bookable count), breakpoint thresholds with per-component
+   visibility, per-control interaction modalities, and per-text-style
+   contrast pairs are part of the plan's measurable criteria — ambiguous
+   predicates ("mobile", "next 7 days", "check contrast") are not
+   criteria until pinned to exact values. Verification probes at
+   threshold±1 and computes contrast for every text style actually used.
+   Rationale (2026-12-30 RapidFix build 2, post-SOP-08.7): the 7-day
+   schedule offered 6 bookable dates in Sunday-containing windows
+   (window-vs-count never pinned), the mobile CTA appeared at ≤1023px
+   instead of ≤640px (breakpoint scope unpinned), slider drag worked
+   only on the knob (modality area unspecified), and a `--faint` token
+   at 3.08:1 shipped at 12px (contrast spot-checked on the primary
+   token, never computed per style).
 
 ## SOP-09 Change & Conformance
 

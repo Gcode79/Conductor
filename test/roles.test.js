@@ -78,6 +78,14 @@ describe('role contracts', () => {
     assert.match(ins.Builder, /complete for every key any caller can pass/);
     assert.match(ins.Builder, /canonical machine values/);
     assert.match(ins.Builder, /dedicated live region/);
+    assert.match(ins.Builder, /flag the assumption explicitly/);
+    assert.match(ins.Architect, /Pin boundary semantics/);
+    assert.match(ins.Architect, /threshold±1/);
+    assert.match(ins.Architect, /window vs bookable count/);
+    assert.match(ins.Verifier, /threshold±1/);
+    assert.match(ins.Verifier, /every text style actually used/);
+    assert.match(ins.Verifier, /Static substring presence is never behavior evidence/);
     assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /never re-implemented logic/.test(c)));
+    assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /threshold±1/.test(c)));
   });
 });
