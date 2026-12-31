@@ -7,6 +7,9 @@
 //
 //   node scripts/check-round-bundle.js --init --starting-file <baseline>
 //     --final-file <index.html> --out <manifest.json>
+//     [--test-folder <dir>]  (dedicated per-test folder: created, baseline
+//     copied in as baseline.html, manifest written inside; all round
+//     results live there and evidence must resolve under it)
 //     [--capture-widths 375,768,1440] [--capture-sections hero,faq]
 //     [--capture-prefix round5] [--nonce <string>]
 //   node scripts/check-round-bundle.js --manifest <manifest.json>
@@ -203,13 +206,23 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   const manifestDir = manifestAbs ? path.dirname(manifestAbs) : process.cwd();
   const base = baseDir || manifestDir;
   const res = (p) => resolveIn(base, p);
+  // Dedicated per-test folder containment: evidence must resolve under
+  // the bundle folder (the test folder for the round); escapes fail.
+  const baseAbs = path.resolve(base);
+  const escapesBase = (abs) => {
+    if (!abs || typeof abs !== 'string') return false; // missing fields error separately
+    const r = path.resolve(abs);
+    return r !== baseAbs && !r.startsWith(baseAbs + path.sep);
+  };
 
   let manifest = null;
   let reportText = '';
   try { manifest = JSON.parse(fs.readFileSync(manifestAbs, 'utf8')); }
   catch (e) { errors.push(`manifest-unreadable: ${e.message}`); }
 
-  try { reportText = fs.readFileSync(resolveIn(base, reportPath), 'utf8'); }
+  const reportAbs = resolveIn(base, reportPath);
+  if (reportAbs && escapesBase(reportAbs)) errors.push(`bundle-escape: report ${reportPath} resolves outside the test folder`);
+  try { reportText = fs.readFileSync(reportAbs, 'utf8'); }
   catch (e) { errors.push(`report-unreadable: ${e.message}`); }
 
   const { disposition, error: dispError } = reportText ? parseDisposition(reportText) : { disposition: null, error: 'missing-structured-disposition: no report read' };
@@ -223,14 +236,22 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     if (!manifest.startingSha256) errors.push('manifest-starting-hash-missing');
     if (!manifest.startingFile) errors.push('manifest-starting-file-missing');
     if (!Array.isArray(manifest.requiredCaptures)) errors.push('manifest-captures-missing: requiredCaptures array required');
+    if (escapesBase(res(manifest.startingFile))) {
+      errors.push(`bundle-escape: startingFile ${manifest.startingFile} resolves outside the test folder`);
+    } else {
+      try {
+        actualStartData = fs.readFileSync(res(manifest.startingFile));
+        actualStart = { sha256: sha256(actualStartData), size: actualStartData.length };
+      } catch (e) { errors.push(`starting-file-missing: ${manifest.startingFile} (${e.code || e.message})`); }
+    }
     try {
-      actualStartData = fs.readFileSync(res(manifest.startingFile));
-      actualStart = { sha256: sha256(actualStartData), size: actualStartData.length };
-    } catch (e) { errors.push(`starting-file-missing: ${manifest.startingFile} (${e.code || e.message})`); }
-    try {
+      if (escapesBase(res(manifest.finalFile || 'index.html'))) throw Object.assign(new Error('escape'), { code: 'BUNDLE_ESCAPE' });
       actualFinalData = fs.readFileSync(res(manifest.finalFile || 'index.html'));
       actualFinal = { sha256: sha256(actualFinalData), size: actualFinalData.length };
-    } catch (e) { errors.push(`final-file-missing: ${manifest.finalFile || 'index.html'} (${e.code || e.message})`); }
+    } catch (e) {
+      if (e.code === 'BUNDLE_ESCAPE') errors.push(`bundle-escape: finalFile ${manifest.finalFile || 'index.html'} resolves outside the test folder`);
+      else errors.push(`final-file-missing: ${manifest.finalFile || 'index.html'} (${e.code || e.message})`);
+    }
   }
 
   // Identity: manifest vs disposition vs disk must all agree.
@@ -297,6 +318,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     const byContentHash = new Map();
     for (const req of manifest.requiredCaptures) {
       const abs = res(req.file);
+      if (escapesBase(abs)) { errors.push(`bundle-escape: capture ${req.file} resolves outside the test folder`); capturesOk = false; continue; }
       let buf = null;
       try { buf = fs.readFileSync(abs); }
       catch { errors.push(`capture-missing: ${req.file}`); capturesOk = false; continue; }
@@ -332,6 +354,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     const requiredFiles = new Set(manifest.requiredCaptures.map((r) => norm(r.file)));
     for (const entry of dispCaps) {
       if (!entry || !entry.file || requiredFiles.has(norm(entry.file))) continue;
+      if (escapesBase(res(entry.file))) { errors.push(`bundle-escape: capture ${entry.file} resolves outside the test folder`); capturesOk = false; continue; }
       let buf = null;
       try { buf = fs.readFileSync(res(entry.file)); }
       catch { errors.push(`capture-missing: ${entry.file} (listed extra)`); capturesOk = false; continue; }
@@ -438,14 +461,46 @@ function parseArgs(argv) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.init) {
-    const startingFile = args['starting-file'];
-    if (!startingFile || !args.out) {
-      console.log(JSON.stringify({ ok: false, errors: ['usage: --init requires --starting-file and --out'] }));
+    let startingFile = args['starting-file'];
+    let out = args.out;
+    let testFolder = null;
+    if (!startingFile || (!out && !args['test-folder'])) {
+      console.log(JSON.stringify({ ok: false, errors: ['usage: --init requires --starting-file and (--out or --test-folder)'] }));
       process.exit(2);
     }
+    if (args['test-folder']) {
+      // Dedicated per-test folder: created fresh, baseline copied in as
+      // baseline.html, manifest written inside; every round result
+      // (captures, probe logs, report, checker output, final copy)
+      // lives there and nowhere else.
+      testFolder = path.resolve(args['test-folder']);
+      try { fs.mkdirSync(testFolder, { recursive: true }); }
+      catch (e) {
+        console.log(JSON.stringify({ ok: false, errors: [`test-folder-create-failed: ${testFolder} (${e.code || e.message})`] }));
+        process.exit(2);
+      }
+      const existingManifest = path.join(testFolder, 'manifest.json');
+      if (fs.existsSync(existingManifest)) {
+        console.log(JSON.stringify({ ok: false, errors: [`test-folder-occupied: ${testFolder} already holds a manifest; assign a fresh dedicated folder per test`] }));
+        process.exit(2);
+      }
+      if (!out) out = existingManifest;
+      else {
+        const outAbs = path.resolve(out);
+        if (outAbs !== testFolder && !outAbs.startsWith(testFolder + path.sep)) {
+          console.log(JSON.stringify({ ok: false, errors: [`manifest-outside-test-folder: --out ${out} is not inside --test-folder ${testFolder}`] }));
+          process.exit(2);
+        }
+        out = outAbs;
+      }
+    }
     const data = fs.readFileSync(startingFile);
+    if (testFolder) {
+      fs.copyFileSync(startingFile, path.join(testFolder, 'baseline.html'));
+      startingFile = 'baseline.html';
+    }
     const manifest = initManifest({
-      startingFile: args['starting-file'],
+      startingFile,
       startingData: data,
       finalFile: args['final-file'] || 'index.html',
       captureWidths: args['capture-widths'] ? String(args['capture-widths']).split(',').map((s) => s.trim()).filter(Boolean) : undefined,
@@ -453,8 +508,9 @@ function main() {
       capturePrefix: args['capture-prefix'],
       nonce: args.nonce,
     });
-    fs.writeFileSync(args.out, `${JSON.stringify(manifest, null, 2)}\n`);
-    console.log(JSON.stringify({ ok: true, manifest: args.out, startingSha256: manifest.startingSha256, roundNonce: manifest.roundNonce, requiredCaptures: manifest.requiredCaptures.length }));
+    if (testFolder) manifest.testFolder = testFolder;
+    fs.writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
+    console.log(JSON.stringify({ ok: true, manifest: out, ...(testFolder ? { testFolder } : {}), startingSha256: manifest.startingSha256, roundNonce: manifest.roundNonce, requiredCaptures: manifest.requiredCaptures.length }));
     return;
   }
   if (!args.manifest || !args.report) {

@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { spawnSync } = require('node:child_process');
 const { checkBundle, initManifest, computeHunks, pngColorStats, sha256 } = require('../scripts/check-round-bundle');
 
 function chunk(type, data) {
@@ -129,6 +130,28 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.deepEqual(m.requiredCaptures.map((c) => c.file), ['round5-375-hero.png', 'round5-375-faq.png', 'round5-768-hero.png', 'round5-768-faq.png']);
   });
 
+  it('--init --test-folder creates the dedicated folder, copies baseline in, locks manifest paths', (t) => {
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const src = path.join(dir, 'live.html');
+    fs.writeFileSync(src, 'hello\n');
+    const folder = path.join(dir, 'round-test');
+    const script = path.join(__dirname, '..', 'scripts', 'check-round-bundle.js');
+    const r = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--final-file', 'index.html', '--test-folder', folder, '--capture-widths', '375,768', '--capture-sections', 'hero', '--capture-prefix', 'roundx', '--nonce', 'n9'], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const m = JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8'));
+    assert.equal(m.startingFile, 'baseline.html');
+    assert.equal(m.testFolder, folder);
+    assert.equal(m.startingSha256, sha256(Buffer.from('hello\n')));
+    assert.equal(fs.readFileSync(path.join(folder, 'baseline.html'), 'utf8'), 'hello\n');
+    assert.equal(m.requiredCaptures.length, 2);
+    assert.equal(m.requiredCaptures[0].file, 'roundx-375-hero.png');
+    // A dedicated folder is never re-initialized over an existing round.
+    const again = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--final-file', 'index.html', '--test-folder', folder], { encoding: 'utf8' });
+    assert.equal(again.status, 2, again.stdout + again.stderr);
+    assert.ok(JSON.parse(again.stdout).errors.some((e) => e.startsWith('test-folder-occupied')));
+  });
+
   it('computeHunks counts coalesced edit groups', () => {
     assert.equal(computeHunks(['a'], ['a']), 0);
     assert.equal(computeHunks(['a', 'b', 'c'], ['a', 'B', 'c']), 1);
@@ -148,6 +171,14 @@ describe('check-round-bundle: identity failures fail closed', () => {
     const r = run(t, ({ manifest }) => { manifest.startingSha256 = 'd'.repeat(64); });
     assert.equal(r.ok, false);
     assert.ok(r.errors.some((e) => e.startsWith('starting-hash-mismatch')));
+  });
+
+  it('evidence resolving outside the test folder fails closed (bundle-escape)', (t) => {
+    const r = run(t, ({ dir, manifest }) => {
+      manifest.startingFile = path.join(dir, '..', 'package.json');
+    });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('bundle-escape: startingFile')), JSON.stringify(r.errors));
   });
 
   it('prose-only report without structured block cannot pass', (t) => {
