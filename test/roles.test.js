@@ -99,5 +99,17 @@ describe('role contracts', () => {
     assert.ok(roles.ROLES.Builder.acceptanceCriteria.some((c) => /no unmapped edits/.test(c)));
     assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /Load probe clean/.test(c)));
     assert.ok(roles.ROLES.Conductor.acceptanceCriteria.some((c) => /final candidate bytes/.test(c)));
+    // Reporting integrity (RapidFix repair round 2): diff-derived maps,
+    // reachable-path confirmation, no ACCEPT over unverified core paths.
+    assert.match(ins.Builder, /normative source \(brief clause, spec pattern, measured threshold\)/);
+    assert.match(ins.Builder, /unreachable code that merely looks incomplete/);
+    assert.match(ins.Verifier, /baseline→final diff — every hunk mapped/);
+    assert.match(ins.Verifier, /recompute every derived display value/);
+    assert.match(ins.Reviewer, /never ACCEPT over an unexecuted core path/);
+    assert.match(ins.Conductor, /never from subagent prose alone/);
+    assert.ok(roles.ROLES.Builder.acceptanceCriteria.some((c) => /normative source/.test(c)));
+    assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /every hunk mapped/.test(c)));
+    assert.ok(roles.ROLES.Reviewer.acceptanceCriteria.some((c) => /No ACCEPT while any core reachable path is unverified/.test(c)));
+    assert.ok(roles.ROLES.Conductor.acceptanceCriteria.some((c) => /gate-table ticks cite their evidence/.test(c)));
   });
 });

@@ -698,6 +698,27 @@ implemented at the named seam — never scattered ad hoc through step bodies.
    prices (a from-minimum misread as a single-variant price).
    Aggregate display values derive from the enumerated matrix
    (SOP-08 §7/§8), never from one variant.
+10. **Reports derive from artifacts, verdicts from executed paths.**
+    A change map written from intent is false by construction: it
+    MUST be derived from a baseline→final diff with every hunk
+    accounted. Defect confirmation requires wrong behavior on a
+    reachable path proven against a normative source (brief clause,
+    spec pattern, measured threshold); unreachable code that merely
+    looks incomplete is an unconfirmed suspicion, never a fix
+    license. An ACCEPT verdict issued while a core reachable path
+    is admitted unverified is itself a gate failure — conditional
+    acceptance exists only as a labeled accepted-risk. The final
+    report is composed from executed probe outputs and the derived
+    diff, never from subagent prose alone; every gate-table tick
+    cites its evidence. Rationale (2026-12-31 RapidFix repair round
+    2): the change map omitted four-plus real hunks (two of them
+    newly introduced typos) while claiming completeness; ACCEPT
+    was issued over an unexecuted booking walk; and brief-
+    contradicting "fixes" (estimator scope invention, from-price
+    rewrites, ARIA arrow removal, timezone-semantics change) were
+    pattern-matched without normative confirmation — the same
+    false-positive cluster as the previous round, now addressed
+    at the reporting layer rather than the execution layer.
 
 ## SOP-09 Change & Conformance
 

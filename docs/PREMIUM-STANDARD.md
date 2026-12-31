@@ -97,7 +97,10 @@ per blueprint row; residual risks classified (Blocker / Conditional
 with owner+deadline / Accepted-risk with approver+expiry / N-A with
 rationale). Absent verdict = reject. Reviewer judges the evidence
 bundle against this blueprint, discharged row-by-row — a row without
-evidence is an open finding, not a pass.
+evidence is an open finding, not a pass. An ACCEPT issued while any
+core reachable path is admitted unverified is invalid — conditional
+acceptance exists only as a labeled accepted-risk with owner and
+expiry (§2 G3 row discipline applies to the verdict itself).
 
 ## 3. Advanced coding techniques (binding in G1)
 
