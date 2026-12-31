@@ -32,7 +32,7 @@
 }
 /* ===================== BASE ===================== */
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{scroll-behavior:auto;-webkit-text-size-adjust:100%}
 body{
   margin:0;font-family:var(--font-body);color:var(--text);line-height:1.6;
   background-color:var(--bg);
@@ -793,7 +793,7 @@ function priceLabel(repair, device) {
 }
 function scrollToId(id) {
   var el = $(id);
-  if (el) el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  if (el) el.scrollIntoView({ behavior: 'instant', block: 'start' });
 }
 
 /* ===================== REVEAL ON SCROLL ===================== */
@@ -1116,7 +1116,7 @@ function showConfirmation(rec) {
   if (conf) conf.hidden = false;
   $('confRef').textContent = rec.ref;
   $('confSummary').innerHTML = summaryHtml(rec);
-  if (conf) conf.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+  if (conf) conf.scrollIntoView({ behavior: 'instant', block: 'center' });
 }
 function confirmBooking() {
   var nameEl = $('wizName'), phoneEl = $('wizPhone');

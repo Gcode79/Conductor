@@ -230,6 +230,7 @@ tokens (type, color, spacing, motion) defined before markup; no pure
 | M4 | Reduced motion engineered | Fades without travel/parallax/scrub; scrubbed media frozen on best frame; matchMedia auto-reverts on OS change **[industry]** |
 | M5 | Orchestration economy | Batched triggers (not per-element), measured-once geometry, pin spacing reserved in CSS, will-change scoped + removed after use **[industry]** |
 | M6 | Device truth | Sustained 60fps on a named mid-range device; desktop-only smoothness is unproven **[house]** |
+| M7 | Instant click response | Any click/tap meets the customer instantly: anchor and programmatic navigation land at the destination immediately (`scroll-behavior:auto`, `behavior:'instant'`) — animated scroll travel to a section is a defect, not polish; brief in-place feedback (state changes, counters) may animate, but arrival at the destination may not be delayed **[house]** |
 
 ### 3D standard (capability: web3d-experiences)
 
