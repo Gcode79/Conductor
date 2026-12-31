@@ -120,5 +120,11 @@ describe('role contracts', () => {
     assert.match(ins.Architect, /headline break discipline at every target width/);
     assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /Rendered-layout evidence/.test(c)));
     assert.ok(roles.ROLES.Builder.acceptanceCriteria.some((c) => /Rendered layout as built/.test(c)));
+    // Mechanical bundle gate (RapidFix rounds 2–4, third recurrence):
+    // standalone-round evidence is checked by tooling, not prose.
+    assert.match(ins.Verifier, /check-round-bundle\.js against the dispatch manifest/);
+    assert.match(ins.Builder, /dispatch manifest starting hash/);
+    assert.match(ins.Architect, /check-round-bundle\.js --init/);
+    assert.ok(roles.ROLES.Verifier.acceptanceCriteria.some((c) => /mechanical gate/.test(c)));
   });
 });

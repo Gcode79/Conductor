@@ -89,6 +89,7 @@ Strict rows:
 | V3 | Candidate binding | Evidence artifacts bound to exact candidate hash/bytes **[house]** |
 | V4 | Negative controls attempted | Wrong-candidate / tamper / mutation controls actually performed and recorded, never declared **[house]** |
 | V5 | Production-readiness evidence (production-bound work) | Load report, rollback rehearsal timing, restore exercise, dashboard/alert proof — gaps classified Blocker / Conditional / Accepted-risk / N-A **[industry: PRR]** |
+| V6 | Mechanical bundle gate (standalone rounds) | `scripts/check-round-bundle.js` against the dispatch manifest passes: starting/final hashes agree manifest↔disposition↔disk, computed diff hunks exactly match mapped rows, required captures exist at the requested widths bound to the final hash, probes carry the round nonce and fresh timestamps with no recycled evidence tokens; a prose-only report or a rejected bundle cannot support ACCEPT **[house]** |
 
 ### G3 — Review (Reviewer exit)
 

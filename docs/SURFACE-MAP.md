@@ -62,7 +62,7 @@
 
 | Ruleset | Version | Rules | Categories | Digest |
 |---|---|---|---|---|
-| conductor-common-ruleset | v7 | 15 | evidence, security, style, testing, workflow | 97960691bb44a84459784b1ec6bdf639ce865ee0d620034891152f9db952dbac |
+| conductor-common-ruleset | v8 | 15 | evidence, security, style, testing, workflow | 3a0f6d455f4a27b1eb79202aa256ce6a3cb50eef838b1f6e7abedb7cf85d9851 |
 
 ## Counts
 
