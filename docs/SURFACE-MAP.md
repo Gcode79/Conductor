@@ -25,7 +25,7 @@
 | hero-design | Hero section systems | Scout, Architect, Builder, Verifier | v2 |
 | implementation | Synthetic implementation | Architect, Builder, Verifier | v4 |
 | marketing | Marketing strategy & funnel | Scout, Architect, Builder, Verifier | v1 |
-| motion-design | Advanced motion systems | Architect, Builder, Verifier | v1 |
+| motion-design | Advanced motion systems | Architect, Builder, Verifier | v2 |
 | photographic-direction | Photographic direction & imagery systems | Scout, Architect, Builder, Verifier | v1 |
 | research-discovery | Research and evidence discovery | Scout, Architect, Reviewer | v1 |
 | scaling | Scaling & reliability engineering | Architect, Builder, Verifier | v1 |
@@ -62,7 +62,7 @@
 
 | Ruleset | Version | Rules | Categories | Digest |
 |---|---|---|---|---|
-| conductor-common-ruleset | v13 | 15 | evidence, security, style, testing, workflow | 989e0141b7b85d001c7d5645abf766d0deefdea3c504224929fe8cab1af6a424 |
+| conductor-common-ruleset | v14 | 15 | evidence, security, style, testing, workflow | 61e0064ebeb078d557f3d32d9bba6542de8e1c0d69e8812c08ea43c78fb52bb0 |
 
 ## Counts
 

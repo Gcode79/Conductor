@@ -77,6 +77,9 @@ describe('playbook conformance (SOP-06 sections 2 and 5)', () => {
     assert.match(practices('hero-design'), /exactly ONE hero idea|s71|signature moment/, 'hero: one signature idea');
     assert.match(practices('motion-design'), /transform and opacity only/, 'motion: compositor-only');
     assert.match(practices('motion-design'), /hidden states in JavaScript/, 'motion: JS-set hidden states');
+    assert.match(practices('motion-design'), /scroll-driven timelines/, 'motion: declarative scroll-driven timelines over listeners');
+    assert.match(practices('motion-design'), /FLIP via WAAPI/, 'motion: FLIP for layout changes');
+    assert.match(practices('motion-design'), /spring-based/, 'motion: springs for gesture-driven motion');
     assert.match(practices('web3d-experiences'), /devicePixelRatio, 2/, '3d: pixel-ratio cap');
     assert.match(practices('web3d-experiences'), /poster/, '3d: designed poster fallback');
     assert.match(practices('photographic-direction'), /srcset/, 'photo: responsive art direction');
@@ -96,7 +99,7 @@ describe('playbook conformance (SOP-06 sections 2 and 5)', () => {
     assert.equal(capability.DESCRIPTORS.length, 13);
     for (const d of capability.DESCRIPTORS) {
       assert.ok(d.playbook, `${d.id} playbook`);
-      const expectedVersion = { 'design-direction': 5, 'hero-design': 2, implementation: 4 }[d.id] || 1;
+      const expectedVersion = { 'design-direction': 5, 'hero-design': 2, implementation: 4, 'motion-design': 2 }[d.id] || 1;
       assert.equal(d.playbook.version, expectedVersion, `${d.id} version`);
       assert.ok(d.playbook.useWhen.length >= 40, `${d.id} useWhen`);
       assert.ok(d.playbook.bestPractices.length >= 3, `${d.id} bestPractices`);
@@ -129,7 +132,7 @@ describe('progressive disclosure (SOP-06 section 3)', () => {
   it('planning views are metadata-only: no playbook bodies, version carried', () => {
     for (const c of capability.listCapabilities()) {
       assert.ok(!('playbook' in c), `${c.id} list view must not carry the body`);
-      const expectedVersion = { 'design-direction': 5, 'hero-design': 2, implementation: 4 }[c.id] || 1;
+      const expectedVersion = { 'design-direction': 5, 'hero-design': 2, implementation: 4, 'motion-design': 2 }[c.id] || 1;
       assert.equal(c.playbookVersion, expectedVersion, `${c.id} playbookVersion`);
     }
     const match = capability.matchCapabilities({ text: 'implement a small parser function' });
