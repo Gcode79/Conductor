@@ -310,6 +310,40 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.equal(scan.tokenPairs.find((x) => x.token === '--faint').passesAA, true);
   });
 
+  it('declared baseline captures are pixel-diffed (visual-diff) and enforced', (t) => {
+    const { pngDiffFraction, decodePngPixels } = require('../scripts/check-round-bundle');
+    // Unit: identical → 0; pattern vs solid → most pixels change; width mismatch → null.
+    const pat = pngBuffer(375);
+    assert.equal(decodePngPixels(pat).width, 375);
+    assert.equal(pngDiffFraction(pat, pat).changedFraction, 0);
+    const frac = pngDiffFraction(solidPng(375, 64), pat).changedFraction;
+    assert.ok(frac > 0.3 && frac < 1, `calibration: ${frac}`);
+    assert.equal(pngDiffFraction(pat, pngBuffer(376)), null);
+    // Manifest declaration names the pair file.
+    const m = initManifest({
+      startingFile: 'b.html', startingData: Buffer.from('x\n'), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round9', nonce: 'n', baselineCaptures: true,
+    });
+    assert.equal(m.requiredCaptures[0].baselineFile, 'round9-base-375-hero.png');
+    const bare = initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), finalFile: 'index.html', nonce: 'n' });
+    assert.equal('baselineFile' in bare.requiredCaptures[0], false);
+    // Bundle: declared + present → passes with a reported fraction.
+    const paired = run(t, ({ dir, manifest }) => {
+      manifest.requiredCaptures[0].baselineFile = 'round-base-375-hero.png';
+      fs.writeFileSync(path.join(dir, 'round-base-375-hero.png'), solidPng(375, 64));
+    });
+    assert.equal(paired.ok, true, JSON.stringify(paired.errors));
+    assert.ok(paired.visualDiff['round-375-hero.png'].changedFraction > 0.3, JSON.stringify(paired.visualDiff));
+    assert.equal(paired.visualDiff['round-375-hero.png'].baselineFile, 'round-base-375-hero.png');
+    // Bundle: declared + missing → fails closed under captures.
+    const orphan = run(t, ({ manifest }) => {
+      manifest.requiredCaptures[0].baselineFile = 'round-base-375-hero.png';
+    });
+    assert.equal(orphan.ok, false);
+    assert.equal(orphan.checks.captures, false);
+    assert.ok(orphan.errors.some((e) => e.startsWith('baseline-capture-missing: round-base-375-hero.png')), JSON.stringify(orphan.errors));
+  });
+
   it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {
     const missing = run(t, ({ manifest, disposition }) => {
       manifest.requiredProbes = ['load', 'contrast:faint-text', 'nav:instant-arrival'];

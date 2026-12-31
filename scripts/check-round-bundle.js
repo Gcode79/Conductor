@@ -14,6 +14,8 @@
 //     [--capture-prefix round5] [--nonce <string>]
 //     [--require-probe id1,id2,...]  (pinned probe ids; a pinned id absent
 //     from probe-log fails the bundle as probe-missing)
+//     [--baseline-captures]  (declare <prefix>-base-<w>-<section>.png pairs;
+//     checker requires them and pixel-diffs against the candidate captures)
 //   node scripts/check-round-bundle.js --build-report --manifest <manifest.json>
 //     [--probe-log <probe-log.json>] [--verdict accept|reject] [--out <report.md>] [--force]
 //     (scaffolds report.md + conductor-disposition from disk — the producer
@@ -182,6 +184,98 @@ function pngColorStats(buf) {
   return { width, height, distinct: counts.size, dominantShare: sampled ? dominant / sampled : 1 };
 }
 
+// Full pixel decode (Tier 2 visual-diff): same unfilter as
+// pngColorStats, but materializes normalized RGB so candidate and
+// baseline captures can be diffed pixel-by-pixel. Alpha is ignored
+// (screenshots are opaque); palette/gray types normalize to RGB.
+function decodePngPixels(buf) {
+  if (!buf || buf.length < 8 || buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a png');
+  let width = 0; let height = 0; let bitDepth = 8; let colorType = 2; let interlace = 0; let palette = null;
+  const idat = [];
+  let pos = 8;
+  while (pos + 8 <= buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.subarray(pos + 4, pos + 8).toString('latin1');
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0); height = data.readUInt32BE(4);
+      bitDepth = data[8]; colorType = data[9]; interlace = data[12];
+    } else if (type === 'PLTE') palette = data;
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    pos += 12 + len;
+  }
+  if (bitDepth !== 8 || interlace !== 0) throw new Error(`unsupported png (bitDepth ${bitDepth}, interlace ${interlace})`);
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
+  if (!channels) throw new Error(`unsupported png color type ${colorType}`);
+  const stride = width * channels;
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  if (raw.length < height * (stride + 1)) throw new Error('truncated png pixel data');
+  const rgb = Buffer.alloc(width * height * 3);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (stride + 1);
+    const filter = raw[rowStart];
+    const line = Buffer.from(raw.subarray(rowStart + 1, rowStart + 1 + stride));
+    for (let i = 0; i < stride; i++) {
+      const a = i >= channels ? line[i - channels] : 0;
+      const b = prev[i];
+      const c = i >= channels ? prev[i - channels] : 0;
+      let add = 0;
+      if (filter === 1) add = a;
+      else if (filter === 2) add = b;
+      else if (filter === 3) add = (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      line[i] = (line[i] + add) & 0xff;
+    }
+    prev = line;
+    for (let x = 0; x < width; x++) {
+      const so = x * channels;
+      const doff = (y * width + x) * 3;
+      if (colorType === 3) {
+        const pi = line[so] * 3;
+        const ok = palette && pi + 2 < palette.length;
+        rgb[doff] = ok ? palette[pi] : 0;
+        rgb[doff + 1] = ok ? palette[pi + 1] : 0;
+        rgb[doff + 2] = ok ? palette[pi + 2] : 0;
+      } else if (colorType === 0 || colorType === 4) {
+        rgb[doff] = rgb[doff + 1] = rgb[doff + 2] = line[so];
+      } else {
+        rgb[doff] = line[so];
+        rgb[doff + 1] = line[so + 1] || 0;
+        rgb[doff + 2] = line[so + 2] || 0;
+      }
+    }
+  }
+  return { width, height, rgb };
+}
+
+// Changed-pixel fraction between two PNG buffers: widths must match;
+// heights may differ (page length changes with content) — the overlap
+// rows are compared and both heights reported. Per-channel tolerance
+// 16 ignores sub-visible noise. Null when undecodable or width-mismatched.
+function pngDiffFraction(bufA, bufB) {
+  let a;
+  let b;
+  try { a = decodePngPixels(bufA); b = decodePngPixels(bufB); } catch { return null; }
+  if (a.width !== b.width) return null;
+  const rows = Math.min(a.height, b.height);
+  const total = a.width * rows;
+  if (!total) return null;
+  let changed = 0;
+  for (let i = 0; i < total; i++) {
+    const o = i * 3;
+    if (Math.abs(a.rgb[o] - b.rgb[o]) > 16 || Math.abs(a.rgb[o + 1] - b.rgb[o + 1]) > 16 || Math.abs(a.rgb[o + 2] - b.rgb[o + 2]) > 16) changed++;
+  }
+  return { changedFraction: Math.round((changed / total) * 10000) / 10000, changedPixels: changed, totalPixels: total, heightA: a.height, heightB: b.height };
+}
+
 function extractFreshnessTokens(text) {
   const s = String(text || '');
   return {
@@ -191,14 +285,18 @@ function extractFreshnessTokens(text) {
   };
 }
 
-function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes }) {
+function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures }) {
   const widths = (captureWidths || [375, 1440]).map(Number);
   const sections = captureSections || ['hero'];
   const prefix = capturePrefix || 'round';
   const requiredCaptures = [];
   for (const width of widths) {
     for (const section of sections) {
-      requiredCaptures.push({ file: `${prefix}-${width}-${section}.png`, width, section });
+      const cap = { file: `${prefix}-${width}-${section}.png`, width, section };
+      // Declared baseline pairs (Tier 2 visual-diff): the checker then
+      // requires the matching baseline capture and diffs the pixels.
+      if (baselineCaptures) cap.baselineFile = `${prefix}-base-${width}-${section}.png`;
+      requiredCaptures.push(cap);
     }
   }
   const manifest = {
@@ -327,6 +425,7 @@ function scanStylesheetContrast(text) {
 function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) {
   const errors = [];
   const checks = { identity: false, diffMap: false, captures: false, freshness: false, cssContrast: false, verdictConsistent: false };
+  let visualDiff = null;
   const manifestAbs = resolveIn(baseDir, manifestPath);
   const manifestDir = manifestAbs ? path.dirname(manifestAbs) : process.cwd();
   const base = baseDir || manifestDir;
@@ -441,6 +540,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     if (!Array.isArray(disposition.captures)) { errors.push('captures-missing: disposition.captures array required'); capturesOk = false; }
     const norm = (p) => String(p || '').replace(/\\/g, '/');
     const byContentHash = new Map();
+    visualDiff = {};
     for (const req of manifest.requiredCaptures) {
       const abs = res(req.file);
       if (escapesBase(abs)) { errors.push(`bundle-escape: capture ${req.file} resolves outside the test folder`); capturesOk = false; continue; }
@@ -466,6 +566,30 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
         } catch (e) {
           errors.push(`capture-content-unverifiable: ${req.file} (${e.message})`);
           capturesOk = false;
+        }
+      }
+      // Declared baseline pair (visual-diff): presence + width enforced
+      // like a required capture; the changed-pixel fraction is reported
+      // for the reviewer to map against claimed hunks.
+      if (req.baselineFile && buf) {
+        const bAbs = res(req.baselineFile);
+        if (escapesBase(bAbs)) { errors.push(`bundle-escape: baseline capture ${req.baselineFile} resolves outside the test folder`); capturesOk = false; }
+        else {
+          let bBuf = null;
+          try { bBuf = fs.readFileSync(bAbs); }
+          catch { errors.push(`baseline-capture-missing: ${req.baselineFile} (pair for ${req.file})`); capturesOk = false; }
+          if (bBuf) {
+            const bw = pngWidth(bBuf);
+            if (bw === null) { errors.push(`baseline-capture-not-png: ${req.baselineFile}`); capturesOk = false; }
+            else if (req.width != null && bw !== Number(req.width)) {
+              errors.push(`baseline-capture-width-mismatch: ${req.baselineFile} is ${bw}px, required ${req.width}px`);
+              capturesOk = false;
+            } else {
+              const d = pngDiffFraction(bBuf, buf);
+              if (!d) { errors.push(`visual-diff-unverifiable: ${req.file} vs ${req.baselineFile}`); capturesOk = false; }
+              else visualDiff[req.file] = { baselineFile: req.baselineFile, changedFraction: d.changedFraction, heightBaseline: d.heightA, heightCandidate: d.heightB };
+            }
+          }
         }
       }
       const entry = dispCaps.find((c) => c && (norm(c.file) === norm(req.file) || path.basename(norm(c.file)) === path.basename(norm(req.file))));
@@ -624,6 +748,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     ...(actualStart ? { starting: actualStart } : {}),
     ...(actualFinal ? { final: actualFinal } : {}),
     ...(premiumScan ? { premiumScan } : {}),
+    ...(visualDiff && Object.keys(visualDiff).length ? { visualDiff } : {}),
     verdict,
   };
 }
@@ -803,6 +928,7 @@ function main() {
       capturePrefix: args['capture-prefix'],
       nonce: args.nonce,
       requiredProbes: args['require-probe'] ? String(args['require-probe']).split(',') : undefined,
+      baselineCaptures: !!args['baseline-captures'],
     });
     if (testFolder) manifest.testFolder = testFolder;
     fs.writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -841,4 +967,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, parseColor, contrastRatioOf, scanStylesheetContrast, extractFreshnessTokens, sha256 };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, extractFreshnessTokens, sha256 };

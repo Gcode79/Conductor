@@ -38,11 +38,16 @@ Copy-Item ".\evidence\rapidfix-hero-remedy\index.html" "C:\Users\josho\Desktop\p
 Fresh dedicated folder, verification-only (no edits), same gates:
 
 ```powershell
-node scripts/check-round-bundle.js --init --starting-file "C:\Users\josho\Desktop\phone-repair-landing\index.html" --final-file index.html --test-folder "C:\Users\josho\Desktop\phone-repair-landing\rapidfix-round9-test" --capture-widths 375,768,1440,1920 --capture-sections hero,services,pricing,process,reviews,faq,booking,footer --capture-prefix round9 --require-probe liveness,load,estimator:named-combinations,estimator:after-cta,invalid-phone-rejection,persistence:reload,ics:canonical,schedule:count-no-sunday,unavailable-slot-rule,slider:pointer-drag,slider:keyboard,faq:aria-toggle,carousel:auto-manual,nav:mobile-toggle,contrast:faint-text,nav:instant-arrival
+node scripts/check-round-bundle.js --init --starting-file "C:\Users\josho\Desktop\phone-repair-landing\index.html" --final-file index.html --test-folder "C:\Users\josho\Desktop\phone-repair-landing\rapidfix-round9-test" --capture-widths 375,768,1440,1920 --capture-sections hero,services,pricing,process,reviews,faq,booking,footer --capture-prefix round9 --require-probe liveness,load,estimator:named-combinations,estimator:after-cta,invalid-phone-rejection,persistence:reload,ics:canonical,schedule:count-no-sunday,unavailable-slot-rule,slider:pointer-drag,slider:keyboard,faq:aria-toggle,carousel:auto-manual,nav:mobile-toggle,contrast:faint-text,nav:instant-arrival --baseline-captures
 ```
 
-Kilo task: same Round 8 pipeline against `rapidfix-round9-test`
-(liveness → exact-width captures incl. 1023/1024-hero and 639/640/641
+Kilo task: same Round 8 pipeline against `rapidfix-round9-test`,
+but capture the **baseline** matrix first (`round9-base-<width>-<section>.png`
+from the folder's `baseline.html`, same widths/sections), then the
+candidate matrix — baseline pairs are declared in the manifest
+(init above includes `--baseline-captures`) and pixel-diffed by the
+checker (`visualDiff`). Pipeline: liveness → baseline captures →
+exact-width candidate captures incl. 1023/1024-hero and 639/640/641
 mobilecta → full probe-log → `--build-report --verdict accept` → checker
 with `--previous-report` pointing at the Round 8 report). Record probes
 with exactly the ids pinned above (a missing pinned probe fails the

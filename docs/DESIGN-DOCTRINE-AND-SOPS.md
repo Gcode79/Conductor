@@ -804,8 +804,15 @@ implemented at the named seam — never scattered ad hoc through step bodies.
     opaque rule-internal color/background pairs below WCAG AA (4.5, or
     3.0 for large text) fail the bundle (`contrast-stylesheet`);
     translucent pairs and token-on-base ratios are reported in
-    `premiumScan`, not failed. Remaining probe semantics remain
-    reviewer-judged from the artifacts. The
+    `premiumScan`, not failed. Baseline captures may be declared at
+    dispatch (`--init --baseline-captures`): the checker then requires
+    the paired baseline PNG per required capture and pixel-diffs it
+    against the candidate capture (per-channel tolerance; heights may
+    differ), reporting the changed-pixel fraction per pair in
+    `visualDiff` for the reviewer to map against claimed hunks —
+    presence, width, and decodability fail closed like any required
+    capture. Remaining probe semantics remain reviewer-judged from
+    the artifacts. The
     assembled test folder is delivered as a single archive (zip):
     platform attachment caps truncated RapidFix Rounds 6–8 uploads to
     6–13 of 37 PNGs, and truncation surfaces as `capture-missing`
