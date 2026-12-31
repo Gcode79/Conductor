@@ -319,6 +319,55 @@ guardrail hook points (SOP-05) wrap each arrow.
    consultation feed the plan when triggered (the Architect depends on
    them when present). The sole exemption is the trivial direct question
    (single Conductor step, no verification depth), which builds nothing.
+4b. **QA phase gates.** Every phase transition is gated at dispatch
+   authorization: a step MUST NOT dispatch until its predecessor phase
+   has exited with complete artifacts. Gates are fail-closed and bounded
+   — a failure returns the artifact to its owner with the specific
+   missing items for correction within the existing correction budget
+   (§9), then escalates (§7); never an infinite QA loop, never a silent
+   pass, never producer prose taken as evidence.
+   - **G0 plan gate (Architect → Builder).** The plan must carry:
+     variant/state enumeration including zero/null cases with a
+     criterion per reachable path (or an explicit exclusion); pinned
+     boundary semantics (exact counts, breakpoint thresholds,
+     interaction modalities, per-style contrast pairs); a measurable
+     criterion and probe per step; a named mutation negative control;
+     exact write scope. Structurally, every Builder step depends on
+     the Architect step (`validatePhaseGates`, planner); semantically,
+     the authorizer checks the plan artifact against this list — the
+     RapidFix build-1 diagnostics crash and build-2 unpinned semantics
+     were both G0 failures that reached code. Only an authorized plan
+     releases the Builder.
+   - **G1 build-ready gate (Builder → Verifier).** Candidate-bound
+     artifacts exist; claims are enumerated and backed, including
+     flagged unpinned-semantics assumptions; every reachable path was
+     exercised by the Builder or is named unverified. Mechanically,
+     dispatch requires a Builder phase exit, and Verifier/Reviewer
+     steps depend on EVERY builder lane — the integrated candidate is
+     the unit of verification, never a lane subset. Artifact
+     completeness has exactly one owner: where evidence contracts
+     govern the run, G2 judges it claim-by-claim (a zero-artifact
+     exit fails the evidence gate and drives bounded repair); where
+     no contract was selected (capability fallback, evidence gate
+     vacuous), G1 itself refuses verify dispatch on a zero-artifact
+     exit so an empty candidate cannot be accepted on reviewer
+     authority alone.
+   - **G2 evidence gate (Verifier → acceptance).** Existing SOP-08
+     machinery: per-artifact accountability, shipped-artifact probes,
+     negative/mutation controls attempted not declared, claim-to-
+     evidence binding before any acceptance is recorded.
+   - **G3 review gate (Reviewer → Conductor).** Already enforced: an
+     absent verdict defaults to reject; rejection drives bounded
+     correction (§9). Ordering is structural (Reviewer depends on
+     every Builder lane).
+   Depth-tiering: the trivial direct question (§4a exemption) carries
+   no gates — it builds nothing. Research-only plans carry G0 in
+   light form (plan completeness before findings are consumed). Full
+   G0–G3 apply wherever Builder/Verifier steps run. Mechanical checks
+   live in code (`validatePhaseGates` at plan time, dispatch
+   authorization at run time, `QA_GATE_FAILED` diagnoses); judgment
+   checks live in the role contracts' phase-exit criteria. Gates
+   verify artifacts, never assertions about them.
 5. **Fail-closed incompleteness (P-07).** If any planned dimension fails to
    run or errors terminally, the run outcome MUST NOT be acceptance; the
    diagnosis records which step and why.

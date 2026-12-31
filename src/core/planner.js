@@ -62,6 +62,92 @@ function validateLanes(lanes = []) {
   return issues;
 }
 
+// QA phase gates (SOP-01 §4b): structural phase-transition integrity of
+// the step graph, checked at plan time before any spend. G0 plan gate:
+// every Builder step sits downstream of the Architect step (no build
+// without an authorized plan). G1 build-ready gate + G3 review ordering:
+// Verifier/Reviewer steps sit downstream of EVERY Builder step — with
+// task-set lanes the integrated candidate is the unit of verification, so
+// depending on one lane would judge a partial candidate. G2 (evidence) is
+// enforced post-dispatch by the accountability + evidence gates. planSteps
+// satisfies these by construction; validatePhaseGates guards regressions
+// and any future plan source. Depth-tiered by role presence: the direct
+// Conductor-only plan carries no gated steps and passes vacuously.
+const PHASE_GATE_PREDECESSORS = Object.freeze({
+  Builder: Object.freeze(['Architect']),
+  Verifier: Object.freeze(['Builder']),
+  Reviewer: Object.freeze(['Builder'])
+});
+
+function phaseGateLabel(role) {
+  return role === 'Builder' ? 'G0' : role === 'Verifier' ? 'G1' : 'G3';
+}
+
+function validatePhaseGates(steps = []) {
+  const issues = [];
+  if (!Array.isArray(steps)) return ['steps must be an array of { id, role, dependsOn }'];
+  const byRole = {};
+  for (const s of steps) { if (s && s.role) (byRole[s.role] ||= []).push(s); }
+  for (const s of steps) {
+    if (!s || !s.role) continue;
+    const preds = PHASE_GATE_PREDECESSORS[s.role];
+    if (!preds) continue;
+    const deps = new Set(s.dependsOn || []);
+    const gate = phaseGateLabel(s.role);
+    for (const predRole of preds) {
+      const predSteps = byRole[predRole] || [];
+      if (predSteps.length === 0) {
+        issues.push(`phase gate ${gate}: step ${s.id} (${s.role}) has no ${predRole} predecessor step`);
+      }
+      for (const p of predSteps) {
+        if (!deps.has(p.id)) {
+          issues.push(`phase gate ${gate}: step ${s.id} (${s.role}) is missing dependency on ${predRole} step ${p.id}`);
+        }
+      }
+    }
+  }
+  return issues;
+}
+
+// Dispatch-time phase gate (SOP-01 §4b): a gated step may dispatch only
+// after its predecessor phase has EXITED in this run — an authorized plan
+// exists before build (G0), the builder exited before verify (G1), the
+// builder exited before review (G3). Pure: the runtime supplies the run's
+// exit state. Returns a violation string, or null when the transition is
+// authorized.
+//
+// Artifact completeness has exactly one owner. Where evidence contracts
+// govern the run, G2 (accountability + evidence gate) judges completeness
+// claim-by-claim and drives bounded repair with EVIDENCE_CONTRACT_FAILED
+// diagnoses — a zero-artifact Builder exit fails THERE, so the dispatch
+// gate must not preempt it. Where no contract was selected (capability
+// fallback, evidence gate vacuous), the caller sets requireArtifacts and
+// G1 itself refuses verify dispatch on a zero-artifact exit, so an empty
+// candidate cannot be accepted on reviewer authority alone.
+function dispatchGateViolation(step, phaseState = {}) {
+  if (!step || !step.role) return null;
+  const done = phaseState.completedRoles instanceof Set
+    ? phaseState.completedRoles
+    : new Set(phaseState.completedRoles || []);
+  const builderArtifacts = phaseState.builderArtifacts || 0;
+  const requireArtifacts = phaseState.requireArtifacts === true;
+  if (step.role === 'Builder' && !done.has('Architect')) {
+    return `phase gate G0: Builder step ${step.id} dispatch refused - no authorized Architect plan has exited this run`;
+  }
+  if (step.role === 'Verifier') {
+    if (!done.has('Builder')) {
+      return `phase gate G1: Verifier step ${step.id} dispatch refused - no Builder phase exit (candidate artifact) in this run`;
+    }
+    if (requireArtifacts && builderArtifacts < 1) {
+      return `phase gate G1: Verifier step ${step.id} dispatch refused - Builder exited with zero candidate-bound artifacts`;
+    }
+  }
+  if (step.role === 'Reviewer' && !done.has('Builder')) {
+    return `phase gate G3: Reviewer step ${step.id} dispatch refused - no Builder phase exit in this run`;
+  }
+  return null;
+}
+
 function planSteps({ classification, capabilities, text = '', lanes = [] }) {
   const laneIssues = validateLanes(lanes);
   if (laneIssues.length) throw new Error(`invalid task-set lanes: ${laneIssues.join('; ')}`);
@@ -143,4 +229,4 @@ function planSteps({ classification, capabilities, text = '', lanes = [] }) {
   return steps;
 }
 
-module.exports = { planSteps, validateLanes, normalizeScope, scopesOverlap, ROLE_ACTION, ROLE_ORDER, ROLE_STEP_ID };
+module.exports = { planSteps, validateLanes, validatePhaseGates, dispatchGateViolation, PHASE_GATE_PREDECESSORS, normalizeScope, scopesOverlap, ROLE_ACTION, ROLE_ORDER, ROLE_STEP_ID };

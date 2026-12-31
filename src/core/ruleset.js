@@ -13,7 +13,7 @@ const REQUIRED_CATEGORIES = Object.freeze(['security', 'testing', 'workflow', 'e
 
 const COMMON_RULESET = Object.freeze({
   id: 'conductor-common-ruleset',
-  version: 3,
+  version: 4,
   title: 'Conductor common ruleset',
   rules: Object.freeze([
     { id: 'SEC-01', category: 'security', text: 'Deny by default: act only within explicitly authorized scope, operations, and resources. Anything not granted is prohibited.' },
@@ -22,6 +22,7 @@ const COMMON_RULESET = Object.freeze({
     { id: 'TST-01', category: 'testing', text: 'Prove behaviour by executing the relevant tests against the shipped candidate artifact in this session; a test that re-implements candidate logic proves only the copy. A claim that tests pass requires the exact command and output as evidence.' },
     { id: 'TST-02', category: 'testing', text: 'Cover failure paths deliberately: empty/invalid input, boundary values, and error propagation matching surrounding style.' },
     { id: 'TST-03', category: 'testing', text: 'Walk every reachable path and selectable option to completion, probing boundary semantics at threshold±1 (exact counts, breakpoint widths, first/last values); paths not exercised are reported as unverified, never implied covered.' },
+    { id: 'TST-04', category: 'testing', text: 'Phase transitions are QA-gated (SOP-01 §4b): no build before an authorized complete plan (G0), no verify before a candidate artifact exists (G1), no acceptance without candidate-bound evidence (G2) and an explicit review verdict (G3). A gate failure returns the artifact to its owner for bounded correction, then escalates; trivial questions are exempt.' },
     { id: 'EVD-01', category: 'evidence', text: 'Every completion claim must bind to a candidate-bound artifact. An exit code alone, a screenshot alone, or a producer assertion alone is never evidence.' },
     { id: 'EVD-02', category: 'evidence', text: 'Attempt negative controls explicitly (wrong candidate, tampered artifact, unauthorized identity) and record whether each was caught.' },
     { id: 'EVD-03', category: 'evidence', text: 'State what was checked, how, and what was not covered. Name unknowns instead of hiding them behind confident prose.' },

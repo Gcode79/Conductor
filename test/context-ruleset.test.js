@@ -104,7 +104,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
     assert.deepEqual(ruleset.validateRuleset(), { ok: true, issues: [] });
     const meta = ruleset.rulesetMetadata();
     assert.equal(meta.id, 'conductor-common-ruleset');
-    assert.equal(meta.version, 3);
+    assert.equal(meta.version, 4);
     assert.equal(meta.ruleCount, ruleset.COMMON_RULESET.rules.length);
     assert.match(meta.digest, /^[0-9a-f]{64}$/);
     assert.equal(ruleset.rulesetDigest(), meta.digest);
@@ -120,7 +120,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
     copy.version = 99;
     const fresh = ruleset.loadRuleset();
     assert.notEqual(fresh.rules[0].text, copy.rules[0].text);
-    assert.equal(fresh.version, 3);
+    assert.equal(fresh.version, 4);
     assert.equal(ruleset.rulesetDigest(fresh), ruleset.rulesetMetadata().digest);
   });
 
@@ -138,12 +138,14 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
 
   it('rendered block declares always-on subordinate rules', () => {
     const block = ruleset.renderRulesetBlock();
-    assert.ok(block.includes('[COMMON RULESET — conductor-common-ruleset · v3 · always-on]'));
+    assert.ok(block.includes('[COMMON RULESET — conductor-common-ruleset · v4 · always-on]'));
     assert.ok(block.includes('[SEC-01 · security]'));
     assert.ok(block.includes('never widen authority'));
     assert.ok(block.includes('re-implements candidate logic proves only the copy'), 'TST-01 forbids clone-testing');
     assert.ok(block.includes('[TST-03 · testing]'), 'reachable-path coverage rule present');
     assert.ok(block.includes('threshold±1'), 'TST-03 requires boundary probing');
+    assert.ok(block.includes('[TST-04 · testing]'), 'QA phase-gate rule present');
+    assert.ok(block.includes('no build before an authorized complete plan (G0)'), 'TST-04 names the phase gates');
   });
 });
 

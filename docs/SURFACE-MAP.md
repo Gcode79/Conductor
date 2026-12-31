@@ -55,8 +55,8 @@
 
 | Ruleset | Version | Rules | Categories | Digest |
 |---|---|---|---|---|
-| conductor-common-ruleset | v3 | 13 | evidence, security, style, testing, workflow | 025d53900a3540c388d8df8f083120147a821287408da96ef36c3470f766eb5c |
+| conductor-common-ruleset | v4 | 14 | evidence, security, style, testing, workflow | 68f86d188586e2fc45ce08df55b2d5905120e7f9ccb386b33cac00353b58742b |
 
 ## Counts
 
-- Roles: 7 · Capabilities: 6 · Domains: 12 · Contexts: 3 · Rules: 13
+- Roles: 7 · Capabilities: 6 · Domains: 12 · Contexts: 3 · Rules: 14

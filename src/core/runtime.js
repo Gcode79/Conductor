@@ -20,7 +20,7 @@ const { assemblePrompt, dedupePromptSections } = require('./prompt');
 const { canonical } = require('./canonical');
 const { createLedger } = require('./ledger');
 const { resolveContainment, wrapAdapter } = require('./containment-gate');
-const { planSteps, validateLanes, ROLE_ACTION } = require('./planner');
+const { planSteps, validateLanes, validatePhaseGates, dispatchGateViolation, ROLE_ACTION } = require('./planner');
 
 
 function emptyMetrics() {
@@ -337,6 +337,19 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     return finish('blocked');
   }
 
+  // QA phase gates at plan time (SOP-01 §4b): the graph itself must honor
+  // every phase transition — build downstream of the authorized plan (G0),
+  // verify/review downstream of the integrated candidate (G1/G3) — before
+  // any spend. planSteps satisfies this by construction; the gate guards
+  // regressions and future plan sources, failing closed like the premium
+  // feasibility gate below.
+  const phaseGateIssues = validatePhaseGates(steps);
+  if (phaseGateIssues.length > 0) {
+    reasons.push(...phaseGateIssues);
+    diagnoses.push(diagnoseFailure({ code: 'QA_GATE_FAILED', stepId: 'plan', role: 'Conductor', retryable: false }));
+    return finish('blocked');
+  }
+
   // Premium feasibility gate (SOP-04 §7): fail closed at planning, before
   // any spend, when the premium standard is structurally unreachable within
   // the declared budgets — enforcement steps missing from the plan, a step
@@ -479,6 +492,13 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const contracts = match.selected.map((c) => c.evidenceContract).filter(Boolean);
   const stepById = new Map(steps.map((s) => [s.id, s]));
   const trustedIdentities = new Set();
+  // QA phase-gate state (SOP-01 §4b): predecessor phase exits within this
+  // run invocation — recorded on step success and on ledger rehydration
+  // during resume, so a resumed run's dispatch gates see the same exits
+  // the original run recorded. builderArtifacts counts candidate-bound
+  // artifacts from Builder exits (the G1 candidate-existence condition).
+  const completedRoles = new Set();
+  let builderArtifacts = 0;
   let finalOutcome = null;
   let lastProducerIdentity = null;
 
@@ -571,10 +591,31 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         const marker = ledger.load().state.completed[key];
         if (marker?.artifacts) attemptArtifacts.push(...marker.artifacts);
         if (marker?.claims) attemptClaims.push(...marker.claims);
+        // QA phase gates: a rehydrated exit is still an exit (SOP-01 §4b).
+        completedRoles.add(role);
+        if (role === 'Builder') builderArtifacts += (marker?.artifacts || []).length;
         // N3: the dispatch attempt that actually produced the artifacts is
         // persisted in the marker; replay must not assume attempt 1.
         trustedIdentities.add(`${role}:${stepId}:${marker?.dispatchAttempt || 1}`);
         return { status: 'skipped' };
+      }
+
+      // QA phase gates (SOP-01 §4b): dispatch only after the predecessor
+      // phase has exited in this run — authorized plan before build (G0),
+      // candidate artifact before verify (G1), builder exit before review
+      // (G3). Already-completed replays returned above with their exits
+      // recorded. A refusal rejects the attempt (never an improvisation
+      // or a silent pass), driving the bounded correction loop; the
+      // diagnosis is retryable exactly while a correction remains.
+      // requireArtifacts only where no evidence contract governs the run
+      // (capability fallback): with contracts, G2 owns artifact
+      // completeness claim-by-claim and the gate must not preempt it.
+      const gateViolation = dispatchGateViolation(planned, { completedRoles, builderArtifacts, requireArtifacts: contracts.length === 0 });
+      if (gateViolation) {
+        attemptRejected = true;
+        reasons.push(`step ${stepId} (${role}) refused at QA phase gate: ${gateViolation}`);
+        diagnoses.push(diagnoseFailure({ code: 'QA_GATE_FAILED', stepId, role, retryable: attempt < maxCorrections + 1 }));
+        return { status: 'rejected' };
       }
 
       let result = null;
@@ -838,6 +879,10 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       if (role === 'Builder') lastProducerIdentity = dispatchIdentity;
       attemptArtifacts.push(...result.artifacts);
       attemptClaims.push(...result.claims);
+      // QA phase gates: record the phase exit for downstream dispatch
+      // authorization (SOP-01 §4b).
+      completedRoles.add(role);
+      if (role === 'Builder') builderArtifacts += result.artifacts.length;
       return {
         status: 'succeeded',
         entry: {
@@ -956,4 +1001,4 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   return finish(finalOutcome || 'failed');
 }
 
-module.exports = { runWorkflow, ROLE_ACTION, planSteps, validateLanes };
+module.exports = { runWorkflow, ROLE_ACTION, planSteps, validateLanes, validatePhaseGates, dispatchGateViolation };
