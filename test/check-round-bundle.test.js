@@ -65,6 +65,33 @@ function solidPng(width, height) {
   return makePng(width, height, true);
 }
 
+// Sparse dark section (FAQ on near-black, RapidFix Round 6): ~89% one
+// dark color, ~11% varied pixels. Real content, but low color diversity —
+// must NOT trip the blank/error-page signature (calibration: error pages
+// measure 142-157 sampled distinct; sparse real sections ~470).
+function makeSparsePng(width, height) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const raw = Buffer.alloc(height * (1 + width * 3));
+  for (let y = 0; y < height; y++) {
+    const row = y * (1 + width * 3);
+    for (let x = 0; x < width; x++) {
+      const o = row + 1 + x * 3;
+      if (x % 9 === 0) { raw[o] = (x * 7 + y * 13) % 256; raw[o + 1] = (x * 3 + y * 29) % 256; raw[o + 2] = (x * 11 + y * 5) % 256; }
+      else { raw[o] = 24; raw[o + 1] = 24; raw[o + 2] = 24; }
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
 function makeBundle(t, mutate) {
   const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -181,6 +208,34 @@ describe('check-round-bundle: conforming bundle passes', () => {
     const again = spawnSync(process.execPath, [script, '--build-report', '--manifest', path.join(dir, 'manifest.json')], { encoding: 'utf8' });
     assert.equal(again.status, 2, again.stdout + again.stderr);
     assert.ok(JSON.parse(again.stdout).errors.some((e) => e.startsWith('report-exists')));
+  });
+
+  it('sparse dark real section does not trip blank/error content signature', (t) => {
+    const sparse = makeSparsePng(375, 64);
+    const stats = pngColorStats(sparse);
+    assert.ok(stats.dominantShare > 0.85, `dominant ${stats.dominantShare}`);
+    assert.ok(stats.distinct > 300, `distinct ${stats.distinct} must clear the recalibrated threshold (error pages: 142-157)`);
+    const r = run(t, ({ dir }) => {
+      fs.writeFileSync(path.join(dir, 'round-375-hero.png'), sparse);
+    });
+    assert.equal(r.ok, true, JSON.stringify(r.errors));
+  });
+
+  it('--build-report refuses an ACCEPT verdict while captures are missing', (t) => {
+    const { buildReport } = require('../scripts/check-round-bundle');
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(dir, 'baseline.html'), 'x\n');
+    fs.writeFileSync(path.join(dir, 'index.html'), 'x\n');
+    const manifest = initManifest({
+      startingFile: 'baseline.html', startingData: Buffer.from('x\n'), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'guardnonce',
+    });
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+    const r = buildReport({ manifestPath: 'manifest.json', baseDir: dir, verdict: 'accept' });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('verdict-over-incomplete-bundle')), JSON.stringify(r.errors));
+    assert.equal(fs.existsSync(path.join(dir, 'report.md')), false);
   });
 
   it('--build-report marks every computed hunk UNMAPPED for edit rounds', (t) => {
