@@ -800,7 +800,12 @@ implemented at the named seam — never scattered ad hoc through step bodies.
     recomputed contrast check (recorded fg/bg must reproduce the
     claimed ratio against a non-transparent background, and an fg
     naming a design token must match that token's value in the
-    candidate) remain reviewer-judged from the artifacts. The
+    candidate). The candidate stylesheet is also scanned directly:
+    opaque rule-internal color/background pairs below WCAG AA (4.5, or
+    3.0 for large text) fail the bundle (`contrast-stylesheet`);
+    translucent pairs and token-on-base ratios are reported in
+    `premiumScan`, not failed. Remaining probe semantics remain
+    reviewer-judged from the artifacts. The
     assembled test folder is delivered as a single archive (zip):
     platform attachment caps truncated RapidFix Rounds 6–8 uploads to
     6–13 of 37 PNGs, and truncation surfaces as `capture-missing`

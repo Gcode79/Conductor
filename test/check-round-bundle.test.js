@@ -144,7 +144,7 @@ describe('check-round-bundle: conforming bundle passes', () => {
   it('hashes, hunk map, captures, freshness, and verdict all agree', (t) => {
     const r = run(t);
     assert.equal(r.ok, true, JSON.stringify(r.errors));
-    assert.deepEqual(r.checks, { identity: true, diffMap: true, captures: true, freshness: true, verdictConsistent: true });
+    assert.deepEqual(r.checks, { identity: true, diffMap: true, captures: true, freshness: true, cssContrast: true, verdictConsistent: true });
     assert.equal(r.final.size, 37);
   });
 
@@ -263,6 +263,51 @@ describe('check-round-bundle: conforming bundle passes', () => {
     const transp = build({ id: 'contrast:faint-text', observedAt: '2026-12-31T12:01:00Z', nonce: 'contrastnonce', output: { fg: '#7a7e88', bg: 'rgba(0,0,0,0)', contrastRatio: 9.26 } });
     assert.equal(transp.ok, false);
     assert.ok(transp.errors.some((e) => e.startsWith('contrast-transparent')), JSON.stringify(transp.errors));
+  });
+
+  it('stylesheet contrast is computed from the candidate CSS, not producer claims', (t) => {
+    const { scanStylesheetContrast, parseColor, contrastRatioOf } = require('../scripts/check-round-bundle');
+    function buildCss(css) {
+      const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+      t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+      const text = css + '\n';
+      fs.writeFileSync(path.join(dir, 'baseline.html'), text);
+      fs.writeFileSync(path.join(dir, 'index.html'), text);
+      fs.writeFileSync(path.join(dir, 'round-375-hero.png'), pngBuffer(375));
+      const manifest = initManifest({
+        startingFile: 'baseline.html', startingData: Buffer.from(text), finalFile: 'index.html',
+        captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'cssnonce',
+      });
+      fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+      const finalHash = sha256(Buffer.from(text));
+      const disposition = {
+        startingSha256: manifest.startingSha256, finalSha256: finalHash, hunks: [],
+        captures: [{ file: 'round-375-hero.png', width: 375, capturedForSha256: finalHash }],
+        probes: [{ id: 'load', observedAt: '2026-12-31T12:00:00Z', nonce: 'cssnonce', output: 'ok' }],
+        verdict: 'accept',
+      };
+      fs.writeFileSync(path.join(dir, 'report.md'), `# R\n\nREVIEW: ACCEPT\n\`\`\`conductor-disposition\n${JSON.stringify(disposition, null, 2)}\n\`\`\`\n`);
+      return checkBundle({ manifestPath: 'manifest.json', reportPath: 'report.md', baseDir: dir });
+    }
+    // Opaque rule-internal pair below AA at small text fails the bundle,
+    // and ACCEPT over it fails verdict consistency too.
+    const bad = buildCss(':root{--bg:#888888;--faint:#777777} p{color:var(--faint);background:var(--bg);font-size:12px}');
+    assert.equal(bad.ok, false, JSON.stringify(bad.errors));
+    assert.equal(bad.checks.cssContrast, false);
+    assert.ok(bad.errors.some((e) => e.startsWith('contrast-stylesheet: p')), JSON.stringify(bad.errors));
+    // Same-ish pairing (3.45:1) at 24px is large text: AA large threshold 3.0 passes.
+    const largeRatio = contrastRatioOf(parseColor('#8a8a8a'), parseColor('#ffffff'));
+    assert.ok(largeRatio >= 3.0 && largeRatio < 4.5, `calibration: ${largeRatio}`);
+    const large = buildCss('h1{color:#8a8a8a;background:#ffffff;font-size:24px}');
+    assert.equal(large.ok, true, JSON.stringify(large.errors));
+    // Translucent backgrounds composite over unknown ancestors: skipped, not failed.
+    const translucent = buildCss('div{color:#ffffff;background:rgba(255,255,255,.5);font-size:12px}');
+    assert.equal(translucent.ok, true, JSON.stringify(translucent.errors));
+    assert.equal(translucent.checks.cssContrast, true);
+    // Direct scan API: token report excludes translucent tokens and the base on itself.
+    const scan = scanStylesheetContrast(':root{--bg:#08080a;--card:rgba(255,255,255,.05);--text:#ececf1;--faint:#7a7e88}');
+    assert.deepEqual(scan.tokenPairs.map((x) => x.token), ['--text', '--faint']);
+    assert.equal(scan.tokenPairs.find((x) => x.token === '--faint').passesAA, true);
   });
 
   it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {

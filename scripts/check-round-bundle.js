@@ -33,7 +33,9 @@
 // probe freshness (nonce + observedAt, no recycled
 // DTSTAMP/booking-ref/ISO tokens from the previous round's report);
 // contrast probes are recomputed from recorded fg/bg (transparent bg,
-// ratio mismatch, or token-mismatched fg fail).
+// ratio mismatch, or token-mismatched fg fail), and the candidate
+// stylesheet itself is scanned (opaque rule-internal color/background
+// pairs below WCAG AA fail; translucent pairs report-only).
 // Output is one JSON object; exit 0 iff ok, 1 iff bundle fails, 2 usage.
 
 const fs = require('node:fs');
@@ -248,9 +250,83 @@ function contrastRatioOf(fg, bg) {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
+// Full-stylesheet contrast scan (Tier 1 premium lint): probe-claim
+// recomputation only verifies contrast someone remembered to probe.
+// This scans the candidate CSS itself. FAIL scope is deliberately
+// narrow and unambiguous: a single rule declaring both `color:` and an
+// opaque single-color background (hex/rgb/var-to-opaque-token) whose
+// WCAG ratio misses AA for its text class (4.5 normal, 3.0 large =
+// >=24px, or >=18.66px bold). Translucent/gradient/inherited pairs are
+// skipped here (composited result is context, reviewer-judged), but
+// opaque color tokens vs the page base background are REPORTED in
+// premiumScan.tokenPairs for the reviewer.
+function scanStylesheetContrast(text) {
+  const src = String(text || '');
+  const tokens = new Map();
+  for (const m of src.matchAll(/(--[a-z0-9-_]+)\s*:\s*([^;{}]+)(?:;|(?=\}))/gi)) {
+    tokens.set(m[1].toLowerCase(), m[2].trim());
+  }
+  const resolve = (raw, depth) => {
+    if (raw == null || depth > 3) return null;
+    const v = String(raw).trim();
+    const vm = v.match(/^var\(\s*(--[a-z0-9-_]+)\s*(?:,[^)]*)?\)$/i);
+    if (vm) return resolve(tokens.get(vm[1].toLowerCase()), depth + 1);
+    return parseColor(v);
+  };
+  const parseFontPx = (raw) => {
+    if (!raw) return null;
+    const m = String(raw).trim().match(/^([\d.]+)(px|rem|em)$/i);
+    if (!m) return null;
+    const n = parseFloat(m[1]);
+    return m[2].toLowerCase() === 'px' ? n : n * 16;
+  };
+  const failures = [];
+  for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = m[1].trim().replace(/\s+/g, ' ').slice(0, 80);
+    const body = m[2];
+    if (selector.startsWith('@')) continue;
+    const cm = body.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
+    const bm = body.match(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i);
+    if (!cm || !bm) continue;
+    const fg = resolve(cm[1]);
+    const bg = resolve(bm[1]);
+    // Fully opaque only: a translucent layer composites over unknown
+    // ancestors, so its effective contrast is context (reviewer-judged).
+    if (!fg || !bg || fg.a !== 1 || bg.a !== 1) continue;
+    const fs = parseFontPx((body.match(/(?:^|;)\s*font-size\s*:\s*([^;]+)/i) || [])[1]);
+    const fw = (body.match(/(?:^|;)\s*font-weight\s*:\s*([^;]+)/i) || [])[1] || '';
+    const bold = /bold|bolder|[6-9]00/.test(String(fw).toLowerCase());
+    const large = fs != null && (fs >= 24 || (fs >= 18.66 && bold));
+    const threshold = large ? 3.0 : 4.5;
+    const ratio = contrastRatioOf(fg, bg);
+    if (ratio < threshold) {
+      failures.push({ selector, fg: cm[1].trim(), bg: bm[1].trim(), ratio: Math.round(ratio * 100) / 100, threshold, fontSizePx: fs });
+    }
+  }
+  // Token report: opaque color tokens against the base background
+  // (--bg token if present, else body rule background, else null).
+  const tokenPairs = [];
+  let baseRaw = tokens.get('--bg') || null;
+  if (!baseRaw) {
+    const bm = src.match(/body\s*\{[^}]*background(?:-color)?\s*:\s*([^;]+)/i);
+    if (bm) baseRaw = bm[1].trim();
+  }
+  const base = resolve(baseRaw, 0);
+  if (base && base.a !== 0) {
+    for (const [name, raw] of tokens) {
+      const c = resolve(raw, 0);
+      if (!c || c.a !== 1) continue;
+      if (c.r === base.r && c.g === base.g && c.b === base.b) continue; // the base token on itself
+      const ratio = Math.round(contrastRatioOf(c, base) * 100) / 100;
+      tokenPairs.push({ token: name, on: baseRaw, ratio, passesAA: ratio >= 4.5 });
+    }
+  }
+  return { failures, tokenPairs };
+}
+
 function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) {
   const errors = [];
-  const checks = { identity: false, diffMap: false, captures: false, freshness: false, verdictConsistent: false };
+  const checks = { identity: false, diffMap: false, captures: false, freshness: false, cssContrast: false, verdictConsistent: false };
   const manifestAbs = resolveIn(baseDir, manifestPath);
   const manifestDir = manifestAbs ? path.dirname(manifestAbs) : process.cwd();
   const base = baseDir || manifestDir;
@@ -516,12 +592,25 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   }
   checks.freshness = freshnessOk;
 
+  // Stylesheet contrast scan: computed from the candidate CSS itself,
+  // not from producer claims (see scanStylesheetContrast for scope).
+  let premiumScan = null;
+  if (actualFinalData) {
+    premiumScan = scanStylesheetContrast(actualFinalData.toString('utf8'));
+    checks.cssContrast = premiumScan.failures.length === 0;
+    for (const f of premiumScan.failures) {
+      errors.push(`contrast-stylesheet: ${f.selector} ${f.fg} on ${f.bg} = ${f.ratio}:1 < ${f.threshold} (WCAG AA)`);
+    }
+  } else {
+    checks.cssContrast = false;
+  }
+
   // Verdict consistency: ACCEPT over a failed bundle is itself a failure.
   const verdictMatch = disposition && disposition.verdict
     ? String(disposition.verdict)
     : (String(reportText).match(/REVIEW:\s*(ACCEPT|REJECT)/i) || [])[1];
   const verdict = verdictMatch ? String(verdictMatch).toLowerCase() : null;
-  const bundleOkSoFar = checks.identity && checks.diffMap && checks.captures && checks.freshness;
+  const bundleOkSoFar = checks.identity && checks.diffMap && checks.captures && checks.freshness && checks.cssContrast;
   if (verdict === 'accept' && !bundleOkSoFar) {
     errors.push('verdict-over-failed-bundle: ACCEPT issued while bundle checks fail');
   }
@@ -534,6 +623,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     checks,
     ...(actualStart ? { starting: actualStart } : {}),
     ...(actualFinal ? { final: actualFinal } : {}),
+    ...(premiumScan ? { premiumScan } : {}),
     verdict,
   };
 }
@@ -751,4 +841,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, parseColor, contrastRatioOf, extractFreshnessTokens, sha256 };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, parseColor, contrastRatioOf, scanStylesheetContrast, extractFreshnessTokens, sha256 };
