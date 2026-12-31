@@ -108,3 +108,6 @@ probe-body.json
 # baseline/freeze/benchmark-runs-artifact-manifest.json; see docs/ARTIFACT-STORE.md).
 artifacts/
 evidence/qa-gates-test/
+
+# Probe home dirs (live DB/WAL junk, never commit)
+evidence/permission-probe/
