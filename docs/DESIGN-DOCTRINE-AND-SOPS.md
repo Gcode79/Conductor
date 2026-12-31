@@ -771,7 +771,14 @@ implemented at the named seam — never scattered ad hoc through step bodies.
     final copy, captures, probe logs, report, checker output — lives
     in that folder, and the checker fails closed on evidence
     resolving outside it (`bundle-escape`);
-    the report must embed a structured `conductor-disposition` block
+    the report's structured `conductor-disposition` block is scaffolded
+    by the same tool (`--build-report` computes hashes from disk, emits
+    hunk rows as UNMAPPED placeholders, enumerates capture rows from the
+    folder, and takes probes from the small producer-authored
+    `probe-log.json`), so the producer never hand-authors the large
+    structured payload — a free-model tool-call failure on exactly that
+    write aborted RapidFix Round 6 — and edits only UNMAPPED defect ids
+    and the verdict; the report must embed that block
     (starting/final hashes, per-hunk map rows, captures bound to the
     final hash, nonce-stamped probes with `observedAt`); and the
     checker recomputes hashes, diff hunk count, capture

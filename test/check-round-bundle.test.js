@@ -152,6 +152,57 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(JSON.parse(again.stdout).errors.some((e) => e.startsWith('test-folder-occupied')));
   });
 
+  it('--build-report scaffolds a passing report from disk; producer authors no JSON', (t) => {
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const text = 'same bytes\n';
+    fs.writeFileSync(path.join(dir, 'baseline.html'), text);
+    fs.writeFileSync(path.join(dir, 'index.html'), text);
+    fs.writeFileSync(path.join(dir, 'round-375-hero.png'), pngBuffer(375));
+    const manifest = initManifest({
+      startingFile: 'baseline.html', startingData: Buffer.from(text), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'scaffoldnonce',
+    });
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+    fs.writeFileSync(path.join(dir, 'probe-log.json'), JSON.stringify([{ id: 'load', observedAt: '2026-12-31T11:00:00Z', output: '0 console errors' }]));
+    const script = path.join(__dirname, '..', 'scripts', 'check-round-bundle.js');
+    const r = spawnSync(process.execPath, [script, '--build-report', '--manifest', path.join(dir, 'manifest.json'), '--verdict', 'accept'], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.ok, true);
+    assert.equal(out.hunks, 0);
+    assert.equal(out.captures, 1);
+    assert.deepEqual(out.missingCaptures, []);
+    assert.equal(out.probes, 1);
+    // The scaffolded report passes the checker unchanged.
+    const checked = checkBundle({ manifestPath: 'manifest.json', reportPath: 'report.md', baseDir: dir });
+    assert.equal(checked.ok, true, JSON.stringify(checked.errors));
+    // Refuses to overwrite without --force.
+    const again = spawnSync(process.execPath, [script, '--build-report', '--manifest', path.join(dir, 'manifest.json')], { encoding: 'utf8' });
+    assert.equal(again.status, 2, again.stdout + again.stderr);
+    assert.ok(JSON.parse(again.stdout).errors.some((e) => e.startsWith('report-exists')));
+  });
+
+  it('--build-report marks every computed hunk UNMAPPED for edit rounds', (t) => {
+    const { buildReport } = require('../scripts/check-round-bundle');
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(dir, 'baseline.html'), 'a\nb\nc\n');
+    fs.writeFileSync(path.join(dir, 'index.html'), 'a\nB-changed\nc\n');
+    const manifest = initManifest({
+      startingFile: 'baseline.html', startingData: Buffer.from('a\nb\nc\n'), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'editscaffold',
+    });
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+    const r = buildReport({ manifestPath: 'manifest.json', baseDir: dir });
+    assert.equal(r.ok, true, JSON.stringify(r.errors));
+    assert.equal(r.hunks, 1);
+    assert.deepEqual(r.missingCaptures, ['round-375-hero.png']);
+    const { disposition } = require('../scripts/check-round-bundle').parseDisposition(fs.readFileSync(path.join(dir, 'report.md'), 'utf8'));
+    assert.deepEqual(disposition.hunks, [{ index: 1, defectId: 'UNMAPPED' }]);
+    assert.equal(disposition.verdict, 'pending');
+  });
+
   it('computeHunks counts coalesced edit groups', () => {
     assert.equal(computeHunks(['a'], ['a']), 0);
     assert.equal(computeHunks(['a', 'b', 'c'], ['a', 'B', 'c']), 1);

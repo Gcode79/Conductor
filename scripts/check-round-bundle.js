@@ -12,6 +12,10 @@
 //     results live there and evidence must resolve under it)
 //     [--capture-widths 375,768,1440] [--capture-sections hero,faq]
 //     [--capture-prefix round5] [--nonce <string>]
+//   node scripts/check-round-bundle.js --build-report --manifest <manifest.json>
+//     [--probe-log <probe-log.json>] [--verdict accept|reject] [--out <report.md>] [--force]
+//     (scaffolds report.md + conductor-disposition from disk — the producer
+//     never hand-authors the structured payload; --force regenerates)
 //   node scripts/check-round-bundle.js --manifest <manifest.json>
 //     --report <report.md> [--base <dir>] [--previous-report <prev.md>]
 //
@@ -445,6 +449,96 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   };
 }
 
+// Scaffold a report from the manifest + folder contents so the producer
+// never hand-authors the multi-KB structured disposition (free-model
+// tool-call failures on large write payloads aborted RapidFix Round 6
+// at exactly that step). Hashes are computed from disk; capture rows are
+// enumerated from the manifest and the PNGs actually present; probes come
+// from probe-log.json (small, producer-authored during the round); every
+// computed diff hunk is emitted as UNMAPPED for the producer to replace
+// with its confirmed defect id (zero hunks for verification-only rounds).
+// Refuses to overwrite an existing report without --force, and refuses
+// an --out outside the bundle folder.
+function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, force }) {
+  const manifestAbs = resolveIn(baseDir, manifestPath);
+  if (!manifestAbs) return { ok: false, errors: ['usage: --build-report requires --manifest <path>'] };
+  const base = baseDir || path.dirname(manifestAbs);
+  const baseAbs = path.resolve(base);
+  const inside = (abs) => {
+    const r = path.resolve(abs);
+    return r === baseAbs || r.startsWith(baseAbs + path.sep);
+  };
+  let manifest = null;
+  try { manifest = JSON.parse(fs.readFileSync(manifestAbs, 'utf8')); }
+  catch (e) { return { ok: false, errors: [`manifest-unreadable: ${e.message}`] }; }
+  const res = (p) => resolveIn(base, p);
+  const errors = [];
+  let startData = null;
+  let finalData = null;
+  try { startData = fs.readFileSync(res(manifest.startingFile)); }
+  catch (e) { errors.push(`starting-file-missing: ${manifest.startingFile} (${e.code || e.message})`); }
+  try { finalData = fs.readFileSync(res(manifest.finalFile || 'index.html')); }
+  catch (e) { errors.push(`final-file-missing: ${manifest.finalFile || 'index.html'} (${e.code || e.message})`); }
+  if (errors.length) return { ok: false, errors };
+
+  const startingSha256 = sha256(startData);
+  const finalSha256 = sha256(finalData);
+  const computed = computeHunks(
+    startData.toString('utf8').split(/\r?\n/),
+    finalData.toString('utf8').split(/\r?\n/),
+  );
+  const hunks = Array.from({ length: computed }, (_, i) => ({ index: i + 1, defectId: 'UNMAPPED' }));
+
+  const norm = (p) => String(p || '').replace(/\\/g, '/');
+  const required = Array.isArray(manifest.requiredCaptures) ? manifest.requiredCaptures : [];
+  const requiredFiles = new Set(required.map((r) => norm(r.file)));
+  const captures = [];
+  const missingCaptures = [];
+  for (const req of required) {
+    captures.push({ file: req.file, ...(req.width != null ? { width: Number(req.width) } : {}), capturedForSha256: finalSha256 });
+    if (!fs.existsSync(res(req.file))) missingCaptures.push(req.file);
+  }
+  let entries = [];
+  try { entries = fs.readdirSync(base, { withFileTypes: true }); } catch { entries = []; }
+  const extras = entries
+    .filter((e) => e.isFile() && /\.png$/i.test(e.name) && !requiredFiles.has(e.name))
+    .map((e) => e.name)
+    .sort();
+  for (const name of extras) {
+    let w = null;
+    try { w = pngWidth(fs.readFileSync(path.join(base, name))); } catch { w = null; }
+    captures.push({ file: name, ...(w != null ? { width: w } : {}), capturedForSha256: finalSha256 });
+  }
+
+  const warnings = [];
+  let probes = [];
+  const probeAbs = probeLogPath ? res(probeLogPath) : path.join(base, 'probe-log.json');
+  if (probeAbs && fs.existsSync(probeAbs)) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(probeAbs, 'utf8'));
+      const arr = Array.isArray(raw) ? raw : (Array.isArray(raw.probes) ? raw.probes : [raw]);
+      probes = arr.map((p) => ({ ...(p && typeof p === 'object' ? p : {}) }));
+      for (const p of probes) if (!p.nonce && manifest.roundNonce) p.nonce = manifest.roundNonce;
+    } catch (e) { warnings.push(`probe-log-invalid: ${e.message}`); }
+  }
+
+  const verdictVal = verdict ? String(verdict).toLowerCase() : 'pending';
+  const disposition = { startingSha256, finalSha256, hunks, captures, probes, verdict: verdictVal };
+  const reviewLine = (verdictVal === 'accept' || verdictVal === 'reject') ? `REVIEW: ${verdictVal.toUpperCase()}\n\n` : '';
+  const text = `# Round report\n\n${reviewLine}Scaffold generated by check-round-bundle.js --build-report from the manifest and folder contents on disk. Replace every UNMAPPED defectId with the confirmed defect it maps to (no hunks means no edits were made), then run the checker.\n\n\`\`\`conductor-disposition\n${JSON.stringify(disposition, null, 2)}\n\`\`\`\n`;
+
+  const outAbs = path.resolve(outPath ? res(outPath) : path.join(base, 'report.md'));
+  if (!inside(outAbs)) return { ok: false, errors: [`report-outside-test-folder: --out ${outPath || outAbs} is not inside ${baseAbs}`] };
+  if (fs.existsSync(outAbs) && !force) return { ok: false, errors: [`report-exists: ${outAbs} (pass --force to regenerate)`] };
+  fs.writeFileSync(outAbs, text);
+  return {
+    ok: true, report: outAbs, startingSha256, finalSha256,
+    hunks: computed, captures: captures.length, extras: extras.length,
+    missingCaptures, probes: probes.length, verdict: verdictVal,
+    ...(warnings.length ? { warnings } : {}),
+  };
+}
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
@@ -513,6 +607,22 @@ function main() {
     console.log(JSON.stringify({ ok: true, manifest: out, ...(testFolder ? { testFolder } : {}), startingSha256: manifest.startingSha256, roundNonce: manifest.roundNonce, requiredCaptures: manifest.requiredCaptures.length }));
     return;
   }
+  if (args['build-report']) {
+    if (!args.manifest) {
+      console.log(JSON.stringify({ ok: false, errors: ['usage: --build-report --manifest <path> [--probe-log <path>] [--verdict accept|reject] [--out <report.md>] [--force]'] }));
+      process.exit(2);
+    }
+    const r = buildReport({
+      manifestPath: args.manifest,
+      baseDir: args.base,
+      probeLogPath: args['probe-log'],
+      verdict: typeof args.verdict === 'string' ? args.verdict : undefined,
+      outPath: args.out,
+      force: !!args.force,
+    });
+    console.log(JSON.stringify(r));
+    process.exit(r.ok ? 0 : 2);
+  }
   if (!args.manifest || !args.report) {
     console.log(JSON.stringify({ ok: false, errors: ['usage: --manifest <path> --report <path> [--base <dir>] [--previous-report <path>]'] }));
     process.exit(2);
@@ -529,4 +639,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, extractFreshnessTokens, sha256 };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, extractFreshnessTokens, sha256 };
