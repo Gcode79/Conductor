@@ -104,7 +104,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
     assert.deepEqual(ruleset.validateRuleset(), { ok: true, issues: [] });
     const meta = ruleset.rulesetMetadata();
     assert.equal(meta.id, 'conductor-common-ruleset');
-    assert.equal(meta.version, 9);
+    assert.equal(meta.version, 10);
     assert.equal(meta.ruleCount, ruleset.COMMON_RULESET.rules.length);
     assert.match(meta.digest, /^[0-9a-f]{64}$/);
     assert.equal(ruleset.rulesetDigest(), meta.digest);
@@ -120,7 +120,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
     copy.version = 99;
     const fresh = ruleset.loadRuleset();
     assert.notEqual(fresh.rules[0].text, copy.rules[0].text);
-    assert.equal(fresh.version, 9);
+    assert.equal(fresh.version, 10);
     assert.equal(ruleset.rulesetDigest(fresh), ruleset.rulesetMetadata().digest);
   });
 
@@ -138,7 +138,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
 
   it('rendered block declares always-on subordinate rules', () => {
     const block = ruleset.renderRulesetBlock();
-    assert.ok(block.includes('[COMMON RULESET — conductor-common-ruleset · v9 · always-on]'));
+    assert.ok(block.includes('[COMMON RULESET — conductor-common-ruleset · v10 · always-on]'));
     assert.ok(block.includes('[SEC-01 · security]'));
     assert.ok(block.includes('never widen authority'));
     assert.ok(block.includes('re-implements candidate logic proves only the copy'), 'TST-01 forbids clone-testing');
@@ -158,6 +158,7 @@ describe('versioned common ruleset (SOP-07 §1)', () => {
     assert.ok(block.includes('every hunk accounted'), 'TST-05 requires diff-derived change maps');
     assert.ok(block.includes('check-round-bundle.js'), 'TST-05 requires the mechanical bundle gate for standalone rounds');
     assert.ok(block.includes('no recycled evidence tokens'), 'TST-05 requires fresh probe evidence');
+    assert.ok(block.includes('content-verified captures'), 'TST-05 requires capture content verification, not only dimensions');
     assert.ok(block.includes('ACCEPT verdict issued while a core reachable path is admitted unverified'), 'TST-04 forbids ACCEPT over unverified core paths');
   });
 });

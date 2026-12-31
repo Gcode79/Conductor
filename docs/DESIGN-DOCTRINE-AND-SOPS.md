@@ -770,7 +770,12 @@ implemented at the named seam — never scattered ad hoc through step bodies.
     checker recomputes hashes, diff hunk count, capture
     existence/PNG width/hash binding, and evidence-token freshness
     (recycled DTSTAMPs/booking refs/timestamps vs the previous report
-    fail closed), exiting nonzero on any failure. The checker output
+    fail closed), exiting nonzero on any failure. Capture *content* is
+    verified, not only dimensions and binding strings: byte-identical
+    files across distinct required captures, or a blank/error-page
+    diversity signature (few sampled colors, one dominant color), fail
+    closed — a dead local server produced exactly that in RapidFix
+    Round 5 while width and binding checks passed. The checker output
     — not the producer's verdict line — is the G2 evidence for
     standalone rounds (blueprint G2 V6); ACCEPT over a rejected or
     prose-only bundle is invalid. Rationale (2026-12-31 RapidFix

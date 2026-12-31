@@ -10,13 +10,58 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { checkBundle, initManifest, computeHunks, sha256 } = require('../scripts/check-round-bundle');
+const zlib = require('node:zlib');
+const { checkBundle, initManifest, computeHunks, pngColorStats, sha256 } = require('../scripts/check-round-bundle');
+
+function chunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const crcTable = pngBuffer._crcTable || (pngBuffer._crcTable = (() => {
+    const t = [];
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })());
+  let crc = 0xffffffff;
+  for (const b of Buffer.concat([Buffer.from(type, 'latin1'), data])) crc = crcTable[(crc ^ b) & 0xff] ^ (crc >>> 8);
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE((crc ^ 0xffffffff) >>> 0, 0);
+  return Buffer.concat([len, Buffer.from(type, 'latin1'), data, crcBuf]);
+}
+
+function makePng(width, height, solid) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const raw = Buffer.alloc(height * (1 + width * 3));
+  for (let y = 0; y < height; y++) {
+    const row = y * (1 + width * 3);
+    raw[row] = 0;
+    for (let x = 0; x < width; x++) {
+      const o = row + 1 + x * 3;
+      if (solid) { raw[o] = 24; raw[o + 1] = 24; raw[o + 2] = 24; }
+      else { raw[o] = (x * 7 + y * 13) % 256; raw[o + 1] = (x * 3 + y * 29) % 256; raw[o + 2] = (x * 11 + y * 5) % 256; }
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 function pngBuffer(width) {
-  const buf = Buffer.alloc(33);
-  buf.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
-  buf.writeUInt32BE(width, 16);
-  return buf;
+  return makePng(width, 64, false);
+}
+
+function solidPng(width, height) {
+  return makePng(width, height, true);
 }
 
 function makeBundle(t, mutate) {
@@ -144,6 +189,49 @@ describe('check-round-bundle: capture failures fail closed', () => {
     const r = run(t, ({ dir }) => fs.writeFileSync(path.join(dir, 'round-375-hero.png'), pngBuffer(800)));
     assert.equal(r.ok, false);
     assert.ok(r.errors.some((e) => e.startsWith('capture-width-mismatch')));
+  });
+
+  it('byte-identical captures for distinct sections (dead-server error pages)', (t) => {
+    const r = run(t, ({ dir, manifest, disposition, finalHash }) => {
+      manifest.requiredCaptures.push({ file: 'round-375-faq.png', width: 375, section: 'faq' });
+      disposition.captures.push({ file: 'round-375-faq.png', width: 375, capturedForSha256: finalHash });
+      fs.copyFileSync(path.join(dir, 'round-375-hero.png'), path.join(dir, 'round-375-faq.png'));
+    });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('capture-duplicate-content')), JSON.stringify(r.errors));
+  });
+
+  it('blank/error-page diversity signature fails even with unique bytes', (t) => {
+    const r = run(t, ({ dir }) => {
+      fs.writeFileSync(path.join(dir, 'round-375-hero.png'), solidPng(375, 64));
+    });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('capture-content-suspect')), JSON.stringify(r.errors));
+  });
+
+  it('listed extra capture that is missing fails closed', (t) => {
+    const r = run(t, ({ disposition, finalHash }) => {
+      disposition.captures.push({ file: 'round-999-extra.png', width: 999, capturedForSha256: finalHash });
+    });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('capture-missing: round-999-extra.png')), JSON.stringify(r.errors));
+  });
+
+  it('listed extra blank capture fails closed', (t) => {
+    const r = run(t, ({ dir, disposition, finalHash }) => {
+      fs.writeFileSync(path.join(dir, 'round-375-extra.png'), solidPng(375, 64));
+      disposition.captures.push({ file: 'round-375-extra.png', width: 375, capturedForSha256: finalHash });
+    });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('capture-content-suspect') && e.includes('round-375-extra.png')), JSON.stringify(r.errors));
+  });
+
+  it('pngColorStats separates gradient content from a solid frame', () => {
+    const rich = pngColorStats(pngBuffer(375));
+    assert.ok(rich.distinct >= 500 && rich.dominantShare < 0.85, JSON.stringify(rich));
+    const flat = pngColorStats(solidPng(375, 64));
+    assert.equal(flat.distinct, 1);
+    assert.ok(flat.dominantShare > 0.99);
   });
 
   it('capture bound to a different html hash (pre-edit capture)', (t) => {

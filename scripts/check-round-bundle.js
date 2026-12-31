@@ -18,13 +18,17 @@
 // block. The checker recomputes everything from the files on disk:
 // identity hashes (manifest vs disposition vs disk), the baseline→final
 // diff hunk count vs mapped rows, capture existence/PNG width/hash
-// binding, and probe freshness (nonce + observedAt, no recycled
+// binding AND content (duplicate bytes across distinct captures, or a
+// blank/error-page diversity signature, fail — a dead local server
+// produced exactly that in Round 5 while width/binding passed), and
+// probe freshness (nonce + observedAt, no recycled
 // DTSTAMP/booking-ref/ISO tokens from the previous round's report).
 // Output is one JSON object; exit 0 iff ok, 1 iff bundle fails, 2 usage.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 
 function sha256(data) {
   return crypto.createHash('sha256').update(data).digest('hex');
@@ -82,6 +86,84 @@ function pngWidth(buf) {
   if (!buf || buf.length < 24) return null;
   if (buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) return null;
   return buf.readUInt32BE(16);
+}
+
+// Minimal 8-bit non-interlaced PNG decoder (color types 0/2/3/4/6) for
+// capture-content verification. Returns sampled color statistics:
+// distinct sampled colors and the dominant color's share. A dead-server
+// browser error page measures ~150 distinct / >90% dominant; a real
+// rendered section measures thousands / <60% (calibrated 2026-12-31 on
+// RapidFix Round 5 captures vs operator screenshots).
+function pngColorStats(buf) {
+  if (!buf || buf.length < 24 || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) {
+    throw new Error('not a png');
+  }
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 8;
+  let colorType = 2;
+  let interlace = 0;
+  let palette = null;
+  const idat = [];
+  while (pos + 8 <= buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.subarray(pos + 4, pos + 8).toString('latin1');
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0); height = data.readUInt32BE(4);
+      bitDepth = data[8]; colorType = data[9]; interlace = data[12];
+    } else if (type === 'PLTE') palette = data;
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    pos += 12 + len;
+  }
+  if (bitDepth !== 8 || interlace !== 0) throw new Error(`unsupported png (bitDepth ${bitDepth}, interlace ${interlace})`);
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
+  if (!channels) throw new Error(`unsupported png color type ${colorType}`);
+  const stride = width * channels;
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const counts = new Map();
+  let sampled = 0;
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (stride + 1);
+    const filter = raw[rowStart];
+    const line = Buffer.from(raw.subarray(rowStart + 1, rowStart + 1 + stride));
+    for (let i = 0; i < stride; i++) {
+      const a = i >= channels ? line[i - channels] : 0;
+      const b = prev[i];
+      const c = i >= channels ? prev[i - channels] : 0;
+      let add = 0;
+      if (filter === 1) add = a;
+      else if (filter === 2) add = b;
+      else if (filter === 3) add = (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      line[i] = (line[i] + add) & 0xff;
+    }
+    prev = line;
+    for (let x = (y % 7); x < width; x += 7) {
+      const o = x * channels;
+      let key;
+      if (colorType === 3) {
+        const pi = line[o] * 3;
+        key = palette && pi + 2 < palette.length ? `${palette[pi]},${palette[pi + 1]},${palette[pi + 2]}` : `idx${line[o]}`;
+      } else {
+        key = `${line[o]},${line[o + 1] || 0},${line[o + 2] || 0}`;
+      }
+      counts.set(key, (counts.get(key) || 0) + 1);
+      sampled++;
+    }
+  }
+  let dominant = 0;
+  for (const v of counts.values()) if (v > dominant) dominant = v;
+  return { width, height, distinct: counts.size, dominantShare: sampled ? dominant / sampled : 1 };
 }
 
 function extractFreshnessTokens(text) {
@@ -212,16 +294,30 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     const dispCaps = Array.isArray(disposition.captures) ? disposition.captures : [];
     if (!Array.isArray(disposition.captures)) { errors.push('captures-missing: disposition.captures array required'); capturesOk = false; }
     const norm = (p) => String(p || '').replace(/\\/g, '/');
+    const byContentHash = new Map();
     for (const req of manifest.requiredCaptures) {
       const abs = res(req.file);
       let buf = null;
       try { buf = fs.readFileSync(abs); }
       catch { errors.push(`capture-missing: ${req.file}`); capturesOk = false; continue; }
+      const contentHash = sha256(buf);
+      if (!byContentHash.has(contentHash)) byContentHash.set(contentHash, []);
+      byContentHash.get(contentHash).push(req.file);
       if (req.file.endsWith('.png')) {
         const w = pngWidth(buf);
         if (w === null) { errors.push(`capture-not-png: ${req.file}`); capturesOk = false; }
         else if (req.width != null && w !== Number(req.width)) {
           errors.push(`capture-width-mismatch: ${req.file} is ${w}px, required ${req.width}px`);
+          capturesOk = false;
+        }
+        try {
+          const stats = pngColorStats(buf);
+          if (stats.distinct < 500 && stats.dominantShare > 0.85) {
+            errors.push(`capture-content-suspect: ${req.file} sampled distinct=${stats.distinct} dominantShare=${stats.dominantShare.toFixed(2)} (blank/error-page signature)`);
+            capturesOk = false;
+          }
+        } catch (e) {
+          errors.push(`capture-content-unverifiable: ${req.file} (${e.message})`);
           capturesOk = false;
         }
       }
@@ -230,6 +326,38 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
       const bound = entry.capturedForSha256 || entry.sha256 || entry.htmlSha256 || entry.candidateHash;
       if (bound !== actualFinal.sha256) {
         errors.push(`capture-unbound: ${req.file} bound to ${bound || '(absent)'}, final disk hash is ${actualFinal.sha256}`);
+        capturesOk = false;
+      }
+    }
+    const requiredFiles = new Set(manifest.requiredCaptures.map((r) => norm(r.file)));
+    for (const entry of dispCaps) {
+      if (!entry || !entry.file || requiredFiles.has(norm(entry.file))) continue;
+      let buf = null;
+      try { buf = fs.readFileSync(res(entry.file)); }
+      catch { errors.push(`capture-missing: ${entry.file} (listed extra)`); capturesOk = false; continue; }
+      const h = sha256(buf);
+      if (!byContentHash.has(h)) byContentHash.set(h, []);
+      byContentHash.get(h).push(entry.file);
+      if (String(entry.file).endsWith('.png')) {
+        if (entry.width != null && pngWidth(buf) !== Number(entry.width)) {
+          errors.push(`capture-width-mismatch: ${entry.file} is ${pngWidth(buf)}px, required ${entry.width}px`);
+          capturesOk = false;
+        }
+        try {
+          const stats = pngColorStats(buf);
+          if (stats.distinct < 500 && stats.dominantShare > 0.85) {
+            errors.push(`capture-content-suspect: ${entry.file} sampled distinct=${stats.distinct} dominantShare=${stats.dominantShare.toFixed(2)} (blank/error-page signature)`);
+            capturesOk = false;
+          }
+        } catch (e) {
+          errors.push(`capture-content-unverifiable: ${entry.file} (${e.message})`);
+          capturesOk = false;
+        }
+      }
+    }
+    for (const [hash, files] of byContentHash) {
+      if (files.length > 1) {
+        errors.push(`capture-duplicate-content: ${files.join(', ')} are byte-identical (sha256:${hash.slice(0, 12)}…)`);
         capturesOk = false;
       }
     }
@@ -345,4 +473,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, initManifest, parseDisposition, computeHunks, pngWidth, extractFreshnessTokens, sha256 };
+module.exports = { checkBundle, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, extractFreshnessTokens, sha256 };
