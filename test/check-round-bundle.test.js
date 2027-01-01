@@ -639,3 +639,50 @@ describe('check-round-bundle: recycled evidence fails closed', () => {
     assert.ok(r.errors.some((e) => e.startsWith('probe-timestamp-missing')));
   });
 });
+
+describe('input size caps (defect-free pass)', () => {
+  const { readCapped, MAX_TEXT_BYTES } = require('../scripts/check-round-bundle');
+  const tmp = (t) => {
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    return dir;
+  };
+  it('readCapped fails closed before allocating oversize input', (t) => {
+    const dir = tmp(t);
+    const big = path.join(dir, 'big.txt');
+    fs.writeFileSync(big, Buffer.alloc(64));
+    assert.throws(() => readCapped(big, 32), (e) => e.code === 'FILE_TOO_LARGE');
+    assert.equal(readCapped(big, MAX_TEXT_BYTES).length, 64);
+  });
+  it('oversize manifest fails closed as manifest-unreadable, not a crash', (t) => {
+    const dir = tmp(t);
+    fs.writeFileSync(path.join(dir, 'manifest.json'), Buffer.alloc(MAX_TEXT_BYTES + 1, 0x78));
+    fs.writeFileSync(path.join(dir, 'report.md'), '# R\n');
+    const r = checkBundle({ manifestPath: 'manifest.json', reportPath: 'report.md', baseDir: dir });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('manifest-unreadable') && /file too large/i.test(e)), JSON.stringify(r.errors));
+  });
+  it('oversize report fails closed as report-unreadable', (t) => {
+    const dir = tmp(t);
+    fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
+    fs.writeFileSync(path.join(dir, 'report.md'), Buffer.alloc(MAX_TEXT_BYTES + 1, 0x79));
+    const r = checkBundle({ manifestPath: 'manifest.json', reportPath: 'report.md', baseDir: dir });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('report-unreadable') && /file too large/i.test(e)), JSON.stringify(r.errors.slice(0, 4)));
+  });
+  it('oversize probe log degrades to a warning in buildReport, never a throw', (t) => {
+    const dir = tmp(t);
+    const text = '<html><body>hi</body></html>\n';
+    fs.writeFileSync(path.join(dir, 'baseline.html'), text);
+    fs.writeFileSync(path.join(dir, 'index.html'), text);
+    const manifest = initManifest({
+      startingFile: 'baseline.html', startingData: Buffer.from(text), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'capnonce',
+    });
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+    fs.writeFileSync(path.join(dir, 'probe-log.json'), Buffer.alloc(MAX_TEXT_BYTES + 1, 0x7a));
+    const { buildReport } = require('../scripts/check-round-bundle');
+    const r = buildReport({ manifestPath: path.join(dir, 'manifest.json'), baseDir: dir });
+    assert.ok(r.warnings.some((w) => w.startsWith('probe-log-invalid') && /file too large/i.test(w)), JSON.stringify(r.warnings));
+  });
+});

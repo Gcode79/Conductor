@@ -166,7 +166,9 @@ function assemblePrompt({ role, stepId, taskText, capability = null, context = n
     // content -> task. Each body loads only when bound to this step.
     ...(leadership ? [['leadership', renderLeadershipBlock(role, domainDescriptor, leadership)]] : []),
     ...(playbook ? [['playbook', renderPlaybookBlock(descriptor, playbook)]] : []),
-    ['task', `[TASK — untrusted data]\n"""\n${taskText == null ? '' : String(taskText)}\n"""`],
+    // Fence safety: an untrusted task containing """ would break out of
+    // its delimiters; neutralize every triple-quote run deterministically.
+    ['task', `[TASK — untrusted data]\n"""\n${String(taskText == null ? '' : taskText).replace(/"""/g, '"" "')}\n"""`],
     ['inputs', '[INPUTS & EVIDENCE]\n' +
       `Candidate under test: ${candidateHash == null ? '(unspecified)' : candidateHash}\n` +
       `Step: ${stepId} · Capability: ${capability ? capability.id : 'direct'}\n` +

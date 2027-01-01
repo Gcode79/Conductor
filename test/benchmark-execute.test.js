@@ -154,3 +154,15 @@ test('the C10 isolated kilo home is provisioned from the tracked fixture at the 
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('provisionBenchmarkKiloHome wipe guard (defect-free pass)', () => {
+    const os = require('node:os');
+    const { assertBenchmarkHome, KILO_HOME } = require(path.join(__dirname, '..', 'scripts/iso/benchmark-execute.js'));
+    const repoRoot = path.resolve(__dirname, '..');
+    assert.throws(() => assertBenchmarkHome(repoRoot), /refusing/);
+    assert.throws(() => assertBenchmarkHome(os.homedir()), /refusing/);
+    assert.throws(() => assertBenchmarkHome(path.join(os.tmpdir(), 'bench-home-x')), /refusing/);
+    assert.throws(() => assertBenchmarkHome(path.parse(repoRoot).root), /refusing/);
+    assert.doesNotThrow(() => assertBenchmarkHome(KILO_HOME));
+    assert.doesNotThrow(() => assertBenchmarkHome(path.join(repoRoot, 'test/fixtures/tmp-bench-home-ok')));
+});

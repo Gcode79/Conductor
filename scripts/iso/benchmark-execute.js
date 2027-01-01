@@ -17,6 +17,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const crypto = require('node:crypto');
 const net = require('node:net');
 const { spawn, spawnSync } = require('node:child_process');
@@ -50,6 +51,16 @@ function anchorSha256Normalized(bytes) {
 // conductor-broker provider (dispatch dies before any shim request - the
 // 2026-12-28 fresh-clone failure). The fixture's historical port 18081 is
 // rewritten to this rehearsal's shim port.
+// Wipe guard (mirrors conductor-only-run's assertScratchHome): the
+// provisioner rmSyncs its home before rewriting it, so refuse filesystem
+// roots, the repo root, the operator home, and anything outside the repo.
+function assertBenchmarkHome(resolvedHome) {
+  const parsed = path.parse(resolvedHome);
+  if (resolvedHome === parsed.root || resolvedHome === ROOT || resolvedHome === os.homedir() || !resolvedHome.startsWith(ROOT + path.sep)) {
+    throw new Error(`refusing to use "${resolvedHome}" as a benchmark scratch home`);
+  }
+}
+
 function provisionBenchmarkKiloHome({ home = KILO_HOME, fixturePath = BENCHMARK_KILO_FIXTURE, port = SHIM_PORT } = {}) {
   const raw = fs.readFileSync(fixturePath, 'utf8');
   const configText = raw.replace('http://127.0.0.1:18081/v1', `http://127.0.0.1:${port}/v1`);
@@ -60,9 +71,11 @@ function provisionBenchmarkKiloHome({ home = KILO_HOME, fixturePath = BENCHMARK_
   if (!parsed.provider || !parsed.provider['conductor-broker']) {
     throw new Error('benchmark kilo fixture is missing the conductor-broker provider');
   }
-  fs.rmSync(home, { recursive: true, force: true });
+  const resolvedHome = path.resolve(home);
+  assertBenchmarkHome(resolvedHome);
+  fs.rmSync(resolvedHome, { recursive: true, force: true });
   const files = [];
-  for (const dir of [path.join(home, '.config', 'kilo'), path.join(home, '.kilo')]) {
+  for (const dir of [path.join(resolvedHome, '.config', 'kilo'), path.join(resolvedHome, '.kilo')]) {
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, 'kilo.jsonc');
     fs.writeFileSync(file, configText);
@@ -598,6 +611,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  provisionBenchmarkKiloHome, anchorSha256Normalized,
+  provisionBenchmarkKiloHome, assertBenchmarkHome, anchorSha256Normalized,
   KILO_HOME, KILO_WORK, SHIM_PORT, CLI_MODEL, BENCHMARK_KILO_FIXTURE
 };

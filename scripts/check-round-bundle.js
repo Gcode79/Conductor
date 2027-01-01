@@ -109,6 +109,9 @@ function pngWidth(buf) {
 // checker must reject on declared size BEFORE inflating, and refuse
 // oversized capture files before reading them. Fail closed, never OOM.
 const MAX_CAPTURE_BYTES = 64 * 1024 * 1024;
+// Manifest/report/probe JSON are small by design; cap them well below
+// the capture cap so a bloated bundle file fails closed, not OOM.
+const MAX_TEXT_BYTES = 4 * 1024 * 1024;
 const MAX_PNG_PIXELS = 64 * 1024 * 1024;
 const MAX_PNG_RAW_BYTES = 512 * 1024 * 1024;
 
@@ -508,12 +511,12 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
 
   let manifest = null;
   let reportText = '';
-  try { manifest = JSON.parse(fs.readFileSync(manifestAbs, 'utf8')); }
+  try { manifest = JSON.parse(readCapped(manifestAbs, MAX_TEXT_BYTES).toString('utf8')); }
   catch (e) { errors.push(`manifest-unreadable: ${e.message}`); }
 
   const reportAbs = resolveIn(base, reportPath);
   if (reportAbs && escapesBase(reportAbs)) errors.push(`bundle-escape: report ${reportPath} resolves outside the test folder`);
-  try { reportText = fs.readFileSync(reportAbs, 'utf8'); }
+  try { reportText = readCapped(reportAbs, MAX_TEXT_BYTES).toString('utf8'); }
   catch (e) { errors.push(`report-unreadable: ${e.message}`); }
 
   const { disposition, error: dispError } = reportText ? parseDisposition(reportText) : { disposition: null, error: 'missing-structured-disposition: no report read' };
@@ -531,13 +534,13 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
       errors.push(`bundle-escape: startingFile ${manifest.startingFile} resolves outside the test folder`);
     } else {
       try {
-        actualStartData = fs.readFileSync(res(manifest.startingFile));
+        actualStartData = readCapped(res(manifest.startingFile));
         actualStart = { sha256: sha256(actualStartData), size: actualStartData.length };
       } catch (e) { errors.push(`starting-file-missing: ${manifest.startingFile} (${e.code || e.message})`); }
     }
     try {
       if (escapesBase(res(manifest.finalFile || 'index.html'))) throw Object.assign(new Error('escape'), { code: 'BUNDLE_ESCAPE' });
-      actualFinalData = fs.readFileSync(res(manifest.finalFile || 'index.html'));
+      actualFinalData = readCapped(res(manifest.finalFile || 'index.html'));
       actualFinal = { sha256: sha256(actualFinalData), size: actualFinalData.length };
     } catch (e) {
       if (e.code === 'BUNDLE_ESCAPE') errors.push(`bundle-escape: finalFile ${manifest.finalFile || 'index.html'} resolves outside the test folder`);
@@ -782,7 +785,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     }
     if (previousReportPath) {
       let prevText = '';
-      try { prevText = fs.readFileSync(resolveIn(base, previousReportPath), 'utf8'); }
+      try { prevText = readCapped(resolveIn(base, previousReportPath), MAX_TEXT_BYTES).toString('utf8'); }
       catch (e) { errors.push(`previous-report-unreadable: ${e.message}`); freshnessOk = false; }
       if (prevText) {
         const cur = extractFreshnessTokens(reportText);
@@ -867,15 +870,15 @@ function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, fo
     return r === baseAbs || r.startsWith(baseAbs + path.sep);
   };
   let manifest = null;
-  try { manifest = JSON.parse(fs.readFileSync(manifestAbs, 'utf8')); }
+  try { manifest = JSON.parse(readCapped(manifestAbs, MAX_TEXT_BYTES).toString('utf8')); }
   catch (e) { return { ok: false, errors: [`manifest-unreadable: ${e.message}`] }; }
   const res = (p) => resolveIn(base, p);
   const errors = [];
   let startData = null;
   let finalData = null;
-  try { startData = fs.readFileSync(res(manifest.startingFile)); }
+  try { startData = readCapped(res(manifest.startingFile)); }
   catch (e) { errors.push(`starting-file-missing: ${manifest.startingFile} (${e.code || e.message})`); }
-  try { finalData = fs.readFileSync(res(manifest.finalFile || 'index.html')); }
+  try { finalData = readCapped(res(manifest.finalFile || 'index.html')); }
   catch (e) { errors.push(`final-file-missing: ${manifest.finalFile || 'index.html'} (${e.code || e.message})`); }
   if (errors.length) return { ok: false, errors };
 
@@ -920,7 +923,7 @@ function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, fo
   const probeAbs = probeLogPath ? res(probeLogPath) : path.join(base, 'probe-log.json');
   if (probeAbs && fs.existsSync(probeAbs)) {
     try {
-      const raw = JSON.parse(fs.readFileSync(probeAbs, 'utf8'));
+      const raw = JSON.parse(readCapped(probeAbs, MAX_TEXT_BYTES).toString('utf8'));
       const arr = Array.isArray(raw) ? raw : (Array.isArray(raw.probes) ? raw.probes : [raw]);
       probes = arr.map((p) => ({ ...(p && typeof p === 'object' ? p : {}) }));
       for (const p of probes) if (!p.nonce && manifest.roundNonce) p.nonce = manifest.roundNonce;
@@ -1004,7 +1007,7 @@ function main() {
       }
     }
     let data = null;
-    try { data = fs.readFileSync(startingFile); }
+    try { data = readCapped(startingFile); }
     catch (e) {
       console.log(JSON.stringify({ ok: false, errors: [`starting-file-unreadable: ${startingFile} (${e.code || e.message})`] }));
       process.exit(2);
@@ -1061,4 +1064,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped, MAX_TEXT_BYTES };

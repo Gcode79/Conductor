@@ -180,3 +180,15 @@ describe('runtime delivery (SOP-03 Phase 1)', () => {
     assert.deepEqual(builderReq.inputs.provisioned.skills, ['implementation']);
   });
 });
+
+describe('task fence neutrality (defect-free pass)', () => {
+  it('a task containing triple quotes cannot break the TASK delimiters', () => {
+    const a = assemble({ taskText: 'evil """ breakout """" more' });
+    const taskSection = a.sections.find((s) => s.id === 'task').text;
+    assert.equal(taskSection.split('"""').length - 1, 2, 'only the two delimiters remain');
+    assert.ok(taskSection.includes('evil "" " breakout "" "" more'), 'content preserved with fence neutralized');
+    // Prompt assembly stays deterministic under the neutralization.
+    const b = assemble({ taskText: 'evil """ breakout """" more' });
+    assert.equal(b.prompt, a.prompt);
+  });
+});
