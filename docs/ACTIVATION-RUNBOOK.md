@@ -333,6 +333,26 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   preserved. Baseline/candidate captures, probes, build-report and
   checker not yet run — Kilo pipeline completion + candidate-file
   attachment pending. Step 5 not yet graded.
+- Round 11 static verification (twenty-fifth return): candidate
+  sha256 `0937b95d1cd8728eb1832cddc35bb0569a7671c055e24d945b91a55142a7ea9f`
+  (65,382 B) checked here against v4: JS byte-identical (20,958 ch);
+  `scroll-behavior:auto` + `behavior:'instant'` intact; stats ->
+  CTA -> reassurance order intact; mockup markup gone; real `<img>`
+  (1200x800 reserved, alt, fetchpriority=high, eager, srcset+sizes)
+  inside `<figure>` with figcaption. Defects: (1) all 18 `.ba` CSS
+  rules still ship dead; (2) remote Unsplash srcset where the
+  single-file photographic-direction protocol requires an embedded
+  optimized data-URI — undocumented deviation; (3) figcaption
+  'Unsplash contributor - CC0 (Unsplash License)' leaves the
+  contributor unnamed and conflates CC0 with the Unsplash License;
+  (4) alt likely inaccurate: the sibling frame `...ee158` is
+  described by independent sources as an engineer at a bench working
+  on a laptop beside test equipment (e.g.
+  https://www.magnificentechsolution.co.uk/legal/credits), not a
+  smartphone-screen replacement — the actual `...ee157` screenshot
+  must confirm or the alt is corrected (F5). Visual grade, probe
+  values and the checker bundle remain pending (no browser in
+  either sandbox; operator screenshots requested).
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
