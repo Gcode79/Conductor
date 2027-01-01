@@ -501,8 +501,11 @@ function imgAttr(tag, name) {
 
 const UNLICENSED_IMG_HOSTS = /(stock\.adobe\.com|ftcdn\.net|dreamstime|istockphoto|123rf\.com|shutterstock|gettyimages|imgs\.search\.brave\.com)/i;
 
-function scanPremiumLint(text) {
+const HERO_ARCHETYPES = new Set(['local-service', 'saas', 'ecommerce', 'typography', 'immersive']);
+
+function scanPremiumLint(text, opts) {
   const src = String(text || '');
+  const heroArchetype = opts && opts.heroArchetype ? String(opts.heroArchetype) : null;
   const failures = [];
   const targets = [];
   scanImgTags(src, (tag) => {
@@ -537,6 +540,11 @@ function scanPremiumLint(text) {
     }
   });
   const hero = extractHeroRegion(src);
+  if (heroArchetype && !HERO_ARCHETYPES.has(heroArchetype)) {
+    failures.push({ kind: 'hero-archetype-unknown', detail: `unknown archetype "${heroArchetype}" pinned in manifest` });
+  } else if (heroArchetype && hero === null) {
+    failures.push({ kind: 'hero-section-missing', detail: `archetype ${heroArchetype} pinned but no hero <section> found` });
+  }
   if (hero !== null) {
     const heroImgs = [];
     scanImgTags(hero, (tag) => heroImgs.push(tag));
@@ -572,6 +580,14 @@ function scanPremiumLint(text) {
         failures.push({ kind: 'hero-img-missing-priority', detail: tag.slice(0, 80) });
       }
     });
+    // Archetype match: the hero visual must be the proof type the
+    // intended business model calls for. Local-service and ecommerce
+    // heroes require a real photograph; a device mockup there is a
+    // SaaS pattern borrowed across archetypes (also caught above when
+    // no <img> exists at all).
+    if ((heroArchetype === 'local-service' || heroArchetype === 'ecommerce') && heroImgs.length === 0) {
+      failures.push({ kind: 'hero-archetype-visual-missing', detail: `${heroArchetype} hero requires a real <img> photograph` });
+    }
     if (heroImgs.length > 0) {
       const credited = /<figcaption[\s>]/i.test(hero)
         || /\bphoto\s*(credit|:|by|via)\b/i.test(hero)
@@ -586,6 +602,6 @@ function scanPremiumLint(text) {
 
 module.exports = {
   pngWidth, expectedPngRawBytes, pngColorStats, decodePngPixels, pngDiffFraction,
-  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint,
+  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES,
   MAX_PNG_PIXELS, MAX_PNG_RAW_BYTES,
 };

@@ -567,6 +567,58 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(Array.isArray(r.warnings) && r.warnings.some((w) => w.startsWith('visual-diff-zero: round-375-hero.png')), JSON.stringify(r.warnings));
   });
 
+  it('hero archetype pinned at dispatch enforces the business-model visual (V13)', (t) => {
+    const { scanPremiumLint, initManifest } = require('../scripts/check-round-bundle');
+    const kinds = (html, archetype) => scanPremiumLint(html, { heroArchetype: archetype }).failures.map((f) => f.kind);
+    const compliantImg = '<img src="data:image/webp;base64,AAAA" alt="Technician repairing a phone" width="900" height="1200" fetchpriority="high">';
+    // Local-service/ecommerce heroes require a real photograph.
+    assert.ok(kinds('<section class="hero"><h1>Hi</h1></section>', 'local-service').includes('hero-archetype-visual-missing'));
+    assert.ok(kinds('<section class="hero"><h1>Hi</h1></section>', 'ecommerce').includes('hero-archetype-visual-missing'));
+    assert.deepEqual(kinds(`<section class="hero"><figure>${compliantImg}<figcaption>Photo credit: X via Pexels</figcaption></figure></section>`, 'local-service'), []);
+    // Typography-first needs no photograph; SaaS may frame a real-UI screenshot.
+    assert.deepEqual(kinds('<section class="hero"><h1>Hi</h1></section>', 'typography'), []);
+    assert.deepEqual(kinds(`<section class="hero"><div class="device-frame">${compliantImg}<figcaption>Photo: x</figcaption></div></section>`, 'saas'), []);
+    // Pinned archetype with no hero section, and unknown archetypes, fail closed.
+    assert.ok(kinds('<p>hi</p>', 'saas').includes('hero-section-missing'));
+    assert.ok(kinds('<p>hi</p>', 'bogus').includes('hero-archetype-unknown'));
+    assert.deepEqual(kinds('<p>hi</p>'), [], 'unpinned stays backward compatible');
+
+    // Dispatch-time validation.
+    assert.throws(
+      () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), heroArchetype: 'bogus' }),
+      /heroArchetype must be one of/,
+    );
+    const m = initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), heroArchetype: 'local-service' });
+    assert.equal(m.heroArchetype, 'local-service');
+
+    // Bundle level: pinning local-service on the default (section-less,
+    // image-less) fixture fails premium lint; a compliant hero photo passes it.
+    const pinned = run(t, ({ manifest }) => { manifest.heroArchetype = 'local-service'; });
+    assert.equal(pinned.checks.premiumLint, false);
+    assert.ok(pinned.errors.some((e) => e.startsWith('premium-lint: hero-section-missing')), JSON.stringify(pinned.errors));
+    const compliant = run(t, ({ dir, manifest, disposition }) => {
+      manifest.heroArchetype = 'local-service';
+      const text = `<style>body{background:#fff;color:#000}</style>\n<section class="hero"><figure>${compliantImg}<figcaption>Photo credit: X via Pexels</figcaption></figure></section>\n`;
+      fs.writeFileSync(path.join(dir, 'index.html'), text);
+      disposition.finalSha256 = sha256(Buffer.from(text));
+      disposition.captures[0].capturedForSha256 = disposition.finalSha256;
+    });
+    assert.equal(compliant.checks.premiumLint, true, JSON.stringify(compliant.errors));
+
+    // CLI: --hero-archetype locks into the manifest; an invalid value exits 2.
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const src = path.join(dir, 'live.html');
+    fs.writeFileSync(src, 'hello\n');
+    const script = path.join(__dirname, '..', 'scripts', 'check-round-bundle.js');
+    const ok = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--test-folder', path.join(dir, 'round-arch'), '--hero-archetype', 'local-service', '--nonce', 'n7'], { encoding: 'utf8' });
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'round-arch', 'manifest.json'), 'utf8')).heroArchetype, 'local-service');
+    const bogus = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--test-folder', path.join(dir, 'round-bogus'), '--hero-archetype', 'bogus'], { encoding: 'utf8' });
+    assert.equal(bogus.status, 2, bogus.stdout + bogus.stderr);
+    assert.ok(JSON.parse(bogus.stdout).errors.some((e) => e.startsWith('init-invalid: heroArchetype')), bogus.stdout);
+  });
+
   it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {
     const missing = run(t, ({ manifest, disposition }) => {
       manifest.requiredProbes = ['load', 'contrast:faint-text', 'nav:instant-arrival'];

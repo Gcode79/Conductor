@@ -14,6 +14,10 @@
 //     [--capture-prefix round5] [--nonce <string>]
 //     [--require-probe id1,id2,...]  (pinned probe ids; a pinned id absent
 //     from probe-log fails the bundle as probe-missing)
+//     [--hero-archetype <local-service|saas|ecommerce|typography|immersive>]
+//     (intended business-model archetype pinned at dispatch; premium lint
+//     enforces the matching hero visual — e.g. a local-service hero must
+//     carry a real photograph, not a SaaS device mockup)
 //     [--probe-expectations <file.json>]  ([{id,field,op,value}] pinned at
 //     dispatch; the checker validates recorded probe VALUES — eq|ne|lt|lte|
 //     gt|gte|exists on a dotted field path — so ok:true means the numbers
@@ -55,7 +59,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {
   pngWidth, expectedPngRawBytes, pngColorStats, decodePngPixels, pngDiffFraction,
-  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint,
+  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES,
   MAX_PNG_PIXELS, MAX_PNG_RAW_BYTES,
 } = require('./check-round-bundle-media');
 
@@ -214,7 +218,7 @@ function normalizeProbeExpectations(list) {
   });
 }
 
-function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures, probeExpectations }) {
+function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures, probeExpectations, heroArchetype }) {
   const widths = (captureWidths || [375, 1440]).map(Number);
   const sections = captureSections || ['hero'];
   const prefix = capturePrefix || 'round';
@@ -245,6 +249,15 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
   if (rp.length) manifest.requiredProbes = rp;
   const pe = normalizeProbeExpectations(probeExpectations);
   if (pe.length) manifest.probeExpectations = pe;
+  // Business-model archetype pinned at dispatch: the hero visual must
+  // be the proof type the intended model calls for (local-service =
+  // real place/team/process photography, not a SaaS device mockup).
+  if (heroArchetype != null) {
+    if (!HERO_ARCHETYPES.has(heroArchetype)) {
+      throw new TypeError(`heroArchetype must be one of ${[...HERO_ARCHETYPES].join('|')}, got "${heroArchetype}"`);
+    }
+    manifest.heroArchetype = heroArchetype;
+  }
   return manifest;
 }
 
@@ -636,7 +649,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   // floor, hero visual gate, fictional contacts) fail the bundle.
   let premiumLint = null;
   if (actualFinalData) {
-    premiumLint = scanPremiumLint(actualFinalData.toString('utf8'));
+    premiumLint = scanPremiumLint(actualFinalData.toString('utf8'), { heroArchetype: manifest && manifest.heroArchetype });
     checks.premiumLint = premiumLint.failures.length === 0;
     for (const f of premiumLint.failures) {
       errors.push(`premium-lint: ${f.kind} ${f.detail}`);
@@ -868,6 +881,7 @@ function main() {
         requiredProbes: args['require-probe'] ? String(args['require-probe']).split(',') : undefined,
         baselineCaptures: !!args['baseline-captures'],
         probeExpectations: args['probe-expectations'] ? JSON.parse(readCapped(String(args['probe-expectations']), MAX_TEXT_BYTES).toString('utf8')) : undefined,
+        heroArchetype: typeof args['hero-archetype'] === 'string' ? args['hero-archetype'] : undefined,
       });
     } catch (e) {
       console.log(JSON.stringify({ ok: false, errors: [`init-invalid: ${e.message}`] }));

@@ -238,3 +238,13 @@ round, the operator supplies genuine values (real phone, real counts,
 real reviews with permission) or the page is explicitly labeled a
 specimen. Pricing tables are functional business config and likewise
 operator-confirmed, not lint-verifiable.
+
+Intended-model derivation (operator directive, 2027-01-01): RapidFix is a
+local walk-in repair service; its one downstream event is a booking
+(standard archetype table: local service → bookings/calls →
+outcome+proof-led). The hero visual therefore evidences
+place/team/process — a technician repairing a phone in the lab — not a
+product render: the `.ba` device mockup was a SaaS product-led pattern
+on a local-service surface, which is how it survived ten rounds.
+Round 11 pins `--hero-archetype local-service` at dispatch; premium
+lint then requires a real hero photograph.
