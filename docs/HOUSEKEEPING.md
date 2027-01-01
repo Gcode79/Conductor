@@ -22,18 +22,18 @@ because they collide with preservation doctrine (below).
   CI, docs and fingerprint records. Renaming/moving is a breaking
   change requiring a reference sweep, not a folder shuffle.
 
-## Inventory (2026-12-29 post-F-03, `git ls-files`)
+## Inventory (2026-12-31 post-consolidation, `git ls-files`)
 
 | Area | Tracked files | Notes |
 |---|---|---|
-| `evidence/` | 382 | Evidence of record; see constraints. Trial-output bulk moved to the artifact store (H6) |
-| `test/` | 4,251 | Mostly fixtures |
-| `fixtures/` | 3,436 | Fixture trees |
-| `docs/` | 117 | Incl. 50 `CHECKPOINT-0.2B*.md` |
-| `scripts/` | 90 | 75 under `scripts/iso/` |
+| `evidence/` | 374 | Evidence of record; see constraints. Trial-output bulk moved to the artifact store (H6) |
+| `test/` | 4,262 | Mostly fixtures (`test/fixtures/` seeds; scratch roots gitignored) |
+| `fixtures/` | 34 | Seed fixtures only — 3,405 committed mkdtemp scratch files removed 2026-12-31 (H11) |
+| `docs/` | 37 (29 `.md`) | Living doctrine/specs only; 85 stale docs removed 2026-12-31 (H11) |
+| `scripts/` | 103 | incl. `scripts/iso/` legacy benchmarking tooling |
 | `benchmark-workspace/` | 11 | Tracked broker/evidence JSON (deliberate) |
 | `artifacts/` | 0 (gitignored) | F-03 store: `benchmark-runs/` trial outputs, pinned by `baseline/freeze/benchmark-runs-artifact-manifest.json` |
-| **Total** | **8,432** | Pre-F-03 total was 37,595 (see git history) |
+| **Total** | **4,964** | Pre-F-03 total was 37,595; 2026-12-29 inventory was 8,432 (see git history) |
 
 ## Items
 
@@ -62,6 +62,11 @@ leftover files under `evidence/{adapter,contract,kilo,regression,
 runtime,resource}-test/` were removed. Verified: full battery green
 with zero `evidence/` churn in `git status` afterwards (no restore
 step). `test/fixtures/tmp-*/` also ignored for crash residue.
+Correction (2026-12-31 audit): one churn source survived H4 —
+`test/prerequisites.test.js` kept writing ledgers to tracked
+`evidence/prereq-test/` on every run. Redirected to the gitignored
+`fixtures/isolated/prereq-test` scratch root and the tracked churn
+files removed; battery now leaves `git status` clean (verified).
 
 ### H5 — Checkpoint series consolidation — INDEXED; physical step declined
 50 `docs/CHECKPOINT-0.2B*.md` files (r2–r49b). Additive indexing (H1)

@@ -6,6 +6,18 @@ Local project: `C:\Users\josho\Conductor\Beta-0.2A`
 Scope: zero-spend. No paid service activated, no live inference, no deployment, no benchmark
 execution, no production activation.
 
+**Addendum — 2026-12-31 (supersedes §0 and the gap list below where they conflict):**
+the workflows HAVE executed since 2026-12-28 (regression suite green on
+ubuntu-latest + windows-latest under the portable contained runner,
+validate-definitions enforced in CI); actions are SHA-pinned;
+`regression.yml` is zero-spend by construction (read-only token, no
+installs/secrets). The account's $0 spending limit is a hard operator
+constraint: when free Actions minutes exhaust, jobs refuse to start
+rather than bill — that annotation means quota, not code failure.
+Minute conservation + the $0 self-hosted pivot are codified in
+`docs/HOUSEKEEPING.md` H11/H12. The dated sections below are the
+2026-12-25 migration record, retained as history.
+
 ---
 
 ## 0. Status update — 2026-12-25T07:45Z
