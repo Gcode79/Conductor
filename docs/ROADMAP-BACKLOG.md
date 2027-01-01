@@ -227,6 +227,25 @@ financial controls, authorization, trust anchors).
 
 ---
 
+### C-082 Design content-addressed evidence index — OPEN (design only)
+- Risk: H
+- Acceptance: an additive, versioned SHA-256 content index of reusable fixtures and unique
+  per-run evidence, bound to the source commit and accepted run manifests; exact path/byte
+  reconstruction, run identities, ledger chain, timestamps and independent verification preserved;
+  deterministic serialization, collision/missing-blob checks, atomic publication, tamper negatives
+  and round-trip tests; checkout/materialization time, path count and actual storage measured
+  separately (repeated paths are not Git storage savings); no historical evidence, frozen
+  manifests, Session B or r46 records deleted, moved, overwritten or rewritten.
+- Dependencies: C-001, C-002, C-081; separate operator approval before any prototype (isolated
+  fixtures only); PR #1 verification corrections.
+- Evidence: schema/design decision, read-only inventory, equivalence and negative-control reports.
+- Provenance: operator-filed GitHub issue #21 (additional tracking item, not an original C-ID in
+  the 19-item backlog) transcribed 2027-01-01 to keep backlog and tracker in sync. Implementation
+  is explicitly gated by separate operator authorization; no implementation, live inference, paid
+  activity or production activation is authorized by this entry.
+
+---
+
 ## Milestone 10 — Security qualification
 
 ### C-090 Containment negative controls in CI where reproducible — DONE 2026-12-31
