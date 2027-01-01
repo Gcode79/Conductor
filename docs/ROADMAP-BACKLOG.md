@@ -200,12 +200,21 @@ financial controls, authorization, trust anchors).
 
 ## Milestone 10 — Security qualification
 
-### C-090 Containment negative controls in CI where reproducible
+### C-090 Containment negative controls in CI where reproducible — DONE 2026-12-31
 - Risk: H
 - Acceptance: negative controls that can run without Windows Sandbox are exercised in CI; those
   that cannot are documented as host-only and are not claimed to pass in CI.
 - Dependencies: C-003
 - Evidence: workflow results plus a documented host-only list
+- Resolution: hosted regression runs the portable contained suite
+  (`scripts/run-contained.js test`, Node `--permission`) on ubuntu-latest and windows-latest,
+  exercising broker/launcher fail-closed gates, contained-child network denial, credential-env
+  stripping, .wsb generation validation, and the platform plan matrix (PowerShell gate negatives
+  on the windows job). The host-only list — operator-config/ledger-gated suites, `SKIP_PS_DEFAULTS`
+  cases, real Sandbox/AppContainer launches, and the uncontained-only dialect-proxy pacing case —
+  is documented in `docs/PHASE3-CONTAINMENT-DESIGN.md` section 6 and enforced by
+  `test/containment-ci-coverage.test.js`; the operator-PC `conductor-win` self-hosted dispatch is
+  the only automation that can exercise host-only surfaces, and no hosted run claims them.
 
 ### C-091 Secret scanning and push protection status
 - Risk: H
