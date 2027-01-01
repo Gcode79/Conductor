@@ -18,6 +18,10 @@
 //     (intended business-model archetype pinned at dispatch; premium lint
 //     enforces the matching hero visual — e.g. a local-service hero must
 //     carry a real photograph, not a SaaS device mockup)
+//     [--intent <booking|call|trial|signup|purchase|inquiry|follow>]
+//     ( downstream conversion event pinned at dispatch, pair-validated
+//     against the archetype; premium lint requires a primary hero action
+//     for the pinned intent — everything is built according to intent)
 //     [--probe-expectations <file.json>]  ([{id,field,op,value}] pinned at
 //     dispatch; the checker validates recorded probe VALUES — eq|ne|lt|lte|
 //     gt|gte|exists on a dotted field path — so ok:true means the numbers
@@ -59,7 +63,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {
   pngWidth, expectedPngRawBytes, pngColorStats, decodePngPixels, pngDiffFraction,
-  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES,
+  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES, INTENT_EVENTS, ARCHETYPE_INTENTS,
   MAX_PNG_PIXELS, MAX_PNG_RAW_BYTES,
 } = require('./check-round-bundle-media');
 
@@ -218,7 +222,7 @@ function normalizeProbeExpectations(list) {
   });
 }
 
-function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures, probeExpectations, heroArchetype }) {
+function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures, probeExpectations, heroArchetype, intent }) {
   const widths = (captureWidths || [375, 1440]).map(Number);
   const sections = captureSections || ['hero'];
   const prefix = capturePrefix || 'round';
@@ -257,6 +261,19 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
       throw new TypeError(`heroArchetype must be one of ${[...HERO_ARCHETYPES].join('|')}, got "${heroArchetype}"`);
     }
     manifest.heroArchetype = heroArchetype;
+  }
+  // Intent pinned at dispatch: everything is built according to the
+  // intended downstream event, pair-validated against the archetype
+  // (a trial intent on a local-service booking surface is a mismatch,
+  // however polished the build).
+  if (intent != null) {
+    if (!INTENT_EVENTS.has(intent)) {
+      throw new TypeError(`intent must be one of ${[...INTENT_EVENTS].join('|')}, got "${intent}"`);
+    }
+    if (heroArchetype && ARCHETYPE_INTENTS[heroArchetype] && !ARCHETYPE_INTENTS[heroArchetype].includes(intent)) {
+      throw new TypeError(`intent "${intent}" does not match heroArchetype "${heroArchetype}" (expected one of ${ARCHETYPE_INTENTS[heroArchetype].join('|')})`);
+    }
+    manifest.intent = intent;
   }
   return manifest;
 }
@@ -649,7 +666,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   // floor, hero visual gate, fictional contacts) fail the bundle.
   let premiumLint = null;
   if (actualFinalData) {
-    premiumLint = scanPremiumLint(actualFinalData.toString('utf8'), { heroArchetype: manifest && manifest.heroArchetype });
+    premiumLint = scanPremiumLint(actualFinalData.toString('utf8'), { heroArchetype: manifest && manifest.heroArchetype, intent: manifest && manifest.intent });
     checks.premiumLint = premiumLint.failures.length === 0;
     for (const f of premiumLint.failures) {
       errors.push(`premium-lint: ${f.kind} ${f.detail}`);
@@ -882,6 +899,7 @@ function main() {
         baselineCaptures: !!args['baseline-captures'],
         probeExpectations: args['probe-expectations'] ? JSON.parse(readCapped(String(args['probe-expectations']), MAX_TEXT_BYTES).toString('utf8')) : undefined,
         heroArchetype: typeof args['hero-archetype'] === 'string' ? args['hero-archetype'] : undefined,
+        intent: typeof args.intent === 'string' ? args.intent : undefined,
       });
     } catch (e) {
       console.log(JSON.stringify({ ok: false, errors: [`init-invalid: ${e.message}`] }));

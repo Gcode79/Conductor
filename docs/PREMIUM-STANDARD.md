@@ -178,7 +178,12 @@ as unverified; silence is never coverage.
 ## 8. Design arsenal — by business-model intent
 
 Design capability is selected by what the business must make the
-visitor do. The arsenal (capabilities `design-direction`,
+visitor do. Everything on the surface — hierarchy, visual, motion,
+copy, CTA — is built according to that intent, and the intent is
+pinned at dispatch (`--intent`, pair-validated against
+`--hero-archetype`) so premium lint enforces the match mechanically:
+mismatched pairs fail, and a hero with no primary action for the
+pinned intent fails. The arsenal (capabilities `design-direction`,
 `hero-design`, `motion-design`, `web3d-experiences`,
 `photographic-direction`) composes per intent; every surface ships
 exactly **one signature moment** specified precisely (trigger, phases,
@@ -208,7 +213,7 @@ tokens (type, color, spacing, motion) defined before markup; no pure
 | H4 | Proof adjacency | One checkable proof element (metric, rating, logo strip, tied quote) in the same above-fold section as the claim **[industry]** |
 | H5 | First-paint visibility | Hero text/CTA/media visible on first paint; reveals below the fold only, never delaying LCP **[house]** |
 | H6 | Mobile-first composition | Stacked at 375px with headline, CTA, proof visible without scrolling; desktop expands from mobile **[industry]** |
-| H7 | Judged on the downstream event | Primary conversion event (booking/trial/purchase) declared pre-build; scroll depth/clicks are diagnostics **[industry]** |
+| H7 | Judged on the downstream event | Primary conversion event (booking/trial/purchase) declared pre-build and pinned at dispatch with its archetype (`--intent` + `--hero-archetype`, pair-validated — unpinned or mismatched intent fails dispatch/checker); scroll depth/clicks are diagnostics **[industry]** |
 | H8 | Rendered headline breaks | At every target width the key phrase never hyphen-splits across lines and the last line never strands a single word; breaks fall at phrase boundaries (manual break spans, measure capped in `ch`, or `text-wrap: balance`), verified in rendered output — break points move with viewport, source inspection cannot prove them **[house]** |
 | H9 | Specificity, no adjectives | Headline/support carry zero unquantified superlatives (powerful, seamless, world-class, leading, best-in-class…); every claim carries a number, timeframe, price-from, or guarantee, or is cut; specific counts ("52,847") beat round ones ("50,000+") **[industry]** |
 | H10 | Objection named, risk reversed | The category's baked-in objection is named above the fold and answered in place (local service: firm quote before work starts, free diagnostic; SaaS: no card, cancel anytime); reassurance microcopy adjacent to the primary CTA states what happens next and what proceeding costs **[industry]** |

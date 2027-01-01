@@ -503,9 +503,23 @@ const UNLICENSED_IMG_HOSTS = /(stock\.adobe\.com|ftcdn\.net|dreamstime|istockpho
 
 const HERO_ARCHETYPES = new Set(['local-service', 'saas', 'ecommerce', 'typography', 'immersive']);
 
+// Downstream conversion events from the standard's archetype table
+// (Premium §8): each intent slug is only coherent paired with its
+// business model's archetype — everything is built according to the
+// pinned intent, and a mismatched pair fails closed.
+const INTENT_EVENTS = new Set(['booking', 'call', 'trial', 'signup', 'purchase', 'inquiry', 'follow']);
+const ARCHETYPE_INTENTS = Object.freeze({
+  'local-service': ['booking', 'call'],
+  saas: ['trial', 'signup'],
+  ecommerce: ['purchase'],
+  immersive: ['inquiry'],
+  typography: ['call', 'follow'],
+});
+
 function scanPremiumLint(text, opts) {
   const src = String(text || '');
   const heroArchetype = opts && opts.heroArchetype ? String(opts.heroArchetype) : null;
+  const intent = opts && opts.intent ? String(opts.intent) : null;
   const failures = [];
   const targets = [];
   scanImgTags(src, (tag) => {
@@ -542,8 +556,13 @@ function scanPremiumLint(text, opts) {
   const hero = extractHeroRegion(src);
   if (heroArchetype && !HERO_ARCHETYPES.has(heroArchetype)) {
     failures.push({ kind: 'hero-archetype-unknown', detail: `unknown archetype "${heroArchetype}" pinned in manifest` });
-  } else if (heroArchetype && hero === null) {
-    failures.push({ kind: 'hero-section-missing', detail: `archetype ${heroArchetype} pinned but no hero <section> found` });
+  } else if ((heroArchetype || intent) && hero === null) {
+    failures.push({ kind: 'hero-section-missing', detail: `intent/archetype pinned (${intent || heroArchetype}) but no hero <section> found` });
+  }
+  if (intent && !INTENT_EVENTS.has(intent)) {
+    failures.push({ kind: 'intent-unknown', detail: `unknown intent "${intent}" pinned in manifest` });
+  } else if (intent && heroArchetype && ARCHETYPE_INTENTS[heroArchetype] && !ARCHETYPE_INTENTS[heroArchetype].includes(intent)) {
+    failures.push({ kind: 'intent-archetype-mismatch', detail: `intent "${intent}" is not the downstream event for archetype "${heroArchetype}" (expected one of ${ARCHETYPE_INTENTS[heroArchetype].join('|')})` });
   }
   if (hero !== null) {
     const heroImgs = [];
@@ -580,6 +599,11 @@ function scanPremiumLint(text, opts) {
         failures.push({ kind: 'hero-img-missing-priority', detail: tag.slice(0, 80) });
       }
     });
+    // Intent action: a pinned intent must be actionable above the fold —
+    // the hero carries a primary CTA-classed action or a <button>.
+    if (intent && !/(class\s*=\s*["'][^"']*\b(btn|button|cta)\b[^"']*["'])|(<button[\s>])/i.test(hero)) {
+      failures.push({ kind: 'hero-intent-cta-missing', detail: `pinned intent "${intent}" has no primary CTA action in the hero` });
+    }
     // Archetype match: the hero visual must be the proof type the
     // intended business model calls for. Local-service and ecommerce
     // heroes require a real photograph; a device mockup there is a
@@ -602,6 +626,6 @@ function scanPremiumLint(text, opts) {
 
 module.exports = {
   pngWidth, expectedPngRawBytes, pngColorStats, decodePngPixels, pngDiffFraction,
-  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES,
+  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES, INTENT_EVENTS, ARCHETYPE_INTENTS,
   MAX_PNG_PIXELS, MAX_PNG_RAW_BYTES,
 };

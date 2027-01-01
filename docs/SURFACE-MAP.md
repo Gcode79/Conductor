@@ -21,7 +21,7 @@
 |---|---|---|---|
 | advertising | Advertising & creative performance | Scout, Architect, Builder, Verifier | v1 |
 | dependency-audit | Dependency and licensing audit | Scout, Architect, Security, Reviewer | v1 |
-| design-direction | Premium design direction | Scout, Architect, Reviewer | v5 |
+| design-direction | Premium design direction | Scout, Architect, Reviewer | v6 |
 | hero-design | Hero section systems | Scout, Architect, Builder, Verifier | v5 |
 | implementation | Synthetic implementation | Architect, Builder, Verifier | v4 |
 | marketing | Marketing strategy & funnel | Scout, Architect, Builder, Verifier | v1 |

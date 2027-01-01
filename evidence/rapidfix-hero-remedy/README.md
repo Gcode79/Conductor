@@ -246,5 +246,7 @@ outcome+proof-led). The hero visual therefore evidences
 place/team/process — a technician repairing a phone in the lab — not a
 product render: the `.ba` device mockup was a SaaS product-led pattern
 on a local-service surface, which is how it survived ten rounds.
-Round 11 pins `--hero-archetype local-service` at dispatch; premium
-lint then requires a real hero photograph.
+Round 11 pins `--hero-archetype local-service` with `--intent booking`
+at dispatch (pair-validated against the archetype); premium lint then
+requires a real hero photograph and a primary hero action for the
+booking intent.

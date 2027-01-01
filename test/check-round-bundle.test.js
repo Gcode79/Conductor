@@ -567,6 +567,66 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(Array.isArray(r.warnings) && r.warnings.some((w) => w.startsWith('visual-diff-zero: round-375-hero.png')), JSON.stringify(r.warnings));
   });
 
+  it('intent pinned at dispatch constrains the build: pair validation + hero action (V14)', (t) => {
+    const { scanPremiumLint, initManifest, checkBundle } = require('../scripts/check-round-bundle');
+    const kinds = (html, opts) => scanPremiumLint(html, opts).failures.map((f) => f.kind);
+    const heroBtn = '<section class="hero"><h1>Hi</h1><a class="btn btn-glow" href="#booking">Book</a></section>';
+    // Pinned intent requires a primary hero action.
+    assert.ok(kinds('<section class="hero"><h1>Hi</h1><a class="hero-estimate" href="#x">maybe</a></section>', { intent: 'booking' }).includes('hero-intent-cta-missing'));
+    assert.deepEqual(kinds(heroBtn, { intent: 'booking', heroArchetype: 'local-service' }).filter((k) => k.startsWith('intent') || k === 'hero-intent-cta-missing'), []);
+    assert.deepEqual(kinds('<section class="hero"><button type="button">Call</button></section>', { intent: 'call', heroArchetype: 'typography' }), []);
+    // Pair validation: trial intent on a local-service (booking) surface fails.
+    assert.ok(kinds(heroBtn, { intent: 'trial', heroArchetype: 'local-service' }).includes('intent-archetype-mismatch'));
+    assert.ok(kinds(heroBtn, { intent: 'purchase', heroArchetype: 'saas' }).includes('intent-archetype-mismatch'));
+    assert.ok(kinds('<p>x</p>', { intent: 'bogus' }).includes('intent-unknown'));
+    assert.ok(kinds('<p>x</p>', { intent: 'booking' }).includes('hero-section-missing'), 'intent alone also requires the hero section');
+
+    // Dispatch-time validation: unknown intent and mismatched pairs refuse init.
+    assert.throws(
+      () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), intent: 'bogus' }),
+      /intent must be one of/,
+    );
+    assert.throws(
+      () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), intent: 'trial', heroArchetype: 'local-service' }),
+      /does not match heroArchetype/,
+    );
+    const paired = initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), intent: 'booking', heroArchetype: 'local-service' });
+    assert.equal(paired.intent, 'booking');
+    assert.equal(paired.heroArchetype, 'local-service');
+
+    // Bundle level: a hand-edited mismatched pair in the manifest fails premium lint.
+    const mismatch = run(t, ({ manifest }) => { manifest.heroArchetype = 'saas'; manifest.intent = 'booking'; });
+    assert.equal(mismatch.checks.premiumLint, false);
+    assert.ok(mismatch.errors.some((e) => e.startsWith('premium-lint: intent-archetype-mismatch')), JSON.stringify(mismatch.errors));
+
+    // Bundle level: coherent pair + compliant local-service hero (photo + CTA) passes lint.
+    const compliant = run(t, ({ dir, manifest, disposition }) => {
+      manifest.heroArchetype = 'local-service';
+      manifest.intent = 'booking';
+      const text = '<style>body{background:#fff;color:#000}</style>\n<section class="hero"><figure><img src="data:image/webp;base64,AAAA" alt="Technician repairing a phone" width="900" height="1200" fetchpriority="high"><figcaption>Photo credit: X via Pexels</figcaption></figure><a class="btn btn-glow" href="#booking">Book a repair</a></section>\n';
+      fs.writeFileSync(path.join(dir, 'index.html'), text);
+      disposition.finalSha256 = sha256(Buffer.from(text));
+      disposition.captures[0].capturedForSha256 = disposition.finalSha256;
+    });
+    assert.equal(compliant.checks.premiumLint, true, JSON.stringify(compliant.errors));
+    assert.equal(typeof checkBundle, 'function');
+
+    // CLI: --intent locks with its archetype; a mismatched pair exits 2.
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const src = path.join(dir, 'live.html');
+    fs.writeFileSync(src, 'hello\n');
+    const script = path.join(__dirname, '..', 'scripts', 'check-round-bundle.js');
+    const ok = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--test-folder', path.join(dir, 'round-intent'), '--hero-archetype', 'local-service', '--intent', 'booking', '--nonce', 'n8'], { encoding: 'utf8' });
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    const locked = JSON.parse(fs.readFileSync(path.join(dir, 'round-intent', 'manifest.json'), 'utf8'));
+    assert.equal(locked.intent, 'booking');
+    assert.equal(locked.heroArchetype, 'local-service');
+    const bogus = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--test-folder', path.join(dir, 'round-badpair'), '--hero-archetype', 'local-service', '--intent', 'trial'], { encoding: 'utf8' });
+    assert.equal(bogus.status, 2, bogus.stdout + bogus.stderr);
+    assert.ok(JSON.parse(bogus.stdout).errors.some((e) => e.startsWith('init-invalid: intent')), bogus.stdout);
+  });
+
   it('hero archetype pinned at dispatch enforces the business-model visual (V13)', (t) => {
     const { scanPremiumLint, initManifest } = require('../scripts/check-round-bundle');
     const kinds = (html, archetype) => scanPremiumLint(html, { heroArchetype: archetype }).failures.map((f) => f.kind);
