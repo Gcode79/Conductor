@@ -258,3 +258,36 @@ test('run: CLI refuses caller-supplied arguments', () => {
   const { main } = require('../scripts/iso/qualification-run-r23.js');
   assert.strictEqual(main(['node', 'script', '--artifact', 'C:\\tmp\\x.json']), 7);
 });
+
+test('run: stopProcess reports a terminated child as stopped (pid-liveness probe)', async (t) => {
+  // On POSIX the probe complements kill(pid, 0) with a /proc zombie check.
+  // The contained battery denies /proc reads (outside the fs allowlist), so
+  // an unreaped zombie child reads as alive there — an environmental limit
+  // of the harness, not a code path; production runs are uncontained.
+  if (process.platform === 'linux') {
+    let procReadable = true;
+    try { fs.readFileSync(`/proc/${process.pid}/stat`); } catch { procReadable = false; }
+    if (!procReadable) {
+      t.skip('contained harness denies /proc reads; pid-liveness zombie check unavailable');
+      return;
+    }
+  }
+  const { spawn } = require('node:child_process');
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  try {
+    const stopped = run.stopProcess(child);
+    assert.strictEqual(stopped, true);
+    // Yield so libuv can reap the child before probing by pid again.
+    await new Promise((r) => setTimeout(r, 100));
+    let alive = true;
+    try { process.kill(child.pid, 0); } catch (e) { alive = e.code !== 'ESRCH'; }
+    assert.strictEqual(alive, false, 'child pid must actually be dead');
+  } finally {
+    try { child.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+});
+
+test('run: stopProcess on an already-exited child returns true without hanging', () => {
+  assert.strictEqual(run.stopProcess({ exitCode: 0, signalCode: null, pid: 0 }), true);
+  assert.strictEqual(run.stopProcess(null), true);
+});

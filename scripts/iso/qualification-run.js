@@ -172,17 +172,51 @@ function verifyCorrelation({ runId, auditPath, proofPath, donePath }) {
   return { ok: true, code: 'CORRELATED', detail: null, entries: audit.length };
 }
 
+function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+  } catch (e) {
+    return !(e && e.code === 'ESRCH');
+  }
+  // POSIX: a terminated-but-unreaped child is a zombie and still answers
+  // kill(pid, 0); /proc state 'Z' means dead. Best-effort (Linux) — on
+  // Windows there is no zombie state and the probe above suffices.
+  try {
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+    const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
+    if (state === 'Z') return false;
+  } catch { /* no /proc (non-Linux): the probe result stands */ }
+  return true;
+}
+
 function stopProcess(child) {
   if (!child || child.exitCode !== null || child.signalCode !== null) return true;
+  // Liveness is probed by pid, not only via exitCode/signalCode: the spin
+  // waits below block the event loop, so libuv cannot deliver the
+  // child-exit completion during the spin and exitCode stays null even
+  // after the process has died. process.kill(pid, 0) is a synchronous
+  // syscall and observes the death during the spin. (Live defect:
+  // activation attempt 3 reported BROKER_SURVIVED for a broker that
+  // SIGTERM had in fact terminated.)
+  const pid = child.pid;
+  const gone = () =>
+    child.exitCode !== null || child.signalCode !== null || !processAlive(pid);
   try { child.kill(); } catch { /* already gone */ }
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null || child.signalCode !== null) return true;
+    if (gone()) return true;
     const until = Date.now() + 50;
     while (Date.now() < until) { /* spin */ }
   }
   try { child.kill('SIGKILL'); } catch { /* already gone */ }
-  return child.exitCode !== null || child.signalCode !== null;
+  const killDeadline = Date.now() + 3000;
+  while (Date.now() < killDeadline) {
+    if (gone()) return true;
+    const until = Date.now() + 50;
+    while (Date.now() < until) { /* spin */ }
+  }
+  return gone();
 }
 
 // Preflight. Every mandatory prerequisite is verified BEFORE the authorization is
@@ -446,6 +480,7 @@ module.exports = {
   writeHandoff,
   waitForFile,
   verifyCorrelation,
+  processAlive,
   stopProcess,
   runQualification
 };

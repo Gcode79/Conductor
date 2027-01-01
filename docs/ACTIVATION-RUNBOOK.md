@@ -248,6 +248,19 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   unconsumed and live until 14:50:20Z; supervisor never spawned.
   Recovery: close the stray window, verify no `vmwp`, run the
   orchestrator alone (no re-mint).
+- Supervised attempt 3 verdict (seventeenth return): the
+  orchestrator chain worked end-to-end — sandbox launched in-window,
+  readiness handshake completed, broker spawned. Supervisor verdict
+  `PROOF_ABSENT` (exit 9): correlation passed the audit, run-id and
+  done-marker checks (broker audited run-bound entries; entry ran to
+  completion), but the in-VM Kilo request created no `proof.txt`.
+  Cause is in `live-anonymous-result.txt` / `kilo-run-stderr.txt`
+  (paste pending). `cleanup:BROKER_SURVIVED` was a stopProcess
+  reporting race — the spin waits block exitCode delivery, so a
+  terminated broker still read as alive; fixed with a pid-liveness
+  probe (`processAlive`). Authorization `1f928d2c…` consumed;
+  re-mint unlocks 14:50:20Z; pricing fresh until 2027-01-02T10:55Z.
+  Step 4 not yet satisfied: no verified inference/proof.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
