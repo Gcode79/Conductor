@@ -211,6 +211,16 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   at PF6 `AUTHORIZATION_ALREADY_CONSUMED` with PF3 `PRICING_FRESH`
   and PF5 `PRICING_BOUND` passing — the refreshed pricing binding
   and single-use marker both verified live. Nothing new consumed.
+- Supervised attempt 2 consumed (thirteenth return): mint succeeded
+  (`064a9575-f9ab-428e-baff-7a63b0887be8`), preflight passed,
+  authorization consumed, then `SANDBOX_NOT_READY` again — the
+  Terminal 2 launch landed only after the supervisor had exited.
+  No inference dispatched. Disposition: two-terminal choreography is
+  the defect; replaced by `qualification-live-run.js` (single
+  session: verify → pre-generate .wsb → spawn supervisor → launch
+  sandbox on prepared-dir → await verdict). Re-mint unlocks at the
+  consumed artifact's expiry (2027-01-01T13:49:51Z); pricing fresh
+  until 2027-01-02T10:55Z.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
@@ -271,39 +281,19 @@ node scripts/iso/qualification-authorize.js --authorize
 # (The committed 2026-12-24 artifacts expired 2026-12-24; the minter
 # refuses while a valid authorization exists and overwrites expired ones.)
 
-# 4c. Supervised run — TWO terminals. The supervisor does not launch
-#     Windows Sandbox; it waits up to 300s for sandbox-ready.txt.
-#
-# Terminal 1 (supervisor — no arguments allowed, by design):
-node scripts/iso/qualification-run-r23.js
-# It runs preflight, consumes the authorization, prepares
-# sandbox\results\run-<authorizedRunId> (run-id.txt + broker queue dirs),
-# then waits for sandbox-ready.txt (300s), spawns the host broker with a
-# sanitized environment (5 calls / 120s from the authorization), writes
-# broker-ready.txt, and correlates proof/completion on the done marker.
-# Exit 0 = correlated; 7 = authorization refused; 8 = results dir
-# refused; 9 = launch/correlation failure (incl. SANDBOX_NOT_READY).
-#
-# Terminal 2 (launch the sandbox during Terminal 1's readiness window;
-# Terminal 2 (launch the sandbox during Terminal 1's readiness window).
-# Read the minted run id from the authorization artifact — no transcription
-# (a literal `<mintedRunId>` placeholder pasted into PowerShell is a parser
-# error — observed in the seventh return):
-# Precondition: close any other open Windows Sandbox window first —
-# Windows Sandbox is single-instance; a stray VM blocks the launch.
-# Terminal 2 (watcher — launches the sandbox the moment the supervisor
-# prepares the run dir; fire it BEFORE Terminal 1 mints, it waits safely):
-$runId = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
-$initial = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
-while (((Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId) -eq $initial) { Start-Sleep 2 }
-while (-not (Test-Path "sandbox\results\run-$((Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId)\run-id.txt")) { Start-Sleep 2 }
-$runId = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
-node scripts/iso/qualification-wsb.js --run-id $runId
-Start-Process C:\Windows\System32\WindowsSandbox.exe -ArgumentList (Resolve-Path "sandbox\generated\conductor-live-qualification-$runId.wsb").Path
-# The in-VM entry writes sandbox-ready.txt, waits for broker-ready.txt,
-# then makes the single genuine Kilo request via shim -> broker queue.
-# Never launch a .wsb whose mapped results dir does not exist:
-# that fails sandbox init with 0x80070002 (observed, see diagnosis).
+# 4c. Supervised run — SINGLE terminal via the orchestrator.
+#     (Two consumed authorizations were burned on two-terminal launch
+#     timing, SANDBOX_NOT_READY; qualification-live-run.js removes the
+#     human from the loop: it verifies the minted authorization and
+#     that no other Sandbox VM is running, pre-generates the .wsb,
+#     spawns the r23 supervisor, launches Windows Sandbox the moment
+#     the supervisor prepares the run dir — well inside the 300s
+#     readiness window — then passes the supervisor verdict through.)
+node scripts/iso/qualification-live-run.js --authorize-run
+# exit 0 = correlated; 7/8/9 = supervisor refusal/failure codes passed
+# through; 2 = orchestrator refusal (nothing spawned or consumed).
+# The supervisor remains the sole authority for budget/deadline/
+# dispatch; this script never mints and never widens a limit.
 ```
 
 Acceptance (all seven from the plan): genuine Kilo request traverses
