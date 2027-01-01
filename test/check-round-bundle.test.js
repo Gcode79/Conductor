@@ -558,13 +558,94 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(r.errors.some((e) => e.startsWith('contrast-stylesheet: no opaque')), JSON.stringify(r.errors));
   });
 
-  it('pixel-identical baseline captures warn while hunks are claimed (V7)', (t) => {
+  it('pixel-identical baseline captures warn while hunks are claimed but unmapped to the section (V7)', (t) => {
     const r = run(t, ({ dir, manifest }) => {
       manifest.requiredCaptures[0].baselineFile = 'round-base-375-hero.png';
       fs.writeFileSync(path.join(dir, 'round-base-375-hero.png'), fs.readFileSync(path.join(dir, 'round-375-hero.png')));
     });
     assert.equal(r.visualDiff['round-375-hero.png'].changedFraction, 0);
+    assert.deepEqual(r.visualDiff['round-375-hero.png'].mappedVisualHunks, []);
     assert.ok(Array.isArray(r.warnings) && r.warnings.some((w) => w.startsWith('visual-diff-zero: round-375-hero.png')), JSON.stringify(r.warnings));
+    assert.equal(r.ok, true, JSON.stringify(r.errors));
+  });
+
+  it('pixel-identical capture fails hard when a visual hunk maps to its section (V7 completed)', (t) => {
+    const build = (startHeroLine, finalHeroLine, mode) => run(t, ({ dir, manifest, disposition }) => {
+      const style = '<style>body{background:#fff;color:#000}</style>';
+      const startText = [style, '<main>', '<section class="hero" id="hero">', startHeroLine, '</section>', '</main>'].join('\n') + '\n';
+      const finalText = [style, '<main>', '<section class="hero" id="hero">', finalHeroLine, '</section>', '</main>'].join('\n') + '\n';
+      fs.writeFileSync(path.join(dir, 'baseline.html'), startText);
+      fs.writeFileSync(path.join(dir, 'index.html'), finalText);
+      manifest.startingSha256 = sha256(Buffer.from(startText));
+      manifest.startingSize = Buffer.from(startText).length;
+      disposition.startingSha256 = manifest.startingSha256;
+      disposition.finalSha256 = sha256(Buffer.from(finalText));
+      disposition.captures[0].capturedForSha256 = disposition.finalSha256;
+      disposition.hunks = [{ index: 1, defectId: 'HERO-1' }];
+      manifest.requiredCaptures[0].baselineFile = 'round-base-375-hero.png';
+      const bytes = mode === 'same'
+        ? fs.readFileSync(path.join(dir, 'round-375-hero.png'))
+        : solidPng(375, 64);
+      fs.writeFileSync(path.join(dir, 'round-base-375-hero.png'), bytes);
+    });
+    // Visual hero text change + pixel-identical hero capture: hard fail.
+    const same = build('<h1>Old headline</h1>', '<h1>New headline</h1>', 'same');
+    assert.equal(same.ok, false, JSON.stringify(same.errors));
+    assert.equal(same.checks.captures, false);
+    assert.equal(same.checks.verdictConsistent, false);
+    assert.deepEqual(same.visualDiff['round-375-hero.png'].mappedVisualHunks, [1]);
+    assert.ok(same.errors.some((e) => e.startsWith('visual-diff-zero: round-375-hero.png') && e.includes('map to section "hero"')), JSON.stringify(same.errors));
+    // Same mapped change with a genuinely changed capture: passes, mapping still recorded.
+    const changed = build('<h1>Old headline</h1>', '<h1>New headline</h1>', 'solid');
+    assert.equal(changed.ok, true, JSON.stringify(changed.errors));
+    assert.ok(changed.visualDiff['round-375-hero.png'].changedFraction > 0);
+    assert.deepEqual(changed.visualDiff['round-375-hero.png'].mappedVisualHunks, [1]);
+    // Script-only edit inside the hero: behavior hunk, pixels legitimately
+    // unchanged — warning-level, not a hard fail.
+    const script = build('<script>var a = 1;</script>', '<script>var a = 2;</script>', 'same');
+    assert.equal(script.ok, true, JSON.stringify(script.errors));
+    assert.deepEqual(script.visualDiff['round-375-hero.png'].mappedVisualHunks, []);
+    assert.ok(script.warnings.some((w) => w.startsWith('visual-diff-zero:')), JSON.stringify(script.warnings));
+    // Aria-label-only edit inside the hero: non-visual, warning-level.
+    const aria = build('<button aria-label="Old">Go</button>', '<button aria-label="New">Go</button>', 'same');
+    assert.equal(aria.ok, true, JSON.stringify(aria.errors));
+    assert.deepEqual(aria.visualDiff['round-375-hero.png'].mappedVisualHunks, []);
+  });
+
+  it('hunk-range and landmark primitives map mechanically (V7 units)', () => {
+    const { computeHunkRanges, landmarkRanges, hunkIsVisual } = require('../scripts/check-round-bundle');
+    const cases = [
+      [['a', 'b', 'c'], ['a', 'B', 'c']],
+      [['a', 'b', 'c'], ['a', 'c']],
+      [['a', 'c'], ['a', 'b', 'c']],
+      [['x'], ['y']],
+      [[], ['n1']],
+      [['n1'], []],
+    ];
+    for (const [a, b] of cases) {
+      const ranges = computeHunkRanges(a, b);
+      assert.equal(ranges.length, computeHunks(a, b), JSON.stringify([a, b]));
+      assert.equal(ranges[0].index, 1);
+    }
+    const landmarks = landmarkRanges([
+      '<main>',
+      '<section class="hero" id="hero">',
+      '<footer class="review-meta">x</footer>',
+      '</section>',
+      '</main>',
+      '<footer class="site-footer">foot</footer>',
+    ]);
+    const hero = landmarks.find((l) => l.names.has('hero'));
+    assert.ok(hero && hero.start === 2 && hero.end === 4);
+    const nestedFooter = landmarks.find((l) => l.names.has('review-meta'));
+    assert.equal(nestedFooter.names.has('footer'), false, 'nested landmark gets no bare tag alias');
+    const siteFooter = landmarks.find((l) => l.names.has('site-footer'));
+    assert.equal(siteFooter.names.has('footer'), true, 'outermost landmark keeps its tag alias');
+    assert.equal(hunkIsVisual({ deleted: ['<h1>Old</h1>'], added: ['<h1>New</h1>'] }), true);
+    assert.equal(hunkIsVisual({ deleted: ['<div class="a">x</div>'], added: ['<div class="b">x</div>'] }), true);
+    assert.equal(hunkIsVisual({ deleted: ['<script>var a=1</script>'], added: ['<script>var a=2</script>'] }), false);
+    assert.equal(hunkIsVisual({ deleted: ['<button aria-label="Old">Go</button>'], added: ['<button aria-label="New">Go</button>'] }), false);
+    assert.equal(hunkIsVisual({ deleted: ['<a href="#a">Go</a>'], added: ['<a href="#b">Go</a>'] }), false);
   });
 
   it('intent pinned at dispatch constrains the build: pair validation + hero action (V14)', (t) => {

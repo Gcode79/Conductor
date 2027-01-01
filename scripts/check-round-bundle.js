@@ -29,7 +29,11 @@
 //     were right, not merely present. Round 9 P7: a wrong-target probe
 //     passed presence checks with a meaningless value.)
 //     [--baseline-captures]  (declare <prefix>-base-<w>-<section>.png pairs;
-//     checker requires them and pixel-diffs against the candidate captures)
+//     checker requires them and pixel-diffs against the candidate captures;
+//     a pixel-identical pair FAILS (visual-diff-zero) when a computed visual
+//     hunk mechanically maps to that capture's section — hunk ranges from
+//     the diff, landmark sections from the final source, script/comment/
+//     aria-only edits classified non-visual; unmapped hunks warn, V7)
 //   node scripts/check-round-bundle.js --build-report --manifest <manifest.json>
 //     [--probe-log <probe-log.json>] [--verdict accept|reject] [--out <report.md>] [--force]
 //     (scaffolds report.md + conductor-disposition from disk — the producer
@@ -123,7 +127,7 @@ function parseDisposition(reportText) {
 // bundle closed with a reason.
 const MAX_DIFF_CELLS = 64 * 1024 * 1024;
 
-function computeHunks(aLines, bLines) {
+function computeHunkRanges(aLines, bLines) {
   let lo = 0;
   const minLen = Math.min(aLines.length, bLines.length);
   while (lo < minLen && aLines[lo] === bLines[lo]) lo++;
@@ -150,23 +154,119 @@ function computeHunks(aLines, bLines) {
         : Math.max(dp[(i + 1) * width + j], dp[i * width + (j + 1)]);
     }
   }
-  const ops = [];
+  const ranges = [];
+  let cur = null;
   let i = 0;
   let j = 0;
+  const flush = () => {
+    if (!cur) return;
+    if (cur.finalStart === null) cur.finalStart = cur.anchor; // pure deletion
+    if (cur.finalEnd === null) cur.finalEnd = cur.finalStart;
+    ranges.push(cur);
+    cur = null;
+  };
+  const begin = () => {
+    cur = { deleted: [], added: [], finalStart: null, finalEnd: null, anchor: Math.min(lo + j + 1, bLines.length) || 1 };
+  };
   while (i < n && j < m) {
-    if (a[i] === b[j]) { ops.push(0); i++; j++; }
-    else if (dp[(i + 1) * width + j] >= dp[i * width + (j + 1)]) { ops.push(-1); i++; }
-    else { ops.push(1); j++; }
+    if (a[i] === b[j]) { flush(); i++; j++; }
+    else if (dp[(i + 1) * width + j] >= dp[i * width + (j + 1)]) {
+      if (!cur) begin();
+      cur.deleted.push(a[i]); i++;
+    } else {
+      if (!cur) begin();
+      cur.added.push(b[j]);
+      const lineNo = lo + j + 1;
+      if (cur.finalStart === null) cur.finalStart = lineNo;
+      cur.finalEnd = lineNo;
+      j++;
+    }
   }
-  while (i < n) { ops.push(-1); i++; }
-  while (j < m) { ops.push(1); j++; }
-  let hunks = 0;
-  let inHunk = false;
-  for (const op of ops) {
-    if (op === 0) inHunk = false;
-    else if (!inHunk) { hunks++; inHunk = true; }
+  while (i < n) { if (!cur) begin(); cur.deleted.push(a[i]); i++; }
+  while (j < m) {
+    if (!cur) begin();
+    cur.added.push(b[j]);
+    const lineNo = lo + j + 1;
+    if (cur.finalStart === null) cur.finalStart = lineNo;
+    cur.finalEnd = lineNo;
+    j++;
   }
-  return hunks;
+  flush();
+  ranges.forEach((r, idx) => { r.index = idx + 1; delete r.anchor; });
+  return ranges;
+}
+
+function computeHunks(aLines, bLines) {
+  return computeHunkRanges(aLines, bLines).length;
+}
+
+// Hunk->section mapping (V7 completion): a hunk is visual when its
+// deleted/added text still differs after removing what cannot change
+// pixels — script bodies, HTML comments, and non-rendering attributes
+// (aria-*, data-*, title, alt, href, tabindex, role). Whitespace-only
+// edits likewise normalize away.
+const NONVISUAL_ATTR_RE = /\b(?:aria-[a-z0-9_-]+|data-[a-z0-9_-]+|title|alt|href|tabindex|role)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi;
+function normalizedHunkText(lines) {
+  return String((lines || []).join('\n'))
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
+    .replace(NONVISUAL_ATTR_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function hunkIsVisual(hunk) {
+  return normalizedHunkText(hunk.deleted) !== normalizedHunkText(hunk.added);
+}
+
+// Landmark ranges in the final source: every section/header/footer/
+// main element (<main> wraps sections in real pages, so ranges nest).
+// A line belongs to all enclosing landmarks; specific names (id,
+// class tokens, data-section) count at any depth, while the bare tag
+// name counts only for an outermost landmark — otherwise a nested
+// <footer class="review-meta"> inside a reviews section would claim
+// the site-footer capture's name.
+const LANDMARK_RE = /<(\/?)(section|header|footer|main)\b([^>]*)>/gi;
+function landmarkRanges(lines) {
+  const text = (lines || []).join('\n');
+  const starts = [];
+  let off = 0;
+  for (const line of lines || []) { starts.push(off); off += line.length + 1; }
+  const lineOf = (idx) => {
+    let lo = 0; let hi = starts.length - 1; let ans = 0;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (starts[mid] <= idx) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+    return ans + 1;
+  };
+  const namesOf = (tag, attrs, outermost) => {
+    const names = new Set(outermost ? [tag.toLowerCase()] : []);
+    const get = (re) => { const m = String(attrs || '').match(re); return m ? m[1] : null; };
+    const id = get(/\bid\s*=\s*["']([^"']+)["']/i);
+    if (id) names.add(id.toLowerCase());
+    const ds = get(/\bdata-section\s*=\s*["']([^"']+)["']/i);
+    if (ds) names.add(ds.toLowerCase());
+    const cls = get(/\bclass\s*=\s*["']([^"']+)["']/i);
+    if (cls) for (const tok of cls.split(/\s+/)) if (tok) names.add(tok.toLowerCase());
+    return names;
+  };
+  const ranges = [];
+  const stack = [];
+  LANDMARK_RE.lastIndex = 0;
+  let m;
+  while ((m = LANDMARK_RE.exec(text)) !== null) {
+    const closing = m[1] === '/';
+    const tag = m[2].toLowerCase();
+    const selfClosing = /\/\s*$/.test(m[3] || '');
+    if (!closing && !selfClosing) {
+      stack.push({ tag, names: namesOf(tag, m[3], stack.length === 0), start: lineOf(m.index) });
+    } else if (closing) {
+      for (let k = stack.length - 1; k >= 0; k--) {
+        if (stack[k].tag !== tag) continue;
+        while (stack.length > k) ranges.push({ ...stack.pop(), end: lineOf(m.index) });
+        break;
+      }
+    }
+  }
+  while (stack.length) ranges.push({ ...stack.pop(), end: (lines || []).length });
+  return ranges;
 }
 
 
@@ -363,14 +463,27 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   checks.identity = identityOk && !!disposition;
 
   // Diff map: computed hunks vs mapped rows, exactly 1..N, each mapped.
+  // Hunk ranges also feed the visual-diff gate below: each computed
+  // hunk is mechanically mapped to the landmark section(s) its final
+  // lines fall in, and classified visual vs non-visual — the mapping
+  // is derived from disk, never asserted by the producer (V7).
   let diffOk = false;
+  let hunkMap = null;
   if (actualStartData && actualFinalData && disposition) {
     let computed = null;
     try {
-      computed = computeHunks(
-        actualStartData.toString('utf8').split(/\r?\n/),
-        actualFinalData.toString('utf8').split(/\r?\n/),
-      );
+      const aLines = actualStartData.toString('utf8').split(/\r?\n/);
+      const bLines = actualFinalData.toString('utf8').split(/\r?\n/);
+      const ranges = computeHunkRanges(aLines, bLines);
+      computed = ranges.length;
+      const landmarks = landmarkRanges(bLines);
+      hunkMap = ranges.map((r) => {
+        const names = new Set();
+        for (const lm of landmarks) {
+          if (r.finalStart <= lm.end && lm.start <= r.finalEnd) for (const nm of lm.names) names.add(nm);
+        }
+        return { index: r.index, visual: hunkIsVisual(r), sections: [...names] };
+      });
     } catch (e) {
       errors.push(`diff-too-large: ${e.message}`);
     }
@@ -461,13 +574,34 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
               const d = pngDiffFraction(bBuf, buf);
               if (!d) { errors.push(`visual-diff-unverifiable: ${req.file} vs ${req.baselineFile}`); capturesOk = false; }
               else {
-                visualDiff[req.file] = { baselineFile: req.baselineFile, changedFraction: d.changedFraction, heightBaseline: d.heightA, heightCandidate: d.heightB };
-                // Pixel-identical to baseline while hunks are claimed:
-                // warn-level (behavior-only hunks legitimately change
-                // no pixels; a hard fail needs hunk-to-section mapping).
+                // V7 completion: which computed hunks mechanically map
+                // (final-source landmark + visual classification) to
+                // this capture's section? Section identity comes from
+                // req.section, else filename tokens (hand-written
+                // manifests) — never from the producer's disposition.
+                const fileTokens = String(req.file).split(/[-_.]/).map((s) => s.toLowerCase()).filter(Boolean);
+                const wanted = new Set(fileTokens);
+                if (req.section) wanted.add(String(req.section).toLowerCase());
+                const mappedVisual = (hunkMap || [])
+                  .filter((h) => h.visual && h.sections.some((s) => wanted.has(s)))
+                  .map((h) => h.index);
+                visualDiff[req.file] = {
+                  baselineFile: req.baselineFile,
+                  changedFraction: d.changedFraction,
+                  heightBaseline: d.heightA,
+                  heightCandidate: d.heightB,
+                  ...(req.section ? { section: req.section } : {}),
+                  mappedVisualHunks: mappedVisual,
+                };
                 const hunkCount = disposition && Array.isArray(disposition.hunks) ? disposition.hunks.length : 0;
-                if (d.changedFraction === 0 && hunkCount > 0) {
-                  warnings.push(`visual-diff-zero: ${req.file} identical to baseline ${req.baselineFile} while ${hunkCount} hunks claimed`);
+                if (d.changedFraction === 0 && mappedVisual.length) {
+                  errors.push(`visual-diff-zero: ${req.file} pixel-identical to baseline ${req.baselineFile} while visual hunk(s) ${mappedVisual.join(',')} map to section "${req.section || fileTokens[fileTokens.length - 1]}"`);
+                  capturesOk = false;
+                } else if (d.changedFraction === 0 && hunkCount > 0) {
+                  // Hunks claimed but none mechanically map visually to
+                  // this section (behavior/non-visual CSS/script or
+                  // other-section edits): reviewer-visible warning.
+                  warnings.push(`visual-diff-zero: ${req.file} identical to baseline ${req.baselineFile} while ${hunkCount} hunks claimed (none mapped visually to this section)`);
                 }
               }
             }
@@ -943,4 +1077,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, normalizeProbeExpectations, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped, MAX_TEXT_BYTES, MAX_DIFF_CELLS };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, computeHunkRanges, landmarkRanges, hunkIsVisual, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, normalizeProbeExpectations, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped, MAX_TEXT_BYTES, MAX_DIFF_CELLS };

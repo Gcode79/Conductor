@@ -809,9 +809,12 @@ implemented at the named seam — never scattered ad hoc through step bodies.
     the paired baseline PNG per required capture and pixel-diffs it
     against the candidate capture (per-channel tolerance; heights may
     differ), reporting the changed-pixel fraction per pair in
-    `visualDiff` for the reviewer to map against claimed hunks —
-    presence, width, and decodability fail closed like any required
-    capture. Computable premium rows are also linted from source
+    `visualDiff` — presence, width, and decodability fail closed
+    like any required capture, and a pixel-identical pair fails
+    outright when a computed visual hunk mechanically maps to that
+    capture's section (hunk ranges from the diff × landmark ranges
+    in the final source; script/comment/aria-only edits classify
+    non-visual and stay warn-level). Computable premium rows are also linted from source
     (`premium-lint`): `<img>` without an alt attribute and `:focus`
     rules removing the outline with no compensating indicator fail
     the bundle; sub-44px tap-target declarations on interactive
