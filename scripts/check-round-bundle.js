@@ -410,8 +410,16 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
       }
     }
     const requiredFiles = new Set(manifest.requiredCaptures.map((r) => norm(r.file)));
+    // Declared baseline pairs are validated in the pair block above and
+    // belong to the baseline seam: never swept into the candidate
+    // duplicate-content grouping. (Older scaffolds listed them as
+    // extras; in verification-only rounds starting==final, so every
+    // pair is legitimately byte-identical and must not collide.)
+    const baselineFiles = new Set(
+      manifest.requiredCaptures.map((r) => r.baselineFile).filter(Boolean).map((f) => norm(f)),
+    );
     for (const entry of dispCaps) {
-      if (!entry || !entry.file || requiredFiles.has(norm(entry.file))) continue;
+      if (!entry || !entry.file || requiredFiles.has(norm(entry.file)) || baselineFiles.has(norm(entry.file))) continue;
       if (escapesBase(res(entry.file))) { errors.push(`bundle-escape: capture ${entry.file} resolves outside the test folder`); capturesOk = false; continue; }
       let buf = null;
       try { buf = readCapped(res(entry.file)); }
@@ -633,7 +641,14 @@ function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, fo
 
   const norm = (p) => String(p || '').replace(/\\/g, '/');
   const required = Array.isArray(manifest.requiredCaptures) ? manifest.requiredCaptures : [];
-  const requiredFiles = new Set(required.map((r) => norm(r.file)));
+  const requiredFiles = new Set();
+  for (const r of required) {
+    requiredFiles.add(norm(r.file));
+    // Declared baseline pairs are not candidate extras: listing them
+    // under capturedForSha256=final collides every pair in the
+    // duplicate-content gate when starting==final (verification-only).
+    if (r.baselineFile) requiredFiles.add(norm(r.baselineFile));
+  }
   const captures = [];
   const missingCaptures = [];
   const widthMismatches = [];

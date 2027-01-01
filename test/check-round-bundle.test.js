@@ -577,6 +577,41 @@ describe('check-round-bundle: capture failures fail closed', () => {
     assert.ok(r.errors.some((e) => e.startsWith('capture-duplicate-content')), JSON.stringify(r.errors));
   });
 
+  it('declared baseline pair listed as extra does not trip duplicate-content (verification-only seam)', (t) => {
+    // Round 9: starting==final, so each baseline/candidate pair is
+    // legitimately byte-identical. Older scaffolds listed the baseline
+    // PNG among disposition captures; the checker must not group it
+    // with candidates (the pair block validates it instead).
+    const r = run(t, ({ dir, manifest, disposition, finalHash }) => {
+      manifest.requiredCaptures[0].baselineFile = 'round-base-375-hero.png';
+      fs.writeFileSync(path.join(dir, 'round-base-375-hero.png'), fs.readFileSync(path.join(dir, 'round-375-hero.png')));
+      disposition.captures.push({ file: 'round-base-375-hero.png', width: 375, capturedForSha256: finalHash });
+    });
+    assert.equal(r.ok, true, JSON.stringify(r.errors));
+    assert.equal(r.visualDiff['round-375-hero.png'].changedFraction, 0);
+  });
+
+  it('--build-report excludes declared baseline PNGs from disposition extras', (t) => {
+    const { buildReport } = require('../scripts/check-round-bundle');
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const text = 'same\n';
+    fs.writeFileSync(path.join(dir, 'baseline.html'), text);
+    fs.writeFileSync(path.join(dir, 'index.html'), text);
+    const manifest = initManifest({
+      startingFile: 'baseline.html', startingData: Buffer.from(text), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round9', nonce: 'n', baselineCaptures: true,
+    });
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+    fs.writeFileSync(path.join(dir, 'round9-375-hero.png'), pngBuffer(375));
+    fs.writeFileSync(path.join(dir, 'round9-base-375-hero.png'), pngBuffer(375));
+    const r = buildReport({ manifestPath: path.join(dir, 'manifest.json'), baseDir: dir, verdict: 'accept' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.extras, 0);
+    const reportText = fs.readFileSync(path.join(dir, 'report.md'), 'utf8');
+    assert.ok(!reportText.includes('round9-base-375-hero.png'), 'baseline seam leaked into disposition captures');
+  });
+
   it('blank/error-page diversity signature fails even with unique bytes', (t) => {
     const r = run(t, ({ dir }) => {
       fs.writeFileSync(path.join(dir, 'round-375-hero.png'), solidPng(375, 64));
