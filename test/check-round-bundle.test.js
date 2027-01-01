@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { spawnSync } = require('node:child_process');
-const { checkBundle, initManifest, computeHunks, pngColorStats, sha256 } = require('../scripts/check-round-bundle');
+const { checkBundle, initManifest, computeHunks, pngColorStats, sha256, scanStylesheetContrast, scanPremiumLint } = require('../scripts/check-round-bundle');
 
 function chunk(type, data) {
   const len = Buffer.alloc(4);
@@ -857,5 +857,45 @@ describe('computeHunks complexity bound (audit pass 2027-01-01)', () => {
     assert.equal(r.ok, false);
     assert.equal(r.checks.diffMap, false);
     assert.ok(r.errors.some((e) => e.startsWith('diff-too-large')), JSON.stringify(r.errors));
+  });
+});
+
+describe('checker scans: linear-time behaviour (audit pass 2027-01-01)', () => {
+  it('pinned semantics preserved: contrast failure, token pairs, premium lint', () => {
+    const c = scanStylesheetContrast('<style>body{background:#fff} .x{color:#777;background:#fff}</style>');
+    assert.deepEqual(c.failures, [{ selector: '.x', fg: '#777', bg: '#fff', ratio: 4.48, threshold: 4.5, fontSizePx: null }]);
+    // Quirk preserved: a body background without a trailing ';' runs
+    // past '}' in the original pattern, so no base token is found.
+    assert.deepEqual(scanStylesheetContrast('<style>body{background:#fff} .x{color:#000;background:#fff}</style>').tokenPairs, []);
+    assert.deepEqual(
+      scanStylesheetContrast('<style>:root{--ink:#111111} body{background:#fff;} .x{color:#000;background:#fff}</style>').tokenPairs,
+      [{ token: '--ink', on: '#fff', ratio: 18.88, passesAA: true }],
+    );
+    const p = scanPremiumLint('<img src=x><style>a:focus{outline:none} button{min-height:20px}</style>');
+    assert.deepEqual(p.failures, [
+      { kind: 'img-missing-alt', detail: '<img src=x>' },
+      { kind: 'focus-outline-none', detail: 'a:focus' },
+    ]);
+    assert.deepEqual(p.targets, [{ selector: 'button', property: 'min-height', px: 20 }]);
+  });
+
+  it('brace-free 200k-line text scans empty without quadratic blow-up', () => {
+    // The original rule regex needed ~6 s per scan at 9k lines and
+    // ~33 s at 20k (quadratic retry); at 200k lines it would stall
+    // the suite for the better part of an hour. Completion here is
+    // the regression guard; results must be empty.
+    const big = Array.from({ length: 200000 }, (_, i) => `line-${i}`).join('\n');
+    assert.deepEqual(scanPremiumLint(big), { failures: [], targets: [] });
+    assert.deepEqual(scanStylesheetContrast(big), { failures: [], tokenPairs: [] });
+  });
+
+  it('unterminated <img fragments do not stall the premium scan', () => {
+    const evil = ('<img ' + 'x'.repeat(1000)).repeat(2000);
+    assert.deepEqual(scanPremiumLint(evil), { failures: [], targets: [] });
+  });
+
+  it('unterminated body{ fragments do not stall the contrast scan', () => {
+    const evil = ('body{' + 'x'.repeat(1000)).repeat(2000);
+    assert.deepEqual(scanStylesheetContrast(evil), { failures: [], tokenPairs: [] });
   });
 });
