@@ -18,10 +18,11 @@
 //     (intended business-model archetype pinned at dispatch; premium lint
 //     enforces the matching hero visual — e.g. a local-service hero must
 //     carry a real photograph, not a SaaS device mockup)
-//     [--intent <booking|call|trial|signup|purchase|inquiry|follow>]
-//     ( downstream conversion event pinned at dispatch, pair-validated
-//     against the archetype; premium lint requires a primary hero action
-//     for the pinned intent — everything is built according to intent)
+//     [--intent <slug>]  (downstream conversion event derived per dispatch
+//     from the user's intent and pinned at dispatch; known events are
+//     pair-validated against the archetype, custom slugs permitted;
+//     premium lint requires a primary hero action for the pinned intent
+//     — everything is built according to intent, no default archetype)
 //     [--probe-expectations <file.json>]  ([{id,field,op,value}] pinned at
 //     dispatch; the checker validates recorded probe VALUES — eq|ne|lt|lte|
 //     gt|gte|exists on a dotted field path — so ok:true means the numbers
@@ -63,7 +64,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {
   pngWidth, expectedPngRawBytes, pngColorStats, decodePngPixels, pngDiffFraction,
-  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES, INTENT_EVENTS, ARCHETYPE_INTENTS,
+  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES, INTENT_EVENTS, ARCHETYPE_INTENTS, SLUG_RE,
   MAX_PNG_PIXELS, MAX_PNG_RAW_BYTES,
 } = require('./check-round-bundle-media');
 
@@ -257,8 +258,8 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
   // be the proof type the intended model calls for (local-service =
   // real place/team/process photography, not a SaaS device mockup).
   if (heroArchetype != null) {
-    if (!HERO_ARCHETYPES.has(heroArchetype)) {
-      throw new TypeError(`heroArchetype must be one of ${[...HERO_ARCHETYPES].join('|')}, got "${heroArchetype}"`);
+    if (typeof heroArchetype !== 'string' || !SLUG_RE.test(heroArchetype)) {
+      throw new TypeError(`heroArchetype must be a slug ([a-z][a-z0-9-]*, e.g. ${[...HERO_ARCHETYPES].join('|')} or a custom model slug), got "${heroArchetype}"`);
     }
     manifest.heroArchetype = heroArchetype;
   }
@@ -267,10 +268,10 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
   // (a trial intent on a local-service booking surface is a mismatch,
   // however polished the build).
   if (intent != null) {
-    if (!INTENT_EVENTS.has(intent)) {
-      throw new TypeError(`intent must be one of ${[...INTENT_EVENTS].join('|')}, got "${intent}"`);
+    if (typeof intent !== 'string' || !SLUG_RE.test(intent)) {
+      throw new TypeError(`intent must be a slug ([a-z][a-z0-9-]*, e.g. ${[...INTENT_EVENTS].join('|')} or a custom event slug), got "${intent}"`);
     }
-    if (heroArchetype && ARCHETYPE_INTENTS[heroArchetype] && !ARCHETYPE_INTENTS[heroArchetype].includes(intent)) {
+    if (INTENT_EVENTS.has(intent) && heroArchetype && ARCHETYPE_INTENTS[heroArchetype] && !ARCHETYPE_INTENTS[heroArchetype].includes(intent)) {
       throw new TypeError(`intent "${intent}" does not match heroArchetype "${heroArchetype}" (expected one of ${ARCHETYPE_INTENTS[heroArchetype].join('|')})`);
     }
     manifest.intent = intent;

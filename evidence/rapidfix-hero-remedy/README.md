@@ -249,13 +249,19 @@ on a local-service surface, which is how it survived ten rounds.
 Round 11 pins `--hero-archetype local-service` with `--intent booking`
 at dispatch (pair-validated against the archetype); premium lint then
 requires a real hero photograph and a primary hero action for the
-booking intent.
+booking intent. These pins are this specimen's derivation — RapidFix
+is a Conductor test fixture, not a template: future surfaces derive
+archetype and intent from their own user's business model at dispatch
+(custom slugs permitted; no Conductor-wide default).
 
 ### Round 11 dispatch (operator/Kilo)
 
-Blocking operator inputs first (genuine data, per the inventory above):
-real phone number, real stats, real reviews — or an explicit specimen
-label on the page. Photo selection follows photographic-direction v2
+Data note: this page is a Conductor test specimen (operator clarified
+2027-01-01), so its fixture stats/reviews/number stand as test content
+for test rounds and are not presented as a real business's verified
+claims; genuine-data requirements apply per user at their own dispatch
+if a real surface ever ships from this template. Photo selection
+follows photographic-direction v2
 by codified checklist (genuine assets first, then verified
 free-license libraries; `SYNTHETIC_EXTERNAL` fixture selections never
 count as provenance — gate on `usableAsProvenance`).

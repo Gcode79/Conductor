@@ -501,7 +501,13 @@ function imgAttr(tag, name) {
 
 const UNLICENSED_IMG_HOSTS = /(stock\.adobe\.com|ftcdn\.net|dreamstime|istockphoto|123rf\.com|shutterstock|gettyimages|imgs\.search\.brave\.com)/i;
 
+// Known archetypes/intents carry codified pairings and visual rules;
+// custom slugs are permitted for future business models/intents
+// (derived per dispatch from the user's intent — no archetype or
+// intent is Conductor's default, and the RapidFix specimen's pairing
+// is that instance's derivation only).
 const HERO_ARCHETYPES = new Set(['local-service', 'saas', 'ecommerce', 'typography', 'immersive']);
+const SLUG_RE = /^[a-z][a-z0-9-]{0,63}$/;
 
 // Downstream conversion events from the standard's archetype table
 // (Premium §8): each intent slug is only coherent paired with its
@@ -554,14 +560,14 @@ function scanPremiumLint(text, opts) {
     }
   });
   const hero = extractHeroRegion(src);
-  if (heroArchetype && !HERO_ARCHETYPES.has(heroArchetype)) {
-    failures.push({ kind: 'hero-archetype-unknown', detail: `unknown archetype "${heroArchetype}" pinned in manifest` });
+  if (heroArchetype && !SLUG_RE.test(heroArchetype)) {
+    failures.push({ kind: 'hero-archetype-unknown', detail: `malformed archetype "${heroArchetype}" pinned in manifest` });
   } else if ((heroArchetype || intent) && hero === null) {
     failures.push({ kind: 'hero-section-missing', detail: `intent/archetype pinned (${intent || heroArchetype}) but no hero <section> found` });
   }
-  if (intent && !INTENT_EVENTS.has(intent)) {
-    failures.push({ kind: 'intent-unknown', detail: `unknown intent "${intent}" pinned in manifest` });
-  } else if (intent && heroArchetype && ARCHETYPE_INTENTS[heroArchetype] && !ARCHETYPE_INTENTS[heroArchetype].includes(intent)) {
+  if (intent && !SLUG_RE.test(intent)) {
+    failures.push({ kind: 'intent-unknown', detail: `malformed intent "${intent}" pinned in manifest` });
+  } else if (intent && INTENT_EVENTS.has(intent) && heroArchetype && ARCHETYPE_INTENTS[heroArchetype] && !ARCHETYPE_INTENTS[heroArchetype].includes(intent)) {
     failures.push({ kind: 'intent-archetype-mismatch', detail: `intent "${intent}" is not the downstream event for archetype "${heroArchetype}" (expected one of ${ARCHETYPE_INTENTS[heroArchetype].join('|')})` });
   }
   if (hero !== null) {
@@ -626,6 +632,6 @@ function scanPremiumLint(text, opts) {
 
 module.exports = {
   pngWidth, expectedPngRawBytes, pngColorStats, decodePngPixels, pngDiffFraction,
-  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES, INTENT_EVENTS, ARCHETYPE_INTENTS,
+  parseColor, relativeLuminance, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, HERO_ARCHETYPES, INTENT_EVENTS, ARCHETYPE_INTENTS, SLUG_RE,
   MAX_PNG_PIXELS, MAX_PNG_RAW_BYTES,
 };

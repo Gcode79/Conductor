@@ -578,14 +578,18 @@ describe('check-round-bundle: conforming bundle passes', () => {
     // Pair validation: trial intent on a local-service (booking) surface fails.
     assert.ok(kinds(heroBtn, { intent: 'trial', heroArchetype: 'local-service' }).includes('intent-archetype-mismatch'));
     assert.ok(kinds(heroBtn, { intent: 'purchase', heroArchetype: 'saas' }).includes('intent-archetype-mismatch'));
-    assert.ok(kinds('<p>x</p>', { intent: 'bogus' }).includes('intent-unknown'));
+    assert.ok(kinds('<p>x</p>', { intent: 'Bad Intent' }).includes('intent-unknown'));
+    assert.deepEqual(kinds('<section class="hero"><a class="btn" href="#donate">Donate</a></section>', { intent: 'donate', heroArchetype: 'nonprofit' }), [], 'custom intent/archetype slugs pass when coherent');
     assert.ok(kinds('<p>x</p>', { intent: 'booking' }).includes('hero-section-missing'), 'intent alone also requires the hero section');
 
     // Dispatch-time validation: unknown intent and mismatched pairs refuse init.
     assert.throws(
-      () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), intent: 'bogus' }),
-      /intent must be one of/,
+      () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), intent: 'Bad Intent' }),
+      /intent must be a slug/,
     );
+    const custom = initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), intent: 'donate', heroArchetype: 'nonprofit' });
+    assert.equal(custom.intent, 'donate');
+    assert.equal(custom.heroArchetype, 'nonprofit');
     assert.throws(
       () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), intent: 'trial', heroArchetype: 'local-service' }),
       /does not match heroArchetype/,
@@ -640,13 +644,15 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.deepEqual(kinds(`<section class="hero"><div class="device-frame">${compliantImg}<figcaption>Photo: x</figcaption></div></section>`, 'saas'), []);
     // Pinned archetype with no hero section, and unknown archetypes, fail closed.
     assert.ok(kinds('<p>hi</p>', 'saas').includes('hero-section-missing'));
-    assert.ok(kinds('<p>hi</p>', 'bogus').includes('hero-archetype-unknown'));
+    assert.ok(kinds('<p>hi</p>', 'Bad Archetype').includes('hero-archetype-unknown'));
+    // Custom slugs for future models/intents are permitted (no codified pair check).
+    assert.deepEqual(kinds('<section class="hero"><h1>Hi</h1><a class="btn" href="#donate">Donate</a></section>', 'nonprofit'), [], 'custom archetype slug carries no codified visual rule');
     assert.deepEqual(kinds('<p>hi</p>'), [], 'unpinned stays backward compatible');
 
     // Dispatch-time validation.
     assert.throws(
-      () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), heroArchetype: 'bogus' }),
-      /heroArchetype must be one of/,
+      () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), heroArchetype: 'Bad Archetype' }),
+      /heroArchetype must be a slug/,
     );
     const m = initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), heroArchetype: 'local-service' });
     assert.equal(m.heroArchetype, 'local-service');
@@ -674,7 +680,7 @@ describe('check-round-bundle: conforming bundle passes', () => {
     const ok = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--test-folder', path.join(dir, 'round-arch'), '--hero-archetype', 'local-service', '--nonce', 'n7'], { encoding: 'utf8' });
     assert.equal(ok.status, 0, ok.stdout + ok.stderr);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'round-arch', 'manifest.json'), 'utf8')).heroArchetype, 'local-service');
-    const bogus = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--test-folder', path.join(dir, 'round-bogus'), '--hero-archetype', 'bogus'], { encoding: 'utf8' });
+    const bogus = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--test-folder', path.join(dir, 'round-bogus'), '--hero-archetype', 'Bad Archetype'], { encoding: 'utf8' });
     assert.equal(bogus.status, 2, bogus.stdout + bogus.stderr);
     assert.ok(JSON.parse(bogus.stdout).errors.some((e) => e.startsWith('init-invalid: heroArchetype')), bogus.stdout);
   });

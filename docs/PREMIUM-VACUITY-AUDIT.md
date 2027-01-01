@@ -8,11 +8,22 @@ Method: searched `src/`, `scripts/`, `schemas/`, `docs/`, `test/`, and
 patterns, report-only and zero-examination pass paths in the checker,
 discretionary escape hatches, and simulated content in the remedy page.
 
+Scope note (operator clarification, 2027-01-01): the RapidFix remedy is
+a test specimen — evidence instance only, not Conductor's domain and
+not a template for future surfaces. Every mechanism here
+(archetype/intent pins, lint gates, claims) is intent-general:
+archetype and intent are derived per dispatch from each user's
+business model and downstream event, with RapidFix's
+local-service + booking pairing being that specimen's derivation only,
+never a default. Known archetype/intent slugs carry codified pairings;
+custom slugs are permitted for future models/intents (pair and visual
+special-cases apply only to known slugs).
+
 | # | Finding | Evidence | Disposition |
 |---|---|---|---|
 | V1 | Hero simulated mockup passed premium lint vacuously (no `<img>` to check) for ten rounds | `evidence/rapidfix-hero-remedy/index.html` `.ba-phone`; old `scanPremiumLint` only checked img alt | **Fixed** (`7479ad68`): `hero-fake-visual` + hero-img gate |
 | V2 | Fictional contact numbers pass as business contact proof | remedy `tel:+15550123456` ×3 (nav, hero band, footer) | **Fixed** (this commit): `placeholder-contact` lint fails tel: hrefs to 555-01XX numbers; remedy fails until a genuine number is supplied |
-| V3 | Simulated proof content in remedy: invented stats (18,420+ / 52 min / 4.9/5 count-up), four invented review quotes + names + 5-star glyphs, "(555) 012-3456" displayed number, "Since 2012" claim — none operator-verified | remedy `index.html` stats/reviews/nav/footer | **Open — operator data required.** Cannot be auto-fixed (inventing replacements is the same defect). Replace with genuine values or label the page a specimen; lint mechanically catches only the tel: pattern. Inventory in remedy README Round 11 note |
+| V3 | Simulated proof content in remedy: invented stats (18,420+ / 52 min / 4.9/5 count-up), four invented review quotes + names + 5-star glyphs, "(555) 012-3456" displayed number, "Since 2012" claim — none operator-verified | remedy `index.html` stats/reviews/nav/footer | **Specimen test data by design** (operator clarified 2027-01-01: the phone-repair page is a Conductor test fixture, not a shipped business surface). Invented stats/reviews/number are fixture content; genuine-data requirements apply per user at their own dispatch when a real surface ships, never as Conductor-wide defaults. Lint mechanically catches only the tel: pattern. Inventory in remedy README Round 11 note |
 | V4 | Contrast check passes vacuously when zero opaque fg/bg pairs are examined (`failures.length === 0` over an empty scan); token pairs are report-only | `scripts/check-round-bundle-media.js` `scanStylesheetContrast`; `check-round-bundle.js` cssContrast assignment | **Fixed** (vacuity pass 2): scanner counts `pairsExamined`; cssContrast requires ≥1 opaque pair examined — zero pairs fails as unverifiable. Translucent pairs alongside opaque ones remain skipped |
 | V5 | Tap-target sizing is report-only: interactive selectors under 44px are recorded in `premiumScan.targets` but never fail the bundle | `scanPremiumLint` targets; checker comment "reports for reviewer judgment" | **Fixed** (vacuity pass 2): explicit sub-44px min-height/min-width on interactive-looking selectors fails `tap-target-below-44` (targets still recorded); undeclared sizes are not inferred — the heuristic limit is retained, the vacuity is not |
 | V6 | Probe semantics are unchecked except presence/freshness/nonce and contrast recomputation — a wrong-target probe passes mechanically (Round 9 P7 precedent: bookingRectTop measured after the wrong CTA) | `check-round-bundle.js` probe validation block | **Fixed** (vacuity pass 2): `--probe-expectations` pins [{id, field, op, value}] at dispatch (eq|ne|lt|lte|gt|gte|exists on dotted paths, validated at init); the checker validates recorded probe values into freshness — `ok:true` now means pinned values were right, not merely present |
