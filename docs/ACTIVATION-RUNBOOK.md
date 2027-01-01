@@ -85,6 +85,26 @@ Transcript returned by the operator (`new 1.txt`, PowerShell 7.7.1,
 Next: pull the gate fix, re-run `kilo-config-check.js` (Step 2
 closure), then Step 3 (MCP re-auth) and Step 4.
 
+### Step 2 closure + Step 4 launch (second return, 2026-12-28)
+
+- Pull fast-forward to `3036727c`; `git rev-parse HEAD` ==
+  `git ls-remote` == `3036727cd1671311bb72eb5156cec3414b7a238f`
+  (identity now verified by both commands, separately executed).
+- `kilo-config-check.js` on Kilo 7.11.3: `compatible: true`; shapes —
+  `v2-permissions-array` REJECTED exit=1 (expected: 7.11.x rejects the
+  V2 array), `v1-permission-map`/`v1-permission-scalar`/
+  `v1-permission-exact`/`v1-permission-ask` ACCEPTED exit=0,
+  `v1-plus-policy` REJECTED exit=1. The probe completed its purpose
+  (which shapes this Kilo accepts); **Step 2 is closed**.
+- Step 3 (MCP `openrouter` re-auth): the transcript shows the comment
+  lines only — UI re-authentication is not evidenced there and remains
+  to be confirmed by the operator in a fresh Kilo session.
+- Step 4 launched: `CONDUCTOR_MAX_CALLS_PER_RUN=5`, run id
+  `facc1cc6-fe52-4608-9fd9-ff5054f6ebf9`, generator returned
+  `WSB_WRITTEN ok:true`, sandbox started via Start-Process. Outcome
+  pending sandbox completion; results land in
+  `sandbox\results\run-facc1cc6-fe52-4608-9fd9-ff5054f6ebf9\`.
+
 ## Step 3 — MCP re-authentication (manual, operator)
 
 Re-authenticate the Kilo MCP `openrouter` server in the Kilo UI
