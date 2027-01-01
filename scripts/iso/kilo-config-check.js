@@ -13,7 +13,6 @@ const BASE = path.resolve(__dirname, '..', '..');
 const RUN = `run-${Date.now()}`;
 const ISO = path.join(BASE, 'session-state', 'iso', 'kilo-config-check', RUN);
 const OUT = path.join(BASE, 'evidence', 'kilo-permission-canary-20261223');
-const VERIFIED_VERSION = '7.11.2';
 
 const SHAPES = {
   'v2-permissions-array': { permissions: [{ action: '*', resource: '*', effect: 'allow' }] },
@@ -34,8 +33,9 @@ function main() {
   const probe = spawnSync(found.path, ['--version'], { encoding: 'utf8', timeout: 30000 });
   const version = parseVersion(`${probe.stdout || ''}${probe.stderr || ''}`);
   const actual = version ? version.join('.') : 'unknown';
-  if (actual !== VERIFIED_VERSION) {
-    console.log(`refusing: validated against ${VERIFIED_VERSION} only, found ${actual}`);
+  const compat = versionCompatible(version);
+  if (!compat.ok) {
+    console.log(`refusing: kilo ${actual} outside the verified range (>=7.11.0 <8): ${compat.reason}`);
     process.exitCode = 3;
     return;
   }

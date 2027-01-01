@@ -8,14 +8,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { discoverKilo, childEnv, parseVersion } = require('./kilo-transport');
+const { discoverKilo, childEnv, parseVersion, versionCompatible } = require('./kilo-transport');
 
 const BASE = path.resolve(__dirname, '..', '..');
 const PROD = path.join(process.env.USERPROFILE, '.kilo', 'kilo.jsonc');
 const PROFILE = path.join(BASE, 'config', 'kilo', 'conductor.kilo.jsonc');
 const SUBSET = path.join(BASE, 'config', 'kilo-skills');
 const OUT = path.join(BASE, 'evidence', 'kilo-ecc-subset-20261223');
-const VERIFIED_VERSION = '7.11.2';
 const EXPECTED = [
   'agent-eval',
   'agent-harness-construction',
@@ -48,8 +47,9 @@ function main() {
   const probe = spawnSync(found.path, ['--version'], { encoding: 'utf8', timeout: 30000 });
   const version = parseVersion(`${probe.stdout || ''}${probe.stderr || ''}`);
   const actual = version ? version.join('.') : 'unknown';
-  if (actual !== VERIFIED_VERSION) {
-    console.log(`refusing: validated against ${VERIFIED_VERSION} only, found ${actual}`);
+  const compat = versionCompatible(version);
+  if (!compat.ok) {
+    console.log(`refusing: kilo ${actual} outside the verified range (>=7.11.0 <8): ${compat.reason}`);
     process.exitCode = 3;
     return;
   }

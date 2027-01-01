@@ -330,11 +330,22 @@ describe('kilo transport - discovery, isolation, lifecycle', () => {
 
   it('enforces the verified version window', () => {
     assert.equal(versionCompatible(parseVersion('7.11.2')).ok, true);
+    // 7.11.3 confirmed live on the operator PC during activation Step 2
+    // (benchmark-execute --real-kilo, 52/52) while an exact-pin probe refused it.
+    assert.equal(versionCompatible(parseVersion('7.11.3')).ok, true);
     assert.equal(versionCompatible(parseVersion('7.10.0')).ok, false);
     assert.equal(versionCompatible(parseVersion('6.99.99')).ok, false);
     assert.equal(versionCompatible(parseVersion('8.0.0')).ok, false);
     assert.equal(versionCompatible(parseVersion('no version here')).ok, false);
     assert.equal(parseVersion('kilo 7.11.2').join('.'), '7.11.2');
+  });
+
+  it('iso probe scripts gate on the verified range, never an exact version pin (activation Step 2 defect)', () => {
+    for (const name of ['kilo-config-check.js', 'kilo-permission-canary.js', 'kilo-provider-resolution.js', 'verify-kilo-subset.js']) {
+      const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'iso', name), 'utf8');
+      assert.doesNotMatch(src, /VERIFIED_VERSION|validated against [0-9.]+ only/, name);
+      assert.match(src, /versionCompatible\(version\)/, name);
+    }
   });
 
   it('strips every credential from the child environment', () => {

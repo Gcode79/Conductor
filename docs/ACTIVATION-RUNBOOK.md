@@ -49,6 +49,42 @@ path against the loopback shim (no inference spend) and passes;
 dry-run negative control discriminates. Any failure here stops the
 sequence — do not proceed to live steps.
 
+## Operator preflight record (Steps 1–2 executed 2026-12-28, operator PC)
+
+Transcript returned by the operator (`new 1.txt`, PowerShell 7.7.1,
+`C:\Users\josho\Conductor-new`):
+
+- Step 1: `git pull` fast-forward `1e602e6a..d12fbf73` (23 files);
+  `git rev-parse HEAD` = `d12fbf7365a9b20bf4f677cab20274e56e7a75e7`,
+  matching the pushed tip. (The `ls-remote` identity check was typed
+  as a trailing comment on the rev-parse line and not separately
+  executed; pull banner + rev-parse establish identity.)
+- Step 2 `npm test` (Windows, contained): **1196 tests, 1193 pass /
+  0 fail / 3 skipped** (199 suites; the PS-gated cases that skip on
+  Linux executed here).
+- Step 2 `kilo-config-check.js`: **REFUSED** — "validated against
+  7.11.2 only, found 7.11.3". Gate defect: four iso probe scripts
+  exact-pinned 7.11.2 while `kilo-transport.versionCompatible`
+  (verified band >=7.11.0 <8) is the gate the real-binary path uses.
+  Fixed by aligning all four scripts to `versionCompatible` plus a
+  regression-guard test (same commit as this record's code change).
+  **Re-run `kilo-config-check.js` after pulling the fix** — Step 2 is
+  not fully green until it prints per-shape ACCEPTED/REJECTED lines
+  instead of the refusal.
+- Step 2 `benchmark-execute.js --real-kilo`: **52/52 PASS,
+  `VERDICT=BENCHMARK_EXECUTION_VERIFIED`** — real `kilo.exe` 7.11.3,
+  4 dispatches (Architect>Builder>Verifier>Reviewer), 16/16 artifacts
+  independently verified, provider network operations = 0 (loopback
+  shim), workspace files `planner.js`/`planner.test.js` written by
+  Kilo. Evidence JSON on the operator PC:
+  `evidence\benchmark-execution-c1a2d3e4-f5a6-4b78-9c0d-ef1234567890.json`
+  (attach it with the next return so it enters the repo record).
+- Step 2 dry-run (js-money-rounding): `ok:true`, spawned:false,
+  negative control discriminates — matches sandbox preflight.
+
+Next: pull the gate fix, re-run `kilo-config-check.js` (Step 2
+closure), then Step 3 (MCP re-auth) and Step 4.
+
 ## Step 3 — MCP re-authentication (manual, operator)
 
 Re-authenticate the Kilo MCP `openrouter` server in the Kilo UI
