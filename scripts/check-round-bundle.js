@@ -413,7 +413,7 @@ function scanStylesheetContrast(text) {
   };
   const failures = [];
   for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selector = m[1].trim().replace(/\s+/g, ' ').slice(0, 80);
+    const selector = m[1].replace(/<[^>]*>/g, '').trim().replace(/\s+/g, ' ').slice(0, 80);
     const body = m[2];
     if (selector.startsWith('@')) continue;
     const cm = body.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
@@ -455,9 +455,43 @@ function scanStylesheetContrast(text) {
   return { failures, tokenPairs };
 }
 
+// Premium lint (Tier 2b, computable Premium rows): deterministic
+// source-level checks that used to be reviewer judgment.
+// FAIL (bundle errors): <img> without an alt attribute (empty alt=""
+// passes — decorative), and :focus rules that remove the outline
+// without a compensating indicator (box-shadow/border/background).
+// REPORT ONLY (premiumScan.targets): interactive-looking selectors
+// declaring min-height/min-width below the 44px tap-target guidance —
+// selector semantics are heuristic, so a human judges these.
+function scanPremiumLint(text) {
+  const src = String(text || '');
+  const failures = [];
+  const targets = [];
+  for (const m of src.matchAll(/<img\b[^>]*>/gi)) {
+    if (!/\balt\s*=/i.test(m[0])) {
+      failures.push({ kind: 'img-missing-alt', detail: m[0].slice(0, 100) });
+    }
+  }
+  for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = m[1].replace(/<[^>]*>/g, '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    const body = m[2];
+    if (selector.startsWith('@')) continue;
+    if (/:focus\b/.test(selector) && /outline\s*:\s*(none|0)\b/.test(body) && !/box-shadow|border|background/.test(body)) {
+      failures.push({ kind: 'focus-outline-none', detail: selector });
+    }
+    if (/button|input|select|textarea|btn|tab|chip|pill|toggle|switch|(^|[\s>+~,.])a([\s>+~:,.[]|$)/i.test(selector)) {
+      for (const prop of ['min-height', 'min-width']) {
+        const mm = body.match(new RegExp(`${prop}\\s*:\\s*([\\d.]+)px`, 'i'));
+        if (mm && parseFloat(mm[1]) < 44) targets.push({ selector, property: prop, px: parseFloat(mm[1]) });
+      }
+    }
+  }
+  return { failures, targets };
+}
+
 function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) {
   const errors = [];
-  const checks = { identity: false, diffMap: false, captures: false, freshness: false, cssContrast: false, verdictConsistent: false };
+  const checks = { identity: false, diffMap: false, captures: false, freshness: false, cssContrast: false, premiumLint: false, verdictConsistent: false };
   let visualDiff = null;
   const manifestAbs = resolveIn(baseDir, manifestPath);
   const manifestDir = manifestAbs ? path.dirname(manifestAbs) : process.cwd();
@@ -774,12 +808,26 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     checks.cssContrast = false;
   }
 
+  // Premium lint: computable rows (img alt, focus outline) fail the
+  // bundle; tap-target sizing reports for reviewer judgment.
+  let premiumLint = null;
+  if (actualFinalData) {
+    premiumLint = scanPremiumLint(actualFinalData.toString('utf8'));
+    checks.premiumLint = premiumLint.failures.length === 0;
+    for (const f of premiumLint.failures) {
+      errors.push(`premium-lint: ${f.kind} ${f.detail}`);
+    }
+    if (premiumScan) premiumScan.targets = premiumLint.targets;
+  } else {
+    checks.premiumLint = false;
+  }
+
   // Verdict consistency: ACCEPT over a failed bundle is itself a failure.
   const verdictMatch = disposition && disposition.verdict
     ? String(disposition.verdict)
     : (String(reportText).match(/REVIEW:\s*(ACCEPT|REJECT)/i) || [])[1];
   const verdict = verdictMatch ? String(verdictMatch).toLowerCase() : null;
-  const bundleOkSoFar = checks.identity && checks.diffMap && checks.captures && checks.freshness && checks.cssContrast;
+  const bundleOkSoFar = checks.identity && checks.diffMap && checks.captures && checks.freshness && checks.cssContrast && checks.premiumLint;
   if (verdict === 'accept' && !bundleOkSoFar) {
     errors.push('verdict-over-failed-bundle: ACCEPT issued while bundle checks fail');
   }
@@ -793,6 +841,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     ...(actualStart ? { starting: actualStart } : {}),
     ...(actualFinal ? { final: actualFinal } : {}),
     ...(premiumScan ? { premiumScan } : {}),
+    ...(premiumLint ? { premiumLint } : {}),
     ...(visualDiff && Object.keys(visualDiff).length ? { visualDiff } : {}),
     verdict,
   };
@@ -1012,4 +1061,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, extractFreshnessTokens, sha256, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped };

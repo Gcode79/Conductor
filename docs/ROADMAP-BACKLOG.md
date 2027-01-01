@@ -94,12 +94,19 @@ financial controls, authorization, trust anchors).
 
 ## Milestone 5 — Context deduplication
 
-### C-040 Deduplicate repeated context across steps
+### C-040 Deduplicate repeated context across steps — DONE 2026-12-31
 - Risk: M
 - Acceptance: repeated context blocks are referenced rather than re-sent; token accounting shows
   the reduction; content equivalence is preserved.
 - Dependencies: C-020
 - Evidence: token accounting before and after on identical fixtures
+- Resolution: `dedupePromptSections` in `src/core/prompt.js` (registry
+  sections only; sha256-keyed stubs), wired opt-in as `contextDedup`
+  in `src/core/runtime.js` with `metrics.dedupedChars`/`dedupedBlocks`
+  accounting; default off for fresh-session live agents (their
+  equivalence path is skill-name loading). Proof:
+  `test/context-dedup.test.js` (accounting equals measured reduction
+  on identical fixtures; outcomes unchanged).
 
 ---
 

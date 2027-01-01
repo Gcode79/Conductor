@@ -811,7 +811,12 @@ implemented at the named seam — never scattered ad hoc through step bodies.
     differ), reporting the changed-pixel fraction per pair in
     `visualDiff` for the reviewer to map against claimed hunks —
     presence, width, and decodability fail closed like any required
-    capture. Remaining probe semantics remain reviewer-judged from
+    capture. Computable premium rows are also linted from source
+    (`premium-lint`): `<img>` without an alt attribute and `:focus`
+    rules removing the outline with no compensating indicator fail
+    the bundle; sub-44px tap-target declarations on interactive
+    selectors are reported in `premiumScan.targets`, not failed.
+    Remaining probe semantics remain reviewer-judged from
     the artifacts. The
     assembled test folder is delivered as a single archive (zip):
     platform attachment caps truncated RapidFix Rounds 6–8 uploads to

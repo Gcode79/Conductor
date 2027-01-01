@@ -144,7 +144,7 @@ describe('check-round-bundle: conforming bundle passes', () => {
   it('hashes, hunk map, captures, freshness, and verdict all agree', (t) => {
     const r = run(t);
     assert.equal(r.ok, true, JSON.stringify(r.errors));
-    assert.deepEqual(r.checks, { identity: true, diffMap: true, captures: true, freshness: true, cssContrast: true, verdictConsistent: true });
+    assert.deepEqual(r.checks, { identity: true, diffMap: true, captures: true, freshness: true, cssContrast: true, premiumLint: true, verdictConsistent: true });
     assert.equal(r.final.size, 37);
   });
 
@@ -392,6 +392,49 @@ describe('check-round-bundle: conforming bundle passes', () => {
     });
     assert.equal(escape.ok, false);
     assert.ok(escape.errors.some((e) => e.startsWith('bundle-escape: baseline capture ../escape.png')), JSON.stringify(escape.errors));
+  });
+
+  it('premium lint fails img-without-alt and bare focus-outline removal; tap targets report only', (t) => {
+    const { scanPremiumLint } = require('../scripts/check-round-bundle');
+    function buildHtml(html) {
+      const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+      t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+      const text = html + '\n';
+      fs.writeFileSync(path.join(dir, 'baseline.html'), text);
+      fs.writeFileSync(path.join(dir, 'index.html'), text);
+      fs.writeFileSync(path.join(dir, 'round-375-hero.png'), pngBuffer(375));
+      const manifest = initManifest({
+        startingFile: 'baseline.html', startingData: Buffer.from(text), finalFile: 'index.html',
+        captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'lintnonce',
+      });
+      fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+      const finalHash = sha256(Buffer.from(text));
+      const disposition = {
+        startingSha256: manifest.startingSha256, finalSha256: finalHash, hunks: [],
+        captures: [{ file: 'round-375-hero.png', width: 375, capturedForSha256: finalHash }],
+        probes: [{ id: 'load', observedAt: '2026-12-31T12:00:00Z', nonce: 'lintnonce', output: 'ok' }],
+        verdict: 'accept',
+      };
+      fs.writeFileSync(path.join(dir, 'report.md'), `# R\n\nREVIEW: ACCEPT\n\`\`\`conductor-disposition\n${JSON.stringify(disposition, null, 2)}\n\`\`\`\n`);
+      return checkBundle({ manifestPath: 'manifest.json', reportPath: 'report.md', baseDir: dir });
+    }
+    const bad = buildHtml('<img src="x.png"><style>a:focus{outline:none}</style>');
+    assert.equal(bad.ok, false, JSON.stringify(bad.errors));
+    assert.equal(bad.checks.premiumLint, false);
+    assert.ok(bad.errors.some((e) => e.startsWith('premium-lint: img-missing-alt')), JSON.stringify(bad.errors));
+    assert.ok(bad.errors.some((e) => e.startsWith('premium-lint: focus-outline-none')), JSON.stringify(bad.errors));
+    assert.equal(bad.checks.verdictConsistent, false);
+    // Empty alt (decorative) passes; focus outline with compensating ring passes.
+    const good = buildHtml('<img src="x.png" alt=""><style>a:focus{outline:none;box-shadow:0 0 0 2px #fff}</style>');
+    assert.equal(good.ok, true, JSON.stringify(good.errors));
+    // Tap-target sizing is report-only: bundle passes, targets recorded.
+    const small = buildHtml('<style>button{padding:4px;min-height:20px}</style>');
+    assert.equal(small.ok, true, JSON.stringify(small.errors));
+    assert.deepEqual(small.premiumScan.targets, [{ selector: 'button', property: 'min-height', px: 20 }]);
+    // Direct API: non-interactive small text rules are not tap targets.
+    const scan = scanPremiumLint('<style>.hint{min-height:12px}</style><p>hi</p>');
+    assert.deepEqual(scan.targets, []);
+    assert.deepEqual(scan.failures, []);
   });
 
   it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {
