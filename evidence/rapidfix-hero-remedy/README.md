@@ -61,3 +61,42 @@ and the target's bounding rect at/above the viewport top on the next
 frame after the click. Upload the PNGs as a zip (or ≤20-file batches);
 desktop heroes are the acceptance visual for P1–P3/P6 at 1440/1920, and
 the 375 hero must show no sliced glyphs at the divider.
+
+## Round 9 result (2027-01-01): PASS
+
+Executed in `rapidfix-round9-test-b` (nonce `7c20eca16e1d95c5`; the first
+folder `rapidfix-round9-test` was manifest-occupied from an earlier attempt
+and left untouched). Checker `ok:true`, all seven checks, verdict ACCEPT;
+identity locked at remedy v3 `066b364b…9b51` (starting = final,
+verification-only, 0 hunks). 69 captures (32 candidate + 32 baseline + 5
+exact-width extras); baseline pairs pixel-identical by construction.
+
+Grade from the bundle (visuals at 375/639/640/641/768/1023/1024/1440/1920):
+
+- **P1 PASS** — repaired half shows app-icon tiles + glass dock over the
+  deepened gradient; no empty-gradient placeholder at any width.
+- **P2 PASS** — stats row three-across on one line at 375px.
+- **P3 PASS** — mobile mockup reduced; CTAs/stats above the fold at 375px.
+- **P4 PASS** — crack streaks converge from an upper impact zone with a
+  radial glint (desktop heroes).
+- **P5 PASS** — H1 leading tight (1.04) at every width.
+- **P6 PASS** — no clock/date glyphs at the divider; tiles slice cleanly
+  between columns at 375–1920.
+- **P7 PASS** — `scroll-behavior:auto` + `behavior:'instant'` at both JS
+  sites (source-verified, no `smooth` remaining). The first
+  `nav:instant-arrival` probe recorded `pass:false` (booking top 2595.48)
+  because it measured after the estimator click, which targets a different
+  section; the corrected probe (service "Book" click, next frame) recorded
+  `scrollBehavior:"auto"`, booking top 0.48px, `pass:true` — the only entry
+  changed between probe-log versions.
+- **Breakpoints PASS** — mobile CTA present at 640 / absent at 641;
+  stacked→desktop hero layout transition exact at 1023→1024.
+
+Two checker defects surfaced and were fixed in `a3212cf3` (battery117
+1151/1143/0/8, CI `53113596773` green): `--build-report` listed declared
+baseline PNGs as candidate extras, tripping `capture-duplicate-content` on
+every legitimately identical pair in a verification-only round; the checker
+now skips declared baseline files in its extras sweep (candidate-vs-candidate
+duplicates still fail; +2 regression tests). The contrast probe also required
+`output.fg/bg/contrastRatio` (`#7a7e88` on `#08080a` = 4.92, the `--faint`
+token at AA) — corrected schema, no recapture needed.
