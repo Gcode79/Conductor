@@ -37,7 +37,7 @@ by `test/claims-register.test.js`.
 
 The migration is complete. Conductor is committed and pushed to `Gcode79/Conductor` at
 `70adb9b7245309bfe48a4e26fe76b1c98ffc33fe`, branch `main`, 37,568 files, verified by an independent
-fetch of the remote. Full detail in `docs/GITHUB-MIGRATION-REPORT.md`.
+fetch of the remote. Full detail in `docs/GITHUB-MIGRATION-REPORT.md` (that report file was later removed in the 2026-12-31 consolidation; the migration record now lives in this document's dated sections and git history — see also line ~140's contemporary note that it was never produced in the form §0 describes).
 
 Authentication resolved into two separate mechanisms, which is why the earlier block cleared
 without the connector:

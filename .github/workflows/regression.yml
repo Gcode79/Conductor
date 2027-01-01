@@ -18,11 +18,19 @@ name: regression
 # instead of billing. That annotation means quota, not code failure.
 # Conserve minutes: batch commits, `[skip ci]` for docs/infra-only pushes,
 # no rerun loops. Quota resets monthly. See docs/HOUSEKEEPING.md H12.
+# Structural guard (2027-01-01): paths-ignore keeps docs-only pushes/PRs
+# off hosted runners even without `[skip ci]`; workflow_dispatch always runs.
 
 on:
   workflow_dispatch:
   push:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
 permissions:
   contents: read
 
@@ -85,7 +93,7 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         # Retry once on failure: one ubuntu contained-suite flake was
-        # observed 2026-12-29 (docs/CODE-REVIEW-2026-12-29.md F-08;
+        # observed 2026-12-29 (CODE-REVIEW F-08, since removed in consolidation;
         # identical battery green locally and on rerun). A second
         # failure still fails the step; repeats should be filed as
         # flake bugs against the contained runner, not absorbed here.
