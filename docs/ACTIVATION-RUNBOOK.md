@@ -304,6 +304,17 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   (`TIMEOUT`) while Kilo retried. The exact transport branch
   (status / error-object / model mismatch / cost / usage-absent) is
   recorded in the broker's out-file `detail`; one-file paste pending.
+- Attempt 4 root cause (twenty-second return): broker out-file
+  `detail` = `provider status 503: {"error":"Service Unavailable",
+  "error_type":"temporarily_unavailable",...}` on all five attempts
+  (14:54:14Z-14:55:09Z). The Conductor path is verified correct
+  end-to-end (gate, shim-substituted canonical payload, dispatch,
+  failure accounting); the Kilo gateway free endpoint was unavailable.
+  No code change indicated. Retry note: Kilo SDK retries consumed the
+  5-call budget within one run, so a late-retry success leaves headroom
+  for exactly one continuation exchange. Attempt 5: mint at the
+  15:50:21Z unlock + orchestrator; both freshness clocks expire
+  2027-01-02T10:55Z (refresh both before minting after that).
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
