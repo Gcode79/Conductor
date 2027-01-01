@@ -315,6 +315,17 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   for exactly one continuation exchange. Attempt 5: mint at the
   15:50:21Z unlock + orchestrator; both freshness clocks expire
   2027-01-02T10:55Z (refresh both before minting after that).
+- Attempt 5 verdict (twenty-third return): `CORRELATED`. Mint
+  `cb11bb18-12bc-4e34-a36c-ac48c51e9061` (expires 18:56:55Z);
+  supervisor `{"ok":true,"code":"CORRELATED","entries":4}` exit 0;
+  orchestrator `CORRELATED` exit 0. **Step 4 satisfied**: genuine
+  anonymous inference traversed shim -> broker -> provider within the
+  5-call/120s authorization; in-sandbox tool execution produced the
+  hash-verified host proof; correlation passed audit/run-id/done/
+  proof checks. Not C-010; no savings/superiority claim authorized.
+  Evidence attachments (attempt-5 run listing/log/audit, refreshed
+  pricing + raw catalog, benchmark-execution JSON) still outstanding
+  on the operator PC.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
@@ -348,6 +359,17 @@ run, networking disabled, sole inference path in-VM shim → host file
 broker, free-tier approved model only (`kilo/nvidia/nemotron-3.5-super-vl:free`),
 call budget 5 and deadline 120 s bound by the authorization artifact,
 paid fallback prohibited (`FALLBACK_FORBIDDEN`).
+
+**Verdict (2027-01-01, attempt 5): SATISFIED.** Run
+`cb11bb18-12bc-4e34-a36c-ac48c51e9061` correlated end-to-end
+(supervisor `CORRELATED`, 4 audit entries, orchestrator exit 0):
+genuine Kilo primary request traversed shim → broker → provider
+(`kilo/nvidia/nemotron-3.5-super-vl:free`, anonymous), structured
+tool call executed in-sandbox, `proof.txt` host copy hash-verified,
+auxiliary probes denied, budget/deadline honored, broker stopped
+cleanly. Attempts 1-4 and their causes are recorded in the returns
+list. This satisfies Step 4 only — it is not C-010 and authorizes no
+savings/superiority claim.
 
 **The supervisor launches the sandbox — never launch the `.wsb`
 directly.** Correction (third return, 2026-12-28): the first Step 4
