@@ -18,18 +18,25 @@ Minute conservation + the $0 self-hosted pivot are codified in
 `docs/HOUSEKEEPING.md` H11/H12. The dated sections below are the
 2026-12-25 migration record, retained as history.
 
-**Capability record — secret scanning / push protection (probed 2027-01-01): PLAN_RESTRICTED.**
-This private, free-plan repository does not have GitHub secret scanning or
-push protection: `GET /repos/Gcode79/Conductor/secret-scanning/alerts`
-returns 403 `Resource not accessible by integration` (dependabot alerts
-likewise), and `security_and_analysis` is absent from the repo API
-response. Recorded under the $0 constraint (`docs/HOUSEKEEPING.md` H12) —
-no paid plan is proposed to change it. Defence in depth is retained:
-`.github/workflows/security.yml` (manual dispatch) scans tracked files for
-high-confidence secret patterns, rejects tracked key/env files and
-authorization artifacts, and asserts the zero-dependency surface. This
-supersedes the earlier UNVERIFIED note in that workflow's header. Guarded
-by `test/claims-register.test.js`.
+**Capability record — secret scanning / push protection (probed 2027-01-01; superseded by operator visibility change): PLAN_RESTRICTED → public-repo defaults.**
+While this was a private, free-plan repository, secret scanning and push
+protection were unavailable: `GET /repos/Gcode79/Conductor/secret-scanning/alerts`
+returned 403 `Resource not accessible by integration` (dependabot alerts
+likewise), and `security_and_analysis` was absent from the repo API
+response — recorded at the time as `PLAN_RESTRICTED` under the $0
+constraint (`docs/HOUSEKEEPING.md` H12), with no paid plan proposed. The
+operator then made the repository **public**, which dissolves both halves
+of that constraint: GitHub-hosted runners are free in standard minutes
+(Windows included; the `conductor-win` self-hosted runner is no longer
+needed), and GitHub enables secret scanning and push protection by
+default for public repositories. (Read-back of `security_and_analysis`
+through the integration token still returns nothing — the integration
+lacks repo-admin scope — so enablement rests on GitHub's documented
+public-repository defaults, not on a probe.) Defence in depth is retained
+regardless: `.github/workflows/security.yml` (manual dispatch) scans
+tracked files for high-confidence secret patterns, rejects tracked
+key/env files and authorization artifacts, and asserts the
+zero-dependency surface. Guarded by `test/claims-register.test.js`.
 
 ---
 

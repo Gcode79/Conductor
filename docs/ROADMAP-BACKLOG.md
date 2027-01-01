@@ -53,6 +53,9 @@ financial controls, authorization, trust anchors).
   no key/env/authorization files tracked (`git ls-files` checks). Scope note: the scan evidence is
   tree-at-HEAD (the project's own accepted control); a history-wide scan remains available via
   manual `security.yml` dispatch with full fetch.
+  UPDATE (audit campaign close): operator changed visibility to public; HEAD-tree secret scan
+  re-run clean immediately before the flip (no token patterns; no tracked key/env files —
+  `benchmark-workspace/credential-isolation.json` holds variable names only).
 
 ---
 
@@ -279,6 +282,12 @@ financial controls, authorization, trust anchors).
   constraint — no paid plan proposed. Local defence in depth retained:
   `.github/workflows/security.yml` pattern scan + tracked-file rejections + zero-dependency
   assertion (header updated from UNVERIFIED). Guarded by `test/claims-register.test.js`.
+  UPDATE: the `PLAN_RESTRICTED` verdict above is superseded by the operator's visibility
+  change to public. Hosted runners are now free in standard minutes (Windows included),
+  retiring the `conductor-win` self-hosted runner requirement; secret scanning and push
+  protection are default-enabled for public repositories by platform default (read-back via
+  the integration token remains restricted). Local defence-in-depth scan retained; guards
+  updated in `test/claims-register.test.js`.
 
 ---
 

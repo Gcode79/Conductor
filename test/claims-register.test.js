@@ -45,7 +45,7 @@ describe('C-100 claims-to-evidence register', () => {
 });
 
 describe('C-091 secret-scanning capability record', () => {
-  it('infra doc records PLAN_RESTRICTED with probe evidence', () => {
+  it('infra doc records the secret-scanning capability trail with probe evidence', () => {
     const doc = read('docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md');
     assert.ok(doc.includes('PLAN_RESTRICTED'), 'capability verdict recorded');
     assert.ok(doc.includes('Resource not accessible by integration'), 'probe evidence cited');
@@ -54,7 +54,8 @@ describe('C-091 secret-scanning capability record', () => {
 
   it('security workflow header agrees with the recorded verdict', () => {
     const wf = read('.github/workflows/security.yml');
-    assert.ok(wf.includes('PLAN_RESTRICTED'), 'workflow header updated from UNVERIFIED');
+    assert.ok(wf.includes('default-enabled for public repositories'), 'workflow header records public-repo defaults');
+    assert.ok(!wf.includes('PLAN_RESTRICTED'), 'stale private-plan verdict removed');
     assert.ok(!wf.includes('recorded as UNVERIFIED'), 'stale UNVERIFIED verdict removed');
   });
 });
