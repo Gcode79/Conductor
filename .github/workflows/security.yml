@@ -2,8 +2,8 @@ name: security
 
 # Credential-exposure detection over the working tree and the commit range.
 # This is a defence-in-depth signal, not a substitute for GitHub secret scanning
-# or push protection, whose availability on this plan is recorded as UNVERIFIED
-# in docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md.
+# or push protection, whose availability on this plan is recorded as
+# PLAN_RESTRICTED (probed 2027-01-01) in docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md.
 
 on:
   # Manual dispatch only. Automatic execution stays disabled until preventive

@@ -1,14 +1,14 @@
 # Conductor Core — Beta 0.2A
 
 Independent, platform-agnostic orchestration core with a deterministic mock execution adapter.
-Offline R&D prototype: **no live agents, no external inference, no network, no credentials.**
+Offline by default: **the core, demo and test suite run with no live agents, no external inference and no credentials**; live provider adapters exist only behind explicit operator-run qualification entry points (see `docs/PREMIUM-QUALIFICATION.md`).
 
 ## Requirements
 
 - Node.js >= 26 (uses the built-in `node:test` runner and the `--permission` model)
 - Zero npm dependencies
 
-## Try Conductor in Kilo (any agent, any model)
+## Try Conductor in Kilo (bring your own agent and model)
 
 ```
 node scripts/wire-kilo.js --skills-only          # dry-run plan, writes nothing

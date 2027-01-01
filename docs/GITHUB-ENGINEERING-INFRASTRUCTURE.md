@@ -18,6 +18,19 @@ Minute conservation + the $0 self-hosted pivot are codified in
 `docs/HOUSEKEEPING.md` H11/H12. The dated sections below are the
 2026-12-25 migration record, retained as history.
 
+**Capability record — secret scanning / push protection (probed 2027-01-01): PLAN_RESTRICTED.**
+This private, free-plan repository does not have GitHub secret scanning or
+push protection: `GET /repos/Gcode79/Conductor/secret-scanning/alerts`
+returns 403 `Resource not accessible by integration` (dependabot alerts
+likewise), and `security_and_analysis` is absent from the repo API
+response. Recorded under the $0 constraint (`docs/HOUSEKEEPING.md` H12) —
+no paid plan is proposed to change it. Defence in depth is retained:
+`.github/workflows/security.yml` (manual dispatch) scans tracked files for
+high-confidence secret patterns, rejects tracked key/env files and
+authorization artifacts, and asserts the zero-dependency surface. This
+supersedes the earlier UNVERIFIED note in that workflow's header. Guarded
+by `test/claims-register.test.js`.
+
 ---
 
 ## 0. Status update — 2026-12-25T07:45Z

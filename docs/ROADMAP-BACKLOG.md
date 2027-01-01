@@ -17,26 +17,42 @@ financial controls, authorization, trust anchors).
 
 ## Milestone 1 — Operational baseline preservation
 
-### C-001 Preserve the r46 accepted baseline
+### C-001 Preserve the r46 accepted baseline — ACCEPTANCE SUPERSEDED (status note 2027-01-01)
 - Risk: H
 - Acceptance: `sha256sum -c baseline/freeze/r10-successor-immutable.sha256` reports only the three
   documented deviations; `docs/CHECKPOINT-0.2B-r46.md` unchanged at its recorded hash; no ACL or
   protected trust file modified.
 - Dependencies: none
 - Evidence: manifest check output, checkpoint hash comparison
+- Status: NOT closable as written, deliberately. Re-verification on 2027-01-01 shows 9,232 listed
+  files unreadable (scratch removed/moved to the F-03 artifact store) and 230 checksum mismatches
+  (deliberate evolution since the 2026-12-23 freeze: consolidation, audit fixes, Tier work) —
+  not "only the three documented deviations". `CHECKPOINT-0.2B-r46.md` was removed by the
+  2026-12-31 consolidation (r20 is the checkpoint of record; see HOUSEKEEPING H5/H11). Preservation
+  today means: the r46 accepted-baseline record in `docs/RELEASE-PROCESS.md`, the freeze manifests
+  under `baseline/freeze/` retained for audit, and git immutability. Closing this item requires
+  re-baselining the acceptance; it must not be marked DONE against stale criteria.
 
-### C-002 Preserve the Session B freeze
+### C-002 Preserve the Session B freeze — DONE 2027-01-01
 - Risk: H
 - Acceptance: every file in `evidence/session-b-freeze.json` matches its pinned hash.
 - Dependencies: none
 - Evidence: freeze verification output
+- Resolution: re-verified 2027-01-01 — all 16 pinned files hash-match `evidence/session-b-freeze.json`
+  exactly (0 mismatches, 0 missing).
 
-### C-003 Repository migration and governance
+### C-003 Repository migration and governance — DONE 2027-01-01 (bounded evidence)
 - Risk: M
 - Acceptance: private repository contains the reviewed tree; no secret in committed content or
   history; local and remote commit hashes match; protected local hashes unchanged.
 - Dependencies: operator GitHub authentication
 - Evidence: `docs/GITHUB-MIGRATION-REPORT.md`
+- Resolution: migration report superseded by `docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md` +
+  consolidation record. Re-verified 2027-01-01 at HEAD: private repo (`visibility: private`),
+  local HEAD == origin tip; HEAD-tree scan with `.github/workflows/security.yml` patterns clean;
+  no key/env/authorization files tracked (`git ls-files` checks). Scope note: the scan evidence is
+  tree-at-HEAD (the project's own accepted control); a history-wide scan remains available via
+  manual `security.yml` dispatch with full fetch.
 
 ---
 
@@ -224,23 +240,36 @@ financial controls, authorization, trust anchors).
   `test/containment-ci-coverage.test.js`; the operator-PC `conductor-win` self-hosted dispatch is
   the only automation that can exercise host-only surfaces, and no hosted run claims them.
 
-### C-091 Secret scanning and push protection status
+### C-091 Secret scanning and push protection status — DONE 2027-01-01
 - Risk: H
 - Acceptance: availability of GitHub secret scanning and push protection is recorded as AVAILABLE
   or PLAN_RESTRICTED with evidence, and the local pattern scan is retained as defence in depth.
 - Dependencies: operator GitHub authentication
 - Evidence: capability matrix entry
+- Resolution: PLAN_RESTRICTED. Probed 2027-01-01: secret-scanning and dependabot alerts endpoints
+  return 403 `Resource not accessible by integration` on this private free-plan repo;
+  `security_and_analysis` absent from the API response. Recorded in
+  `docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md` (2027-01-01 capability record) under the $0
+  constraint — no paid plan proposed. Local defence in depth retained:
+  `.github/workflows/security.yml` pattern scan + tracked-file rejections + zero-dependency
+  assertion (header updated from UNVERIFIED). Guarded by `test/claims-register.test.js`.
 
 ---
 
 ## Milestone 11 — Commercial readiness
 
-### C-100 Evidence-backed positioning
+### C-100 Evidence-backed positioning — DONE 2027-01-01
 - Risk: M
 - Acceptance: every public claim traces to a recorded measurement; no claim of universal
   compatibility, production readiness or demonstrated token savings beyond available evidence.
 - Dependencies: C-010, C-020
 - Evidence: claims-to-evidence register
+- Resolution: register at `docs/CLAIMS-EVIDENCE-REGISTER.md` inventories README/INDEX/QUICKSTART
+  claims with SUPPORTED/QUALIFIED dispositions traced to CI runs, tests, and artifacts. Two
+  absolutes tightened 2027-01-01 ("any agent, any model" → bring-your-own wording; unqualified
+  "no live agents…" → offline-by-default with operator-gated live adapters named). The simulated-
+  benchmark anti-claim is retained and guarded. C-010/C-020 remain the only path to any future
+  live-savings claim; none is made today. Guarded by `test/claims-register.test.js`.
 
 ### C-101 Licensing decision
 - Risk: M
