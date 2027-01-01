@@ -1001,4 +1001,4 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   return finish(finalOutcome || 'failed');
 }
 
-module.exports = { runWorkflow, ROLE_ACTION, planSteps, validateLanes, validatePhaseGates, dispatchGateViolation };
+module.exports = { runWorkflow, ROLE_ACTION, planSteps, validateLanes, validatePhaseGates, dispatchGateViolation, normalizeAdapterResult };

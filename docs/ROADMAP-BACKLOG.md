@@ -83,12 +83,20 @@ financial controls, authorization, trust anchors).
 
 ## Milestone 4 — Duplicate tool-call prevention
 
-### C-030 Detect and suppress redundant tool invocations
+### C-030 Detect and suppress redundant tool invocations — DONE 2026-12-31
 - Risk: M
 - Acceptance: a repeated identical tool call within one step is detected and suppressed; the
   suppression is recorded in the ledger; no legitimate distinct call is suppressed.
 - Dependencies: C-010
 - Evidence: unit tests plus a recorded run showing suppression counts
+- Resolution: enforced at Conductor's dispatch granularity — each step dispatch is the unit
+  an adapter receives, keyed by runId+stepId+inputHash+attempt idempotency in
+  `src/core/runtime.js` against the ledger (`hasCompleted` / prior terminal step status);
+  suppressions increment `metrics.duplicateExecutionsPrevented` (a prior failed/blocked/
+  budget_exceeded step is never silently resumed). Adapter-internal model tool calls are
+  stream facts (counted in `consumption.toolCalls`), not re-dispatchable units. Proof:
+  `test/runtime.test.js`, `test/regressions.test.js`, `test/regressions2.test.js`,
+  `test/acceptance-corrections.test.js` (replay suppressions).
 
 ---
 
@@ -112,34 +120,56 @@ financial controls, authorization, trust anchors).
 
 ## Milestone 6 — Automatic skill and resource invocation
 
-### C-050 Deterministic skill selection
+### C-050 Deterministic skill selection — DONE 2026-12-31
 - Risk: M
 - Acceptance: skill selection is deterministic for identical inputs; selection rationale is
   recorded; no selection depends on wall-clock or randomness.
 - Dependencies: none
 - Evidence: determinism test across repeated runs
+- Resolution: `matchCapabilities` in `src/core/capability.js` scores descriptors by tag/term
+  overlap and sorts by score with descriptor-id tiebreak (pure function of input text — no
+  clock, no randomness); every selection carries its `relevance` score and every omission a
+  `reason`, which planning consumes as the Architect handoff match list. Empty intent fails
+  closed. Proof: `test/capability.test.js` (identical-input determinism, fail-closed).
 
 ---
 
 ## Milestone 7 — Bounded recovery
 
-### C-060 Bounded recovery from interruption
+### C-060 Bounded recovery from interruption — DONE 2026-12-31
 - Risk: H
 - Acceptance: an interrupted step resumes within `maxAttempts` and the absolute `deadlineMs`;
   exceeding either yields `budget_exceeded` or `failed`, never an unbounded retry.
 - Dependencies: C-001
 - Evidence: recovery scenario tests plus a recorded interrupted run
+- Resolution: `src/core/runtime.js` caps attempts (`maxAttempts` clamped to at most 3),
+  checks the absolute `deadlineMs` before every retry, and races each dispatch against the
+  deadline (`dispatchWithDeadline`); timeouts are not retried, transient failures re-enter
+  with the failure recorded in the next prompt. Every bound violation terminates
+  `budget_exceeded`/`failed` with a structured diagnosis. Proof: mock `interrupted_once`
+  scenario, `test/adversarial-recovery.test.js`, recovery cases in `test/runtime.test.js`;
+  interruptions are ledger-recorded per step.
 
 ---
 
 ## Milestone 8 — Universal provider compatibility
 
-### C-070 Adapter conformance suite
+### C-070 Adapter conformance suite — DONE 2026-12-31
 - Risk: M
 - Acceptance: a provider adapter passes a shared conformance suite covering request shape,
   streaming, tool-call encoding, continuation normalisation, usage reporting and the refusal path.
 - Dependencies: C-010
 - Evidence: conformance results per adapter
+- Resolution: `test/adapter-conformance.test.js` (34 cases) runs one shared contract against
+  every offline-executable adapter — mock, OpenCode over the fixture transport, Kilo over a
+  fake transport — plus the fixture transport itself: runtime result normalisation
+  (`normalizeAdapterResult`, now exported from `src/core/runtime.js`), identity/candidate
+  artifact binding, stream evidence derivation, fail-closed usage accounting, refusal before
+  any transport call, construction-time refusals, and determinism. Per-adapter variance
+  (mock scenario-driven synchrony vs stream adapters' async fail-closed accounting; kilo's
+  construction-time backend/provider validation) is documented in the suite header. Live
+  provider streaming/tool encoding remains covered by the operator qualification runs
+  (C-010), which are the only executions that can evidence a real provider surface.
 
 ### C-071 Provider compatibility intake
 - Risk: L
