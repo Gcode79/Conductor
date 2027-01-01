@@ -58,6 +58,24 @@ function resolveIn(baseDir, p) {
   return path.isAbsolute(p) ? p : path.join(baseDir || process.cwd(), p);
 }
 
+// Symlink-aware containment: resolve the real path of the target (or of
+// its nearest existing parent for not-yet-created outputs) and compare
+// against the real bundle base. Lexical prefix checks alone are bypassed
+// by a symlink planted inside the bundle pointing outside it.
+function realPathOf(abs) {
+  try { return fs.realpathSync(abs); } catch { /* fall through to parent */ }
+  try { return path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs)); } catch { return path.resolve(abs); }
+}
+
+function isInsideBase(abs, baseAbs) {
+  const absR = path.resolve(abs);
+  const baseR = path.resolve(baseAbs);
+  if (absR !== baseR && !absR.startsWith(baseR + path.sep)) return false;
+  const real = realPathOf(absR);
+  const realBase = realPathOf(baseR);
+  return real === realBase || real.startsWith(realBase + path.sep);
+}
+
 function parseDisposition(reportText) {
   const m = String(reportText).match(/```conductor-disposition\r?\n([\s\S]*?)```/);
   if (!m) return { disposition: null, error: 'missing-structured-disposition: no ```conductor-disposition block in report' };
@@ -181,8 +199,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   const baseAbs = path.resolve(base);
   const escapesBase = (abs) => {
     if (!abs || typeof abs !== 'string') return false; // missing fields error separately
-    const r = path.resolve(abs);
-    return r !== baseAbs && !r.startsWith(baseAbs + path.sep);
+    return !isInsideBase(abs, baseAbs);
   };
 
   let manifest = null;
@@ -541,10 +558,7 @@ function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, fo
   if (!manifestAbs) return { ok: false, errors: ['usage: --build-report requires --manifest <path>'] };
   const base = baseDir || path.dirname(manifestAbs);
   const baseAbs = path.resolve(base);
-  const inside = (abs) => {
-    const r = path.resolve(abs);
-    return r === baseAbs || r.startsWith(baseAbs + path.sep);
-  };
+  const inside = (abs) => isInsideBase(abs, baseAbs);
   let manifest = null;
   try { manifest = JSON.parse(readCapped(manifestAbs, MAX_TEXT_BYTES).toString('utf8')); }
   catch (e) { return { ok: false, errors: [`manifest-unreadable: ${e.message}`] }; }
@@ -552,10 +566,18 @@ function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, fo
   const errors = [];
   let startData = null;
   let finalData = null;
-  try { startData = readCapped(res(manifest.startingFile)); }
-  catch (e) { errors.push(`starting-file-missing: ${manifest.startingFile} (${e.code || e.message})`); }
-  try { finalData = readCapped(res(manifest.finalFile || 'index.html')); }
-  catch (e) { errors.push(`final-file-missing: ${manifest.finalFile || 'index.html'} (${e.code || e.message})`); }
+  if (manifest.startingFile && !isInsideBase(res(manifest.startingFile), baseAbs)) {
+    errors.push(`bundle-escape: startingFile ${manifest.startingFile} resolves outside the test folder`);
+  } else {
+    try { startData = readCapped(res(manifest.startingFile)); }
+    catch (e) { errors.push(`starting-file-missing: ${manifest.startingFile} (${e.code || e.message})`); }
+  }
+  if (!isInsideBase(res(manifest.finalFile || 'index.html'), baseAbs)) {
+    errors.push(`bundle-escape: finalFile ${manifest.finalFile || 'index.html'} resolves outside the test folder`);
+  } else {
+    try { finalData = readCapped(res(manifest.finalFile || 'index.html')); }
+    catch (e) { errors.push(`final-file-missing: ${manifest.finalFile || 'index.html'} (${e.code || e.message})`); }
+  }
   if (errors.length) return { ok: false, errors };
 
   const startingSha256 = sha256(startData);

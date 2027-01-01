@@ -686,3 +686,86 @@ describe('input size caps (defect-free pass)', () => {
     assert.ok(r.warnings.some((w) => w.startsWith('probe-log-invalid') && /file too large/i.test(w)), JSON.stringify(r.warnings));
   });
 });
+
+describe('symlink containment (audit pass 2027-01-01)', () => {
+  const tmpRoot = (t) => {
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    return dir;
+  };
+  const trySymlink = (t, target, link) => {
+    // The contained suite denies fs.symlinkSync (ERR_ACCESS_DENIED under
+    // --permission); fall back to an uncontained child (the suite target
+    // grants --allow-child-process), mirroring the shim-test pattern.
+    const type = process.platform === 'win32' && fs.statSync(target).isDirectory() ? 'junction' : 'file';
+    try { fs.symlinkSync(target, link, type); return true; } catch { /* contained: use child */ }
+    const code = `require('fs').symlinkSync(${JSON.stringify(target)}, ${JSON.stringify(link)}, ${JSON.stringify(type)})`;
+    // Node propagates the parent permission model to children, and the
+    // symlink API requires FULL fs grants — widen explicitly for this
+    // disposable child only (same pattern as the shim test's --allow-net).
+    const r = spawnSync(process.execPath, ['--allow-fs-read=*', '--allow-fs-write=*', '-e', code], { encoding: 'utf8' });
+    if (r.status === 0 && fs.existsSync(link)) return true;
+    t.skip(`symlink unavailable here: ${(r.stderr || '').slice(0, 160)}`);
+    return false;
+  };
+
+  it('a symlinked startingFile resolving outside the bundle fails bundle-escape', (t) => {
+    const root = tmpRoot(t);
+    const bundle = path.join(root, 'bundle');
+    fs.mkdirSync(bundle);
+    const outside = path.join(root, 'outside.html');
+    const html = '<html><body>outside</body></html>\n';
+    fs.writeFileSync(outside, html);
+    fs.writeFileSync(path.join(bundle, 'index.html'), html);
+    if (!trySymlink(t, outside, path.join(bundle, 'link.html'))) return;
+    const manifest = initManifest({
+      startingFile: 'link.html', startingData: Buffer.from(html), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'symnonce',
+    });
+    fs.writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify(manifest));
+    fs.writeFileSync(path.join(bundle, 'report.md'), '# R\n(no disposition needed for the escape assertion)\n');
+    const r = checkBundle({ manifestPath: 'manifest.json', reportPath: 'report.md', baseDir: bundle });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('bundle-escape: startingFile')), JSON.stringify(r.errors));
+  });
+
+  it('buildReport refuses a manifest whose startingFile escapes the bundle', (t) => {
+    const { buildReport } = require('../scripts/check-round-bundle');
+    const root = tmpRoot(t);
+    const bundle = path.join(root, 'bundle');
+    fs.mkdirSync(bundle);
+    const html = '<html><body>x</body></html>\n';
+    fs.writeFileSync(path.join(root, 'outside.html'), html);
+    fs.writeFileSync(path.join(bundle, 'index.html'), html);
+    const manifest = initManifest({
+      startingFile: '../outside.html', startingData: Buffer.from(html), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'escnonce',
+    });
+    fs.writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify(manifest));
+    const r = buildReport({ manifestPath: path.join(bundle, 'manifest.json'), baseDir: bundle });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.startsWith('bundle-escape: startingFile')), JSON.stringify(r.errors));
+  });
+
+  it('buildReport refuses --out through a symlinked directory', (t) => {
+    const { buildReport } = require('../scripts/check-round-bundle');
+    const root = tmpRoot(t);
+    const bundle = path.join(root, 'bundle');
+    const outsideDir = path.join(root, 'outside-dir');
+    fs.mkdirSync(bundle);
+    fs.mkdirSync(outsideDir);
+    const html = '<html><body>x</body></html>\n';
+    fs.writeFileSync(path.join(bundle, 'baseline.html'), html);
+    fs.writeFileSync(path.join(bundle, 'index.html'), html);
+    if (!trySymlink(t, outsideDir, path.join(bundle, 'outlink'))) return;
+    const manifest = initManifest({
+      startingFile: 'baseline.html', startingData: Buffer.from(html), finalFile: 'index.html',
+      captureWidths: [375], captureSections: ['hero'], capturePrefix: 'round', nonce: 'outnonce',
+    });
+    fs.writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify(manifest));
+    const r = buildReport({ manifestPath: path.join(bundle, 'manifest.json'), baseDir: bundle, outPath: 'outlink/report.md' });
+    assert.equal(r.ok, false, JSON.stringify(r));
+    assert.ok(r.errors.some((e) => e.startsWith('report-outside-test-folder')), JSON.stringify(r.errors));
+    assert.ok(!fs.existsSync(path.join(outsideDir, 'report.md')), 'nothing written outside the bundle');
+  });
+});
