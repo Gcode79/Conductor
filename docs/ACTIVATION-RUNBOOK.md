@@ -231,6 +231,15 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   2027-01-02T10:55Z. Any stray sandbox window must be closed first —
   the orchestrator refuses `SANDBOX_BUSY` before consuming if one is
   running.
+- Fifteenth return (stray stale-run launch, closed pre-unlock):
+  13:23Z snapshot confirmed the wait-loop branch (artifact still
+  `064a9575…`, no supervisor/broker/sandbox processes). The
+  diagnostic rescue launch was then fired for the stale consumed
+  run; its entry self-aborts fail-closed without a broker (no
+  inference dispatched, nothing consumed). Window closed before the
+  13:49:51Z unlock so the orchestrator's `SANDBOX_BUSY` pre-check
+  passes. Rescue launches are gated on a live supervisor plus a
+  freshly prepared dir — never on the artifact alone.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
