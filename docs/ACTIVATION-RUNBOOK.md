@@ -221,6 +221,16 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   sandbox on prepared-dir → await verdict). Re-mint unlocks at the
   consumed artifact's expiry (2027-01-01T13:49:51Z); pricing fresh
   until 2027-01-02T10:55Z.
+- Fourteenth return (orchestrator guard, live): re-mint refused
+  `AUTHORIZATION_ACTIVE_EXISTS` (`064a9575…` valid until
+  13:49:51.612Z); `qualification-live-run.js --authorize-run` then
+  refused pre-spawn with `AUTHORIZATION_ALREADY_CONSUMED` — nothing
+  spawned, nothing consumed. The orchestrator's guard is verified
+  live. Next: at 13:49:51.612Z expiry, mint + orchestrator
+  back-to-back in one terminal; pricing fresh until
+  2027-01-02T10:55Z. Any stray sandbox window must be closed first —
+  the orchestrator refuses `SANDBOX_BUSY` before consuming if one is
+  running.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
