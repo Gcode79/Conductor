@@ -221,3 +221,16 @@ superseded by a `hero:photo-loaded` probe (naturalWidth > 0, complete,
 alt present) since the slider dies with the mockup. Round 10's funnel
 fixes (single primary CTA, proof before ask, reassurance) carry over
 unchanged.
+
+Simulated-proof inventory (vacuity audit, 2027-01-01 — same class as
+the fake hero mockup; full audit in `docs/PREMIUM-VACUITY-AUDIT.md`):
+the page currently presents invented proof as fact — stats
+(18,420+ repairs / 52 min / 4.9 of 5), four review quotes with names
+and 5-star glyphs, the fictional `(555) 012-3456` number (now caught
+by premium lint `placeholder-contact`), and the "Since 2012" claim.
+These were never operator-verified and cannot be auto-fixed —
+inventing better numbers is the same defect. Before any ship-grade
+round, the operator supplies genuine values (real phone, real counts,
+real reviews with permission) or the page is explicitly labeled a
+specimen. Pricing tables are functional business config and likewise
+operator-confirmed, not lint-verifiable.

@@ -505,6 +505,14 @@ function scanPremiumLint(text) {
       failures.push({ kind: 'img-missing-alt', detail: tag.slice(0, 100) });
     }
   });
+  // Simulated contact proof: NANP fictional numbers (555-01XX) in a
+  // tel: href are not a callable business — same defect class as the
+  // fake hero visual. Scoped to tel: hrefs so input placeholders
+  // showing the (555) format example are not flagged.
+  const fictionalTel = src.match(/href\s*=\s*["']\s*tel:[^"']*?(?:555[-. ]01\d\d|55501\d\d)/i);
+  if (fictionalTel) {
+    failures.push({ kind: 'placeholder-contact', detail: fictionalTel[0].slice(0, 100) });
+  }
   const aspectSelectors = [];
   scanCssRules(src, (rawSelector, body) => {
     const selector = stripTags(rawSelector).trim().replace(/\s+/g, ' ').slice(0, 80);

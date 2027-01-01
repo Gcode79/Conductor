@@ -466,6 +466,13 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(kinds('<section class="hero"><img src="data:image/jpeg;base64,AA" alt="" width="10" height="10" fetchpriority="high"><figcaption>Photo: x</figcaption></section>').includes('hero-img-missing-alt'));
     // No hero section: hero gate stays out of non-hero surfaces entirely.
     assert.deepEqual(kinds('<img src="x.png" alt="">'), []);
+    // Fictional NANP contact numbers (555-01XX) in tel: hrefs fail;
+    // a real-format number and a "(555)" input placeholder do not.
+    assert.ok(kinds('<a href="tel:+15550123456">Call</a>').includes('placeholder-contact'));
+    assert.ok(kinds('<a href="tel:555-0145">Call</a>').includes('placeholder-contact'));
+    assert.ok(kinds('<a href="tel:+12125550143">Call</a>').includes('placeholder-contact'));
+    assert.deepEqual(kinds('<a href="tel:+15552125555">Call</a>'), []);
+    assert.deepEqual(kinds('<input placeholder="(555) 012-3456">'), []);
   });
 
   it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {
