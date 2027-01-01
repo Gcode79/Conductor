@@ -237,7 +237,9 @@ financial controls, authorization, trust anchors).
   separately (repeated paths are not Git storage savings); no historical evidence, frozen
   manifests, Session B or r46 records deleted, moved, overwritten or rewritten.
 - Dependencies: C-001, C-002, C-081; separate operator approval before any prototype (isolated
-  fixtures only); PR #1 verification corrections.
+  fixtures only). (Former "PR #1 verification corrections" dependency discharged 2027-01-01:
+  PR #1 closed as superseded — its Dec-25 tree snapshot predates consolidation and the audit
+  passes; see the closing comment on the PR.)
 - Evidence: schema/design decision, read-only inventory, equivalence and negative-control reports.
 - Provenance: operator-filed GitHub issue #21 (additional tracking item, not an original C-ID in
   the 19-item backlog) transcribed 2027-01-01 to keep backlog and tracker in sync. Implementation
