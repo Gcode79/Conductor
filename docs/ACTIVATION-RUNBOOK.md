@@ -205,6 +205,12 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   Terminal 2 is now a watcher one-liner that polls for the prepared
   run dir and launches automatically, removing human timing from
   the readiness window.
+- Twelfth return (attempt-1 closure evidence): re-mint refused
+  `AUTHORIZATION_ACTIVE_EXISTS` (consumed-but-unexpired artifact
+  locks minting until 12:49:37Z by design); supervisor re-run stopped
+  at PF6 `AUTHORIZATION_ALREADY_CONSUMED` with PF3 `PRICING_FRESH`
+  and PF5 `PRICING_BOUND` passing — the refreshed pricing binding
+  and single-use marker both verified live. Nothing new consumed.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
