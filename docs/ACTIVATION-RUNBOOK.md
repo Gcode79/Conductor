@@ -189,6 +189,12 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   — its apparent hang is the expiry wait-loop, which prints nothing
   until 11:49:32Z. Terminal 2 must be the atomic one-liner, fired the
   moment Terminal 1's mint lands (300s readiness window).
+- Tenth return: Terminal 1 screenshot confirms it is parked in the
+  expiry wait-loop (`while UtcNow -lt $until`), mint not yet landed,
+  artifact still `b8d2640f…`. No state change; the loop exits at
+  11:49:32Z, when mint + supervisor run automatically and Terminal 2's
+  atomic one-liner (safe to repeat every ~30s; the guard makes
+  repeats harmless) launches the sandbox inside the 300s window.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
