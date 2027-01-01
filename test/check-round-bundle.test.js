@@ -344,6 +344,56 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(orphan.errors.some((e) => e.startsWith('baseline-capture-missing: round-base-375-hero.png')), JSON.stringify(orphan.errors));
   });
 
+  it('hostile PNGs, oversized captures, and escaping baselines fail closed (decode caps)', (t) => {
+    const { decodePngPixels, pngDiffFraction, scanStylesheetContrast, MAX_CAPTURE_BYTES } = require('../scripts/check-round-bundle');
+    const zlib = require('node:zlib');
+    // Huge declared dimensions with a tiny payload: rejected on IHDR
+    // arithmetic before any allocation (producer-supplied evidence is
+    // untrusted input to the checker).
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(100000, 0); ihdr.writeUInt32BE(100000, 4);
+    ihdr[8] = 8; ihdr[9] = 2; ihdr[12] = 0;
+    const hostile = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', zlib.deflateSync(Buffer.alloc(16))),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    const { pngColorStats } = require('../scripts/check-round-bundle');
+    assert.throws(() => pngColorStats(hostile), /exceed capture limits/);
+    assert.throws(() => decodePngPixels(hostile), /exceed capture limits/);
+    assert.equal(pngDiffFraction(hostile, hostile), null);
+    // Palette PNGs normalize through PLTE.
+    const pihdr = Buffer.alloc(13);
+    pihdr.writeUInt32BE(2, 0); pihdr.writeUInt32BE(1, 4);
+    pihdr[8] = 8; pihdr[9] = 3; pihdr[12] = 0;
+    const palettePng = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', pihdr),
+      chunk('PLTE', Buffer.from([255, 0, 0, 0, 255, 0])),
+      chunk('IDAT', zlib.deflateSync(Buffer.from([0, 0, 1]))),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    const decoded = decodePngPixels(palettePng);
+    assert.deepEqual([...decoded.rgb], [255, 0, 0, 0, 255, 0]);
+    // @media-nested rule pairs are scanned (pinned behavior).
+    const media = scanStylesheetContrast('@media (max-width:640px){ p{color:#777777;background:#888888;font-size:12px} }');
+    assert.equal(media.failures.length, 1);
+    assert.equal(media.failures[0].selector, 'p');
+    // Oversized capture file: stat-rejected before read.
+    const bloated = run(t, ({ dir }) => {
+      fs.truncateSync(path.join(dir, 'round-375-hero.png'), MAX_CAPTURE_BYTES + 1);
+    });
+    assert.equal(bloated.ok, false);
+    assert.ok(bloated.errors.some((e) => e.startsWith('capture-too-large: round-375-hero.png')), JSON.stringify(bloated.errors));
+    // Baseline pair escaping the test folder fails containment.
+    const escape = run(t, ({ manifest }) => {
+      manifest.requiredCaptures[0].baselineFile = '../escape.png';
+    });
+    assert.equal(escape.ok, false);
+    assert.ok(escape.errors.some((e) => e.startsWith('bundle-escape: baseline capture ../escape.png')), JSON.stringify(escape.errors));
+  });
+
   it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {
     const missing = run(t, ({ manifest, disposition }) => {
       manifest.requiredProbes = ['load', 'contrast:faint-text', 'nav:instant-arrival'];

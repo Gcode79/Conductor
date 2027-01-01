@@ -103,6 +103,36 @@ function pngWidth(buf) {
   return buf.readUInt32BE(16);
 }
 
+// Decode hardening (2026-12-31 audit): evidence files are producer-
+// supplied (untrusted). A tiny compressed PNG can declare enormous
+// dimensions and force unbounded allocation inside inflateSync — the
+// checker must reject on declared size BEFORE inflating, and refuse
+// oversized capture files before reading them. Fail closed, never OOM.
+const MAX_CAPTURE_BYTES = 64 * 1024 * 1024;
+const MAX_PNG_PIXELS = 64 * 1024 * 1024;
+const MAX_PNG_RAW_BYTES = 512 * 1024 * 1024;
+
+function expectedPngRawBytes(width, height, channels) {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 || width * height > MAX_PNG_PIXELS) {
+    throw new Error(`png dimensions ${width}x${height} exceed capture limits`);
+  }
+  const expected = height * (width * channels + 1);
+  if (expected > MAX_PNG_RAW_BYTES) throw new Error(`png raw size ${expected} exceeds capture limits`);
+  return expected;
+}
+
+// stat-then-read with a byte cap; throws (code FILE_TOO_LARGE) before
+// allocating when the file exceeds maxBytes. Missing files throw ENOENT.
+function readCapped(abs, maxBytes = MAX_CAPTURE_BYTES) {
+  const st = fs.statSync(abs);
+  if (st.size > maxBytes) {
+    const e = new Error(`file too large: ${st.size} > ${maxBytes} bytes`);
+    e.code = 'FILE_TOO_LARGE';
+    throw e;
+  }
+  return fs.readFileSync(abs);
+}
+
 // Minimal 8-bit non-interlaced PNG decoder (color types 0/2/3/4/6) for
 // capture-content verification. Returns sampled color statistics:
 // distinct sampled colors and the dominant color's share. A dead-server
@@ -140,7 +170,9 @@ function pngColorStats(buf) {
   const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
   if (!channels) throw new Error(`unsupported png color type ${colorType}`);
   const stride = width * channels;
-  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const expected = expectedPngRawBytes(width, height, channels);
+  const raw = zlib.inflateSync(Buffer.concat(idat), { maxOutputLength: expected });
+  if (raw.length < expected) throw new Error('truncated png pixel data');
   const counts = new Map();
   let sampled = 0;
   let prev = Buffer.alloc(stride);
@@ -209,8 +241,9 @@ function decodePngPixels(buf) {
   const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
   if (!channels) throw new Error(`unsupported png color type ${colorType}`);
   const stride = width * channels;
-  const raw = zlib.inflateSync(Buffer.concat(idat));
-  if (raw.length < height * (stride + 1)) throw new Error('truncated png pixel data');
+  const expected = expectedPngRawBytes(width, height, channels);
+  const raw = zlib.inflateSync(Buffer.concat(idat), { maxOutputLength: expected });
+  if (raw.length < expected) throw new Error('truncated png pixel data');
   const rgb = Buffer.alloc(width * height * 3);
   let prev = Buffer.alloc(stride);
   for (let y = 0; y < height; y++) {
@@ -545,8 +578,12 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
       const abs = res(req.file);
       if (escapesBase(abs)) { errors.push(`bundle-escape: capture ${req.file} resolves outside the test folder`); capturesOk = false; continue; }
       let buf = null;
-      try { buf = fs.readFileSync(abs); }
-      catch { errors.push(`capture-missing: ${req.file}`); capturesOk = false; continue; }
+      try { buf = readCapped(abs); }
+      catch (e) {
+        if (e.code === 'FILE_TOO_LARGE') errors.push(`capture-too-large: ${req.file} (${e.message})`);
+        else errors.push(`capture-missing: ${req.file}`);
+        capturesOk = false; continue;
+      }
       const contentHash = sha256(buf);
       if (!byContentHash.has(contentHash)) byContentHash.set(contentHash, []);
       byContentHash.get(contentHash).push(req.file);
@@ -576,8 +613,12 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
         if (escapesBase(bAbs)) { errors.push(`bundle-escape: baseline capture ${req.baselineFile} resolves outside the test folder`); capturesOk = false; }
         else {
           let bBuf = null;
-          try { bBuf = fs.readFileSync(bAbs); }
-          catch { errors.push(`baseline-capture-missing: ${req.baselineFile} (pair for ${req.file})`); capturesOk = false; }
+          try { bBuf = readCapped(bAbs); }
+          catch (e) {
+            if (e.code === 'FILE_TOO_LARGE') errors.push(`baseline-capture-too-large: ${req.baselineFile} (${e.message})`);
+            else errors.push(`baseline-capture-missing: ${req.baselineFile} (pair for ${req.file})`);
+            capturesOk = false;
+          }
           if (bBuf) {
             const bw = pngWidth(bBuf);
             if (bw === null) { errors.push(`baseline-capture-not-png: ${req.baselineFile}`); capturesOk = false; }
@@ -605,8 +646,12 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
       if (!entry || !entry.file || requiredFiles.has(norm(entry.file))) continue;
       if (escapesBase(res(entry.file))) { errors.push(`bundle-escape: capture ${entry.file} resolves outside the test folder`); capturesOk = false; continue; }
       let buf = null;
-      try { buf = fs.readFileSync(res(entry.file)); }
-      catch { errors.push(`capture-missing: ${entry.file} (listed extra)`); capturesOk = false; continue; }
+      try { buf = readCapped(res(entry.file)); }
+      catch (e) {
+        if (e.code === 'FILE_TOO_LARGE') errors.push(`capture-too-large: ${entry.file} (${e.message})`);
+        else errors.push(`capture-missing: ${entry.file} (listed extra)`);
+        capturesOk = false; continue;
+      }
       const h = sha256(buf);
       if (!byContentHash.has(h)) byContentHash.set(h, []);
       byContentHash.get(h).push(entry.file);
@@ -805,7 +850,7 @@ function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, fo
     if (!fs.existsSync(abs)) missingCaptures.push(req.file);
     else if (req.width != null && String(req.file).endsWith('.png')) {
       let w = null;
-      try { w = pngWidth(fs.readFileSync(abs)); } catch { w = null; }
+      try { w = pngWidth(readCapped(abs)); } catch { w = null; }
       if (w !== null && w !== Number(req.width)) widthMismatches.push(`${req.file} is ${w}px, required ${req.width}px`);
     }
   }
@@ -817,7 +862,7 @@ function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, fo
     .sort();
   for (const name of extras) {
     let w = null;
-    try { w = pngWidth(fs.readFileSync(path.join(base, name))); } catch { w = null; }
+    try { w = pngWidth(readCapped(path.join(base, name))); } catch { w = null; }
     captures.push({ file: name, ...(w != null ? { width: w } : {}), capturedForSha256: finalSha256 });
   }
 
@@ -967,4 +1012,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, extractFreshnessTokens, sha256 };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, extractFreshnessTokens, sha256, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped };

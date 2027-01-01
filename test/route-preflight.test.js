@@ -59,6 +59,28 @@ describe('route-preflight: target resolution', () => {
   });
 });
 
+describe('route-preflight: resolution defaults', () => {
+  it('fragment without options defaults the base URL; missing env key falls back to auth.json', () => {
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-rp-auth2-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify({ testprov: { type: 'api', key: 'auth-key' } }));
+      const noOptions = resolveRouteProbeTarget({
+        providerConfig: { provider: { testprov: {} } },
+        model: 'testprov/m', provisionedDirs: [dir], env: {},
+      });
+      assert.equal(noOptions.baseUrl, 'https://openrouter.ai/api/v1');
+      assert.equal(noOptions.apiKey, 'auth-key');
+      const missingEnv = resolveRouteProbeTarget({
+        providerConfig: { provider: { testprov: { options: { apiKey: '{env:RP_DEFINITELY_MISSING}' } } } },
+        model: 'testprov/m', provisionedDirs: [dir], env: {},
+      });
+      assert.equal(missingEnv.apiKey, 'auth-key');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('route-preflight: probe', () => {
   const target = { baseUrl: 'http://127.0.0.1:9/v1', apiKey: 'k', modelId: 'm' };
 
@@ -84,6 +106,15 @@ describe('route-preflight: probe', () => {
     const abortErr = new Error('aborted'); abortErr.name = 'AbortError';
     const slow = await probeRoute({ ...target, fetchImpl: async () => { throw abortErr; } });
     assert.equal(slow.code, 'ROUTE_TIMEOUT');
+  });
+
+  it('status mapping: auth / not-found / generic HTTP / plain rate-limit', async () => {
+    const fake = (status, body) => async () => ({ ok: false, status, text: async () => body });
+    assert.equal((await probeRoute({ ...target, fetchImpl: fake(401, '{"error":"bad key"}') })).code, 'ROUTE_AUTH');
+    assert.equal((await probeRoute({ ...target, fetchImpl: fake(403, 'forbidden') })).code, 'ROUTE_AUTH');
+    assert.equal((await probeRoute({ ...target, fetchImpl: fake(404, '{"error":"model not found"}') })).code, 'ROUTE_MODEL_NOT_FOUND');
+    assert.equal((await probeRoute({ ...target, fetchImpl: fake(500, 'boom') })).code, 'ROUTE_HTTP_500');
+    assert.equal((await probeRoute({ ...target, fetchImpl: fake(429, 'slow down') })).code, 'ROUTE_RATE_LIMITED');
   });
 });
 
