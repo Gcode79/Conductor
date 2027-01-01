@@ -8,6 +8,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const auth = require('../src/harness/qualification-authorization');
+const { mintAuthorization } = require('../scripts/iso/qualification-authorize');
 const exc = require('../src/harness/qualification-exception');
 
 const RUN_ID = '3f2b9c14-7d61-4a08-9b53-2c8e1f4a6d70';
@@ -276,4 +277,58 @@ test('exception: production eligibility module is not imported or modified', () 
   const prod = fs.readFileSync(path.join(__dirname, '..', 'src', 'harness', 'route-eligibility.js'), 'utf8');
   assert.ok(!prod.includes('anonymous-free-model-only-gateway'), 'production must not accept the anonymous control');
   assert.ok(!prod.includes('boundedAnonymous'), 'production must not carry the exception allowance');
+});
+
+test('mint: minted artifact loads, authorizes once, and replay is refused', () => {
+  const dir = tmpdir();
+  const keyPath = path.join(dir, 'auth.key');
+  const artifactPath = path.join(dir, 'auth.json');
+  const pricingPath = path.join(dir, 'pricing.json');
+  const consumeDir = path.join(dir, 'consumption');
+  fs.writeFileSync(keyPath, KEY);
+  fs.writeFileSync(pricingPath, '{"fixture":true}');
+  const opts = { runId: RUN_ID, nowMs: NOW, keyPath, artifactPath, pricingPath, consumeDir };
+  const minted = mintAuthorization(opts);
+  assert.strictEqual(minted.ok, true, JSON.stringify(minted));
+  assert.strictEqual(minted.maxCalls, 5);
+  assert.strictEqual(minted.deadlineMs, 120000);
+  // A second mint while the first is still valid is refused, not overwritten.
+  const again = mintAuthorization({ ...opts, runId: crypto.randomUUID() });
+  assert.strictEqual(again.ok, false);
+  assert.strictEqual(again.code, 'AUTHORIZATION_ACTIVE_EXISTS');
+  // The minted artifact passes the real loader and consumes exactly once.
+  const loaded = auth.loadAuthorization({ nowMs: NOW, artifactPath, keyPath });
+  assert.strictEqual(loaded.ok, true);
+  assert.strictEqual(loaded.auth.pricingArtifactSha256, crypto.createHash('sha256').update('{"fixture":true}').digest('hex'));
+  assert.strictEqual(auth.authorizeOnce({ nowMs: NOW, artifactPath, keyPath, consumeDir }).ok, true);
+  assert.strictEqual(auth.authorizeOnce({ nowMs: NOW, artifactPath, keyPath, consumeDir }).code, 'AUTHORIZATION_REPLAY');
+  // The consumed runId can never be re-minted, even after expiry.
+  const late = mintAuthorization({ ...opts, nowMs: NOW + 7200000 });
+  assert.strictEqual(late.ok, false);
+  assert.strictEqual(late.code, 'AUTHORIZATION_REPLAY');
+});
+
+test('mint: missing key fails closed and names the fixed path', () => {
+  const dir = tmpdir();
+  const r = mintAuthorization({
+    runId: RUN_ID, nowMs: NOW,
+    keyPath: path.join(dir, 'absent.key'),
+    artifactPath: path.join(dir, 'auth.json'),
+    pricingPath: path.join(dir, 'pricing.json'),
+    consumeDir: path.join(dir, 'consumption'),
+  });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.code, 'AUTHORIZATION_KEY_UNAVAILABLE');
+  assert.ok(!fs.existsSync(path.join(dir, 'auth.json')), 'nothing written without a key');
+});
+
+test('mint CLI: refuses without --authorize and writes nothing', () => {
+  const { spawnSync } = require('node:child_process');
+  const script = path.join(__dirname, '..', 'scripts', 'iso', 'qualification-authorize.js');
+  const before = fs.existsSync(auth.ARTIFACT_PATH) ? fs.readFileSync(auth.ARTIFACT_PATH, 'utf8') : null;
+  const r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stderr, /OPERATOR_AUTHORIZATION_REQUIRED/);
+  const after = fs.existsSync(auth.ARTIFACT_PATH) ? fs.readFileSync(auth.ARTIFACT_PATH, 'utf8') : null;
+  assert.strictEqual(after, before, 'refusal must not touch the live artifact');
 });

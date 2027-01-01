@@ -116,15 +116,43 @@ repo or its scripts.
 
 Per `docs/LIVE-QUALIFICATION-PLAN.md`: one disposable Windows Sandbox
 run, networking disabled, sole inference path in-VM shim → host file
-broker, free-tier approved model only, call budget 5
-(`CONDUCTOR_MAX_CALLS_PER_RUN=5`), deadline 120 s, paid fallback
-prohibited (`FALLBACK_FORBIDDEN`).
+broker, free-tier approved model only (`kilo/nvidia/nemotron-3.5-super-vl:free`),
+call budget 5 and deadline 120 s bound by the authorization artifact,
+paid fallback prohibited (`FALLBACK_FORBIDDEN`).
+
+**The supervisor launches the sandbox — never launch the `.wsb`
+directly.** Correction (third return, 2026-12-28): the first Step 4
+attempt followed an earlier version of this runbook and launched the
+generated `.wsb` via Start-Process (run `facc1cc6-…`). The results
+folder came back empty because the in-VM entry aborts fail-closed
+without the supervisor-written `run-id.txt`, and no host broker was
+running to poll the queue — so no inference path existed, no spend
+occurred, and that launch does not count as a qualification attempt.
+Close any leftover sandbox window from it.
 
 ```powershell
 cd C:\Users\josho\Conductor-new
-$env:CONDUCTOR_MAX_CALLS_PER_RUN = "5"
-node scripts/iso/qualification-wsb.js --run-id <uuid-v4>
-# launch the generated sandbox\generated\conductor-live-qualification-<run-id>.wsb
+git pull origin arena/21b2adb7-conductor
+
+# 4a. HMAC key (one-time operator provisioning; gitignored, never committed).
+#     Skip if the file already exists from the 2026-12-24 minting.
+if (-not (Test-Path evidence\qualification-authorization.key)) {
+  node -e "require('fs').writeFileSync('evidence/qualification-authorization.key', require('crypto').randomBytes(32))"
+}
+
+# 4b. Mint ONE single-use authorization (1-hour validity — run 4c immediately).
+node scripts/iso/qualification-authorize.js --authorize
+# expect {"ok":true,...} with runId + expiresAt; copy the runId.
+# (The committed 2026-12-24 artifacts expired 2026-12-24; the minter
+# refuses while a valid authorization exists and overwrites expired ones.)
+
+# 4c. Supervised run — no arguments allowed, by design.
+node scripts/iso/qualification-run-r23.js
+# exit 0 = correlated; 7 = authorization refused; 8 = results dir refused;
+# 9 = launch/correlation failure. The supervisor allocates
+# sandbox\results\run-<authorizedRunId>, writes run-id.txt, starts the
+# host broker with a sanitized environment, launches the sandbox, waits
+# for readiness, correlates proof/completion, and stops the broker.
 ```
 
 Acceptance (all seven from the plan): genuine Kilo request traverses
@@ -134,7 +162,8 @@ broker-mediated with compaction refused; host `proof.txt` SHA-256
 matches; no provider contact / credential exposure / external network;
 graceful cleanup (sandbox/vmwp/vmmem = 0). Record any deviation
 explicitly — an ordinary failure is a measured outcome, not a reason
-to quietly rerun. Return `sandbox\results\run-<run-id>\` outputs.
+to quietly rerun. Return `sandbox\results\run-<authorizedRunId>\`
+outputs (the minted runId from step 4b, not a locally invented one).
 
 ## Step 5 — first intent-pinned live dispatch (Round 11 specimen)
 
