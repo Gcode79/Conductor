@@ -43,6 +43,7 @@ must be indexed in this document in the same commit
 | `premium-qualification-run.js` | premium-qualification-run.js — H10 Premium Qualification runner. node scripts/iso/premium-qualification-run.js… |
 | `premium-qualification-tasks.js` | premium-qualification-tasks.js — frozen Premium Qualification mission definitions (H10), the post-benchmark su… |
 | `qualification-authorize.js` | Anonymous live qualification authorization minting (activation Step 4). Mints ONE single-use authorization for ONE supervised qual… |
+| `qualification-pricing-refresh.js` | Anonymous qualification pricing-evidence refresh (activation Step 4). Re-fetches the pinned Kilo catalog, derives the bound zero… |
 | `qualification-run-r23.js` | CLI for one authorized anonymous qualification run. Usage: node scripts/iso/qualification-run-r23.js There are… |
 | `qualification-run.js` | Supervisor for one authorized anonymous qualification run. Responsibilities, in the order they must happen: 1.… |
 | `qualification-wsb.js` | Disposable, run-specific Windows Sandbox configuration (r25). D1 correction: sandbox/conductor-live-qualificat… |

@@ -105,6 +105,25 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   pending sandbox completion; results land in
   `sandbox\results\run-facc1cc6-fe52-4608-9fd9-ff5054f6ebf9\`.
 
+### Step 4 supervisor attempt + pricing staleness (third return, 2026-12-28)
+
+- Direct-launch attempt superseded (see Step 4 correction): empty
+  results, no inference path existed, no spend; does not count.
+- Pull to `7c8a6c61` verified; HMAC key already present (4a no-op).
+- Mint succeeded: run `b8d2640f-7305-453d-b94d-11f2bf0612a2`,
+  expires `2027-01-01T11:49:32.348Z`, 5 calls / 120000 ms.
+- Supervisor refused at preflight **PF3 `PRICING_EVIDENCE_STALE`**
+  (age 685137s > maxAgeMs 86400s; PF1/PF2 passed). Preflight runs
+  before consumption (r31 lesson), so the authorization was **not**
+  burned — but it is bound to the stale pricing file's hash (PF5),
+  so it cannot survive a pricing refresh.
+- Missing tooling built: `qualification-pricing-refresh.js` re-fetches
+  the pinned catalog, derives fresh zero-price evidence, and
+  self-checks with the supervisor's evaluator before writing.
+- Required sequence once `b8d2640f…` expires (the minter refuses to
+  overwrite a still-valid authorization): refresh pricing → mint →
+  immediately run `qualification-run-r23.js`.
+
 ## Step 3 — MCP re-authentication (manual, operator)
 
 Re-authenticate the Kilo MCP `openrouter` server in the Kilo UI

@@ -9,6 +9,8 @@ const crypto = require('node:crypto');
 
 const auth = require('../src/harness/qualification-authorization');
 const { mintAuthorization } = require('../scripts/iso/qualification-authorize');
+const { refreshPricing } = require('../scripts/iso/qualification-pricing-refresh');
+const { evaluateAnonymousPricingEvidence } = require('../src/harness/kilo-provider-pricing');
 const exc = require('../src/harness/qualification-exception');
 
 const RUN_ID = '3f2b9c14-7d61-4a08-9b53-2c8e1f4a6d70';
@@ -331,4 +333,38 @@ test('mint CLI: refuses without --authorize and writes nothing', () => {
   assert.match(r.stderr, /OPERATOR_AUTHORIZATION_REQUIRED/);
   const after = fs.existsSync(auth.ARTIFACT_PATH) ? fs.readFileSync(auth.ARTIFACT_PATH, 'utf8') : null;
   assert.strictEqual(after, before, 'refusal must not touch the live artifact');
+});
+
+test('pricing refresh: zero-priced catalog entry derives fresh evidence the evaluator accepts', async () => {
+  const dir = tmpdir();
+  const evidenceDir = path.join(dir, 'ev');
+  const pricingPath = path.join(evidenceDir, 'kilo-anonymous-pricing.json');
+  fs.mkdirSync(evidenceDir, { recursive: true });
+  const catalog = { data: [{ id: auth.PROVIDER_MODEL, isFree: true, mayTrainOnYourPrompts: true, pricing: { prompt: '0', completion: '0' } }] };
+  const fakeFetch = async () => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from(JSON.stringify(catalog)) });
+  const r = await refreshPricing({ fetchImpl: fakeFetch, nowMs: NOW, evidenceDir, pricingPath });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  const pricing = JSON.parse(fs.readFileSync(pricingPath, 'utf8'));
+  assert.strictEqual(evaluateAnonymousPricingEvidence(pricing, { nowMs: NOW }).ok, true);
+  assert.strictEqual(pricing.catalogSha256, crypto.createHash('sha256').update(JSON.stringify(catalog)).digest('hex'));
+  assert.ok(fs.existsSync(path.join(evidenceDir, path.basename(r.catalogArtifact))), 'raw catalog artifact saved under evidence/');
+});
+
+test('pricing refresh: nonzero or missing entry leaves existing pricing untouched', async () => {
+  const dir = tmpdir();
+  const evidenceDir = path.join(dir, 'ev');
+  const pricingPath = path.join(evidenceDir, 'kilo-anonymous-pricing.json');
+  fs.mkdirSync(evidenceDir, { recursive: true });
+  fs.writeFileSync(pricingPath, 'SENTINEL');
+  const nonzero = async () => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from(JSON.stringify({ data: [{ id: auth.PROVIDER_MODEL, pricing: { prompt: '0.5', completion: '0' } }] })) });
+  const r1 = await refreshPricing({ fetchImpl: nonzero, nowMs: NOW, evidenceDir, pricingPath });
+  assert.strictEqual(r1.ok, false);
+  assert.strictEqual(r1.code, 'PRICING_EVIDENCE_NONZERO');
+  const missing = async () => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from(JSON.stringify({ data: [] })) });
+  const r2 = await refreshPricing({ fetchImpl: missing, nowMs: NOW, evidenceDir, pricingPath });
+  assert.strictEqual(r2.code, 'PRICING_EVIDENCE_UNAVAILABLE');
+  const down = async () => ({ ok: false, status: 503, arrayBuffer: async () => Buffer.alloc(0) });
+  const r3 = await refreshPricing({ fetchImpl: down, nowMs: NOW, evidenceDir, pricingPath });
+  assert.strictEqual(r3.code, 'CATALOG_FETCH_FAILED');
+  assert.strictEqual(fs.readFileSync(pricingPath, 'utf8'), 'SENTINEL');
 });
