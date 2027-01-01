@@ -189,12 +189,20 @@ financial controls, authorization, trust anchors).
 - Dependencies: operator authorization for the elevated probe
 - Evidence: attestation plus `BENCHMARK_ARTIFACTS_VERIFIED`
 
-### C-081 Acceptance suite independence audit
+### C-081 Acceptance suite independence audit — DONE 2026-12-31
 - Risk: M
 - Acceptance: the acceptance suite is shown to fail a deliberately weakened implementation, proving
   it does not merely mirror the implementation's own tests.
 - Dependencies: none
 - Evidence: mutation test record
+- Resolution: `test/mutation-independence.test.js` copies the tree phase3-governance needs into
+  scratch, proves the unmutated copy passes the verifier-binding assertions (control), then applies
+  five single-check weakenings to `src/core/verifier.js` — producer self-verification accepted,
+  evidence-hash mismatch accepted, unanchored registry accepted, untrusted verifier accepted,
+  empty-artifact step accepted — and requires the suite to fail each time. Mutation anchors are
+  asserted exactly-once in the source, so verifier drift fails the record loudly instead of
+  silently vacating it; the real tree is never modified. (Harness note: grandchild runners must
+  not inherit `NODE_TEST_*` env or Node's recursion guard skips every file.)
 
 ---
 
