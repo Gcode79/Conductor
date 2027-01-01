@@ -289,6 +289,8 @@ node scripts/iso/qualification-run-r23.js
 # Read the minted run id from the authorization artifact — no transcription
 # (a literal `<mintedRunId>` placeholder pasted into PowerShell is a parser
 # error — observed in the seventh return):
+# Precondition: close any other open Windows Sandbox window first —
+# Windows Sandbox is single-instance; a stray VM blocks the launch.
 # Terminal 2 (watcher — launches the sandbox the moment the supervisor
 # prepares the run dir; fire it BEFORE Terminal 1 mints, it waits safely):
 $runId = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
