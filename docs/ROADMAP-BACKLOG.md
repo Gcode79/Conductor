@@ -187,12 +187,17 @@ financial controls, authorization, trust anchors).
   provider streaming/tool encoding remains covered by the operator qualification runs
   (C-010), which are the only executions that can evidence a real provider surface.
 
-### C-071 Provider compatibility intake
+### C-071 Provider compatibility intake — STATUS 2027-01-01 (template ready, zero reports)
 - Risk: L
 - Acceptance: the provider-compatibility issue template is used and each report carries redacted
   payload evidence and no credential.
 - Dependencies: none
 - Evidence: issue records
+- Status: `.github/ISSUE_TEMPLATE/provider-compatibility.md` is present and adequate (redacted
+  payload-evidence section; "no credential required by the test path" checkbox). Probed
+  2027-01-01: the issue tracker holds only the C-0xx backlog tracking issues (#1-#21); zero
+  provider-compatibility reports have been filed. Acceptance requires filed reports, which are
+  operator/external-driven — remains OPEN, not DONE.
 
 ---
 
