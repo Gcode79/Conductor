@@ -210,6 +210,28 @@ tokens (type, color, spacing, motion) defined before markup; no pure
 | H6 | Mobile-first composition | Stacked at 375px with headline, CTA, proof visible without scrolling; desktop expands from mobile **[industry]** |
 | H7 | Judged on the downstream event | Primary conversion event (booking/trial/purchase) declared pre-build; scroll depth/clicks are diagnostics **[industry]** |
 | H8 | Rendered headline breaks | At every target width the key phrase never hyphen-splits across lines and the last line never strands a single word; breaks fall at phrase boundaries (manual break spans, measure capped in `ch`, or `text-wrap: balance`), verified in rendered output — break points move with viewport, source inspection cannot prove them **[house]** |
+| H9 | Specificity, no adjectives | Headline/support carry zero unquantified superlatives (powerful, seamless, world-class, leading, best-in-class…); every claim carries a number, timeframe, price-from, or guarantee, or is cut; specific counts ("52,847") beat round ones ("50,000+") **[industry]** |
+| H10 | Objection named, risk reversed | The category's baked-in objection is named above the fold and answered in place (local service: firm quote before work starts, free diagnostic; SaaS: no card, cancel anytime); reassurance microcopy adjacent to the primary CTA states what happens next and what proceeding costs **[industry]** |
+| H11 | CTA hierarchy integrity | Exactly one visually primary CTA in the hero; secondary actions are subordinate (text link/ghost); repeating the SAME primary action (header, sticky bar) is allowed, two equal-weight competing actions are a defect; proof sits between claim and ask, not only after it **[industry]** |
+| H12 | Proof at the decision point | A compact proof element (rating + count, guarantee, named metric) repeats immediately adjacent to the primary CTA — the moment of highest doubt; below-fold proof sections never substitute; proof is attributed (platform, name, source) where possible **[industry]** |
+| H13 | Cognitive-load budget | Above-fold inventory: ≤1 primary CTA, ≤3 competing focal points, one reading path (headline → support → proof → CTA); heavy-blur test still identifies the headline and CTA blocks, else the hierarchy is noise **[industry]** |
+| H14 | Visual carries the proof | The hero visual shows the actual product/outcome in action (real UI, real device before/after, real place/team); generic stock, decorative illustration, or atmosphere-only imagery is a defect — the visual must evidence the headline claim, not decorate it **[industry]** |
+| H15 | Intent + message match | Campaigned traffic sees the ad's promise repeated above the fold in the same words (offer/price/number); cold traffic orients (what/who/why) before any ask; the primary ask matches intent stage — lowest-friction advancing commitment for cold visitors, direct transactional ask only where intent is already transactional **[industry/house]** |
+| H16 | Five-second protocol | Scored recall test: audience-matching respondents, timed 5s exposure, verbatim recall of what/who/why/next-action; <4/5 all-correct = rework (H1); iterate one change at a time and judge on the downstream event (H7), never on clicks or scroll depth alone **[industry]** |
+
+Reading the H rows as one rule: **premium is restraint plus receipts.**
+One idea, generous negative space, typographic confidence, proof instead
+of adjectives, specificity (numbers, times, prices, names) instead of
+superlatives, first-paint speed (lag reads cheap before a word is read),
+and exactly one signature moment (§8 above). Clutter, competing CTAs,
+vague claims, and stock atmosphere are the tells of the opposite — the
+visitor cannot tell "premium" from "desperate" in five seconds, so the
+hero must not ask them to. The Reviewer's question for every hero: *what
+is the one thing this makes the visitor believe, and what checkable
+receipt sits next to it — before the ask?* These rows are
+Reviewer-graded criteria (like H8's rendered breaks); the mechanical
+lint scans what it can (contrast, premium lint) and never discharges
+psychology it cannot compute.
 
 ### Layout & spacing standard (capability: design-direction)
 
@@ -291,6 +313,12 @@ tokens (type, color, spacing, motion) defined before markup; no pure
   https://optiwolf.com/academy/value-proposition-five-second-test ;
   https://framerwebsites.com/blog/hero-section-design-best-practices ;
   https://canvasbuilder.co/blog/above-the-fold-landing-page-five-second-test
+- Hero psychology (H9–H16: specificity over superlatives, objection +
+  risk reversal, proof adjacency/at-decision-point placement, single
+  primary CTA, cognitive-load/LIFT suppressors, message match):
+  https://searchfoundry.co.uk/blog/the-psychology-of-conversion-cognitive-biases-ux-laws-and-the-lift-model/ ;
+  https://dock7.digital/en/landing-page-structure-conversion/ ;
+  https://briefd.it/blog/social-proof-website-placement/
 - Business-metric primacy, break-even math, baselines/triggers:
   https://mhigrowthengine.com/blog/ad-creative-terms-glossary/ ;
   https://adlibrary.com/posts/meta-ads-performance-benchmarks

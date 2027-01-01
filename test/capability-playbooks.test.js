@@ -89,6 +89,10 @@ describe('playbook conformance (SOP-06 sections 2 and 5)', () => {
     assert.match(practices('design-direction'), /every section at each declared target width/, 'design-direction: per-section rendered screenshots');
     assert.match(practices('hero-design'), /hyphen-split/, 'hero: no hyphen-split key phrase in rendered breaks');
     assert.match(practices('hero-design'), /single word/, 'hero: no single-word orphan last line');
+    assert.match(practices('hero-design'), /superlatives/, 'hero: specificity over adjectives (H9)');
+    assert.match(practices('hero-design'), /objection/, 'hero: objection named + risk reversed (H10)');
+    assert.match(practices('hero-design'), /adjacent to the primary CTA/, 'hero: proof at the decision point (H12)');
+    assert.match(practices('hero-design'), /same words/, 'hero: intent/message match (H15)');
     assert.ok(claims('hero-design').includes('above_fold_verified'));
     assert.ok(claims('motion-design').includes('frame_budget_verified'));
     assert.ok(claims('web3d-experiences').includes('scene_budget_verified'));
@@ -99,7 +103,7 @@ describe('playbook conformance (SOP-06 sections 2 and 5)', () => {
     assert.equal(capability.DESCRIPTORS.length, 13);
     for (const d of capability.DESCRIPTORS) {
       assert.ok(d.playbook, `${d.id} playbook`);
-      const expectedVersion = { 'design-direction': 5, 'hero-design': 2, implementation: 4, 'motion-design': 2 }[d.id] || 1;
+      const expectedVersion = { 'design-direction': 5, 'hero-design': 3, implementation: 4, 'motion-design': 2 }[d.id] || 1;
       assert.equal(d.playbook.version, expectedVersion, `${d.id} version`);
       assert.ok(d.playbook.useWhen.length >= 40, `${d.id} useWhen`);
       assert.ok(d.playbook.bestPractices.length >= 3, `${d.id} bestPractices`);
@@ -132,7 +136,7 @@ describe('progressive disclosure (SOP-06 section 3)', () => {
   it('planning views are metadata-only: no playbook bodies, version carried', () => {
     for (const c of capability.listCapabilities()) {
       assert.ok(!('playbook' in c), `${c.id} list view must not carry the body`);
-      const expectedVersion = { 'design-direction': 5, 'hero-design': 2, implementation: 4, 'motion-design': 2 }[c.id] || 1;
+      const expectedVersion = { 'design-direction': 5, 'hero-design': 3, implementation: 4, 'motion-design': 2 }[c.id] || 1;
       assert.equal(c.playbookVersion, expectedVersion, `${c.id} playbookVersion`);
     }
     const match = capability.matchCapabilities({ text: 'implement a small parser function' });
