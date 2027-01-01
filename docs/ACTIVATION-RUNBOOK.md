@@ -195,6 +195,16 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   11:49:32Z, when mint + supervisor run automatically and Terminal 2's
   atomic one-liner (safe to repeat every ~30s; the guard makes
   repeats harmless) launches the sandbox inside the 300s window.
+- Supervised attempt 1 consumed (eleventh return): mint succeeded
+  (`4b3ae1dd-2cca-4658-ab2a-86dc8ccfe25f`, expires 12:49:37Z),
+  preflight passed, authorization consumed, results dir prepared —
+  then `SANDBOX_NOT_READY` after the 300s readiness window: the
+  Terminal 2 launch never landed in time. Broker never spawned, no
+  inference dispatched. Recorded as a launch-sequencing failure, not
+  retried blindly. Re-mint unlocks at artifact expiry (12:49:37Z);
+  Terminal 2 is now a watcher one-liner that polls for the prepared
+  run dir and launches automatically, removing human timing from
+  the readiness window.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
@@ -273,8 +283,13 @@ node scripts/iso/qualification-run-r23.js
 # Read the minted run id from the authorization artifact — no transcription
 # (a literal `<mintedRunId>` placeholder pasted into PowerShell is a parser
 # error — observed in the seventh return):
+# Terminal 2 (watcher — launches the sandbox the moment the supervisor
+# prepares the run dir; fire it BEFORE Terminal 1 mints, it waits safely):
 $runId = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
-if (-not (Test-Path "sandbox\results\run-$runId")) { Write-Host "supervisor has not prepared this run dir yet — wrong order/timing; do not launch"; return }
+$initial = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
+while (((Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId) -eq $initial) { Start-Sleep 2 }
+while (-not (Test-Path "sandbox\results\run-$((Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId)\run-id.txt")) { Start-Sleep 2 }
+$runId = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
 node scripts/iso/qualification-wsb.js --run-id $runId
 Start-Process C:\Windows\System32\WindowsSandbox.exe -ArgumentList (Resolve-Path "sandbox\generated\conductor-live-qualification-$runId.wsb").Path
 # The in-VM entry writes sandbox-ready.txt, waits for broker-ready.txt,
