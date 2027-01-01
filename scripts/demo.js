@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const runtime = require('../src/core/runtime');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
+const { assertSafeLedgerDir } = require('../src/harness/benchmark');
 
 // Scratch output, deliberately outside the tracked evidence tree: running
 // the demo must not rewrite committed ledgers.
@@ -48,6 +49,7 @@ const SCENARIOS = [
 ];
 
 async function main() {
+  assertSafeLedgerDir(LEDGER_DIR);
   fs.rmSync(LEDGER_DIR, { recursive: true, force: true });
   console.log('Conductor Beta 0.2A - offline demonstration (deterministic mock adapter)\n');
   let failures = 0;

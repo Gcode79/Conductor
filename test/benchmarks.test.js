@@ -70,3 +70,19 @@ describe('ORC preventive QA benchmarks', () => {
     assert.equal(typeof report.metricsComparison.callDeltaPct, 'number');
   });
 });
+
+describe('assertSafeLedgerDir (wipe guard for recursive ledger deletes)', () => {
+  const ROOT = path.join(__dirname, '..');
+  it('refuses root, home, repo root, and outside paths', () => {
+    const os = require('node:os');
+    for (const bad of ['', path.parse(ROOT).root, os.homedir(), ROOT, path.join(ROOT, '..', 'outside')]) {
+      assert.throws(() => benchmark.assertSafeLedgerDir(bad), /refusing/, `should refuse: ${bad}`);
+    }
+  });
+
+  it('allows repo scratch and tmpdir paths', () => {
+    const os = require('node:os');
+    assert.equal(benchmark.assertSafeLedgerDir(path.join(ROOT, 'local-out', 'x')), path.resolve(path.join(ROOT, 'local-out', 'x')));
+    assert.equal(benchmark.assertSafeLedgerDir(path.join(os.tmpdir(), 'conductor-bench-x')), path.resolve(path.join(os.tmpdir(), 'conductor-bench-x')));
+  });
+});

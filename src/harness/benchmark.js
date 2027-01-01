@@ -12,6 +12,29 @@ const capability = require('../core/capability');
 const { createMockAdapter } = require('../adapters/mock-adapter');
 const externalMetadata = require('./external-metadata');
 const CASES = require('./orc-cases');
+const os = require('node:os');
+
+const ROOT = path.join(__dirname, '..', '..');
+
+// Wipe guard (2026-12-31 audit): runAll/demo rmSync their ledger dirs
+// recursively — refuse anything that is not a scratch directory inside
+// the repo or the OS temp area (mirrors assertSafeWorkspace discipline
+// in the premium runner; previously these wipes were unguarded).
+function isInside(parent, child) {
+  const rel = path.relative(parent, child);
+  return rel === '' || (!rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
+}
+
+function assertSafeLedgerDir(ledgerDir) {
+  const resolved = path.resolve(String(ledgerDir || ''));
+  if (!ledgerDir || resolved === ROOT || resolved === os.homedir() || resolved === path.parse(resolved).root) {
+    throw new Error(`refusing to use "${resolved}" as a benchmark ledger directory`);
+  }
+  if (!isInside(ROOT, resolved) && !isInside(os.tmpdir(), resolved)) {
+    throw new Error(`refusing benchmark ledger outside the repository scratch area: "${resolved}"`);
+  }
+  return resolved;
+}
 
 function basePolicy({ denyBuilder = false } = {}) {
   const roleAuthority = {
@@ -135,7 +158,8 @@ async function runCase(c, { ledgerDir }) {
 }
 
 async function runAll({ ledgerDir }) {
-  fs.rmSync(ledgerDir, { recursive: true, force: true });
+  const safeLedgerDir = assertSafeLedgerDir(ledgerDir);
+  fs.rmSync(safeLedgerDir, { recursive: true, force: true });
   fs.mkdirSync(ledgerDir, { recursive: true });
   const results = await Promise.all(CASES.map((c) => runCase(c, { ledgerDir })));
   // Aggregation over ACTUAL execution calls - never scenario counts.
@@ -161,4 +185,4 @@ async function runAll({ ledgerDir }) {
   };
 }
 
-module.exports = { runAll, runCase, runBaseline, basePolicy };
+module.exports = { runAll, runCase, runBaseline, basePolicy, assertSafeLedgerDir };

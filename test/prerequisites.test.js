@@ -11,7 +11,10 @@ const { canonical, sha256 } = require('../src/core/canonical');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 const { basePolicy } = require('../src/harness/benchmark');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'prereq-test');
+// Scratch under the gitignored isolated-fixtures root: ledger output is
+// test residue, never tracked evidence (HOUSEKEEPING H4 — writing here
+// dirtied evidence/prereq-test/*.jsonl on every battery run).
+const DIR = path.join(__dirname, '..', 'fixtures', 'isolated', 'prereq-test');
 const TEXT = 'implement a small parser function';
 let seq = 0;
 const run = async (over = {}) => await runtime.runWorkflow({

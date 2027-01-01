@@ -13,6 +13,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { evaluateBudget } = require('../../src/harness/budget-enforcement');
+const { opencodeCommand } = require('./resolve-opencode');
 
 function fold(events) {
   let calls = 0; let tokens = 0; let cost = 0; let firstTs; let lastTs;
@@ -74,13 +75,15 @@ function createLiveTransport({ envHome, model, provider, limits = {}, rawDir, sp
       // The isolated trial workspace IS the process working directory.
       // The task is written to the workspace and referenced by a fixed short
       // message: task content never reaches the shell (no injection, no mangling).
-      // Validate the model id before it reaches a shell command line (NEW-4).
+      // Validate the model id before it reaches a command line (NEW-4;
+      // argv spawn via resolve-opencode — no shell, no cwd PATH search).
       if (!/^[A-Za-z0-9._:/@-]+$/.test(String(model))) return Promise.resolve({ exitCode: null, events: [], killed: 'invalid model id' });
       try { fs.writeFileSync(path.join(workspace, 'PROMPT.md'), String(task || '')); } catch (err) {
         // Classify a workspace failure as a failed trial, not an unhandled rejection (NEW-5).
         return Promise.resolve({ exitCode: null, events: [], killed: `workspace write error: ${err.message}` });
       }
-      const child = spawnImpl('opencode', ['--standalone', 'run', '--format', 'json', '-m', model, 'Execute the task in PROMPT.md in the current workspace.'], { env, shell: true, cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] });
+      const oc = opencodeCommand(['--standalone', 'run', '--format', 'json', '-m', model, 'Execute the task in PROMPT.md in the current workspace.'], { env, cwd: workspace });
+      const child = spawnImpl(oc.command, oc.args, { env, cwd: workspace, stdio: ['ignore', 'pipe', 'pipe'] });
       const events = [];
       let dispatchCost = 0;
       let buf = '';
