@@ -240,6 +240,14 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   13:49:51Z unlock so the orchestrator's `SANDBOX_BUSY` pre-check
   passes. Rescue launches are gated on a live supervisor plus a
   freshly prepared dir — never on the artifact alone.
+- Sixteenth return (attempt 3, orchestrator guard): wait-loop exited
+  at expiry; mint `AUTHORIZED` (`1f928d2c-78a3-4be6-8539-7b968ff21c38`,
+  expires 2027-01-01T14:50:20Z, maxCalls 5, deadlineMs 120000);
+  orchestrator refused `SANDBOX_BUSY` pre-consume — the stale-run VM
+  from the fifteenth return was still running. Authorization
+  unconsumed and live until 14:50:20Z; supervisor never spawned.
+  Recovery: close the stray window, verify no `vmwp`, run the
+  orchestrator alone (no re-mint).
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
