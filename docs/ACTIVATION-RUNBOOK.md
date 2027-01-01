@@ -281,6 +281,11 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   attempt-3 instant with the refreshed evidence. Both freshness
   clocks expire 2027-01-02T10:55Z; attempt 4 must run before then or
   both refresh again. Mint unlock at 14:50:20Z (attempt-3 expiry).
+- Attempt 4 arming (nineteenth return): mint `AUTHORIZED`
+  (`7f9cd673-0d19-4d90-8ec0-205a0f29e569`, expires 15:50:21Z);
+  orchestrator refused `SANDBOX_BUSY` pre-consume — attempt 3's VM
+  still running (`vmwp` 15312). Authorization unconsumed and live;
+  recovery is close-window → verify-empty → orchestrator alone.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
