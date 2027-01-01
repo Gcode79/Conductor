@@ -143,6 +143,9 @@ closure), then Step 3 (MCP re-auth) and Step 4.
 - Remaining sequence is purely temporal: after 11:49:32Z, mint a new
   authorization (bound to sha `cc34bc69…`) and immediately run the
   supervisor. Fresh pricing holds until ~2027-01-01T10:55Z + 24h.
+- Premature retry at 10:57:09Z (before expiry): mint refused
+  `AUTHORIZATION_ACTIVE_EXISTS`, supervisor stopped at PF5 again —
+  identical designed outcome, no state change, nothing consumed.
 
 ## Step 3 — MCP re-authentication (manual, operator)
 
