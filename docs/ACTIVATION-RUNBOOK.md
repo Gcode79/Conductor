@@ -169,6 +169,12 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   original `sandbox/conductor-live-qualification.wsb` — if it also
   fails 0x80070002, the cause is the Sandbox feature/system, not
   the generated configuration.
+- Seventh return: Terminal 1 ran before `b8d2640f…` expiry again
+  (mint `AUTHORIZATION_ACTIVE_EXISTS`; supervisor PF5 stop — still
+  nothing consumed), and Terminal 2 pasted the literal
+  `<mintedRunId>` placeholder (PowerShell parser error; `.wsb` never
+  generated). Step 4c Terminal 2 now reads the run id from the
+  authorization artifact JSON — placeholder-free.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
@@ -243,9 +249,13 @@ node scripts/iso/qualification-run-r23.js
 # refused; 9 = launch/correlation failure (incl. SANDBOX_NOT_READY).
 #
 # Terminal 2 (launch the sandbox during Terminal 1's readiness window;
-# use the MINTED run id from 4b — the supervisor prepares that dir):
-node scripts/iso/qualification-wsb.js --run-id <mintedRunId>
-Start-Process C:\Windows\System32\WindowsSandbox.exe -ArgumentList (Resolve-Path "sandbox\generated\conductor-live-qualification-<mintedRunId>.wsb").Path
+# Terminal 2 (launch the sandbox during Terminal 1's readiness window).
+# Read the minted run id from the authorization artifact — no transcription
+# (a literal `<mintedRunId>` placeholder pasted into PowerShell is a parser
+# error — observed in the seventh return):
+$runId = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
+node scripts/iso/qualification-wsb.js --run-id $runId
+Start-Process C:\Windows\System32\WindowsSandbox.exe -ArgumentList (Resolve-Path "sandbox\generated\conductor-live-qualification-$runId.wsb").Path
 # The in-VM entry writes sandbox-ready.txt, waits for broker-ready.txt,
 # then makes the single genuine Kilo request via shim -> broker queue.
 # Never launch a .wsb whose mapped results dir does not exist:
