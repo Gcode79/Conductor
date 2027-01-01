@@ -39,6 +39,7 @@ const RESULT_SHAPE = [
   '- status: "completed" | "failed" | "interrupted" | "denied" | "budget_exceeded" (set recoverable: true only for a transient "failed" state)',
   '- artifacts: produced artifacts, each bound to the candidate under test',
   '- claims: completion claims, each backed by a listed artifact',
+  '- conductor-claims: a fenced ```conductor-claims JSON block listing each required capability claim as {"claimType","content"}, where content is the candidate-bound evidence text for that claim (the adapter mints artifacts from it; capability claims declared nowhere else cannot discharge the evidence gate)',
   '- consumption: { calls, tokens, durationMs, bytes } actually consumed',
   'Completion claims without supporting artifacts are rejected by the evidence gate.'
 ];

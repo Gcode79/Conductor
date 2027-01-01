@@ -36,4 +36,25 @@ function selectForCommercialUse({ query }) {
   return { selected, rejected };
 }
 
-module.exports = { SYNTHETIC_EXTERNAL, discoverExternalAssets, selectForCommercialUse };
+// Provenance guard (audit V9): the fixture above is synthetic
+// gate-demonstration metadata — it must never be usable as live
+// licensing/provenance evidence for a real asset (e.g. photographic
+// sourcing under photographic-direction v2). Any future live sourcing
+// implementation must pass candidates through usableAsProvenance and
+// record the real source page/photographer/license; fixture entries
+// (synthetic-* providers) always fail here, however permissive their
+// demo license fields look.
+function isSyntheticExternal(asset) {
+  return Boolean(asset) && (String(asset.provider || '').startsWith('synthetic-')
+    || String(asset.provenance || '').includes('synthetic metadata fixture'));
+}
+
+function usableAsProvenance(asset) {
+  if (!asset || typeof asset !== 'object') return false;
+  if (isSyntheticExternal(asset)) return false;
+  if (asset.license === 'UNVERIFIED' || !asset.license) return false;
+  if (asset.commercialUse !== true) return false;
+  return true;
+}
+
+module.exports = { SYNTHETIC_EXTERNAL, discoverExternalAssets, selectForCommercialUse, isSyntheticExternal, usableAsProvenance };

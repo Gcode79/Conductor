@@ -182,6 +182,43 @@ describe('structured event parsing and evidence attribution', () => {
     for (const c of r.claims) assert.ok(r.artifacts.some((a) => a.id === c.evidenceIds[0]));
   });
 
+  it('mints candidate-bound artifacts from agent-declared conductor-claims (V15)', async () => {
+    const events = [
+      { type: 'step_start', timestamp: 1000, sessionID: 'ses_decl', part: { type: 'step-start' } },
+      { type: 'text', timestamp: 2000, sessionID: 'ses_decl', part: { type: 'text', text: 'Done.\n```conductor-claims\n' + JSON.stringify([
+        { claimType: 'above_fold_verified', content: 'Rendered screenshot at 375px shows headline, proof and CTA above the fold.' },
+        { claimType: 'trivial', content: 'short' },
+        { claimType: 'Bad Type!', content: 'content that is long enough to pass the length floor' },
+      ]) + '\n```' } },
+      { type: 'step_finish', timestamp: 2100, sessionID: 'ses_decl', part: { cost: 0, tokens: { input: 10, output: 10 } } },
+    ];
+    const r = await adapterFor('success', { transport: fakeTransport(events) }).execute(REQ());
+    assert.equal(r.status, 'completed');
+    const declared = r.artifacts.filter((a) => a.claimType === 'above_fold_verified');
+    assert.equal(declared.length, 1);
+    assert.equal(declared[0].candidateHash, 'candidate-A');
+    assert.equal(declared[0].producedByIdentityHash, 'Builder:s1:1');
+    const claim = r.claims.find((c) => c.claimType === 'above_fold_verified');
+    assert.ok(claim);
+    assert.equal(claim.evidenceIds[0], declared[0].id);
+    assert.equal(claim.claimKey, declared[0].claimKey);
+    // Trivial-content and malformed-type entries are dropped fail-closed.
+    assert.ok(!r.claims.some((c) => c.claimType === 'trivial'));
+    assert.ok(!r.artifacts.some((a) => /Bad Type/.test(a.claimType)));
+  });
+
+  it('a malformed conductor-claims block mints nothing but breaks nothing (V15)', async () => {
+    const events = [
+      { type: 'step_start', timestamp: 1000, sessionID: 'ses_bad', part: { type: 'step-start' } },
+      { type: 'text', timestamp: 2000, sessionID: 'ses_bad', part: { type: 'text', text: 'Done.\n```conductor-claims\n{not json\n```' } },
+      { type: 'step_finish', timestamp: 2100, sessionID: 'ses_bad', part: { cost: 0, tokens: { input: 10, output: 10 } } },
+    ];
+    const r = await adapterFor('success', { transport: fakeTransport(events) }).execute(REQ());
+    assert.equal(r.status, 'completed');
+    assert.ok(r.artifacts.some((a) => a.claimType === 'artifact_produced'), 'generic minting unaffected');
+    assert.ok(!r.claims.some((c) => c.claimKey.startsWith('kilo-claim-')));
+  });
+
   it('classifies a test command as test_executed and other tools as tool_executed', async () => {
     const tests = await adapterFor('success-with-tests').execute(REQ());
     assert.equal(tests.status, 'completed');
@@ -460,6 +497,39 @@ describe('runtime integration over the kilo adapter', () => {
     assert.equal(r.outcome, 'accepted');
     assert.ok(r.metrics.simulatedExecutionCalls > 0);
     assert.ok(roleTransport.calls.length > 0);
+  });
+
+  it('drives a hero-design workflow to acceptance via agent-declared claims (V15)', async () => {
+    const claimEvents = (claims) => [
+      { type: 'step_start', timestamp: 1000, sessionID: 'ses_hero', part: { type: 'step-start' } },
+      { type: 'text', timestamp: 2000, sessionID: 'ses_hero', part: { type: 'text', text: 'Hero built.\n```conductor-claims\n' + JSON.stringify(claims) + '\n```' } },
+      { type: 'step_finish', timestamp: 2100, sessionID: 'ses_hero', part: { cost: 0, tokens: { input: 120, output: 30 } } },
+    ];
+    const heroClaims = [
+      { claimType: 'hero_concept_defined', content: 'Concept: outcome+proof-led hero for a local repair service whose intent is booking.' },
+      { claimType: 'value_proposition_pinned', content: 'Headline outcome plus audience plus why-you pinned and rendered above the fold.' },
+      { claimType: 'above_fold_verified', content: 'Rendered captures at 375px and 1440px show headline, proof row, and single CTA above the fold.' },
+    ];
+    const roleTransport = {
+      id: 'kilo',
+      calls: [],
+      async run(req) {
+        this.calls.push(req);
+        if (req.role === 'Builder') return { exitCode: 0, events: claimEvents(heroClaims), killed: null };
+        const map = { Verifier: 'success-with-tests', Reviewer: 'reviewer-accept' };
+        return { exitCode: 0, events: EVENTS(map[req.role] || 'success'), killed: null };
+      }
+    };
+    const r = await runtime.runWorkflow({
+      runId: 'kilo-hero',
+      text: 'hero headline above the fold landing page proposition',
+      policy: basePolicy(),
+      ledgerDir: DIR,
+      adapterFactory: () => adapterFor('success', { transport: roleTransport }),
+      candidateHash: 'candidate-A',
+      budgets: {}
+    });
+    assert.equal(r.outcome, 'accepted', JSON.stringify(r.reasons));
   });
 
   it('blocks when the adapter refuses on financial grounds', async () => {

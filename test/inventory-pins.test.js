@@ -9,7 +9,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
 const CASES = require('../src/harness/orc-cases');
-const { SYNTHETIC_EXTERNAL, discoverExternalAssets, selectForCommercialUse } = require('../src/harness/external-metadata');
+const { SYNTHETIC_EXTERNAL, discoverExternalAssets, selectForCommercialUse, isSyntheticExternal, usableAsProvenance } = require('../src/harness/external-metadata');
 
 describe('ORC case inventory pin', () => {
   it('is exactly ORC-001..014 + ORC-020..024, unique and frozen', () => {
@@ -51,6 +51,17 @@ describe('external-metadata commercial-use gate', () => {
     assert.deepEqual(hits.map((h) => h.id), ['ext-font-03', 'ext-style-01']);
     hits[0].license = 'MUTATED';
     assert.equal(SYNTHETIC_EXTERNAL.find((a) => a.id === 'ext-font-03').license, 'OFL-1.1', 'results are copies');
+  });
+
+  it('provenance guard rejects every synthetic fixture and admits only live verified assets (V9)', () => {
+    for (const a of SYNTHETIC_EXTERNAL) {
+      assert.equal(isSyntheticExternal(a), true, a.id);
+      assert.equal(usableAsProvenance(a), false, `${a.id} must never count as live provenance`);
+    }
+    assert.equal(usableAsProvenance({ provider: 'pexels', license: 'Pexels License', commercialUse: true, provenance: 'https://www.pexels.com/photo/1' }), true);
+    assert.equal(usableAsProvenance({ provider: 'pexels', license: 'UNVERIFIED', commercialUse: true }), false);
+    assert.equal(usableAsProvenance({ provider: 'pexels', license: 'Some License', commercialUse: false }), false);
+    assert.equal(usableAsProvenance(null), false);
   });
 
   it('commercial selection admits verified-commercial assets and rejects unverified ones with reasons', () => {

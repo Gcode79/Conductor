@@ -64,6 +64,39 @@ function identityHash(req) {
   return `${req.identity.roleId}:${req.identity.stepId}:${req.identity.attempt}`;
 }
 
+// Agent-declared capability claims (fenced ```conductor-claims JSON in
+// the final text, per the prompt output contract). Without this, live
+// Kilo runs could never discharge capability evidence contracts — only
+// the mock adapter's canned outputs could — so every live hero/physical/
+// verification run failed the evidence gate and standalone checker
+// rounds became the only working path. Parsing is fail-closed per
+// entry: malformed blocks, unknown shapes, trivial contents, and
+// duplicates are dropped; minted artifacts are candidate-bound and
+// identity-stamped exactly like the generic text/tool artifacts, so
+// the evidence gate (hash, candidate, identity, claimKey linkage)
+// judges them identically.
+function parseDeclaredClaims(finalText) {
+  const m = String(finalText || '').match(/```conductor-claims\s*\n([\s\S]*?)```/);
+  if (!m) return [];
+  let parsed;
+  try { parsed = JSON.parse(m[1]); } catch { return []; }
+  if (!Array.isArray(parsed)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const e of parsed) {
+    if (out.length >= 20) break;
+    if (!e || typeof e.claimType !== 'string' || !/^[a-z0-9_-]+$/i.test(e.claimType)) continue;
+    if (typeof e.content !== 'string' || e.content.trim().length < 10) continue;
+    const content = e.content.slice(0, 20000);
+    const claimKey = typeof e.claimKey === 'string' && e.claimKey ? e.claimKey : `kilo-claim-${e.claimType}`;
+    const dedupe = `${e.claimType} ${claimKey} ${sha256(content)}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    out.push({ claimType: e.claimType, claimKey, content });
+  }
+  return out;
+}
+
 function createKiloAdapter({
   transport, backend, model, provider, agent, agentByRole, zeroCostModels = [], zeroCostProvenance,
   limits = {}, deadlineAt, env = process.env, allowSynthetic = false, tierRoutes
@@ -224,6 +257,11 @@ function createKiloAdapter({
       artifacts.push(a);
       claims.push({ id: `claim-${req.identity.stepId}-tool${i}`, claimType: a.claimType, claimKey: a.claimKey, evidenceIds: [a.id] });
     }
+    for (const [i, d] of parseDeclaredClaims(finalText).entries()) {
+      const a = { id: `art-${req.identity.stepId}-claim${i}`, claimType: d.claimType, claimKey: d.claimKey, kind: 'content', content: d.content, contentHash: sha256(d.content), producedByIdentityHash: identityHash(req), candidateHash: req.inputs?.candidateHash };
+      artifacts.push(a);
+      claims.push({ id: `claim-${req.identity.stepId}-${d.claimType}`, claimType: d.claimType, claimKey: d.claimKey, evidenceIds: [a.id] });
+    }
     let reviewVerdict;
     if (req.identity.roleId === 'Reviewer') {
       const m = finalText.match(/REVIEW:\s*(ACCEPT|REJECT)/i);
@@ -252,4 +290,4 @@ function createKiloAdapter({
   };
 }
 
-module.exports = { createKiloAdapter, selectBackend, isProduction, provenanceUsable, BACKENDS };
+module.exports = { createKiloAdapter, selectBackend, isProduction, provenanceUsable, parseDeclaredClaims, BACKENDS };

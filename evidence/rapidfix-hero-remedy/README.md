@@ -250,3 +250,44 @@ Round 11 pins `--hero-archetype local-service` with `--intent booking`
 at dispatch (pair-validated against the archetype); premium lint then
 requires a real hero photograph and a primary hero action for the
 booking intent.
+
+### Round 11 dispatch (operator/Kilo)
+
+Blocking operator inputs first (genuine data, per the inventory above):
+real phone number, real stats, real reviews — or an explicit specimen
+label on the page. Photo selection follows photographic-direction v2
+by codified checklist (genuine assets first, then verified
+free-license libraries; `SYNTHETIC_EXTERNAL` fixture selections never
+count as provenance — gate on `usableAsProvenance`).
+
+```powershell
+cd C:\Users\josho\Conductor-new
+git pull origin arena/21b2adb7-conductor
+Copy-Item ".\evidence\rapidfix-hero-remedy\index.html" "C:\Users\josho\Desktop\phone-repair-landing\index.html" -Force
+$exp = @'
+[
+  { "id": "hero:photo-loaded", "field": "output.naturalWidth", "op": "gt", "value": 0 },
+  { "id": "hero:photo-loaded", "field": "output.complete", "op": "eq", "value": true },
+  { "id": "hero:primary-cta", "field": "output.primaryGlowCount", "op": "eq", "value": 1 },
+  { "id": "hero:primary-cta", "field": "output.statsAboveCtasDesktop", "op": "eq", "value": true },
+  { "id": "hero:primary-cta", "field": "output.statsAboveCtasMobile", "op": "eq", "value": true },
+  { "id": "hero:primary-cta", "field": "output.reassureText", "op": "eq", "value": "Free diagnostic · Firm quote before any work · Screen replacement from $79" },
+  { "id": "nav:instant-arrival", "field": "output.bookingTop", "op": "lt", "value": 5 },
+  { "id": "nav:instant-arrival", "field": "output.scrollBehavior", "op": "eq", "value": "auto" }
+]
+'@
+Set-Content -Path "C:\Users\josho\Desktop\phone-repair-landing\rapidfix-round11-expectations.json" -Value $exp -Encoding UTF8
+node scripts/check-round-bundle.js --init --starting-file "C:\Users\josho\Desktop\phone-repair-landing\index.html" --final-file index.html --test-folder "C:\Users\josho\Desktop\phone-repair-landing\rapidfix-round11-test" --capture-widths 375,768,1440,1920 --capture-sections hero,services,pricing,process,reviews,faq,booking,footer --capture-prefix round11 --hero-archetype local-service --intent booking --probe-expectations "C:\Users\josho\Desktop\phone-repair-landing\rapidfix-round11-expectations.json" --require-probe liveness,load,estimator:named-combinations,estimator:after-cta,invalid-phone-rejection,persistence:reload,ics:canonical,schedule:count-no-sunday,unavailable-slot-rule,faq:aria-toggle,carousel:auto-manual,nav:mobile-toggle,contrast:faint-text,nav:instant-arrival,hero:primary-cta,hero:photo-loaded --baseline-captures
+```
+
+Kilo task: same pipeline as Round 10 against `rapidfix-round11-test`,
+with the hero visual replaced under photographic-direction v2 (real
+lab-process photograph, alt, reserved layout, `fetchpriority=high`,
+figcaption provenance naming source + license; srcset, or one embedded
+optimized data-URI for the single-file surface). The
+`slider:pointer-drag`/`slider:keyboard` probes are superseded by
+`hero:photo-loaded` recording `output.naturalWidth`, `output.complete`,
+`output.alt`. Finish with `--build-report --verdict accept` and the
+checker with `--previous-report` at the Round 10 report. Upload the
+PNGs as a zip; heroes at 375/1023/1024/1440/1920 are the acceptance
+visual.
