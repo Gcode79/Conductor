@@ -326,6 +326,13 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   Evidence attachments (attempt-5 run listing/log/audit, refreshed
   pricing + raw catalog, benchmark-execution JSON) still outstanding
   on the operator PC.
+- Round 11 edit landed (twenty-fourth return): operator reports the
+  `.ba` mockup replaced with a genuine lab-process photograph
+  (descriptive alt, reserved width/height, `fetchpriority="high"`,
+  srcset, figcaption source+license) with Round 10 funnel fixes
+  preserved. Baseline/candidate captures, probes, build-report and
+  checker not yet run — Kilo pipeline completion + candidate-file
+  attachment pending. Step 5 not yet graded.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
