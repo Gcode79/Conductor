@@ -14,6 +14,11 @@
 //     [--capture-prefix round5] [--nonce <string>]
 //     [--require-probe id1,id2,...]  (pinned probe ids; a pinned id absent
 //     from probe-log fails the bundle as probe-missing)
+//     [--probe-expectations <file.json>]  ([{id,field,op,value}] pinned at
+//     dispatch; the checker validates recorded probe VALUES — eq|ne|lt|lte|
+//     gt|gte|exists on a dotted field path — so ok:true means the numbers
+//     were right, not merely present. Round 9 P7: a wrong-target probe
+//     passed presence checks with a meaningless value.)
 //     [--baseline-captures]  (declare <prefix>-base-<w>-<section>.png pairs;
 //     checker requires them and pixel-diffs against the candidate captures)
 //   node scripts/check-round-bundle.js --build-report --manifest <manifest.json>
@@ -35,9 +40,14 @@
 // probe freshness (nonce + observedAt, no recycled
 // DTSTAMP/booking-ref/ISO tokens from the previous round's report);
 // contrast probes are recomputed from recorded fg/bg (transparent bg,
-// ratio mismatch, or token-mismatched fg fail), and the candidate
-// stylesheet itself is scanned (opaque rule-internal color/background
-// pairs below WCAG AA fail; translucent pairs report-only).
+// ratio mismatch, or token-mismatched fg fail), pinned probe-value
+// expectations are validated against the recorded probes, and the
+// candidate stylesheet itself is scanned (opaque rule-internal
+// color/background pairs below WCAG AA fail, and a scan that examined
+// zero pairs fails as unverifiable; translucent pairs report-only).
+// Baseline-vs-candidate capture diffs that come back pixel-identical
+// while hunks are claimed are surfaced as warnings (behavior-only
+// hunks legitimately change no pixels, so this stays warn-level).
 // Output is one JSON object; exit 0 iff ok, 1 iff bundle fails, 2 usage.
 
 const fs = require('node:fs');
@@ -184,7 +194,27 @@ function extractFreshnessTokens(text) {
   };
 }
 
-function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures }) {
+const PROBE_OPS = new Set(['eq', 'ne', 'lt', 'lte', 'gt', 'gte', 'exists']);
+
+// Probe-value expectations pinned at dispatch (V6): the checker
+// validates recorded probe field values against these, closing the
+// presence-only hole where a wrong-target probe (Round 9 P7) passed
+// mechanically. `exists` needs no value; every other op requires one.
+function normalizeProbeExpectations(list) {
+  if (list == null) return [];
+  if (!Array.isArray(list)) throw new TypeError('probeExpectations must be an array');
+  return list.map((e, i) => {
+    if (!e || typeof e.id !== 'string' || !e.id || typeof e.field !== 'string' || !e.field || !PROBE_OPS.has(e.op)) {
+      throw new TypeError(`probeExpectations[${i}] must be {id, field, op: eq|ne|lt|lte|gt|gte|exists, value}`);
+    }
+    if (e.op !== 'exists' && e.value === undefined) {
+      throw new TypeError(`probeExpectations[${i}] op ${e.op} requires a value`);
+    }
+    return e.op === 'exists' ? { id: e.id, field: e.field, op: e.op } : { id: e.id, field: e.field, op: e.op, value: e.value };
+  });
+}
+
+function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures, probeExpectations }) {
   const widths = (captureWidths || [375, 1440]).map(Number);
   const sections = captureSections || ['hero'];
   const prefix = capturePrefix || 'round';
@@ -213,6 +243,8 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
   // except contrast which is recomputed below).
   const rp = (requiredProbes || []).map((s) => String(s).trim()).filter(Boolean);
   if (rp.length) manifest.requiredProbes = rp;
+  const pe = normalizeProbeExpectations(probeExpectations);
+  if (pe.length) manifest.probeExpectations = pe;
   return manifest;
 }
 
@@ -221,6 +253,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   const errors = [];
   const checks = { identity: false, diffMap: false, captures: false, freshness: false, cssContrast: false, premiumLint: false, verdictConsistent: false };
   let visualDiff = null;
+  const warnings = [];
   const manifestAbs = resolveIn(baseDir, manifestPath);
   const manifestDir = manifestAbs ? path.dirname(manifestAbs) : process.cwd();
   const base = baseDir || manifestDir;
@@ -396,7 +429,16 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
             } else {
               const d = pngDiffFraction(bBuf, buf);
               if (!d) { errors.push(`visual-diff-unverifiable: ${req.file} vs ${req.baselineFile}`); capturesOk = false; }
-              else visualDiff[req.file] = { baselineFile: req.baselineFile, changedFraction: d.changedFraction, heightBaseline: d.heightA, heightCandidate: d.heightB };
+              else {
+                visualDiff[req.file] = { baselineFile: req.baselineFile, changedFraction: d.changedFraction, heightBaseline: d.heightA, heightCandidate: d.heightB };
+                // Pixel-identical to baseline while hunks are claimed:
+                // warn-level (behavior-only hunks legitimately change
+                // no pixels; a hard fail needs hunk-to-section mapping).
+                const hunkCount = disposition && Array.isArray(disposition.hunks) ? disposition.hunks.length : 0;
+                if (d.changedFraction === 0 && hunkCount > 0) {
+                  warnings.push(`visual-diff-zero: ${req.file} identical to baseline ${req.baselineFile} while ${hunkCount} hunks claimed`);
+                }
+              }
             }
           }
         }
@@ -486,6 +528,40 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
         if (!present.has(pid)) { errors.push(`probe-missing: ${pid} required by manifest`); freshnessOk = false; }
       }
     }
+    // Probe-value expectations pinned at dispatch: presence is not
+    // correctness (Round 9 P7 measured the wrong target and only human
+    // grading caught it). Each expectation resolves a dotted field path
+    // on the recorded probe and compares with the pinned op/value.
+    if (manifest && Array.isArray(manifest.probeExpectations) && manifest.probeExpectations.length && Array.isArray(probes)) {
+      const byId = new Map(probes.map((p) => [String((p && (p.id || p.check)) || ''), p]));
+      for (const exp of manifest.probeExpectations) {
+        const fail = (detail) => { errors.push(`probe-expectation: ${exp.id} ${detail}`); freshnessOk = false; };
+        if (!exp || typeof exp.id !== 'string' || typeof exp.field !== 'string' || !PROBE_OPS.has(exp.op)) {
+          fail('malformed expectation in manifest'); continue;
+        }
+        const probe = byId.get(exp.id);
+        if (!probe) { fail(`probe missing for expectation ${exp.field} ${exp.op}`); continue; }
+        let actual = probe;
+        for (const seg of exp.field.split('.')) {
+          actual = (actual != null && typeof actual === 'object') ? actual[seg] : undefined;
+          if (actual === undefined) break;
+        }
+        const expected = exp.op === 'exists' ? undefined : exp.value;
+        let pass;
+        if (exp.op === 'exists') pass = actual !== undefined && actual !== null;
+        else if (exp.op === 'eq') pass = actual === expected || (actual != null && expected != null && String(actual) === String(expected));
+        else if (exp.op === 'ne') pass = !(actual === expected || (actual != null && expected != null && String(actual) === String(expected)));
+        else {
+          const a = Number(actual); const b = Number(expected);
+          if (Number.isNaN(a) || Number.isNaN(b)) pass = false;
+          else if (exp.op === 'lt') pass = a < b;
+          else if (exp.op === 'lte') pass = a <= b;
+          else if (exp.op === 'gt') pass = a > b;
+          else pass = a >= b;
+        }
+        if (!pass) fail(`${exp.field} expected ${exp.op} ${JSON.stringify(expected)} got ${JSON.stringify(actual)}`);
+      }
+    }
     // Contrast probes are recomputed, not trusted: fg/bg must be recorded
     // (transparent bg is unverifiable), the recorded ratio must match the
     // WCAG computation, and an fg token named in the probe id (e.g.
@@ -542,16 +618,22 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   let premiumScan = null;
   if (actualFinalData) {
     premiumScan = scanStylesheetContrast(actualFinalData.toString('utf8'));
-    checks.cssContrast = premiumScan.failures.length === 0;
+    // Zero examined pairs is unverifiable, not a pass: a stylesheet the
+    // scanner could not examine (no opaque rule-internal pairs) must
+    // not discharge the contrast bar by vacuity.
+    checks.cssContrast = premiumScan.failures.length === 0 && premiumScan.pairsExamined > 0;
     for (const f of premiumScan.failures) {
       errors.push(`contrast-stylesheet: ${f.selector} ${f.fg} on ${f.bg} = ${f.ratio}:1 < ${f.threshold} (WCAG AA)`);
+    }
+    if (premiumScan.pairsExamined === 0) {
+      errors.push('contrast-stylesheet: no opaque color/background pairs examined (unverifiable)');
     }
   } else {
     checks.cssContrast = false;
   }
 
-  // Premium lint: computable rows (img alt, focus outline) fail the
-  // bundle; tap-target sizing reports for reviewer judgment.
+  // Premium lint: computable rows (img alt, focus outline, tap-target
+  // floor, hero visual gate, fictional contacts) fail the bundle.
   let premiumLint = null;
   if (actualFinalData) {
     premiumLint = scanPremiumLint(actualFinalData.toString('utf8'));
@@ -585,6 +667,7 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
     ...(premiumScan ? { premiumScan } : {}),
     ...(premiumLint ? { premiumLint } : {}),
     ...(visualDiff && Object.keys(visualDiff).length ? { visualDiff } : {}),
+    ...(warnings.length ? { warnings } : {}),
     verdict,
   };
 }
@@ -772,17 +855,24 @@ function main() {
       fs.copyFileSync(startingFile, path.join(testFolder, 'baseline.html'));
       startingFile = 'baseline.html';
     }
-    const manifest = initManifest({
-      startingFile,
-      startingData: data,
-      finalFile: args['final-file'] || 'index.html',
-      captureWidths: args['capture-widths'] ? String(args['capture-widths']).split(',').map((s) => s.trim()).filter(Boolean) : undefined,
-      captureSections: args['capture-sections'] ? String(args['capture-sections']).split(',').map((s) => s.trim()).filter(Boolean) : undefined,
-      capturePrefix: args['capture-prefix'],
-      nonce: args.nonce,
-      requiredProbes: args['require-probe'] ? String(args['require-probe']).split(',') : undefined,
-      baselineCaptures: !!args['baseline-captures'],
-    });
+    let manifest;
+    try {
+      manifest = initManifest({
+        startingFile,
+        startingData: data,
+        finalFile: args['final-file'] || 'index.html',
+        captureWidths: args['capture-widths'] ? String(args['capture-widths']).split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        captureSections: args['capture-sections'] ? String(args['capture-sections']).split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        capturePrefix: args['capture-prefix'],
+        nonce: args.nonce,
+        requiredProbes: args['require-probe'] ? String(args['require-probe']).split(',') : undefined,
+        baselineCaptures: !!args['baseline-captures'],
+        probeExpectations: args['probe-expectations'] ? JSON.parse(readCapped(String(args['probe-expectations']), MAX_TEXT_BYTES).toString('utf8')) : undefined,
+      });
+    } catch (e) {
+      console.log(JSON.stringify({ ok: false, errors: [`init-invalid: ${e.message}`] }));
+      process.exit(2);
+    }
     if (testFolder) manifest.testFolder = testFolder;
     fs.writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
     console.log(JSON.stringify({ ok: true, manifest: out, ...(testFolder ? { testFolder } : {}), startingSha256: manifest.startingSha256, roundNonce: manifest.roundNonce, requiredCaptures: manifest.requiredCaptures.length, ...(manifest.requiredProbes ? { requiredProbes: manifest.requiredProbes.length } : {}) }));
@@ -820,4 +910,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped, MAX_TEXT_BYTES, MAX_DIFF_CELLS };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, normalizeProbeExpectations, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped, MAX_TEXT_BYTES, MAX_DIFF_CELLS };

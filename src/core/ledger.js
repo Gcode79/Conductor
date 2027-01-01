@@ -72,7 +72,7 @@ function recoverPrimary(file) {
 // state change is validated: terminal states can never be reversed by any
 // event sequence (requeue, completion markers, run completion included).
 const KNOWN_EVENTS = new Set([
-  'run_created', 'run_finished', 'step_authorized', 'step_started', 'step_requeued',
+  'run_created', 'run_finished', 'adapter_bound', 'step_authorized', 'step_started', 'step_requeued',
   'step_succeeded', 'step_rejected', 'step_blocked', 'step_failed', 'step_interrupted',
   'step_budget_exceeded', 'completed_marker'
 ]);
@@ -84,6 +84,8 @@ function applyEvent(state, ev) {
   if (ev.type === 'run_created') {
     state.runCreated = true;
     state.runMeta = { runId: ev.runId, intentHash: ev.intentHash, candidateHash: ev.candidateHash, policyHash: ev.policyHash, budgetsHash: ev.budgetsHash };
+  } else if (ev.type === 'adapter_bound') {
+    state.adapter = { adapterId: ev.adapterId, adapterKind: ev.adapterKind };
   } else if (ev.type === 'step_started') state.steps[ev.stepId] = { status: 'running', dependsOn: ev.dependsOn || [] };
   else if (ev.type === 'step_requeued') { if (state.steps[ev.stepId]) state.steps[ev.stepId].status = 'pending'; }
   else if (ev.type.startsWith('step_') && STEP_STATES.has(ev.type.slice(5))) { if (state.steps[ev.stepId]) state.steps[ev.stepId].status = ev.type.slice(5); }
@@ -114,6 +116,12 @@ function transitionError(state, ev) {
   }
   if (ev.type === 'step_authorized') {
     if (!state.runCreated) return 'transition denied: step_authorized before run_created';
+    return state.runOutcome === undefined ? null : 'transition denied: run already finished';
+  }
+  if (ev.type === 'adapter_bound') {
+    if (!state.runCreated) return 'transition denied: adapter_bound before run_created';
+    if (typeof ev.adapterId !== 'string' || ev.adapterId.length === 0) return 'transition denied: adapter_bound requires adapterId';
+    if (!['synthetic', 'live', 'unknown'].includes(ev.adapterKind)) return 'transition denied: adapter_bound requires adapterKind synthetic|live|unknown';
     return state.runOutcome === undefined ? null : 'transition denied: run already finished';
   }
   if (ev.type === 'completed_marker') {

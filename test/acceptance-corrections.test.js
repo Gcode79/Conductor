@@ -28,6 +28,16 @@ describe('Finding A - stale candidate acceptance', () => {
     assert.equal((await runtime.runWorkflow(cfg())).outcome, 'accepted');
   });
 
+  it('V10: ledger stamps the adapter binding (mock adapter = synthetic kind)', async () => {
+    assert.equal((await runtime.runWorkflow(cfg())).outcome, 'accepted');
+    const loaded = ledgerModule.createLedger({ dir: DIR, runId: 'ident-run' }).load();
+    const bound = loaded.events.map((r) => r.ev).filter((e) => e.type === 'adapter_bound');
+    assert.equal(bound.length, 1);
+    assert.equal(bound[0].adapterId, 'mock');
+    assert.equal(bound[0].adapterKind, 'synthetic');
+    assert.deepEqual(loaded.state.adapter, { adapterId: 'mock', adapterKind: 'synthetic' });
+  });
+
   it('A1: same runId with candidate-B is blocked with zero execution calls', async () => {
     await runtime.runWorkflow(cfg());
     const r = await runtime.runWorkflow(cfg({ candidateHash: 'candidate-B' }));

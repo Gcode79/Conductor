@@ -182,6 +182,14 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     reasons.push(`adapter factory failed: ${error && error.message ? error.message : String(error)}`);
     return finish('blocked');
   }
+  // Bind the executing adapter into the ledger (V10): mock-adapter runs
+  // discharge evidence with canned artifacts, so synthetic-vs-live must
+  // be mechanically segregated in the record, not inferred from content.
+  {
+    const adapterId = adapter && typeof adapter.id === 'string' && adapter.id ? adapter.id : 'unknown';
+    const adapterKind = adapterId === 'mock' ? 'synthetic' : (adapterId === 'unknown' ? 'unknown' : 'live');
+    ap({ type: 'adapter_bound', adapterId, adapterKind });
+  }
   const inputHash = evidence.sha256(`${text}|${candidateHash}`);
 
   // Policy identity must be immutable: an agent must never be able to widen its

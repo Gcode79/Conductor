@@ -397,6 +397,7 @@ function scanImgTags(src, onTag) {
 
 function scanStylesheetContrast(text) {
   const src = String(text || '');
+  let pairsExamined = 0;
   const tokens = new Map();
   scanCssTokens(src, (name, value) => tokens.set(name.toLowerCase(), value));
   const resolve = (raw, depth) => {
@@ -425,6 +426,7 @@ function scanStylesheetContrast(text) {
     // Fully opaque only: a translucent layer composites over unknown
     // ancestors, so its effective contrast is context (reviewer-judged).
     if (!fg || !bg || fg.a !== 1 || bg.a !== 1) return;
+    pairsExamined += 1;
     const fs = parseFontPx((body.match(/(?:^|;)\s*font-size\s*:\s*([^;]+)/i) || [])[1]);
     const fw = (body.match(/(?:^|;)\s*font-weight\s*:\s*([^;]+)/i) || [])[1] || '';
     const bold = /bold|bolder|[6-9]00/.test(String(fw).toLowerCase());
@@ -453,17 +455,20 @@ function scanStylesheetContrast(text) {
       tokenPairs.push({ token: name, on: baseRaw, ratio, passesAA: ratio >= 4.5 });
     }
   }
-  return { failures, tokenPairs };
+  return { failures, tokenPairs, pairsExamined };
 }
 
 // Premium lint (Tier 2b, computable Premium rows): deterministic
 // source-level checks that used to be reviewer judgment.
 // FAIL (bundle errors): <img> without an alt attribute (empty alt=""
-// passes — decorative), and :focus rules that remove the outline
-// without a compensating indicator (box-shadow/border/background).
-// REPORT ONLY (premiumScan.targets): interactive-looking selectors
-// declaring min-height/min-width below the 44px tap-target guidance —
-// selector semantics are heuristic, so a human judges these.
+// passes — decorative), :focus rules that remove the outline without
+// a compensating indicator (box-shadow/border/background), fictional
+// tel: contacts, the hero visual gate below, and interactive-looking
+// selectors declaring min-height/min-width below the 44px tap-target
+// floor (also recorded in premiumScan.targets). An author explicitly
+// sizing a control under 44px is a declared violation, not a judgment
+// call; selector semantics stay heuristic, so undeclared sizes are
+// not inferred.
 //
 // Hero visual auto-apply gate (photographic-direction v2 / hero-design
 // v4): a hero that simulates a real product/place/person with a CSS
@@ -524,7 +529,10 @@ function scanPremiumLint(text) {
     if (/button|input|select|textarea|btn|tab|chip|pill|toggle|switch|(^|[\s>+~,.])a([\s>+~:,.[]|$)/i.test(selector)) {
       for (const prop of ['min-height', 'min-width']) {
         const mm = body.match(new RegExp(`${prop}\\s*:\\s*([\\d.]+)px`, 'i'));
-        if (mm && parseFloat(mm[1]) < 44) targets.push({ selector, property: prop, px: parseFloat(mm[1]) });
+        if (mm && parseFloat(mm[1]) < 44) {
+          targets.push({ selector, property: prop, px: parseFloat(mm[1]) });
+          failures.push({ kind: 'tap-target-below-44', detail: `${selector} ${prop} ${parseFloat(mm[1])}px` });
+        }
       }
     }
   });

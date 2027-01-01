@@ -56,6 +56,19 @@ describe('Finding H - run lifecycle contract', () => {
     assert.equal(l.append({ type: 'step_started' }).ok, false, 'step_started without stepId');
   });
 
+  it('H8: adapter_bound records the executing adapter and validates transitions', async () => {
+    const early = fresh();
+    assert.equal(early.append({ type: 'adapter_bound', adapterId: 'mock', adapterKind: 'synthetic' }).ok, false, 'before run_created');
+    const l = fresh();
+    l.append({ type: 'run_created' });
+    assert.equal(l.append({ type: 'adapter_bound', adapterId: 'mock', adapterKind: 'weird' }).ok, false, 'bad kind');
+    assert.equal(l.append({ type: 'adapter_bound', adapterKind: 'synthetic' }).ok, false, 'missing adapterId');
+    assert.equal(l.append({ type: 'adapter_bound', adapterId: 'mock', adapterKind: 'synthetic' }).ok, true);
+    assert.deepEqual(l.load().state.adapter, { adapterId: 'mock', adapterKind: 'synthetic' });
+    l.append({ type: 'run_finished', outcome: 'accepted' });
+    assert.equal(l.append({ type: 'adapter_bound', adapterId: 'kilo', adapterKind: 'live' }).ok, false, 'after finish');
+  });
+
   it('H6: post-completion events are refused', async () => {
     const l = fresh();
     l.append({ type: 'run_created' });

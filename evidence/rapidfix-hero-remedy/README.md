@@ -218,7 +218,11 @@ the `.ba` mockup with a compliant real photo (alt, reserved layout,
 fetchpriority=high, figcaption provenance, srcset or embedded
 data-URI); the `slider:pointer-drag`/`slider:keyboard` probes are
 superseded by a `hero:photo-loaded` probe (naturalWidth > 0, complete,
-alt present) since the slider dies with the mockup. Round 10's funnel
+alt present) since the slider dies with the mockup — pin it at dispatch
+with `--probe-expectations` (e.g. `hero:photo-loaded` /
+`output.naturalWidth` / `gt` / `0`) so the checker validates the value,
+not just the probe's presence. `SYNTHETIC_EXTERNAL` fixture selections
+never count as provenance (vacuity audit V9). Round 10's funnel
 fixes (single primary CTA, proof before ask, reassurance) carry over
 unchanged.
 

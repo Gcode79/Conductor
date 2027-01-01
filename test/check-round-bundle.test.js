@@ -95,8 +95,9 @@ function makeSparsePng(width, height) {
 function makeBundle(t, mutate) {
   const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const startingText = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7'].join('\n') + '\n';
-  const finalText = ['l1', 'L2-changed', 'l3', 'l4', 'l5', 'L6-changed', 'l7'].join('\n') + '\n';
+  const styleLine = '<style>body{background:#fff;color:#000}</style>';
+  const startingText = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', styleLine].join('\n') + '\n';
+  const finalText = ['l1', 'L2-changed', 'l3', 'l4', 'l5', 'L6-changed', 'l7', styleLine].join('\n') + '\n';
   fs.writeFileSync(path.join(dir, 'baseline.html'), startingText);
   fs.writeFileSync(path.join(dir, 'index.html'), finalText);
   fs.writeFileSync(path.join(dir, 'round-375-hero.png'), pngBuffer(375));
@@ -145,7 +146,7 @@ describe('check-round-bundle: conforming bundle passes', () => {
     const r = run(t);
     assert.equal(r.ok, true, JSON.stringify(r.errors));
     assert.deepEqual(r.checks, { identity: true, diffMap: true, captures: true, freshness: true, cssContrast: true, premiumLint: true, verdictConsistent: true });
-    assert.equal(r.final.size, 37);
+    assert.equal(r.final.size, 85);
   });
 
   it('initManifest locks starting hash/size, nonce, and capture matrix', () => {
@@ -186,7 +187,7 @@ describe('check-round-bundle: conforming bundle passes', () => {
   it('--build-report scaffolds a passing report from disk; producer authors no JSON', (t) => {
     const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const text = 'same bytes\n';
+    const text = 'same bytes\nbody{background:#fff;color:#000}\n';
     fs.writeFileSync(path.join(dir, 'baseline.html'), text);
     fs.writeFileSync(path.join(dir, 'index.html'), text);
     fs.writeFileSync(path.join(dir, 'round-375-hero.png'), pngBuffer(375));
@@ -230,7 +231,7 @@ describe('check-round-bundle: conforming bundle passes', () => {
     function build(probe) {
       const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
       t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-      const text = ':root{--faint:#7a7e88;--dim:#a8acb8}\nbody{background:#0e0f12}\n';
+      const text = ':root{--faint:#7a7e88;--dim:#a8acb8}\nbody{background:#0e0f12;color:#ececf1}\n';
       fs.writeFileSync(path.join(dir, 'baseline.html'), text);
       fs.writeFileSync(path.join(dir, 'index.html'), text);
       fs.writeFileSync(path.join(dir, 'round-375-hero.png'), pngBuffer(375));
@@ -300,10 +301,12 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(largeRatio >= 3.0 && largeRatio < 4.5, `calibration: ${largeRatio}`);
     const large = buildCss('h1{color:#8a8a8a;background:#ffffff;font-size:24px}');
     assert.equal(large.ok, true, JSON.stringify(large.errors));
-    // Translucent backgrounds composite over unknown ancestors: skipped, not failed.
+    // Translucent-only stylesheet: the pair is skipped AND nothing opaque
+    // was examined — unverifiable is not a pass (V4).
     const translucent = buildCss('div{color:#ffffff;background:rgba(255,255,255,.5);font-size:12px}');
-    assert.equal(translucent.ok, true, JSON.stringify(translucent.errors));
-    assert.equal(translucent.checks.cssContrast, true);
+    assert.equal(translucent.ok, false, JSON.stringify(translucent.errors));
+    assert.equal(translucent.checks.cssContrast, false);
+    assert.ok(translucent.errors.some((e) => e.startsWith('contrast-stylesheet: no opaque')), JSON.stringify(translucent.errors));
     // Direct scan API: token report excludes translucent tokens and the base on itself.
     const scan = scanStylesheetContrast(':root{--bg:#08080a;--card:rgba(255,255,255,.05);--text:#ececf1;--faint:#7a7e88}');
     assert.deepEqual(scan.tokenPairs.map((x) => x.token), ['--text', '--faint']);
@@ -394,7 +397,7 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(escape.errors.some((e) => e.startsWith('bundle-escape: baseline capture ../escape.png')), JSON.stringify(escape.errors));
   });
 
-  it('premium lint fails img-without-alt and bare focus-outline removal; tap targets report only', (t) => {
+  it('premium lint fails img-without-alt, bare focus-outline removal, and sub-44 tap targets', (t) => {
     const { scanPremiumLint } = require('../scripts/check-round-bundle');
     function buildHtml(html) {
       const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
@@ -425,11 +428,13 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(bad.errors.some((e) => e.startsWith('premium-lint: focus-outline-none')), JSON.stringify(bad.errors));
     assert.equal(bad.checks.verdictConsistent, false);
     // Empty alt (decorative) passes; focus outline with compensating ring passes.
-    const good = buildHtml('<img src="x.png" alt=""><style>a:focus{outline:none;box-shadow:0 0 0 2px #fff}</style>');
+    const good = buildHtml('<img src="x.png" alt=""><style>body{background:#fff;color:#000} a:focus{outline:none;box-shadow:0 0 0 2px #fff}</style>');
     assert.equal(good.ok, true, JSON.stringify(good.errors));
-    // Tap-target sizing is report-only: bundle passes, targets recorded.
-    const small = buildHtml('<style>button{padding:4px;min-height:20px}</style>');
-    assert.equal(small.ok, true, JSON.stringify(small.errors));
+    // Tap-target sizing fails the bundle (targets still recorded).
+    const small = buildHtml('<style>body{background:#fff;color:#000} button{padding:4px;min-height:20px}</style>');
+    assert.equal(small.ok, false, JSON.stringify(small.errors));
+    assert.equal(small.checks.premiumLint, false);
+    assert.ok(small.errors.some((e) => e.startsWith('premium-lint: tap-target-below-44')), JSON.stringify(small.errors));
     assert.deepEqual(small.premiumScan.targets, [{ selector: 'button', property: 'min-height', px: 20 }]);
     // Direct API: non-interactive small text rules are not tap targets.
     const scan = scanPremiumLint('<style>.hint{min-height:12px}</style><p>hi</p>');
@@ -473,6 +478,93 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.ok(kinds('<a href="tel:+12125550143">Call</a>').includes('placeholder-contact'));
     assert.deepEqual(kinds('<a href="tel:+15552125555">Call</a>'), []);
     assert.deepEqual(kinds('<input placeholder="(555) 012-3456">'), []);
+  });
+
+  it('probe expectations validate recorded values, not just presence (V6)', (t) => {
+    const { initManifest, normalizeProbeExpectations } = require('../scripts/check-round-bundle');
+    // Dotted-path numeric + string expectations pass against recorded probes.
+    const pass = run(t, ({ manifest, disposition }) => {
+      disposition.probes[0].output = { bookingTop: 0.48, consoleErrors: 0 };
+      manifest.probeExpectations = [
+        { id: 'load', field: 'output.bookingTop', op: 'lt', value: 5 },
+        { id: 'load', field: 'output.consoleErrors', op: 'eq', value: 0 },
+      ];
+    });
+    assert.equal(pass.ok, true, JSON.stringify(pass.errors));
+
+    // Wrong recorded value fails freshness even though the probe is present.
+    const wrong = run(t, ({ manifest }) => {
+      manifest.probeExpectations = [{ id: 'load', field: 'output', op: 'eq', value: '1 console error' }];
+    });
+    assert.equal(wrong.ok, false);
+    assert.equal(wrong.checks.freshness, false);
+    assert.ok(wrong.errors.some((e) => e.startsWith('probe-expectation: load output expected eq')), JSON.stringify(wrong.errors));
+
+    // The Round 9 P7 shape: pinning the right field exposing a wrong-target value fails.
+    const wrongTarget = run(t, ({ manifest, disposition }) => {
+      disposition.probes[0].output = { bookingTop: 2595.48 };
+      manifest.probeExpectations = [{ id: 'load', field: 'output.bookingTop', op: 'lt', value: 5 }];
+    });
+    assert.ok(wrongTarget.errors.some((e) => e.startsWith('probe-expectation: load output.bookingTop expected lt 5 got 2595.48')), JSON.stringify(wrongTarget.errors));
+
+    // Missing probe and missing field both fail closed.
+    const missingProbe = run(t, ({ manifest }) => {
+      manifest.probeExpectations = [{ id: 'nav:instant-arrival', field: 'output.bookingTop', op: 'lt', value: 5 }];
+    });
+    assert.ok(missingProbe.errors.some((e) => e.startsWith('probe-expectation: nav:instant-arrival probe missing')), JSON.stringify(missingProbe.errors));
+    const missingField = run(t, ({ manifest }) => {
+      manifest.probeExpectations = [{ id: 'load', field: 'output.bookingTop', op: 'lt', value: 5 }];
+    });
+    assert.ok(missingField.errors.some((e) => e.startsWith('probe-expectation: load output.bookingTop expected lt 5 got undefined')), JSON.stringify(missingField.errors));
+
+    // Malformed expectations are refused at dispatch time.
+    assert.throws(
+      () => initManifest({ startingFile: 'b.html', startingData: Buffer.from('x\n'), probeExpectations: [{ id: 'a', field: 'output', op: 'contains', value: 1 }] }),
+      /probeExpectations\[0\]/,
+    );
+    assert.throws(() => normalizeProbeExpectations([{ id: 'a', field: 'output', op: 'gt' }]), /requires a value/);
+    assert.deepEqual(normalizeProbeExpectations([{ id: 'a', field: 'output', op: 'exists', value: 9 }]), [{ id: 'a', field: 'output', op: 'exists' }]);
+  });
+
+  it('--init --probe-expectations locks validated expectations into the manifest (V6)', (t) => {
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const src = path.join(dir, 'live.html');
+    fs.writeFileSync(src, 'hello\n');
+    const expFile = path.join(dir, 'expectations.json');
+    fs.writeFileSync(expFile, JSON.stringify([
+      { id: 'hero:photo-loaded', field: 'output.naturalWidth', op: 'gt', value: 0 },
+      { id: 'load', field: 'output', op: 'exists' },
+    ]));
+    const folder = path.join(dir, 'round-exp');
+    const script = path.join(__dirname, '..', 'scripts', 'check-round-bundle.js');
+    const r = spawnSync(process.execPath, [script, '--init', '--starting-file', src, '--final-file', 'index.html', '--test-folder', folder, '--probe-expectations', expFile, '--nonce', 'n6'], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const m = JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8'));
+    assert.deepEqual(m.probeExpectations, [
+      { id: 'hero:photo-loaded', field: 'output.naturalWidth', op: 'gt', value: 0 },
+      { id: 'load', field: 'output', op: 'exists' },
+    ]);
+  });
+
+  it('cssContrast fails when the stylesheet scan examines zero pairs (V4)', (t) => {
+    const r = run(t, ({ dir, disposition }) => {
+      const text = 'plain text, no styles at all\n';
+      fs.writeFileSync(path.join(dir, 'index.html'), text);
+      disposition.finalSha256 = sha256(Buffer.from(text));
+      disposition.captures[0].capturedForSha256 = disposition.finalSha256;
+    });
+    assert.equal(r.checks.cssContrast, false);
+    assert.ok(r.errors.some((e) => e.startsWith('contrast-stylesheet: no opaque')), JSON.stringify(r.errors));
+  });
+
+  it('pixel-identical baseline captures warn while hunks are claimed (V7)', (t) => {
+    const r = run(t, ({ dir, manifest }) => {
+      manifest.requiredCaptures[0].baselineFile = 'round-base-375-hero.png';
+      fs.writeFileSync(path.join(dir, 'round-base-375-hero.png'), fs.readFileSync(path.join(dir, 'round-375-hero.png')));
+    });
+    assert.equal(r.visualDiff['round-375-hero.png'].changedFraction, 0);
+    assert.ok(Array.isArray(r.warnings) && r.warnings.some((w) => w.startsWith('visual-diff-zero: round-375-hero.png')), JSON.stringify(r.warnings));
   });
 
   it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {
@@ -948,6 +1040,7 @@ describe('checker scans: linear-time behaviour (audit pass 2027-01-01)', () => {
     assert.deepEqual(p.failures, [
       { kind: 'img-missing-alt', detail: '<img src=x>' },
       { kind: 'focus-outline-none', detail: 'a:focus' },
+      { kind: 'tap-target-below-44', detail: 'button min-height 20px' },
     ]);
     assert.deepEqual(p.targets, [{ selector: 'button', property: 'min-height', px: 20 }]);
   });
@@ -959,7 +1052,7 @@ describe('checker scans: linear-time behaviour (audit pass 2027-01-01)', () => {
     // the regression guard; results must be empty.
     const big = Array.from({ length: 200000 }, (_, i) => `line-${i}`).join('\n');
     assert.deepEqual(scanPremiumLint(big), { failures: [], targets: [] });
-    assert.deepEqual(scanStylesheetContrast(big), { failures: [], tokenPairs: [] });
+    assert.deepEqual(scanStylesheetContrast(big), { failures: [], tokenPairs: [], pairsExamined: 0 });
   });
 
   it('unterminated <img fragments do not stall the premium scan', () => {
@@ -969,6 +1062,6 @@ describe('checker scans: linear-time behaviour (audit pass 2027-01-01)', () => {
 
   it('unterminated body{ fragments do not stall the contrast scan', () => {
     const evil = ('body{' + 'x'.repeat(1000)).repeat(2000);
-    assert.deepEqual(scanStylesheetContrast(evil), { failures: [], tokenPairs: [] });
+    assert.deepEqual(scanStylesheetContrast(evil), { failures: [], tokenPairs: [], pairsExamined: 0 });
   });
 });
