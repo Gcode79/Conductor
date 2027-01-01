@@ -181,6 +181,14 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   on missing `run-id.txt`). Step 4c Terminal 2 now guards on the
   supervisor-prepared results dir existing before launch — its absence
   means wrong order/timing, and the launch must not proceed.
+- Ninth return: interactive-paste `return` does not stop subsequent
+  pasted lines, so the guarded Terminal 2 launch ran anyway for the
+  superseded `b8d2640f…` (disregard; no inference path). The atomic
+  one-line guard then behaved correctly (`NOT READY`), and the
+  artifact still reads `b8d2640f…`: Terminal 1's mint had not landed
+  — its apparent hang is the expiry wait-loop, which prints nothing
+  until 11:49:32Z. Terminal 2 must be the atomic one-liner, fired the
+  moment Terminal 1's mint lands (300s readiness window).
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
