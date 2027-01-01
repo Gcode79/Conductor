@@ -296,6 +296,14 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   15:50:21Z; both freshness clocks expire 2027-01-02T10:55Z. Cause is
   in the entry log / broker audit (now surfacing `gateCode`); paste
   pending.
+- Attempt 4 root-cause narrowing (twenty-first return): the gate
+  passed and the broker dispatched 5 times (Kilo's SDK retries burned
+  the full call budget inside one entry run); every attempt
+  `PROVIDER_FAILED` with `providerContacted:true` — quota/rate-limit
+  outcomes ruled out by the outcome codes. The entry hit its 90s cap
+  (`TIMEOUT`) while Kilo retried. The exact transport branch
+  (status / error-object / model mismatch / cost / usage-absent) is
+  recorded in the broker's out-file `detail`; one-file paste pending.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
