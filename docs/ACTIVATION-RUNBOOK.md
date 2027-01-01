@@ -147,6 +147,35 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   `AUTHORIZATION_ACTIVE_EXISTS`, supervisor stopped at PF5 again —
   identical designed outcome, no state change, nothing consumed.
 
+### Step 4 hang diagnosis (fifth return, 2026-12-28)
+
+- Operator reported a ~17-minute hang; screenshot shows Windows
+  Sandbox failing to initialize: "The system cannot find the file
+  specified. (0x80070002)".
+- Process inspection: no sandbox, supervisor or broker processes
+  remain (only the operator's omniroute node server and one other
+  node host); nothing orphaned, nothing to clean up.
+- `sandbox\results` holds **no `run-<uuid>` directory** from any
+  post-refresh attempt: the supervisor never passed preflight, so
+  no attempt has reached consumption or sandbox launch through the
+  supervisor. The init-failure dialog came from a manually launched
+  `.wsb`.
+- Mapped host paths all verified present on the operator PC:
+  `C:\Program Files\nodejs\node.exe`, Kilo 7.11.3 `kilo.exe`, and
+  `sandbox/fixtures/live-entry-anonymous.ps1` — a missing mapped
+  folder is ruled out for a supervisor-prepared launch.
+- Sandbox feature state unverified: `Get-WindowsOptionalFeature`
+  requires elevation. Remaining isolation test: launch the frozen
+  original `sandbox/conductor-live-qualification.wsb` — if it also
+  fails 0x80070002, the cause is the Sandbox feature/system, not
+  the generated configuration.
+- Process correction for the runbook: `qualification-run.js` does
+  NOT launch Windows Sandbox; it consumes the authorization,
+  prepares the results dir, then waits (300s, CLI) for
+  `sandbox-ready.txt`. The operator must launch the generated
+  `.wsb` during that readiness window (two-terminal flow) — Step 4c
+  below is corrected accordingly once the init failure is isolated.
+
 ## Step 3 — MCP re-authentication (manual, operator)
 
 Re-authenticate the Kilo MCP `openrouter` server in the Kilo UI
