@@ -42,8 +42,9 @@ describe('anonymous qualification offline only', () => {
     const req = q.initialRequest();
     // Deterministic clock inside the shipped financial-control evidence
     // freshness window (retrievedAt + maxAgeMs); the real clock passed this
-    // window permanently once the fixture aged out.
-    const freshNow = Date.parse('2026-12-24T13:00:00.000Z');
+    // window permanently once the fixture aged out. Window refreshed
+    // 2027-01-01 (retrievedAt 2027-01-01T10:55:05.640Z, +24h).
+    const freshNow = Date.parse('2027-01-01T11:00:00.000Z');
     assert.equal(q.preflight(req, { nowMs: freshNow }).code, 'FINANCIAL_CONTROL_ESTABLISHED');
     const registry = require('../src/harness/qualification-route-registry');
     const loaded = registry.loadQualificationRegistry();

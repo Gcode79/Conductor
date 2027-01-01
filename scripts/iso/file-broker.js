@@ -446,6 +446,10 @@ function recordLive(id, req, out, authMode) {
     id,
     ok: out.outcome === transport.OUTCOME.CONFIRMED || out.outcome === transport.OUTCOME.USAGE_UNAVAILABLE,
     code: out.outcome,
+    // The transport's specific code (e.g. the anonymous gate's FINANCIAL_*
+    // or PAYLOAD denial) rides along separately; outcome alone cannot
+    // diagnose a withheld dispatch (activation attempt 3).
+    ...(typeof out.code === 'string' && out.code ? { gateCode: out.code } : {}),
     model: req.model,
     purpose: req.purpose,
     detail: out.detail,
@@ -465,6 +469,7 @@ function recordLive(id, req, out, authMode) {
     id,
     decision: live.ok ? 'ALLOW' : 'FAIL',
     code: out.outcome,
+    ...(typeof out.code === 'string' && out.code ? { gateCode: out.code } : {}),
     runId: AUTHORIZED_RUN_ID,
     model: req.model,
     purpose: req.purpose,

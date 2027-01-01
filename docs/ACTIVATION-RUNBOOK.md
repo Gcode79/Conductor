@@ -261,6 +261,26 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   probe (`processAlive`). Authorization `1f928d2c…` consumed;
   re-mint unlocks 14:50:20Z; pricing fresh until 2027-01-02T10:55Z.
   Step 4 not yet satisfied: no verified inference/proof.
+- Attempt 3 root cause (eighteenth return): entry log + broker audit
+  show the sole primary dispatch denied pre-contact
+  (`DENIED_BEFORE_DISPATCH`, 'anonymous qualification withheld',
+  callsUsed 1/5, providerContacted false; aux/sixth correctly denied;
+  shim substituted the canonical payload, so the payload stage was
+  never the blocker). Gate reproduction at the live instant:
+  `FINANCIAL_EVIDENCE_EXPIRED` — the financial-control evidence
+  (retrieved 2026-12-24T12:52Z, maxAgeMs 24h) expired 2026-12-25 with
+  no refresh path; every live attempt after that would deny
+  identically at the broker gate. Fix: refreshed financial-control
+  evidence (retrievedAt 2027-01-01T10:55:05.640Z = operator pricing
+  retrieval; basis cites pricing sha256 `cc34bc69…` + raw catalog
+  `…20270101T105505.640Z.json`, attachments pending), registry
+  re-bound (`8657ee50…`), old 20261224 doc removed, supervisor PF10
+  refuses expired financial evidence pre-consume, broker
+  audit/response now surface the transport `gateCode`. Preflight
+  reproduced locally: canonical payload passes the full gate at the
+  attempt-3 instant with the refreshed evidence. Both freshness
+  clocks expire 2027-01-02T10:55Z; attempt 4 must run before then or
+  both refresh again. Mint unlock at 14:50:20Z (attempt-3 expiry).
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
@@ -316,6 +336,13 @@ if (-not (Test-Path evidence\qualification-authorization.key)) {
 }
 
 # 4b. Mint ONE single-use authorization (1-hour validity — run 4c immediately).
+#     BEFORE minting, verify BOTH 24h freshness clocks: pricing evidence
+#     (step 4 pricing refresh) and financial-control evidence
+#     (evidence/kilo-anonymous-financial-control-*.json retrievedAt +
+#     maxAgeMs). The broker gate re-checks the financial evidence at
+#     dispatch; supervisor PF10 now refuses expired financial evidence
+#     pre-consume, so an expired clock costs a free refusal, not the
+#     authorization (attempt-3 lesson).
 node scripts/iso/qualification-authorize.js --authorize
 # expect {"ok":true,...} with runId + expiresAt; copy the runId.
 # (The committed 2026-12-24 artifacts expired 2026-12-24; the minter

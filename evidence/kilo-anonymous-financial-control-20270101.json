@@ -7,7 +7,7 @@
   "authMode": "anonymous",
   "authorizedExpenditure": "0.00",
   "controlType": "anonymous-no-billing-identity",
-  "retrievedAt": "2026-12-24T12:52:00.000Z",
+  "retrievedAt": "2027-01-01T10:55:05.640Z",
   "maxAgeMs": 86400000,
   "documentation": {
     "path": "evidence/kilo-gateway-docs-20261224.md",
@@ -24,7 +24,7 @@
       "classification": "PROVIDER_DOCUMENTED",
       "basis": [
         "Requests to models tagged :free have zero cost; usage tracked for metadata but not billed",
-        "Catalog pricing for the exact model id is prompt 0 and completion 0"
+        "Refreshed catalog pricing retrieved 2027-01-01T10:55:05.640Z (evidence/kilo-anonymous-pricing.json sha256 cc34bc696891c336a7883d06e0a2a62139f4b36a69039a8be1dbc56ed36dfcb9; raw catalog evidence/kilo-anonymous-catalog-20270101T105505.640Z.json) prices the exact model id at prompt 0 and completion 0"
       ]
     },
     "billableCannotProceed": {
@@ -40,7 +40,8 @@
       "classification": "PROVIDER_DOCUMENTED",
       "basis": [
         "Anonymous requests are processed under a synthetic anon:{ip} context",
-        "No credential, account, session cookie, organization id or BYOK key is present in the request"
+        "No credential, account, session cookie, organization id or BYOK key is present in the request",
+        "The anonymous transport adds an Authorization header only for non-anonymous dispatch (src/harness/kilo-provider-transport.js); the anonymous path sends none"
       ]
     },
     "quotaExhaustionNoCharge": {
@@ -65,7 +66,8 @@
       "classification": "PROVIDER_DOCUMENTED",
       "basis": [
         "Usage is tracked for metadata purposes but is not billed",
-        "No additional billing component is documented for the anonymous free-model path"
+        "No additional billing component is documented for the anonymous free-model path",
+        "The refreshed pricing record retrieved 2027-01-01T10:55:05.640Z carries explicit numeric zero prices for the bound route"
       ]
     }
   },

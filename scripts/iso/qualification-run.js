@@ -26,6 +26,7 @@ const authorization = require('../../src/harness/qualification-authorization');
 const qualificationRouteRegistry = require('../../src/harness/qualification-route-registry');
 const qualificationException = require('../../src/harness/qualification-exception');
 const transport = require('../../src/harness/kilo-provider-transport');
+const anonymousQualification = require('../../src/harness/anonymous-qualification');
 
 const ROOT = path.resolve(__dirname, '../..');
 const RESULTS_ROOT = path.join(ROOT, 'sandbox', 'results');
@@ -312,6 +313,17 @@ function runPreflight({
   const fresh = assertFreshResultsDir(resultsDir);
   checks.push({ id: 'PF9', ok: fresh.ok, code: fresh.code });
   if (!fresh.ok) return stop(fresh.code, fresh.detail);
+
+  // 10. financial-control evidence freshness. The broker's anonymous gate
+  // re-checks this evidence at dispatch time; an expired document reaching
+  // dispatch burns the authorization at the gate (activation attempt 3:
+  // FINANCIAL_EVIDENCE_EXPIRED after consumption). Checking here makes
+  // expiry a free pre-consume refusal. Appended as PF10 so the PF1-PF9
+  // numbering in recorded activation evidence stays stable.
+  const financial = anonymousQualification.inspectFinancialControl(
+    registry.record && registry.record.financialControl, nowMs);
+  checks.push({ id: 'PF10', ok: financial.ok, code: financial.ok ? 'FINANCIAL_CONTROL_ESTABLISHED' : financial.code });
+  if (!financial.ok) return stop(financial.code, financial.detail || null);
 
   return {
     ok: true,
