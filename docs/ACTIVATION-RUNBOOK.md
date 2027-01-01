@@ -169,6 +169,18 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   original `sandbox/conductor-live-qualification.wsb` — if it also
   fails 0x80070002, the cause is the Sandbox feature/system, not
   the generated configuration.
+- Isolation test (sixth return): generated a fresh `.wsb`, created
+  its results dir, launched `WindowsSandbox.exe` directly — sandbox
+  booted, entry aborted by design (no `run-id.txt`), and wrote
+  `live-anonymous-result.txt` + `live-anonymous-done.txt`. **Sandbox
+  feature is healthy**; the earlier `0x80070002` was a missing mapped
+  results folder on a manual launch. (`vmcompute`/`hvhost` Running;
+  node/Kilo/entry paths all present. The frozen original
+  `sandbox/conductor-live-qualification.wsb` does not exist in the
+  repo — generated configs only.) Step 4c corrected to the
+  two-terminal flow: supervisor waits for `sandbox-ready.txt`; the
+  operator launches the generated `.wsb` for the minted run id
+  during that window.
 - Process correction for the runbook: `qualification-run.js` does
   NOT launch Windows Sandbox; it consumes the authorization,
   prepares the results dir, then waits (300s, CLI) for
@@ -217,13 +229,27 @@ node scripts/iso/qualification-authorize.js --authorize
 # (The committed 2026-12-24 artifacts expired 2026-12-24; the minter
 # refuses while a valid authorization exists and overwrites expired ones.)
 
-# 4c. Supervised run — no arguments allowed, by design.
+# 4c. Supervised run — TWO terminals. The supervisor does not launch
+#     Windows Sandbox; it waits up to 300s for sandbox-ready.txt.
+#
+# Terminal 1 (supervisor — no arguments allowed, by design):
 node scripts/iso/qualification-run-r23.js
-# exit 0 = correlated; 7 = authorization refused; 8 = results dir refused;
-# 9 = launch/correlation failure. The supervisor allocates
-# sandbox\results\run-<authorizedRunId>, writes run-id.txt, starts the
-# host broker with a sanitized environment, launches the sandbox, waits
-# for readiness, correlates proof/completion, and stops the broker.
+# It runs preflight, consumes the authorization, prepares
+# sandbox\results\run-<authorizedRunId> (run-id.txt + broker queue dirs),
+# then waits for sandbox-ready.txt (300s), spawns the host broker with a
+# sanitized environment (5 calls / 120s from the authorization), writes
+# broker-ready.txt, and correlates proof/completion on the done marker.
+# Exit 0 = correlated; 7 = authorization refused; 8 = results dir
+# refused; 9 = launch/correlation failure (incl. SANDBOX_NOT_READY).
+#
+# Terminal 2 (launch the sandbox during Terminal 1's readiness window;
+# use the MINTED run id from 4b — the supervisor prepares that dir):
+node scripts/iso/qualification-wsb.js --run-id <mintedRunId>
+Start-Process C:\Windows\System32\WindowsSandbox.exe -ArgumentList (Resolve-Path "sandbox\generated\conductor-live-qualification-<mintedRunId>.wsb").Path
+# The in-VM entry writes sandbox-ready.txt, waits for broker-ready.txt,
+# then makes the single genuine Kilo request via shim -> broker queue.
+# Never launch a .wsb whose mapped results dir does not exist:
+# that fails sandbox init with 0x80070002 (observed, see diagnosis).
 ```
 
 Acceptance (all seven from the plan): genuine Kilo request traverses
