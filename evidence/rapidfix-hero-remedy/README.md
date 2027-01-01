@@ -100,3 +100,55 @@ now skips declared baseline files in its extras sweep (candidate-vs-candidate
 duplicates still fail; +2 regression tests). The contrast probe also required
 `output.fg/bg/contrastRatio` (`#7a7e88` on `#08080a` = 4.92, the `--faint`
 token at AA) — corrected schema, no recapture needed.
+
+## Round 10 candidate v4 (hero psychology redesign, 2027-01-01)
+
+Remedy v3: `066b364bede669ddfc540a0cab7b411364d56080b9b1536530f004ba8cdd9b51`
+(66,046 B) → Remedy v4: `935286010777291685a49743838f199b832bdbcfcd01976217b84c12232409d0`
+(66,518 B). Diff vs v3 is confined to hero CSS/markup; **zero JS changes**
+(syntax-checked), no element ids added or removed. The Round 9 PASS above
+stands for v3 under the H1–H8 bar; v4 is graded against the hero-psychology
+rows H9–H16 added to `docs/PREMIUM-STANDARD.md` §8 (funnel contract:
+specificity, objection + risk reversal, CTA hierarchy, proof at the
+decision point, cognitive-load budget, visual-as-proof, message match).
+
+| # | Gap in v3 (new bar) | v4 change |
+|---|---|---|
+| R10-1 | H11: "Get an estimate" was an equal-weight outline pill competing with the primary CTA | Demoted to subordinate underline text link (`.hero-estimate`); "Book a repair" is the single visually primary hero action (header/sticky repeats of the same action unchanged) |
+| R10-2 | H11/H12: strongest proof (stats) sat *below* the ask | Stats block moved between subcopy and CTAs (claim → proof → ask) and compacted (smaller numerals, tighter rhythm) so it reads as one receipt line, not a competing focal block (H13) |
+| R10-3 | H10/H15: no reassurance at the decision point; cost objection answered only mid-paragraph | Reassurance microcopy directly under the CTA: "Free diagnostic · Firm quote before any work · Screen replacement from $79" — all pre-existing page claims; answers cost magnitude + process at the highest-doubt moment |
+| R10-4 | H9: subcopy opened with a service inventory ("fixes screens, batteries, charging ports and more") | Outcome/objection-led subcopy: "Diagnosed free, quoted firm before we start, and backed by a 90-day warranty on every repair — the price you approve is the price you pay." No new claims (firm-quote/warranty restated) |
+
+Explicitly NOT changed: headline text (already H2-passing: outcome +
+timeframe, 7 words), the before/after mockup (the H14 proof visual and the
+single signature moment), stats values and count-up JS, all
+pricing/booking/ICS/slider/carousel/FAQ/nav behavior, instant navigation
+(M7), section order/content below the hero.
+
+Operator: apply v4, verify hash, init a fresh folder (verification-only,
+starting = v4):
+
+```powershell
+cd C:\Users\josho\Conductor-new
+git pull origin arena/21b2adb7-conductor
+Copy-Item ".\evidence\rapidfix-hero-remedy\index.html" "C:\Users\josho\Desktop\phone-repair-landing\index.html" -Force
+(Get-FileHash "C:\Users\josho\Desktop\phone-repair-landing\index.html" -Algorithm SHA256).Hash
+# expect 935286010777291685A49743838F199B832BDBCFCD01976217B84C12232409D0
+node scripts/check-round-bundle.js --init --starting-file "C:\Users\josho\Desktop\phone-repair-landing\index.html" --final-file index.html --test-folder "C:\Users\josho\Desktop\phone-repair-landing\rapidfix-round10-test" --capture-widths 375,768,1440,1920 --capture-sections hero,services,pricing,process,reviews,faq,booking,footer --capture-prefix round10 --require-probe liveness,load,estimator:named-combinations,estimator:after-cta,invalid-phone-rejection,persistence:reload,ics:canonical,schedule:count-no-sunday,unavailable-slot-rule,slider:pointer-drag,slider:keyboard,faq:aria-toggle,carousel:auto-manual,nav:mobile-toggle,contrast:faint-text,nav:instant-arrival,hero:primary-cta --baseline-captures
+```
+
+Kilo task: same pipeline as Round 9 against `rapidfix-round10-test`
+(baseline captures first from the folder's `baseline.html`, candidate
+matrix incl. 1023/1024-hero and 639/640/641 mobilecta, folder `index.html`
+provisioned byte-identical to the landing file), with Round 9's lessons
+baked in: contrast probe records `output.fg`/`output.bg`/`output.contrastRatio`
+with measured colors; `nav:instant-arrival` clicks a service "Book" button
+(`#booking`) and records the next-frame booking rect (expect ≈0,
+`scrollBehavior:"auto"`). New probe `hero:primary-cta` records measured
+values: count of visually primary (glow/solid) CTAs in the hero (expect 1),
+estimator link computed background/border (expect none/subordinate), stats
+block bottom ≤ CTA row top (proof before ask, at 375 and desktop), and the
+reassurance line text. Finish with `--build-report --verdict accept`
+(regenerate with `--force` if a scaffold exists) and the checker with
+`--previous-report` at the Round 9 report. Upload the PNGs as a zip;
+heroes at 375/1023/1024/1440/1920 are the acceptance visual for R10-1…R10-4.

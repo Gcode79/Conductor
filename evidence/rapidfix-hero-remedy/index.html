@@ -110,11 +110,15 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 @media(min-width:1024px){.hero-grid{grid-template-columns:1.15fr .85fr;gap:60px}}
 .hero-title{font-size:clamp(40px,8vw,84px);letter-spacing:-.02em;line-height:1.04;text-wrap:balance;max-width:14ch;hyphens:manual}
 .hero-title em{font-style:italic;color:var(--accent);text-shadow:0 0 50px var(--accent-glow);white-space:nowrap}
-.hero-sub{color:var(--dim);font-size:17px;margin:22px 0 30px;max-width:520px}
-.hero-ctas{display:flex;flex-wrap:wrap;gap:12px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:44px;max-width:520px}
+.hero-sub{color:var(--dim);font-size:17px;margin:22px 0 24px;max-width:520px}
+.hero-ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero-estimate{color:var(--accent);font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:4px;padding:10px 4px}
+.hero-estimate:hover{color:#fff}
+.hero-estimate:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.hero-reassure{margin-top:16px;font-size:13.5px;color:var(--dim);letter-spacing:.01em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 28px;max-width:520px}
 .stat{display:flex;flex-direction:column}
-.stat-num{font-family:var(--font-display);font-size:clamp(24px,6.4vw,32px);font-weight:600;color:#fff;white-space:nowrap}
+.stat-num{font-family:var(--font-display);font-size:clamp(21px,5.4vw,27px);font-weight:600;color:#fff;white-space:nowrap}
 .stat-label{font-size:clamp(9px,2.6vw,11px);color:var(--dim);letter-spacing:.06em;text-transform:uppercase;margin-top:4px;white-space:nowrap}
 .hero-visual{display:flex;justify-content:center}
 
@@ -368,16 +372,17 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
     <div data-reveal>
       <p class="eyebrow">Precision repair lab · Since 2012</p>
       <h1 class="hero-title">Cracked to <em>like-new</em> in under an hour.</h1>
-      <p class="hero-sub">RapidFix Phone Repair fixes screens, batteries, charging ports and more — with a free diagnostic, a firm quote, and a 90-day warranty on every job.</p>
-      <div class="hero-ctas">
-        <a href="#booking" class="btn btn-glow btn-lg">Book a repair</a>
-        <a href="#pricing" class="btn btn-outline btn-lg">Get an estimate</a>
-      </div>
+      <p class="hero-sub">Diagnosed free, quoted firm before we start, and backed by a 90-day warranty on every repair — the price you approve is the price you pay.</p>
       <div class="stats">
         <div class="stat"><span class="stat-num" data-count="18420" data-suffix="+">0</span><span class="stat-label">Repairs done</span></div>
         <div class="stat"><span class="stat-num" data-count="52" data-suffix=" min">0</span><span class="stat-label">Avg repair time</span></div>
         <div class="stat"><span class="stat-num" data-count="4.9" data-decimals="1" data-suffix="/5">0</span><span class="stat-label">Customer rating</span></div>
       </div>
+      <div class="hero-ctas">
+        <a href="#booking" class="btn btn-glow btn-lg">Book a repair</a>
+        <a href="#pricing" class="hero-estimate">Get an estimate →</a>
+      </div>
+      <p class="hero-reassure">Free diagnostic · Firm quote before any work · Screen replacement from $79</p>
     </div>
 
     <div class="hero-visual" data-reveal>
