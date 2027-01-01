@@ -124,6 +124,26 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   overwrite a still-valid authorization): refresh pricing → mint →
   immediately run `qualification-run-r23.js`.
 
+### Refresh executed; PF5 binding stop (fourth return, 2026-12-28)
+
+- Pull to `6ae86aea` verified. Pricing refresh succeeded:
+  `PRICING_FRESH`, retrieved `2027-01-01T10:55:05.640Z` (operator PC
+  clock), pricing sha256
+  `cc34bc696891c336a7883d06e0a2a62139f4b36a69039a8be1dbc56ed36dfcb9`,
+  catalog saved as
+  `evidence/kilo-anonymous-catalog-20270101T105505.640Z.json`.
+  The bound model is still zero-priced in the live catalog.
+- Mint refused `AUTHORIZATION_ACTIVE_EXISTS` (`b8d2640f…` valid until
+  `2027-01-01T11:49:32.348Z`) — the guard working as designed; the
+  attempt ran at ~10:55Z, before expiry.
+- Supervisor: PF1/PF2/PF3(`PRICING_FRESH`)/PF4(`AUTHORIZED`) pass,
+  PF5 `AUTHORIZATION_PRICING_BINDING` stops the run — the live
+  authorization is bound to the superseded pricing hash. Still
+  preflight: nothing consumed, no broker spawned, no sandbox launched.
+- Remaining sequence is purely temporal: after 11:49:32Z, mint a new
+  authorization (bound to sha `cc34bc69…`) and immediately run the
+  supervisor. Fresh pricing holds until ~2027-01-01T10:55Z + 24h.
+
 ## Step 3 — MCP re-authentication (manual, operator)
 
 Re-authenticate the Kilo MCP `openrouter` server in the Kilo UI
