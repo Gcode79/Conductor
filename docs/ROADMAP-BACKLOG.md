@@ -312,3 +312,13 @@ financial controls, authorization, trust anchors).
   code with zero runtime dependencies; no new license is introduced without explicit authorization.
 - Dependencies: operator decision
 - Evidence: recorded decision
+- Working direction (operator, 2027-01-01): build toward primary income.
+  Position Conductor as ECC-grade prompt/content doctrine carried on a
+  stronger deterministic runtime (containment, qualification, evidence).
+  Fastest cash first, in parallel with evidence milestones: productized
+  services (fixed-fee harness setup/qualification; no comparative claims
+  needed) and GitHub Sponsors now; activation completion and the C-010
+  live benchmark next (the only path to public "better than ECC" claims
+  and to product pricing). All-rights-reserved posture HELD until C-010
+  evidence supports a product/license decision; no OSS relicense without
+  explicit operator authorization.
