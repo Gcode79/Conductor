@@ -175,6 +175,12 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   `<mintedRunId>` placeholder (PowerShell parser error; `.wsb` never
   generated). Step 4c Terminal 2 now reads the run id from the
   authorization artifact JSON — placeholder-free.
+- Eighth return: Terminal 2 ran before Terminal 1 minted, reading the
+  superseded `b8d2640f…` artifact and launching a sandbox for a run
+  the supervisor never prepared (no inference path; entry would abort
+  on missing `run-id.txt`). Step 4c Terminal 2 now guards on the
+  supervisor-prepared results dir existing before launch — its absence
+  means wrong order/timing, and the launch must not proceed.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
@@ -254,6 +260,7 @@ node scripts/iso/qualification-run-r23.js
 # (a literal `<mintedRunId>` placeholder pasted into PowerShell is a parser
 # error — observed in the seventh return):
 $runId = (Get-Content evidence\kilo-anonymous-qualification-authorization.json | ConvertFrom-Json).runId
+if (-not (Test-Path "sandbox\results\run-$runId")) { Write-Host "supervisor has not prepared this run dir yet — wrong order/timing; do not launch"; return }
 node scripts/iso/qualification-wsb.js --run-id $runId
 Start-Process C:\Windows\System32\WindowsSandbox.exe -ArgumentList (Resolve-Path "sandbox\generated\conductor-live-qualification-$runId.wsb").Path
 # The in-VM entry writes sandbox-ready.txt, waits for broker-ready.txt,
