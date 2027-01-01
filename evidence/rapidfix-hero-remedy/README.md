@@ -152,3 +152,34 @@ reassurance line text. Finish with `--build-report --verdict accept`
 (regenerate with `--force` if a scaffold exists) and the checker with
 `--previous-report` at the Round 9 report. Upload the PNGs as a zip;
 heroes at 375/1023/1024/1440/1920 are the acceptance visual for R10-1…R10-4.
+
+## Round 10 final: PASS (2027-01-01)
+
+Mechanical verification (operator bundle `rapidfix-round10-test`, nonce
+`489c30cbb642e183`, 32 captures / 17 probes): checker `ok:true`, errors [],
+all 7 checks true (identity/diffMap/captures/freshness/cssContrast/
+premiumLint/verdictConsistent), verdict **accept**. The new
+`hero:primary-cta` probe passed (`observedAt 2027-01-01T09:20:00Z`):
+`primaryGlowCount:1`, estimator `bg:"rgba(0, 0, 0, 0)"` /
+`border:"0px"` (subordinate, not a pill), statsAboveCtas true at desktop
+and mobile, reassurance text verbatim
+("Free diagnostic · Firm quote before any work · Screen replacement from $79").
+
+Visual grading (uploaded frames width-verified: 375 ×5, 639/640/641,
+768 ×8, 1023, 1024, 1440 ×2, 1920 ×1 — the 1440 and 1920 heroes supplied
+in the final batch, widths confirmed 1440/1920):
+
+| Item | Grade | Evidence |
+|---|---|---|
+| R10-1 / H11 single primary CTA | PASS | Exactly one solid glow CTA ("Book a repair") per hero frame; "Get an estimate →" is a subordinate underline link at 375 through 1920; header/sticky repeats are the same action |
+| R10-2 / H11+H12 proof before ask | PASS | Stats receipt (18,420+ · 52 min · 4.9/5) between subcopy and CTAs at every width incl. 1440/1920; compact numerals stay scannable |
+| R10-3 / H10+H15 reassurance | PASS | Microcopy directly under the CTA at all widths; one line ≥640, two lines at 375, legible dim contrast |
+| R10-4 / H9 specificity | PASS | Outcome/objection-led subcopy at every width; service inventory gone; no superlatives; no new claims |
+| H13 load budget | PASS | Focal points: headline, proof row, before/after mockup — the competing outline pill is gone; claim → proof → ask → reassurance reading path holds 375→1920 |
+| Breakpoints | PASS | Sticky CTA present 639/640, absent 641; stacked 1023 → side-by-side 1024; 1440/1920 desktop composition clean (mockup right, full nav + phone) |
+| Regressions | None | Estimator, wizard, process, reviews, FAQ, services, footer render as Round 9 — expected, v4 diff was hero CSS/markup only (zero JS changes) |
+
+**Round 10 verdict: PASS.** Remedy v4
+(`935286010777291685a49743838f199b832bdbcfcd01976217b84c12232409d0`, 66,518 B)
+is the accepted candidate under the H1–H16 bar. Round 9's PASS for v3
+under H1–H8 stands as recorded above.
