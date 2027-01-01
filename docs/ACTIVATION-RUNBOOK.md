@@ -286,6 +286,16 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   orchestrator refused `SANDBOX_BUSY` pre-consume — attempt 3's VM
   still running (`vmwp` 15312). Authorization unconsumed and live;
   recovery is close-window → verify-empty → orchestrator alone.
+- Attempt 4 verdict (twentieth return): full chain ran with refreshed
+  evidence — PF1-PF10 passed (including PF10 financial freshness),
+  sandbox launched in-window, broker spawned and stopped cleanly (no
+  `BROKER_SURVIVED`; pid-liveness fix verified live). Supervisor
+  verdict `PROOF_ABSENT` (exit 9) again: correlation passed the
+  audit/run-id/done checks, but the in-VM Kilo request again created
+  no `proof.txt`. Authorization `7f9cd673…` consumed; re-mint unlocks
+  15:50:21Z; both freshness clocks expire 2027-01-02T10:55Z. Cause is
+  in the entry log / broker audit (now surfacing `gateCode`); paste
+  pending.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
