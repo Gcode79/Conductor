@@ -183,3 +183,41 @@ in the final batch, widths confirmed 1440/1920):
 (`935286010777291685a49743838f199b832bdbcfcd01976217b84c12232409d0`, 66,518 B)
 is the accepted candidate under the H1–H16 bar. Round 9's PASS for v3
 under H1–H8 stands as recorded above.
+
+## Round 11 note: hero visual auto-apply (2027-01-01, operator observation)
+
+Operator call after Round 10: the hero section never visually improved —
+v3→v4 changed funnel mechanics (CTA hierarchy, proof order, reassurance
+microcopy) but the headline, layout, and the CSS before/after phone
+mockup were unchanged from baseline. Round 10's PASS is therefore
+scoped to funnel mechanics only; it was never a visual-improvement
+verdict, and the record is corrected here rather than re-graded.
+
+Conductor now applies premium visual design automatically instead of
+anyone hand-curating imagery per round:
+
+- `photographic-direction` v2: a simulated CSS/SVG mockup of a real
+  product/place/person is a defect, replaced by sourcing genuine
+  project assets or verified free-license library photography by
+  codified checklist (per-image license recorded as
+  `image_provenance_verified`; watermarked previews and paid-stock
+  hosts rejected automatically). Single-file surfaces embed one
+  optimized image data-URI within the page-weight budget (documented
+  srcset deviation); external delivery requires srcset.
+- `hero-design` v4 routes hero proof visuals to that protocol.
+- The round checker's premium lint gained the executable gate
+  (`hero-fake-visual`, hero-img alt/layout/srcset/priority/provenance/
+  unlicensed-source rules). Remedy v4 now **fails** premium lint by
+  design (`hero-fake-visual`: `.ba-phone` mockup, no `<img>`) — this is
+  intentional: any future bundle carrying a simulated hero visual is
+  rejected until the protocol is applied.
+
+Round 11 execution (operator/Kilo, Conductor-routed — not hand-curated
+in this repo): apply photographic-direction v2 to the hero, replacing
+the `.ba` mockup with a compliant real photo (alt, reserved layout,
+fetchpriority=high, figcaption provenance, srcset or embedded
+data-URI); the `slider:pointer-drag`/`slider:keyboard` probes are
+superseded by a `hero:photo-loaded` probe (naturalWidth > 0, complete,
+alt present) since the slider dies with the mockup. Round 10's funnel
+fixes (single primary CTA, proof before ask, reassurance) carry over
+unchanged.

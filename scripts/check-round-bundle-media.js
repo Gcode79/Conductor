@@ -464,6 +464,38 @@ function scanStylesheetContrast(text) {
 // REPORT ONLY (premiumScan.targets): interactive-looking selectors
 // declaring min-height/min-width below the 44px tap-target guidance —
 // selector semantics are heuristic, so a human judges these.
+//
+// Hero visual auto-apply gate (photographic-direction v2 / hero-design
+// v4): a hero that simulates a real product/place/person with a CSS
+// mockup instead of showing real photography auto-fails — the old
+// lint passed such heroes vacuously (no <img> to check), which is how
+// a fake phone mockup survived ten rounds untouched. Hero <img>s must
+// carry meaningful alt, reserved layout (width/height or CSS
+// aspect-ratio), responsive delivery (srcset, or a data-URI embed for
+// single-file surfaces), fetchpriority=high on the first hero image
+// (never lazy), provenance credited in the hero (figcaption/photo
+// credit), and must not be hotlinked from paid-stock preview or
+// search-thumbnail hosts. Scoped to the first hero <section> so
+// non-hero surfaces are unaffected.
+function extractHeroRegion(src) {
+  const re = /<section\b[^>]*>/gi;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    if (!/\bhero\b/i.test(m[0])) continue;
+    const close = src.indexOf('</section>', re.lastIndex);
+    return close === -1 ? src.slice(re.lastIndex) : src.slice(re.lastIndex, close);
+  }
+  return null;
+}
+
+function imgAttr(tag, name) {
+  const m = tag.match(new RegExp("(?:^|\\s)" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", 'i'));
+  if (!m) return null;
+  return m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : m[3]);
+}
+
+const UNLICENSED_IMG_HOSTS = /(stock\.adobe\.com|ftcdn\.net|dreamstime|istockphoto|123rf\.com|shutterstock|gettyimages|imgs\.search\.brave\.com)/i;
+
 function scanPremiumLint(text) {
   const src = String(text || '');
   const failures = [];
@@ -473,8 +505,10 @@ function scanPremiumLint(text) {
       failures.push({ kind: 'img-missing-alt', detail: tag.slice(0, 100) });
     }
   });
+  const aspectSelectors = [];
   scanCssRules(src, (rawSelector, body) => {
     const selector = stripTags(rawSelector).trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (/aspect-ratio\s*:/i.test(body)) aspectSelectors.push(selector.toLowerCase());
     if (selector.startsWith('@')) return;
     if (/:focus\b/.test(selector) && /outline\s*:\s*(none|0)\b/.test(body) && !/box-shadow|border|background/.test(body)) {
       failures.push({ kind: 'focus-outline-none', detail: selector });
@@ -486,6 +520,51 @@ function scanPremiumLint(text) {
       }
     }
   });
+  const hero = extractHeroRegion(src);
+  if (hero !== null) {
+    const heroImgs = [];
+    scanImgTags(hero, (tag) => heroImgs.push(tag));
+    const mock = hero.match(/class\s*=\s*["'][^"']*(ba-phone|ba-frame|phone-mock|device-mock|device-frame|browser-mock|mockup)[^"']*["']/i);
+    if (mock && heroImgs.length === 0) {
+      failures.push({ kind: 'hero-fake-visual', detail: mock[0].slice(0, 100) });
+    }
+    heroImgs.forEach((tag, idx) => {
+      const srcVal = (imgAttr(tag, 'src') || '').trim();
+      const alt = imgAttr(tag, 'alt');
+      if (alt === null || alt.trim() === '') {
+        failures.push({ kind: 'hero-img-missing-alt', detail: tag.slice(0, 80) });
+      }
+      const hasDims = imgAttr(tag, 'width') !== null && imgAttr(tag, 'height') !== null;
+      const classes = (imgAttr(tag, 'class') || '').split(/\s+/).filter(Boolean);
+      const reserved = hasDims
+        || classes.some((c) => aspectSelectors.some((s) => s.includes('.' + c.toLowerCase())))
+        || aspectSelectors.some((s) => /(^|[\s>+~])img(\b|\.|#|\[|:)/.test(s));
+      if (!reserved) {
+        failures.push({ kind: 'hero-img-unreserved-layout', detail: tag.slice(0, 80) });
+      }
+      if (UNLICENSED_IMG_HOSTS.test(srcVal + ' ' + (imgAttr(tag, 'srcset') || ''))) {
+        failures.push({ kind: 'hero-img-unlicensed-source', detail: srcVal.slice(0, 80) });
+      }
+      const isDataUri = /^data:image\//i.test(srcVal);
+      if (!isDataUri && imgAttr(tag, 'srcset') === null) {
+        failures.push({ kind: 'hero-img-missing-srcset', detail: tag.slice(0, 80) });
+      }
+      if (/loading\s*=\s*["']?lazy/i.test(tag)) {
+        failures.push({ kind: 'hero-img-lazy', detail: tag.slice(0, 80) });
+      }
+      if (idx === 0 && !/fetchpriority\s*=\s*["']?high/i.test(tag)) {
+        failures.push({ kind: 'hero-img-missing-priority', detail: tag.slice(0, 80) });
+      }
+    });
+    if (heroImgs.length > 0) {
+      const credited = /<figcaption[\s>]/i.test(hero)
+        || /\bphoto\s*(credit|:|by|via)\b/i.test(hero)
+        || /\bcredit\b[^<]{0,60}\b(pexels|unsplash|photograph)/i.test(hero);
+      if (!credited) {
+        failures.push({ kind: 'hero-img-missing-provenance', detail: 'hero <img> without figcaption/photo credit in hero region' });
+      }
+    }
+  }
   return { failures, targets };
 }
 

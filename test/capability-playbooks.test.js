@@ -84,6 +84,12 @@ describe('playbook conformance (SOP-06 sections 2 and 5)', () => {
     assert.match(practices('web3d-experiences'), /poster/, '3d: designed poster fallback');
     assert.match(practices('photographic-direction'), /srcset/, 'photo: responsive art direction');
     assert.match(practices('photographic-direction'), /aspect-ratio reserved/, 'photo: CLS discipline');
+    assert.match(practices('photographic-direction'), /automatic, not curated by taste/, 'photo: automatic application protocol (no hand curation)');
+    assert.match(practices('photographic-direction'), /verified free-license/, 'photo: verified free-license sourcing');
+    assert.match(practices('photographic-direction'), /watermarked previews/, 'photo: watermarked previews rejected');
+    assert.match(practices('photographic-direction'), /data-URI/, 'photo: single-file embed path');
+    assert.match(practices('hero-design'), /simulated CSS\/SVG mockup/, 'hero: simulated mockup never carries proof');
+    assert.match(practices('hero-design'), /applied automatically/, 'hero: visual proof auto-applied via photographic-direction');
     assert.match(practices('design-direction'), /10:1/, 'design-direction: extreme type scale contrast');
     assert.match(practices('design-direction'), /margin-inline: auto/, 'design-direction: narrow blocks centered, no dead-space left-hugging');
     assert.match(practices('design-direction'), /every section at each declared target width/, 'design-direction: per-section rendered screenshots');
@@ -97,13 +103,14 @@ describe('playbook conformance (SOP-06 sections 2 and 5)', () => {
     assert.ok(claims('motion-design').includes('frame_budget_verified'));
     assert.ok(claims('web3d-experiences').includes('scene_budget_verified'));
     assert.ok(claims('photographic-direction').includes('art_direction_defined'));
+    assert.ok(claims('photographic-direction').includes('image_provenance_verified'));
   });
 
   it('every descriptor carries when-to-use, best practices, anti-patterns, related', () => {
     assert.equal(capability.DESCRIPTORS.length, 13);
     for (const d of capability.DESCRIPTORS) {
       assert.ok(d.playbook, `${d.id} playbook`);
-      const expectedVersion = { 'design-direction': 5, 'hero-design': 3, implementation: 4, 'motion-design': 2 }[d.id] || 1;
+      const expectedVersion = { 'design-direction': 5, 'hero-design': 4, implementation: 4, 'motion-design': 2, 'photographic-direction': 2 }[d.id] || 1;
       assert.equal(d.playbook.version, expectedVersion, `${d.id} version`);
       assert.ok(d.playbook.useWhen.length >= 40, `${d.id} useWhen`);
       assert.ok(d.playbook.bestPractices.length >= 3, `${d.id} bestPractices`);
@@ -136,7 +143,7 @@ describe('progressive disclosure (SOP-06 section 3)', () => {
   it('planning views are metadata-only: no playbook bodies, version carried', () => {
     for (const c of capability.listCapabilities()) {
       assert.ok(!('playbook' in c), `${c.id} list view must not carry the body`);
-      const expectedVersion = { 'design-direction': 5, 'hero-design': 3, implementation: 4, 'motion-design': 2 }[c.id] || 1;
+      const expectedVersion = { 'design-direction': 5, 'hero-design': 4, implementation: 4, 'motion-design': 2, 'photographic-direction': 2 }[c.id] || 1;
       assert.equal(c.playbookVersion, expectedVersion, `${c.id} playbookVersion`);
     }
     const match = capability.matchCapabilities({ text: 'implement a small parser function' });

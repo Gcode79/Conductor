@@ -22,11 +22,11 @@
 | advertising | Advertising & creative performance | Scout, Architect, Builder, Verifier | v1 |
 | dependency-audit | Dependency and licensing audit | Scout, Architect, Security, Reviewer | v1 |
 | design-direction | Premium design direction | Scout, Architect, Reviewer | v5 |
-| hero-design | Hero section systems | Scout, Architect, Builder, Verifier | v3 |
+| hero-design | Hero section systems | Scout, Architect, Builder, Verifier | v4 |
 | implementation | Synthetic implementation | Architect, Builder, Verifier | v4 |
 | marketing | Marketing strategy & funnel | Scout, Architect, Builder, Verifier | v1 |
 | motion-design | Advanced motion systems | Architect, Builder, Verifier | v2 |
-| photographic-direction | Photographic direction & imagery systems | Scout, Architect, Builder, Verifier | v1 |
+| photographic-direction | Photographic direction & imagery systems | Scout, Architect, Builder, Verifier | v2 |
 | research-discovery | Research and evidence discovery | Scout, Architect, Reviewer | v1 |
 | scaling | Scaling & reliability engineering | Architect, Builder, Verifier | v1 |
 | security-review | Security review | Architect, Security, Verifier, Reviewer | v1 |

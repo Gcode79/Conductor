@@ -275,10 +275,10 @@ psychology it cannot compute.
 | # | Criterion | Threshold |
 |---|---|---|
 | F1 | Art direction first | Concept, focal subject, grade/treatment tokens defined before sourcing; one consistent grade system across all imagery **[house]** |
-| F2 | Real over cliché | Real photography for people/places/products/proof; no stock clichés, no placeholder imagery ships **[industry: award practice]** |
+| F2 | Real over cliché | Real photography for people/places/products/proof; no stock clichés, no placeholder imagery ships; simulated CSS/SVG device mockups of real products/places/people auto-fail premium lint — sourcing is automatic by protocol (genuine project assets, then verified free-license libraries with the per-image license recorded), never hand-curated taste, watermarked previews, or paid-stock hosts **[industry: award practice]** |
 | F3 | Responsive art direction | srcset (w descriptors + sizes), distinct focal-preserving mobile crops, AVIF/WebP + fallback, below-fold lazy **[industry]** |
 | F4 | Weight + layout budgets | Hero image managed as LCP candidate; aspect-ratio reserved everywhere (CLS < 0.05 target); first-view imagery inside the page-weight budget **[house]** |
-| F5 | Alt discipline | Content alt conveys meaning; decoration alt=""; provenance credited where it matters **[industry: WCAG]** |
+| F5 | Alt discipline | Content alt conveys meaning; decoration alt=""; provenance credited on the image itself (figcaption/photo-credit naming source + license) — uncredited licensed imagery auto-fails premium lint **[industry: WCAG]** |
 | F6 | Proof adjacency | Imagery shows the actual outcome/place/product/people behind the claim, next to the claim **[house]** |
 
 ## 9. Sources

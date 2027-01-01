@@ -437,6 +437,37 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.deepEqual(scan.failures, []);
   });
 
+  it('premium lint auto-applies the hero visual gate: simulated mockups and non-compliant hero images fail', () => {
+    const { scanPremiumLint } = require('../scripts/check-round-bundle');
+    const kinds = (html) => scanPremiumLint(html).failures.map((f) => f.kind);
+    // Simulated CSS device mockup with no real <img> in the hero: the
+    // defect the old lint passed vacuously for ten rounds.
+    assert.ok(kinds('<section class="hero"><div class="ba-phone"></div></section>').includes('hero-fake-visual'));
+    // Compliant single-file embed: data-URI exempt from srcset, dims
+    // reserved, priority fetch, credited provenance.
+    assert.deepEqual(
+      kinds('<section class="hero"><figure><img src="data:image/webp;base64,AAAA" alt="Technician repairing a phone" width="900" height="1200" fetchpriority="high"><figcaption>Photo credit: X via Pexels</figcaption></figure></section>'),
+      [],
+    );
+    // CSS aspect-ratio reserves layout without width/height attrs.
+    assert.deepEqual(
+      kinds('<style>.hp img{aspect-ratio:4/5}</style><section class="hero"><div class="hp"><img src="data:image/jpeg;base64,AA" alt="Repair" fetchpriority="high"></div><figcaption>Photo: x</figcaption></section>'),
+      [],
+    );
+    // Bare external hero image: unreserved, no srcset, no priority, no credit.
+    const bare = kinds('<section class="hero"><img src="https://images.pexels.com/photos/1/x.jpg" alt="Repair"></section>');
+    for (const k of ['hero-img-unreserved-layout', 'hero-img-missing-srcset', 'hero-img-missing-priority', 'hero-img-missing-provenance']) {
+      assert.ok(bare.includes(k), `${k} in ${JSON.stringify(bare)}`);
+    }
+    // Paid-stock preview host auto-rejects even when otherwise compliant.
+    assert.ok(kinds('<section class="hero"><img src="https://as1.ftcdn.net/x.jpg" srcset="https://as1.ftcdn.net/x.jpg 800w" alt="Repair" width="10" height="10" fetchpriority="high"><figcaption>Photo: x</figcaption></section>').includes('hero-img-unlicensed-source'));
+    // Lazy hero image and empty hero alt fail the gate.
+    assert.ok(kinds('<section class="hero"><img src="data:image/jpeg;base64,AA" alt="Repair" width="10" height="10" fetchpriority="high" loading="lazy"><figcaption>Photo: x</figcaption></section>').includes('hero-img-lazy'));
+    assert.ok(kinds('<section class="hero"><img src="data:image/jpeg;base64,AA" alt="" width="10" height="10" fetchpriority="high"><figcaption>Photo: x</figcaption></section>').includes('hero-img-missing-alt'));
+    // No hero section: hero gate stays out of non-hero surfaces entirely.
+    assert.deepEqual(kinds('<img src="x.png" alt="">'), []);
+  });
+
   it('probes pinned in the manifest at --init are required (probe-missing fails closed)', (t) => {
     const missing = run(t, ({ manifest, disposition }) => {
       manifest.requiredProbes = ['load', 'contrast:faint-text', 'nav:instant-arrival'];

@@ -577,23 +577,24 @@
       ]
     },
     "playbook": {
-      "version": 3,
+      "version": 4,
       "useWhen": "Use when the task is a hero section or landing-page entry view — where comprehension in five seconds and one clear action decide whether anything below the fold gets seen at all.",
       "bestPractices": [
         "Write the one-sentence concept statement first (what it is about, for whom, emotional register), then choose exactly ONE hero idea and specify it precisely: trigger, phases, timing, mobile version, reduced-motion version, static fallback. Twenty scattered effects are noise; one signature moment is the design.",
         "Above the fold must answer outcome + audience + why-you within a five-second exposure: headline states the concrete outcome in the visitor's language (5–8 words target, 25 max), a supporting line names audience or mechanism, exactly one primary CTA labelled with the result ('Get my free quote', not 'Submit'), and one proof element (metric, rating, logo strip, tied quote) adjacent to the claim — fewer than 4 of 5 test respondents recalling all three means the hero fails. Control the rendered headline breaks: the key phrase must never hyphen-split across lines and the last line must never strand a single word — pin breaks at phrase boundaries (manual line-break spans, a measure cap in ch, or text-wrap: balance) and verify in rendered output at 375px, desktop, and every breakpoint width, since break points move with viewport. Specificity beats adjectives: no unquantified superlatives (powerful, seamless, world-class, leading); every claim carries a number, timeframe, price-from, or guarantee or is cut, and specific counts beat round ones. Name the category's baked-in objection above the fold and reverse the risk in place (firm quote before work starts, no card required, cancel anytime); put reassurance microcopy adjacent to the primary CTA stating what happens next and what proceeding costs.",
         "Hero content is visible on first paint and hero media obeys LCP discipline: no reveal animation delays headline, CTA, or LCP image; pin the hero-image weight and first-view page weight (under 3MB target), reserve aspect ratios (CLS under 0.05 target).",
         "Design mobile first: stack vertically (never preserve a desktop split-screen), keep headline large, and CTA plus proof visible without scrolling at 375px; every hover reveal gets touch and keyboard equivalents; desktop expands from mobile and is proven at threshold±1 widths.",
-        "Match the archetype to the business model and declare the downstream conversion event (booking, trial, purchase, inquiry) the hero is judged on before building: outcome+proof-led for local services, product-led for SaaS, editorial/photographic for ecommerce, immersive signature for portfolio/agency, typography-first for personal brand. Match arrival intent: campaigned traffic sees the ad promise repeated in the same words above the fold; cold traffic orients (what, who, why) before any ask, and the ask's friction matches intent stage. CTA hierarchy integrity: exactly one visually primary CTA (secondary actions subordinate text links or ghosts; repeating the same primary action in header or sticky bar is allowed, competing equal-weight actions are a defect), proof placed between claim and ask with a compact proof element repeated immediately adjacent to the primary CTA at the highest-doubt moment. Hold a cognitive-load budget — at most three competing focal points above the fold, one reading path (headline, support, proof, CTA) that survives a heavy-blur test — and make the visual carry the proof: the actual product or outcome in action (real UI, real before/after), never generic stock or decorative atmosphere."
+        "Match the archetype to the business model and declare the downstream conversion event (booking, trial, purchase, inquiry) the hero is judged on before building: outcome+proof-led for local services, product-led for SaaS, editorial/photographic for ecommerce, immersive signature for portfolio/agency, typography-first for personal brand. Match arrival intent: campaigned traffic sees the ad promise repeated in the same words above the fold; cold traffic orients (what, who, why) before any ask, and the ask's friction matches intent stage. CTA hierarchy integrity: exactly one visually primary CTA (secondary actions subordinate text links or ghosts; repeating the same primary action in header or sticky bar is allowed, competing equal-weight actions are a defect), proof placed between claim and ask with a compact proof element repeated immediately adjacent to the primary CTA at the highest-doubt moment. Hold a cognitive-load budget — at most three competing focal points above the fold, one reading path (headline, support, proof, CTA) that survives a heavy-blur test — and make the visual carry the proof: the actual product or outcome in action (real UI, real before/after), never generic stock or decorative atmosphere. Visual proof is applied automatically, not hand-curated: a simulated CSS/SVG mockup of a real product, place, or person never carries proof — route to photographic-direction, which sources genuine or verified free-license real photography by codified checklist (license recorded, watermarked/paid-stock previews rejected, responsive delivery, credited provenance), and the premium lint fails the build until the hero visual is a compliant real image."
       ],
       "antiPatterns": [
         "Headlines naming features or mechanisms in company language ('streamline your solutions') instead of the concrete outcome the visitor wants, or a headline whose uncontrolled wrapping splits its highlighted phrase at a hyphen or strands one word on the last line at a target width.",
-        "Multiple competing CTAs above the fold, or proof buried below the fold while the claim sits above it. Vague superlatives doing the work of proof, strong stats sitting below the buttons while the CTA demands trust above them, or generic stock imagery illustrating a claim it does not evidence are the same defect class.",
+        "Multiple competing CTAs above the fold, or proof buried below the fold while the claim sits above it. Vague superlatives doing the work of proof, strong stats sitting below the buttons while the CTA demands trust above them, or generic stock imagery illustrating a claim it does not evidence are the same defect class. A CSS/SVG simulated device mockup posing as the real product is in that class however polished.",
         "Reveal-on-load choreography that hides the hero or delays LCP behind animation — beauty purchased with comprehension and Core Web Vitals."
       ],
       "relatedCapabilities": [
         "design-direction",
-        "motion-design"
+        "motion-design",
+        "photographic-direction"
       ]
     }
   },
@@ -758,22 +759,26 @@
         {
           "claimType": "responsive_imagery_verified",
           "minEvidence": 1
+        },
+        {
+          "claimType": "image_provenance_verified",
+          "minEvidence": 1
         }
       ]
     },
     "playbook": {
-      "version": 1,
+      "version": 2,
       "useWhen": "Use when imagery carries the design — hero photography, product/editorial imagery, or proof visuals — where art direction, responsive crops, and weight budgets decide whether the page looks premium or assembled.",
       "bestPractices": [
-        "Art-direct before sourcing: concept, focal subject, and grade/treatment tokens (one consistent color grade, overlay or duotone system) defined up front; decide where photography must be real (people, places, products, proof) versus illustrated — stock clichés and placeholder imagery never ship.",
-        "Responsive art direction per breakpoint: srcset with width descriptors and sizes, distinct mobile crops that preserve the focal point (object-position verified at 375px, subject never amputated by a shrunk desktop crop), AVIF/WebP with fallbacks, lazy loading below the fold.",
-        "Weight and layout budgets: the hero image is managed as the LCP candidate (priority fetch, no reveal delay), aspect-ratio reserved on every image (CLS under 0.05 target), and first-view imagery kept inside the page-weight budget.",
-        "Treatment consistency: one grade system (temperature, contrast, overlay opacity tokens) across all imagery so the page reads as one brand; alt text conveys content for content images and stays empty for decoration; provenance credited where it matters.",
-        "Proof over decoration where intent is commercial: imagery shows the actual outcome, place, product, or people behind the claim, placed adjacent to the claim it supports — generic beauty shots disconnected from the offer are cut."
+        "Art-direct before sourcing: concept, focal subject, and grade/treatment tokens (one consistent color grade, overlay or duotone system) defined up front; decide where photography must be real (people, places, products, proof) versus illustrated — stock clichés and placeholder imagery never ship. Application is automatic, not curated by taste: when a surface's visual would simulate a real product, person, or place (CSS/SVG device mockup, gradient scene, fake UI built from divs) instead of showing it, the simulation is a defect — replace it by sourcing, in order, genuine project assets or verified free-license library photography (per-image license page recorded; watermarked previews and paid-stock hosts rejected automatically), selected by codified checklist (real action/subject evidencing the claim, focal subject intact at the mobile crop, no watermark, no prominent third-party branding) and recorded as image_provenance_verified evidence with source page, photographer, and license URL.",
+        "Responsive art direction per breakpoint: srcset with width descriptors and sizes, distinct mobile crops that preserve the focal point (object-position verified at 375px, subject never amputated by a shrunk desktop crop), AVIF/WebP with fallbacks, lazy loading below the fold. Single-file surfaces with no asset pipeline satisfy this by embedding one optimized WebP/JPEG data-URI inside the page-weight budget instead of srcset — the deviation is documented in the evidence, never silent; external delivery always carries srcset.",
+        "Weight and layout budgets: the hero image is managed as the LCP candidate (fetchpriority=\"high\", never lazy-loaded, no reveal delay — the round checker's premium lint fails hero images violating any of this), aspect-ratio reserved on every image (CLS under 0.05 target), and first-view imagery kept inside the page-weight budget.",
+        "Treatment consistency: one grade system (temperature, contrast, overlay opacity tokens) across all imagery so the page reads as one brand; alt text conveys content for content images and stays empty for decoration; provenance credited on the image itself (figcaption or photo-credit line naming source and license) whenever photography is licensed library or third-party material — uncredited licensed imagery fails premium lint.",
+        "Proof over decoration where intent is commercial: imagery shows the actual outcome, place, product, or people behind the claim, placed adjacent to the claim it supports — generic beauty shots disconnected from the offer are cut. Hero proof visuals follow the same automatic protocol as hero-design: a simulated mockup never discharges proof adjacency, however polished the simulation."
       ],
       "antiPatterns": [
         "Stock clichés or generic generated imagery disconnected from the subject the page claims to be about.",
-        "One desktop crop shrunk to mobile with the subject amputated, no srcset, or unreserved aspect ratios shifting layout.",
+        "One desktop crop shrunk to mobile with the subject amputated, no srcset, or unreserved aspect ratios shifting layout — or a simulated CSS/SVG device mockup standing in for the real product, place, or people the claim is about.",
         "Mixed grades and filters per image, making the surface look assembled from different brands."
       ],
       "relatedCapabilities": [
