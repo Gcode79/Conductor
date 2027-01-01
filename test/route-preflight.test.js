@@ -205,3 +205,55 @@ describe('route-preflight: runner integration (stub provider, no Kilo)', () => {
     assert.equal(dflt.skipPreflight, false);
   });
 });
+
+describe('route-preflight: capped body read (audit pass 2027-01-01)', () => {
+  const enc = new TextEncoder();
+
+  it('oversized streaming body is truncated; status still classified from the snippet', async () => {
+    const big = enc.encode('x'.repeat(1024 * 1024));
+    let sent = false;
+    const fetchImpl = async () => ({
+      ok: false,
+      status: 429,
+      body: {
+        getReader: () => ({
+          read: async () => {
+            if (sent) return { done: true, value: undefined };
+            sent = true;
+            return { done: false, value: big };
+          },
+          cancel: async () => {},
+        }),
+      },
+      text: async () => { throw new Error('text() must not be called when a stream is present'); },
+    });
+    const r = await probeRoute({ fetchImpl, baseUrl: 'http://x/v1', apiKey: 'k', modelId: 'm' });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'ROUTE_RATE_LIMITED');
+    assert.ok(r.detail.length > 0 && r.detail.length <= 300, `detail snippet bounded, got ${r.detail.length}`);
+  });
+
+  it('slow-drip body is bounded by the probe timeout (timer stays armed across the read)', async () => {
+    const fetchImpl = async (_url, opts) => ({
+      ok: false,
+      status: 503,
+      body: {
+        getReader: () => ({
+          read: () => new Promise((_, reject) => {
+            opts.signal.addEventListener('abort', () => {
+              const e = new Error('aborted');
+              e.name = 'AbortError';
+              reject(e);
+            });
+          }),
+          cancel: async () => {},
+        }),
+      },
+      text: async () => '',
+    });
+    const started = Date.now();
+    const r = await probeRoute({ fetchImpl, baseUrl: 'http://x/v1', apiKey: 'k', modelId: 'm', timeoutMs: 120 });
+    assert.ok(Date.now() - started < 5000, 'must not hang on a never-ending body');
+    assert.equal(r.code, 'ROUTE_HTTP_503');
+  });
+});

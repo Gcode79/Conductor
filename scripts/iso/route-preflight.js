@@ -53,6 +53,36 @@ function resolveRouteProbeTarget({ providerConfig, model, provisionedDirs = [], 
   return { baseUrl: String(baseUrl).replace(/\/+$/, ''), apiKey: String(apiKey), modelId, providerId };
 }
 
+// Only a short snippet of the probe body is ever classified (<=300
+// chars), so cap the buffered body: an unbounded or slow-drip
+// provider response must not hang or OOM the preflight. The caller's
+// abort timer stays armed across the read (it previously cleared
+// before the body was read, leaving the read untimeouted).
+const MAX_PROBE_BODY_BYTES = 256 * 1024;
+
+async function readCappedText(res, maxBytes) {
+  const reader = res && res.body && typeof res.body.getReader === 'function' ? res.body.getReader() : null;
+  if (!reader) {
+    // Injected/fake fetch implementations without streams: text() is
+    // the only surface available; slice after the fact.
+    return String((await res.text()) || '').slice(0, maxBytes);
+  }
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const before = total;
+    total += value.byteLength;
+    chunks.push(total <= maxBytes ? value : value.subarray(0, Math.max(0, maxBytes - before)));
+    if (total > maxBytes) {
+      try { await reader.cancel(); } catch { /* already terminal */ }
+      break;
+    }
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 async function probeRoute({ fetchImpl, baseUrl, apiKey, modelId, timeoutMs = 20000 } = {}) {
   const f = fetchImpl || globalThis.fetch;
   if (typeof f !== 'function') {
@@ -74,9 +104,9 @@ async function probeRoute({ fetchImpl, baseUrl, apiKey, modelId, timeoutMs = 200
     const aborted = (e && e.name === 'AbortError') || ctrl.signal.aborted;
     return { ok: false, code: aborted ? 'ROUTE_TIMEOUT' : 'ROUTE_UNREACHABLE', status: null, detail: String((e && e.message) || e).slice(0, 300), latencyMs: Date.now() - started };
   }
-  clearTimeout(timer);
   let body = '';
-  try { body = await res.text(); } catch { /* status still usable */ }
+  try { body = await readCappedText(res, MAX_PROBE_BODY_BYTES); } catch { /* status still usable */ }
+  clearTimeout(timer);
   const snippet = String(body || '').slice(0, 300);
   if (res.ok) return { ok: true, code: 'ROUTE_OK', status: res.status, detail: null, latencyMs: Date.now() - started };
   let code = `ROUTE_HTTP_${res.status}`;
@@ -86,4 +116,4 @@ async function probeRoute({ fetchImpl, baseUrl, apiKey, modelId, timeoutMs = 200
   return { ok: false, code, status: res.status, detail: snippet, latencyMs: Date.now() - started };
 }
 
-module.exports = { resolveRouteProbeTarget, probeRoute, interpolateEnv };
+module.exports = { resolveRouteProbeTarget, probeRoute, interpolateEnv, MAX_PROBE_BODY_BYTES };

@@ -769,3 +769,93 @@ describe('symlink containment (audit pass 2027-01-01)', () => {
     assert.ok(!fs.existsSync(path.join(outsideDir, 'report.md')), 'nothing written outside the bundle');
   });
 });
+
+describe('computeHunks complexity bound (audit pass 2027-01-01)', () => {
+  // Reference: the original unbounded LCS implementation, kept here
+  // to pin that the bounded version agrees wherever it is exact.
+  function referenceHunks(aLines, bLines) {
+    const n = aLines.length;
+    const m = bLines.length;
+    const width = m + 1;
+    const dp = new Uint32Array((n + 1) * width);
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i * width + j] = aLines[i] === bLines[j]
+          ? dp[(i + 1) * width + (j + 1)] + 1
+          : Math.max(dp[(i + 1) * width + j], dp[i * width + (j + 1)]);
+      }
+    }
+    const ops = [];
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+      if (aLines[i] === bLines[j]) { ops.push(0); i++; j++; }
+      else if (dp[(i + 1) * width + j] >= dp[i * width + (j + 1)]) { ops.push(-1); i++; }
+      else { ops.push(1); j++; }
+    }
+    while (i < n) { ops.push(-1); i++; }
+    while (j < m) { ops.push(1); j++; }
+    let hunks = 0;
+    let inHunk = false;
+    for (const op of ops) {
+      if (op === 0) inHunk = false;
+      else if (!inHunk) { hunks++; inHunk = true; }
+    }
+    return hunks;
+  }
+
+  it('prefix trim is exact: seeded fuzz agrees with the reference implementation', () => {
+    let seed = 424242;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const alpha = ['a', 'b', 'c'];
+    for (let t = 0; t < 3000; t++) {
+      const a = Array.from({ length: Math.floor(rnd() * 10) }, () => alpha[Math.floor(rnd() * 3)]);
+      const b = a.slice();
+      const edits = Math.floor(rnd() * 4);
+      for (let e = 0; e < edits; e++) {
+        const op = Math.floor(rnd() * 3);
+        const pos = Math.floor(rnd() * (b.length + 1));
+        if (op === 0) b.splice(pos, 0, alpha[Math.floor(rnd() * 3)]);
+        else if (op === 1 && b.length) b.splice(Math.min(pos, b.length - 1), 1);
+        else if (b.length) b[Math.min(pos, b.length - 1)] = alpha[Math.floor(rnd() * 3)];
+      }
+      assert.equal(computeHunks(a, b), referenceHunks(a, b), `case ${t}: ${JSON.stringify(a)} -> ${JSON.stringify(b)}`);
+    }
+  });
+
+  it('huge file with a localized middle edit stays gradable (prefix tier)', () => {
+    const a = Array.from({ length: 200000 }, (_, i) => `line-${i}`);
+    const b = a.slice();
+    b[100000] = 'edited';
+    assert.equal(computeHunks(a, b), 1);
+  });
+
+  it('huge file with an early edit and identical tail stays gradable (suffix tier)', () => {
+    const a = Array.from({ length: 20000 }, (_, i) => `line-${i}`);
+    const b = a.slice();
+    b[2] = 'edited';
+    assert.equal(computeHunks(a, b), 1);
+  });
+
+  it('permuted huge inputs fail closed with DIFF_TOO_LARGE instead of allocating the DP table', () => {
+    const a = Array.from({ length: 9000 }, (_, i) => `line-${i}`);
+    const b = a.slice().reverse();
+    assert.throws(() => computeHunks(a, b), (e) => e.code === 'DIFF_TOO_LARGE');
+  });
+
+  it('checkBundle surfaces diff-too-large and fails the diff map closed', (t) => {
+    const startText = Array.from({ length: 9000 }, (_, i) => `line-${i}`).join('\n') + '\n';
+    const finalText = startText.split('\n').reverse().join('\n');
+    const r = run(t, ({ dir, manifest, disposition }) => {
+      fs.writeFileSync(path.join(dir, 'baseline.html'), startText);
+      fs.writeFileSync(path.join(dir, 'index.html'), finalText);
+      manifest.startingSha256 = sha256(Buffer.from(startText));
+      disposition.startingSha256 = manifest.startingSha256;
+      disposition.finalSha256 = sha256(Buffer.from(finalText));
+      disposition.captures[0].capturedForSha256 = disposition.finalSha256;
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.checks.diffMap, false);
+    assert.ok(r.errors.some((e) => e.startsWith('diff-too-large')), JSON.stringify(r.errors));
+  });
+});

@@ -17,11 +17,20 @@
 
 const crypto = require('node:crypto');
 
+// Nesting cap: raw recursion depth (and therefore the RangeError
+// point) depends on stack size, which would make acceptance of the
+// same input environment-dependent. A fixed cap keeps the boundary
+// deterministic; genuine JSON data never nests anywhere near it.
+const MAX_CANONICAL_DEPTH = 1000;
+
 function canonical(value) {
-  return encode(value, new Set());
+  return encode(value, new Set(), 0);
 }
 
-function encode(value, ancestors) {
+function encode(value, ancestors, depth) {
+  if (depth > MAX_CANONICAL_DEPTH) {
+    throw new TypeError(`canonical: nesting deeper than ${MAX_CANONICAL_DEPTH} is not valid JSON data`);
+  }
   if (value === null) return 'null';
   const t = typeof value;
   if (t === 'boolean') return value ? 'true' : 'false';
@@ -39,7 +48,7 @@ function encode(value, ancestors) {
     ancestors.add(value);
     try {
       if (Array.isArray(value)) {
-        return '[' + value.map((v) => encode(v, ancestors)).join(',') + ']';
+        return '[' + value.map((v) => encode(v, ancestors, depth + 1)).join(',') + ']';
       }
       const proto = Object.getPrototypeOf(value);
       if (proto !== Object.prototype && proto !== null) {
@@ -47,7 +56,7 @@ function encode(value, ancestors) {
         throw new TypeError(`canonical: ${name} instances are not plain JSON data; convert to a plain object first`);
       }
       return '{' + Object.keys(value).sort()
-        .map((k) => JSON.stringify(k) + ':' + encode(value[k], ancestors)).join(',') + '}';
+        .map((k) => JSON.stringify(k) + ':' + encode(value[k], ancestors, depth + 1)).join(',') + '}';
     } finally {
       ancestors.delete(value);
     }
@@ -67,4 +76,4 @@ function sha256Bytes(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
-module.exports = { canonical, sha256, sha256Bytes };
+module.exports = { canonical, sha256, sha256Bytes, MAX_CANONICAL_DEPTH };

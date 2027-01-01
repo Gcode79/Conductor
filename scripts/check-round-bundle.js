@@ -88,14 +88,45 @@ function parseDisposition(reportText) {
 
 // Line diff via LCS; returns coalesced changed groups (hunks without
 // context merging — one group per maximal run of edits).
+//
+// Complexity bound (audit pass 2027-01-01): the DP table is
+// (n+1)×(m+1) cells, so a hostile bundle pairing two 64 MB captures
+// of tiny lines would force an astronomical allocation before any
+// grading. Three tiers: (1) common-prefix trim — exact, because the
+// greedy leading matches are always part of the walk the unbounded
+// DP takes (fuzz-verified against the original algorithm); (2) if
+// the trimmed middle still exceeds the cell cap, also trim the
+// common suffix — this can shift walk tie-breaking on pathological
+// repetitive inputs, so the count may differ from the unbounded
+// computation (downstream that surfaces as a hunk-map-count error,
+// i.e. fail-closed, never a hang); (3) if even the trimmed middle
+// exceeds the cap, throw DIFF_TOO_LARGE and let callers fail the
+// bundle closed with a reason.
+const MAX_DIFF_CELLS = 64 * 1024 * 1024;
+
 function computeHunks(aLines, bLines) {
-  const n = aLines.length;
-  const m = bLines.length;
+  let lo = 0;
+  const minLen = Math.min(aLines.length, bLines.length);
+  while (lo < minLen && aLines[lo] === bLines[lo]) lo++;
+  let aHi = aLines.length;
+  let bHi = bLines.length;
+  if ((aHi - lo + 1) * (bHi - lo + 1) > MAX_DIFF_CELLS) {
+    while (aHi > lo && bHi > lo && aLines[aHi - 1] === bLines[bHi - 1]) { aHi--; bHi--; }
+  }
+  const n = aHi - lo;
+  const m = bHi - lo;
+  if ((n + 1) * (m + 1) > MAX_DIFF_CELLS) {
+    const e = new Error(`diff inputs too large to grade: ${n} x ${m} lines exceeds ${MAX_DIFF_CELLS} DP cells`);
+    e.code = 'DIFF_TOO_LARGE';
+    throw e;
+  }
+  const a = aLines.slice(lo, aHi);
+  const b = bLines.slice(lo, bHi);
   const width = m + 1;
   const dp = new Uint32Array((n + 1) * width);
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      dp[i * width + j] = aLines[i] === bLines[j]
+      dp[i * width + j] = a[i] === b[j]
         ? dp[(i + 1) * width + (j + 1)] + 1
         : Math.max(dp[(i + 1) * width + j], dp[i * width + (j + 1)]);
     }
@@ -104,7 +135,7 @@ function computeHunks(aLines, bLines) {
   let i = 0;
   let j = 0;
   while (i < n && j < m) {
-    if (aLines[i] === bLines[j]) { ops.push(0); i++; j++; }
+    if (a[i] === b[j]) { ops.push(0); i++; j++; }
     else if (dp[(i + 1) * width + j] >= dp[i * width + (j + 1)]) { ops.push(-1); i++; }
     else { ops.push(1); j++; }
   }
@@ -270,28 +301,35 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   // Diff map: computed hunks vs mapped rows, exactly 1..N, each mapped.
   let diffOk = false;
   if (actualStartData && actualFinalData && disposition) {
-    const computed = computeHunks(
-      actualStartData.toString('utf8').split(/\r?\n/),
-      actualFinalData.toString('utf8').split(/\r?\n/),
-    );
+    let computed = null;
+    try {
+      computed = computeHunks(
+        actualStartData.toString('utf8').split(/\r?\n/),
+        actualFinalData.toString('utf8').split(/\r?\n/),
+      );
+    } catch (e) {
+      errors.push(`diff-too-large: ${e.message}`);
+    }
     const rows = Array.isArray(disposition.hunks) ? disposition.hunks : [];
     if (!Array.isArray(disposition.hunks)) errors.push('change-map-missing: disposition.hunks array required');
-    if (rows.length !== computed) {
+    if (computed !== null && rows.length !== computed) {
       errors.push(`hunk-map-count: disposition maps ${rows.length} hunks, diff computes ${computed}`);
     }
     const seen = new Set();
-    for (const row of rows) {
-      const idx = row && row.index;
-      const defectId = row && (row.defectId || row.mappedTo);
-      if (!Number.isInteger(idx) || idx < 1 || idx > computed) errors.push(`hunk-map-index-out-of-range: ${JSON.stringify(idx)}`);
-      else if (seen.has(idx)) errors.push(`hunk-map-duplicate-index: ${idx}`);
-      else seen.add(idx);
-      if (!defectId || !String(defectId).trim()) errors.push(`hunk-unmapped: index ${idx} has no defectId`);
+    if (computed !== null) {
+      for (const row of rows) {
+        const idx = row && row.index;
+        const defectId = row && (row.defectId || row.mappedTo);
+        if (!Number.isInteger(idx) || idx < 1 || idx > computed) errors.push(`hunk-map-index-out-of-range: ${JSON.stringify(idx)}`);
+        else if (seen.has(idx)) errors.push(`hunk-map-duplicate-index: ${idx}`);
+        else seen.add(idx);
+        if (!defectId || !String(defectId).trim()) errors.push(`hunk-unmapped: index ${idx} has no defectId`);
+      }
+      for (let k = 1; k <= computed; k++) {
+        if (!seen.has(k)) errors.push(`hunk-unmapped-index: ${k} missing from change map`);
+      }
     }
-    for (let k = 1; k <= computed; k++) {
-      if (!seen.has(k)) errors.push(`hunk-unmapped-index: ${k} missing from change map`);
-    }
-    diffOk = computed === rows.length && seen.size === computed && !errors.some((e) => e.startsWith('hunk-') || e.startsWith('change-map-'));
+    diffOk = computed !== null && computed === rows.length && seen.size === computed && !errors.some((e) => e.startsWith('hunk-') || e.startsWith('change-map-'));
   }
   checks.diffMap = diffOk;
 
@@ -582,10 +620,15 @@ function buildReport({ manifestPath, baseDir, probeLogPath, verdict, outPath, fo
 
   const startingSha256 = sha256(startData);
   const finalSha256 = sha256(finalData);
-  const computed = computeHunks(
-    startData.toString('utf8').split(/\r?\n/),
-    finalData.toString('utf8').split(/\r?\n/),
-  );
+  let computed;
+  try {
+    computed = computeHunks(
+      startData.toString('utf8').split(/\r?\n/),
+      finalData.toString('utf8').split(/\r?\n/),
+    );
+  } catch (e) {
+    return { ok: false, errors: [`diff-too-large: ${e.message}`] };
+  }
   const hunks = Array.from({ length: computed }, (_, i) => ({ index: i + 1, defectId: 'UNMAPPED' }));
 
   const norm = (p) => String(p || '').replace(/\\/g, '/');
@@ -762,4 +805,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped, MAX_TEXT_BYTES };
+module.exports = { checkBundle, buildReport, initManifest, parseDisposition, computeHunks, pngWidth, pngColorStats, decodePngPixels, pngDiffFraction, parseColor, contrastRatioOf, scanStylesheetContrast, scanPremiumLint, extractFreshnessTokens, sha256, MAX_CAPTURE_BYTES, MAX_PNG_PIXELS, readCapped, MAX_TEXT_BYTES, MAX_DIFF_CELLS };

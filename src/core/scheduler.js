@@ -57,27 +57,36 @@ function findCycle(byId) {
   const WHITE = 0, GRAY = 1, BLACK = 2;
   const color = new Map([...byId.keys()].map((k) => [k, WHITE]));
   const stack = [];
-  const dfs = (id) => {
-    color.set(id, GRAY);
-    stack.push(id);
-    for (const dep of byId.get(id).dependsOn || []) {
+  // Iterative DFS with explicit frames: recursion depth would equal
+  // the longest dependency chain, so a degenerate cyclic chain threw
+  // RangeError instead of reporting the cycle. Traversal order, color
+  // transitions, and the returned path are identical to the recursive
+  // form (sorted roots, dependencies in listed order, first
+  // back-edge wins).
+  for (const root of [...byId.keys()].sort()) {
+    if (color.get(root) !== WHITE) continue;
+    const frames = [{ id: root, nextDep: 0 }];
+    color.set(root, GRAY);
+    stack.push(root);
+    while (frames.length > 0) {
+      const frame = frames[frames.length - 1];
+      const deps = byId.get(frame.id).dependsOn || [];
+      if (frame.nextDep >= deps.length) {
+        frames.pop();
+        stack.pop();
+        color.set(frame.id, BLACK);
+        continue;
+      }
+      const dep = deps[frame.nextDep++];
       if (color.get(dep) === GRAY) {
         const start = stack.indexOf(dep);
         return [...stack.slice(start), dep];
       }
       if (color.get(dep) === WHITE) {
-        const found = dfs(dep);
-        if (found) return found;
+        color.set(dep, GRAY);
+        stack.push(dep);
+        frames.push({ id: dep, nextDep: 0 });
       }
-    }
-    stack.pop();
-    color.set(id, BLACK);
-    return null;
-  };
-  for (const id of [...byId.keys()].sort()) {
-    if (color.get(id) === WHITE) {
-      const found = dfs(id);
-      if (found) return found;
     }
   }
   return null;
