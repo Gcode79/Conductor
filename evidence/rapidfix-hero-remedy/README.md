@@ -297,3 +297,20 @@ optimized data-URI for the single-file surface). The
 checker with `--previous-report` at the Round 10 report. Upload the
 PNGs as a zip; heroes at 375/1023/1024/1440/1920 are the acceptance
 visual.
+
+Gate-audit addendum (2027-01-01): the first Round 11 candidate
+(sha256 `0937b95d…`) shipped four defect classes past the gates as
+they stood — verified by running the lint directly: dead `.ba` CSS
+(18 rules), remote srcset on this single-file surface (protocol
+requires an embedded data-URI), imprecise provenance ("Unsplash
+contributor - CC0"), and a likely-inaccurate alt — while the only
+failure raised was the specimen's fixture phone number. Premium
+lint now enforces `hero-mockup-css-remnant`,
+`hero-img-not-embedded` (dispatch pin `--single-file`),
+`hero-img-provenance-imprecise`, and specimen-scoped
+`placeholder-contact` (dispatch pin `--specimen`); re-init Round 11
+bundles with both pins. Handoff rule: a candidate is not done on
+the edit alone — the checker JSON is the receipt, and an
+environment tooling gap records as incomplete, never as pass.
+Alt-vs-image accuracy remains rendered-visual grading (no
+mechanical gate can verify it).

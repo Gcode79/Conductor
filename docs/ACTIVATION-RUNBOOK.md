@@ -353,6 +353,26 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   must confirm or the alt is corrected (F5). Visual grade, probe
   values and the checker bundle remain pending (no browser in
   either sandbox; operator screenshots requested).
+- Round 11 gate audit (twenty-sixth return, Conductor-level): the
+  four candidate defects were evaluated against the shipped gates by
+  running `scanPremiumLint` on baseline + candidate. Candidate drew
+  only `placeholder-contact` (inherited specimen content); dead
+  `.ba` CSS, remote-srcset-on-single-file, provenance imprecision
+  and alt semantics all passed silently — playbook doctrine exceeded
+  lint enforcement, and the dispatch accepted an edit-only handoff
+  with no checker receipt. Gate fixes shipped:
+  `hero-mockup-css-remnant` (mockup CSS with no served markup),
+  `hero-img-not-embedded` (manifest.singleFile pin),
+  `hero-img-provenance-imprecise` (generic unnamed contributor +
+  CC0 mislabel per library host), specimen-scoped
+  `placeholder-contact` (manifest.specimen -> warning), the
+  `--single-file`/`--specimen` dispatch pins, and the Step 5 handoff
+  rule above. Alt-vs-image accuracy has no mechanical gate —
+  rendered-visual grading is the compensating control (accepted
+  residual). Re-verified under the new gates: candidate FAILs
+  remnant + not-embedded + provenance-imprecise (placeholder as
+  specimen warning); baseline still FAILs fake-visual +
+  archetype-missing with no remnant false-positive.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote
@@ -465,7 +485,12 @@ declared (the V7 hard gate now fails pixel-identical captures whose
 section carries a mapped visual hunk). This is the first genuine live
 exercise of the `conductor-claims` path (V15) and of photographic-
 direction v2 automatic sourcing. Acceptance keys on the rendered
-result at target widths, not probe compliance alone.
+result at target widths, not probe compliance alone. Handoff rule (gate audit,
+2027-01-01): a candidate is not done on the edit alone — the checker
+JSON is the receipt; an environment tooling gap records as
+incomplete, never as pass. Dispatch pins: `--single-file` (hero
+image must be an embedded data-URI) and `--specimen` (fixture data
+declared; placeholder-contact downgrades to a warning).
 
 ## Step 6 — record, then decide
 

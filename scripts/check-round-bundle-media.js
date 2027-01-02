@@ -526,7 +526,10 @@ function scanPremiumLint(text, opts) {
   const src = String(text || '');
   const heroArchetype = opts && opts.heroArchetype ? String(opts.heroArchetype) : null;
   const intent = opts && opts.intent ? String(opts.intent) : null;
+  const singleFile = !!(opts && opts.singleFile);
+  const specimen = !!(opts && opts.specimen);
   const failures = [];
+  const warnings = [];
   const targets = [];
   scanImgTags(src, (tag) => {
     if (!/\balt\s*=/i.test(tag)) {
@@ -539,12 +542,22 @@ function scanPremiumLint(text, opts) {
   // showing the (555) format example are not flagged.
   const fictionalTel = src.match(/href\s*=\s*["']\s*tel:[^"']*?(?:555[-. ]01\d\d|55501\d\d)/i);
   if (fictionalTel) {
-    failures.push({ kind: 'placeholder-contact', detail: fictionalTel[0].slice(0, 100) });
+    // Specimen surfaces carry fictional fixture contact data by design
+    // (test content, never presented as a real business's verified
+    // claim); the manifest-pinned specimen scope downgrades this to a
+    // warning instead of a bundle failure. Ship-grade surfaces keep
+    // the hard failure.
+    const entry = { kind: 'placeholder-contact', detail: fictionalTel[0].slice(0, 100) };
+    if (specimen) warnings.push(entry); else failures.push(entry);
   }
   const aspectSelectors = [];
+  const mockupCssTokens = new Set();
   scanCssRules(src, (rawSelector, body) => {
     const selector = stripTags(rawSelector).trim().replace(/\s+/g, ' ').slice(0, 80);
     if (/aspect-ratio\s*:/i.test(body)) aspectSelectors.push(selector.toLowerCase());
+    for (const m of selector.matchAll(/\.(ba-phone|ba-frame|ba-screen|ba-cracked|ba-fixed|ba-ui|ba-apps|ba-app|ba-dock|ba-divider|ba-knob|ba-hint|phone-mock|device-mock|device-frame|browser-mock|mockup)\b/g)) {
+      mockupCssTokens.add(m[1].toLowerCase());
+    }
     if (selector.startsWith('@')) return;
     if (/:focus\b/.test(selector) && /outline\s*:\s*(none|0)\b/.test(body) && !/box-shadow|border|background/.test(body)) {
       failures.push({ kind: 'focus-outline-none', detail: selector });
@@ -595,6 +608,14 @@ function scanPremiumLint(text, opts) {
         failures.push({ kind: 'hero-img-unlicensed-source', detail: srcVal.slice(0, 80) });
       }
       const isDataUri = /^data:image\//i.test(srcVal);
+      // Single-file surfaces (no asset pipeline) embed the hero image
+      // as an optimized data-URI per photographic-direction v2; a
+      // remote srcset silently breaks offline integrity and the
+      // photo-loaded probe's determinism. Pinned at dispatch via
+      // manifest.singleFile.
+      if (singleFile && !isDataUri) {
+        failures.push({ kind: 'hero-img-not-embedded', detail: srcVal.slice(0, 80) });
+      }
       if (!isDataUri && imgAttr(tag, 'srcset') === null) {
         failures.push({ kind: 'hero-img-missing-srcset', detail: tag.slice(0, 80) });
       }
@@ -624,10 +645,51 @@ function scanPremiumLint(text, opts) {
         || /\bcredit\b[^<]{0,60}\b(pexels|unsplash|photograph)/i.test(hero);
       if (!credited) {
         failures.push({ kind: 'hero-img-missing-provenance', detail: 'hero <img> without figcaption/photo credit in hero region' });
+      } else {
+        // Provenance precision (Round 11 lesson): a credit must name
+        // its photographer and label the host's actual license. A
+        // generic "Unsplash contributor" names nobody, and "CC0" is a
+        // mislabel for Unsplash/Pexels/Pixabay library terms.
+        const creditText = [...hero.matchAll(/<figcaption[\s>][\s\S]*?<\/figcaption\s*>/gi)]
+          .map((m) => stripTags(m[0])).join(' ');
+        const firstSrc = `${imgAttr(heroImgs[0], 'src') || ''} ${imgAttr(heroImgs[0], 'srcset') || ''}`;
+        const library = /images\.unsplash\.com|unsplash\.com/i.test(firstSrc) ? 'unsplash'
+          : /images\.pexels\.com|pexels\.com/i.test(firstSrc) ? 'pexels'
+          : /cdn\.pixabay\.com|pixabay\.com/i.test(firstSrc) ? 'pixabay' : null;
+        if (library) {
+          const reasons = [];
+          if (new RegExp(`\\b${library}\\s+contributor\\b`, 'i').test(creditText)) {
+            reasons.push(`generic "${library} contributor" names no photographer`);
+          }
+          if (/\bCC0\b/.test(creditText)) {
+            reasons.push(`CC0 claimed for ${library} imagery (not that host's license)`);
+          }
+          if (reasons.length > 0) {
+            failures.push({ kind: 'hero-img-provenance-imprecise', detail: reasons.join('; ') });
+          }
+        }
       }
     }
   }
-  return { failures, targets };
+  // Dead mockup CSS: a simulated-visual stylesheet styling classes no
+  // element in the served markup carries is a half-replaced fake
+  // visual (Round 11 candidate shipped all 18 .ba rules unused behind
+  // a real photo). Scoped to mockup classes, which are structural and
+  // never JS-toggled; presence judged on initial markup only.
+  if (mockupCssTokens.size > 0) {
+    const markupOnly = src
+      .replace(/<style[\s\S]*?<\/style\s*>/gi, ' ')
+      .replace(/<script[\s\S]*?<\/script\s*>/gi, ' ');
+    const domClasses = new Set();
+    for (const m of markupOnly.matchAll(/class\s*=\s*["']([^"']*)["']/gi)) {
+      for (const c of m[1].split(/\s+/).filter(Boolean)) domClasses.add(c.toLowerCase());
+    }
+    const remnants = [...mockupCssTokens].filter((t) => !domClasses.has(t));
+    if (remnants.length > 0) {
+      failures.push({ kind: 'hero-mockup-css-remnant', detail: `${remnants.length} unused mockup class rules ship dead: ${remnants.slice(0, 6).join(', ')}` });
+    }
+  }
+  return { failures, targets, ...(warnings.length > 0 ? { warnings } : {}) };
 }
 
 module.exports = {

@@ -480,6 +480,44 @@ describe('check-round-bundle: conforming bundle passes', () => {
     assert.deepEqual(kinds('<input placeholder="(555) 012-3456">'), []);
   });
 
+  it('premium lint Round 11 gate audit: dead mockup CSS, single-file embed, provenance precision, specimen scope', () => {
+    const { scanPremiumLint } = require('../scripts/check-round-bundle');
+    const kinds = (html, opts) => scanPremiumLint(html, opts).failures.map((f) => f.kind);
+    const photo = '<section class="hero"><figure><img src="https://images.unsplash.com/photo-1/x.jpg" srcset="https://images.unsplash.com/photo-1/x.jpg 1200w" alt="Engineer at a lab bench with a laptop" width="1200" height="800" fetchpriority="high"><figcaption>Photo: Unsplash contributor - CC0 (Unsplash License)</figcaption></figure></section>';
+    // The delivered Round 11 candidate\'s defect triple, none of which
+    // the old lint caught: remote srcset on a single-file surface,
+    // generic contributor + CC0 mislabel, dead mockup CSS behind a
+    // real photo.
+    const defect = scanPremiumLint(`<style>.ba-phone{position:relative}.ba-fixed{color:red}</style>${photo}`, { singleFile: true });
+    assert.ok(defect.failures.some((f) => f.kind === 'hero-img-not-embedded'));
+    assert.ok(defect.failures.some((f) => f.kind === 'hero-img-provenance-imprecise' && /contributor/.test(f.detail) && /CC0/.test(f.detail)));
+    assert.ok(defect.failures.some((f) => f.kind === 'hero-mockup-css-remnant'));
+    // Without the singleFile pin the embed rule stays out (external
+    // delivery with srcset is compliant); remnant + provenance still fire.
+    const unpinned = kinds(`<style>.ba-phone{position:relative}</style>${photo}`);
+    assert.ok(!unpinned.includes('hero-img-not-embedded'));
+    assert.ok(unpinned.includes('hero-mockup-css-remnant'));
+    // Corrected candidate shape passes: embedded data-URI, named
+    // photographer, host-correct license, no dead CSS.
+    const fixed = '<section class="hero"><figure><img src="data:image/webp;base64,AAAA" alt="Engineer at a lab bench with a laptop" width="1200" height="800" fetchpriority="high"><figcaption>Photo by Jane Doe via Unsplash (Unsplash License)</figcaption></figure></section>';
+    assert.deepEqual(kinds(fixed, { singleFile: true }), []);
+    // Mockup CSS backed by served markup is the fake-visual failure,
+    // not a remnant (no double-report).
+    const mockupKinds = kinds('<style>.ba-phone{position:relative}</style><section class="hero"><div class="ba-phone"></div></section>');
+    assert.ok(mockupKinds.includes('hero-fake-visual'));
+    assert.ok(!mockupKinds.includes('hero-mockup-css-remnant'));
+    // Specimen scope: fictional fixture contact downgrades to a
+    // warning; ship-grade (unpinned) keeps the hard failure.
+    const spec = scanPremiumLint('<a href="tel:+15550123456">Call</a>', { specimen: true });
+    assert.deepEqual(spec.failures, []);
+    assert.ok((spec.warnings || []).some((w) => w.kind === 'placeholder-contact'));
+    assert.ok(kinds('<a href="tel:+15550123456">Call</a>').includes('placeholder-contact'));
+    // Dispatch pins land in the manifest.
+    const m = initManifest({ startingFile: 'baseline.html', startingData: Buffer.from('<p>x</p>'), specimen: true, singleFile: true });
+    assert.equal(m.specimen, true);
+    assert.equal(m.singleFile, true);
+  });
+
   it('probe expectations validate recorded values, not just presence (V6)', (t) => {
     const { initManifest, normalizeProbeExpectations } = require('../scripts/check-round-bundle');
     // Dotted-path numeric + string expectations pass against recorded probes.

@@ -34,6 +34,11 @@
 //     hunk mechanically maps to that capture's section — hunk ranges from
 //     the diff, landmark sections from the final source, script/comment/
 //     aria-only edits classified non-visual; unmapped hunks warn, V7)
+//     [--single-file]  (pin: hero image must be an embedded data-URI —
+//     single-file surfaces have no asset pipeline; remote srcset fails
+//     hero-img-not-embedded)
+//     [--specimen]  (pin: fictional fixture data is declared test
+//     content; placeholder-contact downgrades to a warning)
 //   node scripts/check-round-bundle.js --build-report --manifest <manifest.json>
 //     [--probe-log <probe-log.json>] [--verdict accept|reject] [--out <report.md>] [--force]
 //     (scaffolds report.md + conductor-disposition from disk — the producer
@@ -323,7 +328,7 @@ function normalizeProbeExpectations(list) {
   });
 }
 
-function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures, probeExpectations, heroArchetype, intent }) {
+function initManifest({ startingFile, startingData, finalFile, captureWidths, captureSections, capturePrefix, nonce, requiredProbes, baselineCaptures, probeExpectations, heroArchetype, intent, singleFile, specimen }) {
   const widths = (captureWidths || [375, 1440]).map(Number);
   const sections = captureSections || ['hero'];
   const prefix = capturePrefix || 'round';
@@ -376,6 +381,12 @@ function initManifest({ startingFile, startingData, finalFile, captureWidths, ca
     }
     manifest.intent = intent;
   }
+  // Surface scope pinned at dispatch: singleFile surfaces must embed
+  // the hero image (no asset pipeline); specimen surfaces carry
+  // fictional fixture data by design (placeholder-contact downgrades
+  // to a warning). Both are bundle-scope facts, not per-file guesses.
+  if (singleFile) manifest.singleFile = true;
+  if (specimen) manifest.specimen = true;
   return manifest;
 }
 
@@ -801,8 +812,11 @@ function checkBundle({ manifestPath, reportPath, previousReportPath, baseDir }) 
   // floor, hero visual gate, fictional contacts) fail the bundle.
   let premiumLint = null;
   if (actualFinalData) {
-    premiumLint = scanPremiumLint(actualFinalData.toString('utf8'), { heroArchetype: manifest && manifest.heroArchetype, intent: manifest && manifest.intent });
+    premiumLint = scanPremiumLint(actualFinalData.toString('utf8'), { heroArchetype: manifest && manifest.heroArchetype, intent: manifest && manifest.intent, singleFile: !!(manifest && manifest.singleFile), specimen: !!(manifest && manifest.specimen) });
     checks.premiumLint = premiumLint.failures.length === 0;
+    for (const w of premiumLint.warnings || []) {
+      warnings.push(`premium-lint-warning: ${w.kind} ${w.detail}`);
+    }
     for (const f of premiumLint.failures) {
       errors.push(`premium-lint: ${f.kind} ${f.detail}`);
     }
@@ -1035,6 +1049,8 @@ function main() {
         probeExpectations: args['probe-expectations'] ? JSON.parse(readCapped(String(args['probe-expectations']), MAX_TEXT_BYTES).toString('utf8')) : undefined,
         heroArchetype: typeof args['hero-archetype'] === 'string' ? args['hero-archetype'] : undefined,
         intent: typeof args.intent === 'string' ? args.intent : undefined,
+        singleFile: !!args['single-file'],
+        specimen: !!args.specimen,
       });
     } catch (e) {
       console.log(JSON.stringify({ ok: false, errors: [`init-invalid: ${e.message}`] }));
