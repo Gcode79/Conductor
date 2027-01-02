@@ -1,9 +1,9 @@
 {
   "source": "kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models",
-  "retrievedAt": "2027-01-01T10:55:05.640Z",
+  "retrievedAt": "2027-01-02T11:08:27.856Z",
   "maxAgeMs": 86400000,
-  "catalogArtifact": "evidence/kilo-anonymous-catalog-20270101T105505.640Z.json",
-  "catalogSha256": "5307c38ac3a9c0496bc76a5ccd54258ea92da4c348f84cc67bccc3a84a5e8bbe",
+  "catalogArtifact": "evidence/kilo-anonymous-catalog-20270102T110827.856Z.json",
+  "catalogSha256": "0cb18f26136ec557a43477e029e8118045f7d8788a38a3eae807477b99fc731c",
   "models": [
     {
       "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",

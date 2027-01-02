@@ -770,6 +770,37 @@ Operator authorization: "Authorized, to continue autonomously"
   attempt today. All harness blockers from attempts 1-4 are cleared; the
   remaining blocker is upstream provider availability. C-010 stays OPEN;
   no savings or superiority claim.
+- C-010 provider-health probe return (2027-01-02, `ad0a5bf7`): targeted
+  suites 105 tests / 105 pass / 0 fail before the refresh. Pricing had
+  expired at `2027-01-02T10:55:05.640Z`, so runbook Step 4 refresh ran
+  first: `PRICING_FRESH`, retrieved `2027-01-02T11:08:27.856Z`, pricing
+  sha256 `80daf5ea0a9cf638400304ca1e56f1696c54a3c8eb0870a8140f2703c605e240`,
+  catalog `evidence/kilo-anonymous-catalog-20270102T110827.856Z.json`,
+  expires `2027-01-03T11:08:27.856Z`. Financial-control evidence
+  re-stamped to `evidence/kilo-anonymous-financial-control-20270102.json`
+  (sha256 `faaa942a8ed0463f7827260f3274f050dac66d25f0cb26243778395968a9cd83`,
+  retrievedAt `2027-01-02T11:08:27.856Z`, expires
+  `2027-01-03T11:08:27.856Z`) and the qualification route registry
+  re-bound to it (binding verified `MATCH=true`). One probe
+  authorization minted (`bc0c1ff8-377a-4848-870c-df9ce4f198c6`, expires
+  `2027-01-02T12:12:09.149Z`) and exactly one r46 probe dispatch ran via
+  `qualification-live-run.js --authorize-run`. Outcome: **not
+  CORRELATED and not a 503** — supervisor exit 9,
+  `{"ok":false,"code":"CORRELATION_NO_AUDIT","detail":null}`, then
+  `SUPERVISOR_FAILED` exitCode 9. `broker/broker-audit.jsonl` was never
+  written, `broker-state.json` is `{"seen":{},"primarySeen":{}}`, both
+  `broker/in` and `broker/out` are empty, and
+  `live-anonymous-result.txt` ends at `--- kilo run (single attempt, no
+  retry) ---` with no L2 line. The shim listened
+  (`shim listening 127.0.0.1:18081 ... runId=bc0c1ff8-...`), so the
+  guest never sent a request. 0 tokens, $0.00, 0 dispatched calls;
+  durations 292513 ms total, 212686 ms startup, 79827 ms post-ready.
+  Stopped after the single probe per standing order; no retry. Known
+  test-vintage note: `test/qualification-route-registry.test.js` PF10
+  now reports `FINANCIAL_EVIDENCE_FUTURE_DATED` instead of
+  `FINANCIAL_EVIDENCE_EXPIRED` because its fixture clock is pinned to
+  the 2027-01-01 evidence vintage; the shipped binding itself verifies.
+  C-010 stays OPEN; no savings or superiority claim.
 - C-101 licensing: HELD — all-rights-reserved posture retained per the
   standing operator working direction until C-010 evidence supports a
   product/license decision. The generic Step 6 authorization names no
