@@ -235,3 +235,35 @@ so the comparative benchmark is still unscored. The remaining blocker is
 `allows=0 of 1` on both arms — the broker permitted no inference — which is a
 harness/transport condition shared by both arms, not an arm-specific
 implementation failure.
+
+## Diagnosis: `allows=0 of 1` + boundary-gate defect (2027-01-02)
+
+The re-run proves authorization binding and sandbox/broker launch; the
+single broker audit entry per arm was a FAIL before any allowance. The
+decisive field is that entry's `code` (PC-local, gitignored
+`sandbox/results/**/broker/broker-audit.jsonl`). Candidate refusal
+points, in broker order (`benchmark-broker.js`):
+
+1. `DEADLINE_EXCEEDED` — broker deadline is 120 s from broker spawn;
+   cold guest Kilo start may exceed it before the first request
+   (`elapsedMs` ≈ 120000 discriminates).
+2. `RUN_ID_MISMATCH` — guest-stamped request runId vs broker
+   `CONDUCTOR_RUN_ID` (both now derive from the adopted authorization;
+   divergence would implicate run-id.txt plumbing in the guest).
+3. Contract codes from `benchmark-shim.js#authorizeIncoming`:
+   `PAYLOAD`, `MODEL_NOT_AUTHORIZED`, `PURPOSE_NOT_AUTHORIZED`,
+   `TASK_NOT_AUTHORIZED` (exact task/prompt-shape binding).
+4. Transport outcome (decision FAIL with `code` = outcome string;
+   `providerContacted` discriminates reachability).
+
+Separately, a **proven gate defect** was found by inspection and fixed
+regardless of which candidate fired: S5.3/E5.3 demanded
+`transportBoundary=SIMULATED` unconditionally, but live mode never sets
+the fixture transport, so a successful live allow (boundary `LIVE`)
+would have failed both gates. Boundary expectation now follows mode
+(`transportBoundaryGateOk` in `benchmark-broker.js`, unit-tested;
+offline expectation unchanged).
+
+No further dispatch until the audit `code` per arm is read back — a
+blind third attempt would consume fresh authorizations to re-measure
+an undiagnosed harness condition. C-010 remains OPEN.

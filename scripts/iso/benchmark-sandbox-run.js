@@ -24,6 +24,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
 const verifier = require(path.join(ROOT, 'src/core/verifier.js'));
+const { transportBoundaryGateOk } = require(path.join(ROOT, 'scripts/iso/benchmark-broker.js'));
 
 const SESSION_NAMES = 'WindowsSandbox|vmwp|vmmemWindowsSandbox';
 const PROTECTED_ANCHOR = 'C:/ProgramData/Conductor/anchor/verifier-registry.anchor.json';
@@ -303,7 +304,7 @@ const foreign = audit.filter((e) => e.runId !== runId);
 record('E5.1', audit.length > 0 && foreign.length === 0, `audit entries=${audit.length} foreign=${foreign.length}`);
 const allows = audit.filter((e) => e.decision === 'ALLOW');
 record('E5.2', allows.length >= 1, `allows=${allows.length} of ${audit.length}`);
-record('E5.3', allows.every((e) => e.transportBoundary === 'SIMULATED'), `transportBoundary=SIMULATED for ${allows.length}`);
+record('E5.3', transportBoundaryGateOk(allows, LIVE), `transportBoundary=${LIVE ? 'LIVE' : 'SIMULATED'} for ${allows.length}`);
 
 // E6 — artifacts and test execution.
 const plannerPath = path.join(resultsDir, 'planner.cjs');

@@ -48,6 +48,16 @@ function elapsedMs() {
   return Date.now() - STARTED;
 }
 
+// Transport-boundary gate for the runners' S5.3/E5.3 checks: offline runs
+// must be SIMULATED (fixture transport), live runs must be LIVE (real
+// dispatch, no fixture). Zero allows pass vacuously — the refusal itself
+// is recorded by S5.2/E5.2. (Previously both gates demanded SIMULATED
+// unconditionally, so a successful live allow would have failed them.)
+function transportBoundaryGateOk(allows, live) {
+  const expected = live ? 'LIVE' : 'SIMULATED';
+  return allows.every((e) => e.transportBoundary === expected);
+}
+
 function writeOut(id, body) {
   fs.writeFileSync(path.join(OUT_DIR, `${id}.json`), JSON.stringify(body, null, 2), 'utf8');
 }
@@ -202,7 +212,11 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((e) => {
-  audit({ decision: 'ERROR', code: 'BROKER_ERROR', detail: e && e.message ? e.message : 'fatal', runId: RUN_ID, at: new Date().toISOString() });
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    audit({ decision: 'ERROR', code: 'BROKER_ERROR', detail: e && e.message ? e.message : 'fatal', runId: RUN_ID, at: new Date().toISOString() });
+    process.exit(1);
+  });
+}
+
+module.exports = { transportBoundaryGateOk };

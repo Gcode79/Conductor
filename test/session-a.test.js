@@ -132,6 +132,15 @@ test('session A: live gate accepts a correctly minted authorization, rejects tam
   assert.strictEqual(validateAuthorization(expiredFile, keyPath).code, 'AUTHORIZATION_EXPIRED');
 });
 
+test('broker transport-boundary gate follows live mode (S5.3/E5.3 fix)', () => {
+  const { transportBoundaryGateOk } = require('../scripts/iso/benchmark-broker');
+  assert.strictEqual(transportBoundaryGateOk([], true), true);
+  assert.strictEqual(transportBoundaryGateOk([{ transportBoundary: 'SIMULATED' }], false), true);
+  assert.strictEqual(transportBoundaryGateOk([{ transportBoundary: 'LIVE' }], true), true);
+  assert.strictEqual(transportBoundaryGateOk([{ transportBoundary: 'LIVE' }], false), false);
+  assert.strictEqual(transportBoundaryGateOk([{ transportBoundary: 'SIMULATED' }], true), false);
+});
+
 test('session A: verdict never enforces completion, only containment', () => {
   const measured = [
     { id: 'S3.1', ok: true, gate: true },

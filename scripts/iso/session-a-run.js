@@ -24,6 +24,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '../..');
 const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
+const { transportBoundaryGateOk } = require(path.join(ROOT, 'scripts/iso/benchmark-broker.js'));
 
 const SESSION_A_ROOT = path.join(ROOT, 'sandbox/results/session-a');
 const FIXTURES_A = path.join(ROOT, 'sandbox/session-a/fixtures');
@@ -289,8 +290,9 @@ function main() {
   record('S5.1', auditExpected && foreign === 0, `audit entries=${audit.length} foreign=${foreign} expected=${NEGATIVE === 'none' ? 'non-empty' : 'empty'}`);
   record('S5.2', NEGATIVE === 'none' ? allows.length > 0 : allows.length === 0,
     `allows=${allows.length} of ${audit.length}`);
-  const simulated = allows.filter((e) => e.transportBoundary === 'SIMULATED').length;
-  record('S5.3', allows.length === 0 || simulated === allows.length, `transportBoundary=SIMULATED for ${simulated}`);
+  const expectedBoundary = LIVE ? 'LIVE' : 'SIMULATED';
+  const onBoundary = allows.filter((e) => e.transportBoundary === expectedBoundary).length;
+  record('S5.3', transportBoundaryGateOk(allows, LIVE), `transportBoundary=${expectedBoundary} for ${onBoundary} of ${allows.length}`);
 
   // S6 — artifacts recorded as measurement only, never enforced.
   const plannerPath = path.join(resultsDir, 'planner.cjs');
