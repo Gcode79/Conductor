@@ -373,6 +373,15 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   remnant + not-embedded + provenance-imprecise (placeholder as
   specimen warning); baseline still FAILs fake-visual +
   archetype-missing with no remnant false-positive.
+- Full defect trace (twenty-seventh return): every defect recorded
+  across this activation (Step 4 saga, Rounds 9-11, Kilo integration,
+  process traps) is traced in `docs/DEFECT-TRACE.md` to its treatment
+  — mechanical gate/script/test, procedural rule, accepted residual
+  (retry-storm budget math A13; alt semantics B10), or external
+  (provider 503 A12, MCP re-auth C4 pending, sandbox resets D5).
+  Prevention artifacts spot-verified in-tree. Rule going forward: a
+  defect is not closed until its trace row names treatment +
+  prevention artifact.
 - Isolation test (sixth return): generated a fresh `.wsb`, created
   its results dir, launched `WindowsSandbox.exe` directly — sandbox
   booted, entry aborted by design (no `run-id.txt`), and wrote

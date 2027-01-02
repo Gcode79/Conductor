@@ -22,6 +22,7 @@ Slice-4 domain benchmarks: 12 tasks across 12 domains
 | [PREMIUM-STANDARD.md](PREMIUM-STANDARD.md) | Premium Standard blueprint: strict per-phase (G0–G3) thresholds for coding, building, scaling, marketing, advertising (SOP-04 §8 annex) |
 | [LEADERSHIP-INHERITANCE-SPEC.md](LEADERSHIP-INHERITANCE-SPEC.md) | Domain leadership spec; implementation status header (slices 1–5) |
 | [WINDOWS-KILO-TESTING.md](WINDOWS-KILO-TESTING.md) | Living Kilo/Windows test record, comparison cohorts, quota verdicts |
+| [DEFECT-TRACE.md](DEFECT-TRACE.md) | Every recorded defect traced to its treatment/prevention (mechanical gate, procedural rule, residual, or external) |
 | [SURFACE-MAP.md](SURFACE-MAP.md) | Generated role × capability × domain × context map — **do not hand-edit** (regenerate via `scripts/validate-definitions.js`) |
 | [ARTIFACT-STORE.md](ARTIFACT-STORE.md) | F-03 artifact store: benchmark trial outputs out of git, manifest + verify procedure, operator migration |
 | [EXECUTION-LEDGER.md](EXECUTION-LEDGER.md) | Execution ledger / session provenance |

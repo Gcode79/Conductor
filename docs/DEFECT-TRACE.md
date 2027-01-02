@@ -1,0 +1,80 @@
+# Defect trace — every recorded defect and its prevention treatment
+
+Created 2027-01-01 during controlled activation. Rule: **a defect is
+not closed until its row here names a treatment and a prevention
+artifact.** Treatments are classified:
+
+- **Mechanical** — a gate, script, or test in the tree fails closed on
+  recurrence without relying on anyone remembering.
+- **Procedural** — a runbook/brief rule; effective only when followed,
+  stated honestly as such.
+- **Residual** — recurrence remains possible; the row carries the
+  explicit rationale/compensating control instead of silent exposure.
+- **External** — caused outside Conductor (provider, infra, operator
+  account state); treatment is response procedure, not code.
+
+## A. Live qualification path (activation Step 4)
+
+| # | Defect | Treatment | Prevention artifact | Status |
+|---|--------|-----------|---------------------|--------|
+| A1 | Frozen `.wsb` path nonexistent; manual launch without mapped results dir → `0x80070002` | Generated `.wsb` only, launched only after the supervisor prepares the run dir | `qualification-wsb.js`; runbook Step 4c | Mechanical |
+| A2 | Direct `.wsb` launch bypassing supervisor (run `facc1cc6…`, invalid) | Orchestrator is the only sanctioned launch path; supervisor prepares/Consumes | `qualification-live-run.js`; runbook correction | Mechanical |
+| A3 | Two-terminal human timing → `SANDBOX_NOT_READY` ×2 (attempts 1–2 consumed) | Single-session orchestrator: spawn supervisor, launch sandbox on prepared-dir, await verdict | `qualification-live-run.js` + tests | Mechanical |
+| A4 | Manual runId handling: literal placeholder parser error, interactive-paste `return` semantics, stale-artifact reads | RunId read from artifact; atomic one-liners; superseded by orchestrator load path | Orchestrator; runbook | Mechanical |
+| A5 | Stray single-instance Windows Sandbox VM blocks launch (`SANDBOX_BUSY` at three armings) | Pre-consume `vmwp` check refuses before spawn/consume; runbook precondition to close strays | `qualification-live-run.js` `defaultSandboxBusy` | Mechanical |
+| A6 | Stale-run rescue launch fired outside its gating conditions (15th return) | Manual rescue path retired; orchestrator load + consumption-marker checks refuse stale runs pre-spawn | `qualification-live-run.js` | Mechanical |
+| A7 | Pricing evidence stale at mint (`PRICING_EVIDENCE_STALE`, PF3) | Fail-closed refresh script derives zero-price record from pinned catalog, self-checks before writing | `qualification-pricing-refresh.js` + tests | Mechanical |
+| A8 | Authorization↔pricing hash ordering trap (mint binds sha; refresh after mint obsoletes it, PF5) | Minter binds current pricing sha256; PF5 refuses mismatch pre-consume; runbook orders refresh→mint | `qualification-authorize.js`; PF5 | Mechanical |
+| A9 | Financial-control evidence expiry discovered at dispatch, post-consume (attempt 3) | Refreshed evidence doc (24h clock aligned to pricing retrieval) + PF10 freshness refusal pre-consume + two-clocks runbook precondition | `evidence/kilo-anonymous-financial-control-20270101.json`; PF10 | Mechanical |
+| A10 | `stopProcess` false `BROKER_SURVIVED` (spin-wait blocks `exitCode` delivery) | Pid-liveness probe `processAlive` (+ `/proc` zombie state on POSIX) | `qualification-run.js` + regression test | Mechanical |
+| A11 | Silent waits (supervisor readiness, watcher loops) misread as hangs | Progress is file-observable (`run-id.txt`, `sandbox-ready.txt`, `broker-ready.txt`); snapshot diagnostics in runbook | Marker protocol; runbook | Procedural |
+| A12 | Provider `503 temporarily_unavailable` ×5 (attempt 4) | None indicated — Conductor path verified correct to the provider door; retry inside freshness windows | Runbook attempt record | External |
+| A13 | Kilo SDK retry storm burns the 5-call budget inside one run (attempt 4) | Accepted residual: budget covers initial + continuation with ≤3 retries; broker consumes reservations regardless of outcome by design. Revisit only via explicit design decision | This row (rationale) | Residual |
+
+## B. Hero/visual rounds (Rounds 9–11, premium gates)
+
+| # | Defect | Treatment | Prevention artifact | Status |
+|---|--------|-----------|---------------------|--------|
+| B1 | Round 9 checker false-positive: declared baseline pairs flagged as duplicate content | Checker skips declared baseline files in the extras sweep; candidate-vs-candidate duplicates still fail | `a3212cf3` + regression tests | Mechanical |
+| B2 | Round 10 PASS overclaim: checker compliance conflated with visual improvement (hero pixel-identical v3→v4) | Acceptance keys on rendered result (S4); V7 hard-fails pixel-identical captures in changed sections | V7 gate; runbook Step 5 | Mechanical |
+| B3 | Simulated CSS device mockup as hero proof survived ten rounds | `hero-fake-visual` + archetype-visual gates; v4 fails lint by design until replaced | Premium lint | Mechanical |
+| B4 | Specimen pins (RapidFix archetype/intent) presented as template defaults | Custom slugs permitted; codified rules apply to known slugs only; per-dispatch derivation | Intent-general pins | Mechanical |
+| B5 | Hand-curated per-round image sourcing (manual coursing) | Automatic photographic-direction v2 application routed by capability playbooks | `7479ad68` auto-apply gate | Mechanical |
+| B6 | Simulated proof presented as fact (stats, reviews, 555 number, "Since 2012") | `placeholder-contact` lint (ship-grade hard fail); genuine-data requirement per user dispatch; specimen scope below | Premium lint `placeholder-contact` | Mechanical |
+| B7 | Dead `.ba` mockup CSS (18 rules) shipped behind the real Round 11 photo | `hero-mockup-css-remnant`: mockup CSS with no served markup fails | Premium lint (gate audit) | Mechanical |
+| B8 | Remote srcset on a single-file surface (Round 11) vs embedded data-URI protocol | `hero-img-not-embedded` under manifest `--single-file` pin | Premium lint + init pin | Mechanical |
+| B9 | Imprecise provenance: unnamed "Unsplash contributor", CC0 mislabel | `hero-img-provenance-imprecise`: generic library contributor + host license mislabels fail | Premium lint (gate audit) | Mechanical |
+| B10 | Alt text describes an action not in the frame (Round 11, likely) | No mechanical semantic gate exists; rendered-visual grading (S4) is the compensating control | Accepted residual (gate audit) | Residual |
+| B11 | Checker tooling unavailable in dispatch environment → edit-only handoff accepted as done | Handoff rule: checker JSON is the receipt; tooling gap records as incomplete, never pass | Runbook Step 5 rule | Procedural |
+| B12 | `placeholder-contact` hard-failed the safe fictional 555 range on a declared specimen | Manifest `--specimen` pin downgrades to warning for declared test surfaces; ship-grade stays hard fail | Premium lint specimen scope | Mechanical |
+
+## C. Kilo integration
+
+| # | Defect | Treatment | Prevention artifact | Status |
+|---|--------|-----------|---------------------|--------|
+| C1 | Exact Kilo version pin (7.11.2) refusing live 7.11.3 | `versionCompatible` range gate (≥7.11.0 <8) + regression-guard test | `kilo-transport.js`; `3036727c` | Mechanical |
+| C2 | `v1-plus-policy` config shape rejected by Kilo 7.11.3 `config check` | Supported/rejected shapes recorded as evidence via config-check probe | `kilo-config-check.js`; Step 2 record | Mechanical |
+| C3 | Omniroute `limit`-without-`output` → `ConfigInvalidError` (10 entries) | One-time repair script deletes incomplete limits, backs up original | `scripts/patch-kilo-omniroute-limits.js` | Mechanical |
+| C4 | MCP `openrouter` still `needs_auth` after C3 repair | Operator re-auth in a fresh Kilo session (Step 3) — outstanding | Runbook Step 3 | External (operator) |
+| C5 | Checker run from wrong cwd (`C:\Users\josho`) silently targets nothing | Commands pin `cd` to repo root; known-trap record | Runbook command blocks | Procedural |
+
+## D. Development-process traps observed this session
+
+| # | Defect | Treatment | Prevention artifact | Status |
+|---|--------|-----------|---------------------|--------|
+| D1 | Direct `node --test` bypasses contained harness (false verdicts) | Judge only via `npm test` (contained launcher) | `scripts/run-contained.js` | Procedural |
+| D2 | Parallel same-file edits race | Sequential asserting patches with exact-count anchors | This trace's creation method | Procedural |
+| D3 | Playbook schema exact-count trap (5 bestPractices / 3 antiPatterns) | Merge into existing bullets, never append past the cap | Schema tests | Procedural |
+| D4 | Ledger event-wrapper and test-helper signature traps | Documented in session record; tests adjusted to real shapes | Test suite | Procedural |
+| D5 | Agent sandbox workspace resets to base commit mid-session | Stash uncommitted state, reset to pushed origin tip, re-apply | Drill used at `6453fee7`/`58c790da`/`89e68482` restores | External (infra) |
+
+## Open residuals summary
+
+- **A13** retry-storm budget math — accepted, documented above.
+- **B10** alt semantics — rendered grading compensates; no mechanical gate possible today.
+- **B11** receipt rule is procedural until/unless dispatch tooling enforces it.
+- **C4** MCP re-auth — operator action outstanding (Step 3).
+- **Step 5 completion** — candidate fixes (embed, dead-CSS removal,
+  provenance, alt), screenshots, and the checker bundle remain the
+  operator/Kilo pipeline's to run; the gates above now fail the
+  current candidate (`0937b95d…`) on B7/B8/B9 until fixed.
