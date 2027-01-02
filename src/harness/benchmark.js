@@ -22,12 +22,15 @@ const ROOT = path.join(__dirname, '..', '..');
 // in the premium runner; previously these wipes were unguarded).
 function isInside(parent, child) {
   const rel = path.relative(parent, child);
-  return rel === '' || (!rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
+  // rel === '..' is the parent itself: startsWith('..' + sep) misses it,
+  // which treated the home directory (repo's parent on the operator PC)
+  // as inside the repo and let the recursive wipe guard pass it.
+  return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !rel.startsWith('../') && !path.isAbsolute(rel));
 }
 
 function assertSafeLedgerDir(ledgerDir) {
   const resolved = path.resolve(String(ledgerDir || ''));
-  if (!ledgerDir || resolved === ROOT || resolved === os.homedir() || resolved === path.parse(resolved).root) {
+  if (!ledgerDir || resolved === ROOT || resolved === path.resolve(os.homedir()) || resolved === path.parse(resolved).root) {
     throw new Error(`refusing to use "${resolved}" as a benchmark ledger directory`);
   }
   if (!isInside(ROOT, resolved) && !isInside(os.tmpdir(), resolved)) {

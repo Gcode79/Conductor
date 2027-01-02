@@ -136,7 +136,17 @@ test('r32: preflight refuses a consumed authorization without writing a marker',
   const artifactPath = path.join(dir, 'authorization.json');
   const key = crypto.randomBytes(32);
   fs.writeFileSync(keyPath, key);
-  const now = Date.parse('2026-12-24T12:31:00.000Z'); // inside shipped pricing evidence freshness window
+  const now = Date.parse('2026-12-24T12:31:00.000Z');
+  // Tmp pricing fixture retrieved just before the pinned now: this test
+  // must not move when the shipped evidence file is refreshed again.
+  const pricingPath = path.join(dir, 'pricing.json');
+  fs.writeFileSync(pricingPath, JSON.stringify({
+    source: 'kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models',
+    retrievedAt: '2026-12-24T12:30:00.000Z',
+    maxAgeMs: 86400000,
+    models: [{ routeId: auth.ROUTE_ID, providerModelId: auth.PROVIDER_MODEL, inputPricePerMillion: 0, outputPricePerMillion: 0 }]
+  }, null, 2));
+  const pricingSha = crypto.createHash('sha256').update(fs.readFileSync(pricingPath)).digest('hex');
   const runId = crypto.randomUUID();
   const payload = {
     artifact: 'kilo-anonymous-qualification-authorization',
@@ -151,8 +161,7 @@ test('r32: preflight refuses a consumed authorization without writing a marker',
     approvedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + 3600000).toISOString(),
     pricingArtifact: 'evidence/kilo-anonymous-pricing.json',
-    pricingArtifactSha256: crypto.createHash('sha256')
-      .update(fs.readFileSync(path.join(ROOT, 'evidence', 'kilo-anonymous-pricing.json'))).digest('hex'),
+    pricingArtifactSha256: pricingSha,
     nonce: crypto.randomBytes(32).toString('hex')
   };
   payload.mac = crypto.createHmac('sha256', key).update(auth.canonical(payload)).digest('hex');
@@ -163,7 +172,7 @@ test('r32: preflight refuses a consumed authorization without writing a marker',
   assert.equal(loaded.runId, runId);
   fs.writeFileSync(path.join(consumeDir, `${loaded.runId}.json`), JSON.stringify({ runId: loaded.runId }));
 
-  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
+  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, pricingPath, resultsRoot: path.join(dir, 'results') });
   assert.equal(pre.ok, false);
   assert.equal(pre.code, 'AUTHORIZATION_ALREADY_CONSUMED');
   assert.equal(fs.readdirSync(consumeDir).length, 1);
@@ -303,9 +312,15 @@ test('r32: preflight refuses an expired authorization before consuming', () => {
   const key = crypto.randomBytes(32);
   fs.writeFileSync(keyPath, key);
 
-  const pricingPath = path.join(ROOT, 'evidence', 'kilo-anonymous-pricing.json');
+  const now = Date.parse('2026-12-24T12:31:00.000Z');
+  const pricingPath = path.join(dir, 'pricing.json');
+  fs.writeFileSync(pricingPath, JSON.stringify({
+    source: 'kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models',
+    retrievedAt: '2026-12-24T12:30:00.000Z',
+    maxAgeMs: 86400000,
+    models: [{ routeId: auth.ROUTE_ID, providerModelId: auth.PROVIDER_MODEL, inputPricePerMillion: 0, outputPricePerMillion: 0 }]
+  }, null, 2));
   const pricingSha = crypto.createHash('sha256').update(fs.readFileSync(pricingPath)).digest('hex');
-  const now = Date.parse('2026-12-24T12:31:00.000Z'); // inside shipped pricing evidence freshness window
   const payload = {
     artifact: 'kilo-anonymous-qualification-authorization',
     schemaVersion: 1,
@@ -326,7 +341,7 @@ test('r32: preflight refuses an expired authorization before consuming', () => {
   const artifactPath = path.join(dir, 'authorization.json');
   fs.writeFileSync(artifactPath, JSON.stringify(payload, null, 2));
 
-  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
+  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, pricingPath, resultsRoot: path.join(dir, 'results') });
   assert.equal(pre.ok, false);
   assert.equal(pre.code, 'AUTHORIZATION_EXPIRED');
   assert.equal(fs.readdirSync(consumeDir).length, 0);
@@ -384,7 +399,15 @@ test('r32: preflight refuses a pricing hash that does not match the binding', ()
   const key = crypto.randomBytes(32);
   fs.writeFileSync(keyPath, key);
 
-  const now = Date.parse('2026-12-24T12:31:00.000Z'); // inside shipped pricing evidence freshness window
+  const now = Date.parse('2026-12-24T12:31:00.000Z');
+  const pricingPath = path.join(dir, 'pricing.json');
+  fs.writeFileSync(pricingPath, JSON.stringify({
+    source: 'kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models',
+    retrievedAt: '2026-12-24T12:30:00.000Z',
+    maxAgeMs: 86400000,
+    models: [{ routeId: auth.ROUTE_ID, providerModelId: auth.PROVIDER_MODEL, inputPricePerMillion: 0, outputPricePerMillion: 0 }]
+  }, null, 2));
+  const pricingSha = crypto.createHash('sha256').update(fs.readFileSync(pricingPath)).digest('hex');
   const payload = {
     artifact: 'kilo-anonymous-qualification-authorization',
     schemaVersion: 1,
@@ -405,7 +428,7 @@ test('r32: preflight refuses a pricing hash that does not match the binding', ()
   const artifactPath = path.join(dir, 'authorization.json');
   fs.writeFileSync(artifactPath, JSON.stringify(payload, null, 2));
 
-  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, resultsRoot: path.join(dir, 'results') });
+  const pre = run.runPreflight({ nowMs: now, artifactPath, keyPath, consumeDir, pricingPath, resultsRoot: path.join(dir, 'results') });
   assert.equal(pre.ok, false);
   assert.equal(pre.code, 'AUTHORIZATION_PRICING_BINDING');
   assert.equal(fs.readdirSync(consumeDir).length, 0);

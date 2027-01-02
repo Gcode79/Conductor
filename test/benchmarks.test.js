@@ -75,7 +75,7 @@ describe('assertSafeLedgerDir (wipe guard for recursive ledger deletes)', () => 
   const ROOT = path.join(__dirname, '..');
   it('refuses root, home, repo root, and outside paths', () => {
     const os = require('node:os');
-    for (const bad of ['', path.parse(ROOT).root, os.homedir(), ROOT, path.join(ROOT, '..', 'outside')]) {
+    for (const bad of ['', path.parse(ROOT).root, os.homedir(), ROOT, path.dirname(ROOT), path.join(ROOT, '..', 'outside')]) {
       assert.throws(() => benchmark.assertSafeLedgerDir(bad), /refusing/, `should refuse: ${bad}`);
     }
   });
