@@ -276,6 +276,8 @@ financial controls, authorization, trust anchors).
   Generation stays read-only over the tree (store excluded from scan);
   verify mode added to CI (regression workflow, clean-checkout tree
   equivalence). P3 remains gated on a separate decision.
+  Correction 2027-01-02: first generation indexed ignored scratch;
+  regenerated with `--tracked-only` (digest `873b6841…`, 376/350).
 - Provenance: operator-filed GitHub issue #21 (additional tracking item, not an original C-ID in
   the 19-item backlog) transcribed 2027-01-01 to keep backlog and tracker in sync. Implementation
   is explicitly gated by separate operator authorization; no implementation, live inference, paid

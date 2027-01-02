@@ -267,3 +267,14 @@ read-only measurement):**
   so evidence changes without republication fail CI tree equivalence.
   Republication = re-run `generate` (additive: new index file, pointer
   flip; old indexes/blobs retained). P3 remains gated separately.
+
+- **P2 correction (2027-01-02):** archive verification of the first
+  publication caught two indexed paths absent from git
+  (`qa-gates-test/qa-gates-3.jsonl{,.head}` — ignored worktree scratch the
+  fat-tree walk had included; a clean checkout/CI could never reproduce
+  them). Fixed mechanically with `--tracked-only` (git ls-files scope,
+  fail-closed) and regenerated bound to `a2860f78…` / tree `efc8a647…`:
+  digest `873b68416f70f93ae80e7f90e5f432f82a530275c01dea01fdd676537111411f`,
+  376 entries / 350 blobs / 102,686 index bytes (exactly the two scratch
+  entries fewer); verify + archive round-trip green. Lesson: published
+  indexes must be generated tracked-only — CI verify uses the same flag.
