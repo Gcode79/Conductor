@@ -292,7 +292,9 @@ let done = null;
 // The previous 180s wait tore Arm B down mid-kilo-run, losing the B6
 // line and kilo stream files entirely (C-010 A20).
 const doneDeadline = Date.now() + 840000;
-while (Date.now() < doneDeadline) {
+// Fail fast (A22): sandbox never ready => guest never ran => no done
+// file can appear; do not poll the full window (attempt-6 Arm A analog).
+while (sandboxReady && Date.now() < doneDeadline) {
   if (fs.existsSync(donePath)) { done = fs.readFileSync(donePath, 'utf8').trim(); break; }
   if (brokerExit !== null) break;
   spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Milliseconds 500'], { encoding: 'utf8' });

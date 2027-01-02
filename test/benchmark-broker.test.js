@@ -228,4 +228,15 @@ module.exports = { requestFn };
       assert.ok(!src.includes('$kp.StandardOutput.ReadToEnd()'), `${f} must not block on ReadToEnd after WaitForExit`);
     }
   });
+
+  it('runners fail fast when the sandbox never became ready (C-010 A22)', () => {
+    // Attempt 6 Arm A: the sandbox never became ready (host launch
+    // failure, no guest files at all) yet the runner polled the done
+    // file for its full window (~35 min) before recording the foregone
+    // fail. No guest => no done file possible => skip the poll.
+    const sessRun = fs.readFileSync(path.join(ROOT, 'scripts/iso/session-a-run.js'), 'utf8');
+    assert.ok(sessRun.includes('sandboxReady ? waitFor(donePath, 1680) : false'), 'session-a must skip the done wait when sandbox never ready');
+    const benchRun = fs.readFileSync(path.join(ROOT, 'scripts/iso/benchmark-sandbox-run.js'), 'utf8');
+    assert.ok(benchRun.includes('while (sandboxReady && Date.now() < doneDeadline)'), 'benchmark runner must skip the done wait when sandbox never ready');
+  });
 });

@@ -273,7 +273,10 @@ function main() {
     NEGATIVE === 'broker-failure' ? 'broker killed before readiness (negative control)' : `broker-ready=${brokerReady}`);
 
   const donePath = path.join(resultsDir, 'session-a-done.txt');
-  const done = waitFor(donePath, 1680); // 1680 x 500ms = 840s nominal: guest models + 150s kilo window + tail (C-010 A20; was 400)
+  // Fail fast (A22): if the sandbox never became ready the guest never
+  // ran, so no done file can appear — polling it burns ~35 min of
+  // powershell-spawn overhead for a foregone conclusion (attempt 6).
+  const done = sandboxReady ? waitFor(donePath, 1680) : false; // 1680 x 500ms = 840s nominal (C-010 A20)
   const doneState = done ? fs.readFileSync(donePath, 'utf8').trim() : null;
   record('S4.1', done && doneState === 'done', `session-a-done=${doneState}`);
 

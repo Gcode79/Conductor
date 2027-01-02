@@ -1168,3 +1168,39 @@ became ready, so the arm failed before any request existed and its
 authorization was consumed without a dispatch. Per the standing order the 503
 is a measured outcome: recorded, no retry, no second attempt. The frozen
 acceptance path was not patched.
+
+## Attempt-6 disposition — Arm A sandbox launch failure; A22; attempt-7 conditions
+
+Arm A's attempt-6 failure is a host launch failure, not a guest or
+code-path failure: no `session-a-result.txt`, `sandbox-ready.txt`, or
+kilo streams were ever written, so the guest entry never ran
+(single-instance Windows Sandbox launch produced no session; Arm B's
+sandbox minutes later booted in 31 s and completed normally). The
+runner compounded it by polling the done file for its full window
+(~35 min of powershell-spawn overhead; runner total 2323624 ms) after
+`S3.1 sandbox-ready=false` — a foregone conclusion, since a guest that
+never ran cannot write a done file.
+
+Fix (trace **A22**): both runners skip the done wait when the sandbox
+never became ready; verdicts unchanged, recorded promptly. Source-pin
+test added.
+
+Arm B again received HTTP 503 `temporarily_unavailable` — third
+consecutive attempt; the outage is now observed continuously from
+11:09 PM HST Jan 1 through 2:52 AM HST Jan 2 across attempts 4–6
+dispatches that reached the provider. The two-part guard before Arm B
+passed at exactly 20 min authorization remaining. Consumed
+authorizations `77da99c2…` / `f83acf37…` never reused. Both arms
+8/100 at $0.00; C-010 OPEN.
+
+Attempt 7 conditions (coordinator): (a) recorded pre-launch check —
+no Windows Sandbox instance already running (single-instance launch
+protection); (b) ≥6 h spacing from attempt 6's Arm B dispatch
+(2:52 AM HST Jan 2) unless the owner directs sooner — the outage has
+shown no recovery over ≥3 h 43 m, and the A12 precedent recovered
+within a day; (c) freshness gate at mint (pricing `80daf5ea…` expires
+1:08 AM HST Jan 3; ≥45 min validity else Step-4 refresh); (d) fresh
+mints, one dispatch per arm, two-part guard, $0.00 ceiling, no
+retries. If Arm A's sandbox again never becomes ready, A22 bounds the
+waste to the ready-wait window and the attempt is recorded as a
+host-launch failure, not a comparative data point.

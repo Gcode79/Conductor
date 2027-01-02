@@ -151,6 +151,13 @@ financial controls, authorization, trust anchors).
   (A, no startup split — sandbox never ready) / 92753 ms (B, startup 31435 ms,
   post-ready 61318 ms). Provider health unchanged: third consecutive 503. C-010
   stays OPEN; no savings or superiority claim.
+- Attempt 6 disposition 2027-01-02 (A22): Arm A sandbox never launched (no
+  guest files; runner polled the done file ~35 min — fail-fast skip added to
+  both runners); Arm B 503 for the third consecutive attempt (outage observed
+  11:09 PM HST Jan 1 → 2:52 AM HST Jan 2). Attempt 7 conditions: recorded
+  sandbox-idle preflight, ≥6 h spacing from attempt-6 Arm B dispatch unless
+  the owner directs sooner, freshness gate (pricing to 1:08 AM HST Jan 3),
+  fresh mints, standing terms. C-010 stays OPEN.
 - Re-run note 2027-01-02 (`f448acd2`, branch `arena/3ffd9bd4-conductor`): the
   run-id binding fix is verified live — both arms adopted their
   authorization's run id, passed `S0.6 AUTHORIZATION_OK` /
