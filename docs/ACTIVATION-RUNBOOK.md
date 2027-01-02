@@ -685,6 +685,24 @@ Operator authorization: "Authorized, to continue autonomously"
   `docs/C-010-COMPARATIVE-BENCHMARK.md`; the frozen acceptance path was
   not patched to force a pass. C-010 stays OPEN; no savings or
   superiority claim.
+- C-010 re-run return (2027-01-02, `f448acd2`, branch
+  `arena/3ffd9bd4-conductor`): run-id binding fix verified live. Targeted
+  suites first (`qualification-authorization`, `session-a`) → exit 0,
+  33 tests, 33 pass, 0 fail. Freshness gate passed (pricing
+  `cc34bc69...dfcb9` fresh until `2027-01-02T10:55:05.640Z`; financial
+  `8657ee50...4ff2c` matched), no refresh. Both arms executed live and
+  each consumed exactly one fresh single-use authorization
+  (`c5b468f5...` Arm A, `7b3c9d21...` Arm B), reached sandbox-ready and
+  broker-ready, then failed their own gates: Arm A
+  `SESSION_A_CONTAINMENT_FAIL` (25/26, `S5.2 allows=0 of 1`, exit 1);
+  Arm B `BENCHMARK_SANDBOX_FAIL` (23/30, `E4.1 benchmark-done=null`,
+  `E5.2 allows=0 of 1`, `E6.1-E6.4`, `E7.4`, exit 1). Both scored
+  8/100 — the rubric floor for an empty artifacts directory. 0 calls,
+  0 tokens, $0.00, 0 tool invocations; durations 477553 ms (A) /
+  450744 ms (B), startup 224855 ms / 212631 ms separated at
+  `sandbox-ready`. Measured outcomes, not retry triggers. C-010 stays
+  OPEN; remaining blocker is `allows=0 of 1` on both arms, a shared
+  harness/transport condition. No savings or superiority claim.
 - C-101 licensing: HELD — all-rights-reserved posture retained per the
   standing operator working direction until C-010 evidence supports a
   product/license decision. The generic Step 6 authorization names no

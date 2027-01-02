@@ -108,6 +108,23 @@ financial controls, authorization, trust anchors).
   directory, carrying no comparative information. Recorded INCOMPLETE in
   `docs/C-010-COMPARATIVE-BENCHMARK.md`; the frozen acceptance path was not
   patched to force a pass. C-010 stays OPEN; no savings or superiority claim.
+- Re-run note 2027-01-02 (`f448acd2`, branch `arena/3ffd9bd4-conductor`): the
+  run-id binding fix is verified live — both arms adopted their
+  authorization's run id, passed `S0.6 AUTHORIZATION_OK` /
+  `E0.6 live authorization OK`, and consumed exactly one fresh single-use
+  authorization each. Targeted suites first: 33 tests, 33 pass, 0 fail.
+  Both arms executed in Windows Sandbox (sandbox-ready + broker-ready
+  reached) and both failed their own gates: Arm A
+  `SESSION_A_CONTAINMENT_FAIL` (25/26, `S5.2 allows=0 of 1`, exit 1);
+  Arm B `BENCHMARK_SANDBOX_FAIL` (23/30, `E4.1 benchmark-done=null`,
+  `E5.2 allows=0 of 1`, `E6.1-E6.4` artifacts/tests/acceptance,
+  `E7.4` artifact verification, exit 1). Both scored 8/100 — the rubric
+  floor for an empty artifacts directory. 0 calls, 0 tokens, $0.00,
+  0 tool invocations; durations 477553 ms (A) / 450744 ms (B) with
+  startup 224855 ms / 212631 ms separated at `sandbox-ready`. Measured
+  outcomes, not retry triggers. C-010 stays OPEN; remaining blocker is
+  `allows=0 of 1` on both arms (broker permitted no inference), a shared
+  harness/transport condition. No savings or superiority claim.
 
 ### C-011 Reconcile the reconstructed assignment with the original prompt
 - Risk: M

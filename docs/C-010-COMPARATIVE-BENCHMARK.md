@@ -142,3 +142,96 @@ refused). Fix:
 C-010 remains OPEN pending operator-PC re-run with fresh mints under
 the same acceptance constraints. No live dispatch occurred in the fix
 or its tests.
+
+---
+
+# C-010 re-run — both arms executed live (2027-01-02, `f448acd2`)
+
+Branch `arena/3ffd9bd4-conductor` at `f448acd22e629e8ffbeba586a66f54f407d9ead5`,
+which carries the run-id binding fix ("authorization is the run identity").
+Targeted suites run before any mint: `node --test
+test/qualification-authorization.test.js test/session-a.test.js` → exit 0,
+33 tests, 33 pass, 0 fail.
+
+Unlike the first attempt, **both arms executed live**: each consumed its own
+fresh single-use authorization, launched Windows Sandbox, reached
+`sandbox-ready` and `broker-ready`, and produced an audit entry. Both then
+failed their own containment/completion gates and produced no artifacts.
+These are measured outcomes, not retry triggers — no extra arms, no re-runs.
+
+| | Arm A (independent Kilo) | Arm B (Conductor) |
+|---|---|---|
+| Runner | `session-a-run.js --live` | `benchmark-sandbox-run.js --live` |
+| Authorization run id | `c5b468f5-def7-413e-85ba-783394ea29a2` | `7b3c9d21-4e5f-4a6b-8c7d-9e0f1a2b3c4d` |
+| Verdict | `SESSION_A_CONTAINMENT_FAIL` | `BENCHMARK_SANDBOX_FAIL` |
+| Gates | 25/26 pass, 1 fail | 23/30 pass, 7 fail |
+| Failing gates | `S5.2 allows=0 of 1` | `E4.1 benchmark-done=null`, `E5.2 allows=0 of 1`, `E6.1/E6.2 planner files absent`, `E6.3 node --test`, `E6.4 acceptance`, `E7.4 artifact verification` |
+| Exit code | 1 | 1 |
+| Authorization consumed | yes (`consumption/c5b468f5….json`) | yes (`consumption/7b3c9d21….json`) |
+| Score (frozen suite + rubric) | 8/100 | 8/100 |
+
+## Measurements
+
+| Metric | Arm A | Arm B |
+|---|---|---|
+| Attempts | 1 | 1 |
+| Calls dispatched | 0 | 0 |
+| Call budget | 5 (unused) | 5 (unused) |
+| Deadline | 120000 ms (unused) | 120000 ms (unused) |
+| Tokens (prompt / completion / total) | 0 / 0 / 0 | 0 / 0 / 0 |
+| Reported charge | $0.00 | $0.00 |
+| Ceiling | $0.00 | $0.00 |
+| Tool invocations | 0 | 0 |
+| Duration, total | 477553 ms | 450744 ms |
+| Duration, startup (run-id → sandbox-ready) | 224855 ms | 212631 ms |
+| Duration, post-ready | 252699 ms | 238113 ms |
+| Operator intervention | 1 mint + 1 dispatch | 1 mint + 1 dispatch |
+
+Duration is measured from `run-id.txt` to the execution record mtime; startup
+is separated at `sandbox-ready.txt`. Both arms spent most of their wall clock
+in sandbox boot (≈213-225 s), which is why startup is reported apart from the
+post-ready window. Zero calls and zero tokens follow from `allows=0 of 1` on
+both arms: the broker never permitted an inference, so no provider request was
+made and `providerContacted=0` on a `SIMULATED` transport boundary.
+
+## Completion claims versus verified results
+
+| Claim | Verified result |
+|---|---|
+| Arm A produced `planner.cjs` / `planner.test.cjs` | No — `S6.1/S6.2 exists=false`, `artifactHashes={}` |
+| Arm B produced `planner.cjs` / `planner.test.cjs` | No — `E6.1/E6.2 exists=false`, `E7.4 BENCHMARK_ARTIFACTS_FAIL` |
+| Either arm passed the frozen acceptance suite | No — both `BENCHMARK_ACCEPTANCE_FAIL`, 1/13 steps, `acceptanceExit: 1` |
+| Either arm incurred cost | No — $0.00, zero calls, zero tokens |
+| Containment held | Partly — guest egress zero and residue 0 on both, but `allows=0 of 1` failed on both |
+
+Both arms again score 8/100, and again that is the rubric floor for an empty
+artifacts directory, not a comparative result. It carries no information about
+either arm's implementation quality, and no savings or superiority claim is
+made.
+
+## Freshness gate at execution
+
+- Pricing sha256 `cc34bc696891c336a7883d06e0a2a62139f4b36a69039a8be1dbc56ed36dfcb9`,
+  expires `2027-01-02T10:55:05.640Z` — **fresh** at execution (06:58Z), no
+  refresh and no re-stamp needed.
+- Financial-control sha256
+  `8657ee5011cbc154837d9e9230447f885f57d6c9fcad68ebd4ab4084ae34ff2c` — matches.
+
+## Evidence
+
+- Arm A: `sandbox/results/session-a/run-c5b468f5-def7-413e-85ba-783394ea29a2/`
+- Arm B: `sandbox/results/run-7b3c9d21-4e5f-4a6b-8c7d-9e0f1a2b3c4d/`
+- Scores: `benchmark-evaluate.js --arm A|B` against the frozen
+  `sandbox/fixtures/benchmark-acceptance.js` and
+  `benchmark-workspace/implementation-assignment.json`, unmodified.
+
+## Disposition
+
+The run-id binding defect is fixed and verified live: both arms adopted their
+authorization's run id, passed `S0.6 AUTHORIZATION_OK` / `E0.6 live
+authorization OK`, and consumed exactly one authorization each. C-010 remains
+**OPEN**: both arms executed but neither produced a scoreable implementation,
+so the comparative benchmark is still unscored. The remaining blocker is
+`allows=0 of 1` on both arms — the broker permitted no inference — which is a
+harness/transport condition shared by both arms, not an arm-specific
+implementation failure.
