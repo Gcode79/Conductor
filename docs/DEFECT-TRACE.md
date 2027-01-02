@@ -69,6 +69,7 @@ artifact.** Treatments are classified:
 | D3 | Playbook schema exact-count trap (5 bestPractices / 3 antiPatterns) | Merge into existing bullets, never append past the cap | Schema tests | Procedural |
 | D4 | Ledger event-wrapper and test-helper signature traps | Documented in session record; tests adjusted to real shapes | Test suite | Procedural |
 | D5 | Agent sandbox workspace resets to base commit mid-session | Stash uncommitted state, reset to pushed origin tip, re-apply | Drill used at `6453fee7`/`58c790da`/`89e68482` restores | External (infra) |
+| D6 | Supplied `--build-report` seal command double-prefixed paths: `--base` joins *relative* args (`resolveIn` honors absolute paths), so base-prefixed relative `--manifest`/`--out` resolved to `work/<test>/work/<test>/…` (ENOENT exit 1); retry then hit the `report-exists` overwrite guard (exit 2, no `--force` used) | Supply **base-relative** or absolute paths with `--base`; verdict seal via report disposition + checker re-run (`verdictConsistent`) is the fallback and is machine-verified. Recorded verbatim in runbook + remedy README | Runbook Activation record 2027-01-02; `check-round-bundle.js` `resolveIn` | Procedural |
 
 ## Open residuals summary
 

@@ -385,10 +385,15 @@ attested by the local agent; captures/probes live in the untracked
   bookingTop 0; contrast:faint-text ratio 4.92).
 - Checker bundle: exit 0, `ok:true`, all seven checks true
   (identity/diffMap/captures/freshness/cssContrast/premiumLint/
-  verdictConsistent); `verdict: null` in the bundle JSON (no
-  `--build-report --verdict accept` run yet — the ok bundle is the
-  gate receipt; sealing the report verdict is part of Step 6
-  recording). Warnings: visual-diff-zero on unmapped non-hero
+  verdictConsistent); verdict subsequently **sealed `accept`**
+  (2027-01-02, operator PC): `--build-report` refused twice first —
+  ENOENT exit 1 because the supplied command passed base-prefixed
+  relative paths and `--base` joins relative paths (absolute paths
+  are honored as-is via `resolveIn`); then `report-exists` exit 2
+  without `--force` (overwrite guard correctly refused). Sealed
+  instead via the report disposition + checker re-run:
+  `verdictConsistent: true`, `"verdict":"accept"`, exit 0 — a
+  machine-verified seal, recorded verbatim in the runbook. Warnings: visual-diff-zero on unmapped non-hero
   sections (expected), placeholder-contact specimen warning.
   Agent note: manifest gained `"singleFile": true, "specimen": true`
   in the work staging so bundle pins match the lint receipt.
