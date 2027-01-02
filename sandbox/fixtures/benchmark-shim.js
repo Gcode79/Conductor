@@ -189,7 +189,12 @@ function decide(body, trustedRunId, id) {
 
 function writeRequest(id, body) {
   const p = path.join(IN_DIR, `${id}.json`);
-  fs.writeFileSync(p, JSON.stringify(body), { encoding: 'utf8' });
+  // Atomic publish (tmp + rename): the broker drains IN_DIR every 100 ms
+  // and must never observe a partially written request (observed in the
+  // C-010 broker test race -> spurious BROKER_ERROR refusal).
+  const tmp = path.join(IN_DIR, `.${id}.tmp`);
+  fs.writeFileSync(tmp, JSON.stringify(body), { encoding: 'utf8' });
+  fs.renameSync(tmp, p);
   return p;
 }
 

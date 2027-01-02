@@ -90,6 +90,14 @@ financial controls, authorization, trust anchors).
   (MAC still gates dispatch); `singleUse`/`maxCostUsd` are schema-required
   and emitted by all builders; old-schema artifacts invalidated (fresh mint
   required). Battery 1222/1213/0/9. C-010 OPEN pending PC re-run.
+- Status note 2027-01-02 (later still): re-run consumed both fresh
+  authorizations and launched both arms, but the broker allowed
+  `0 of 1` — audit read-back proves no request arrived before the
+  spawn-clocked 120 s broker deadline expired during guest cold start
+  (also fixed S5.3/E5.3 live-boundary gates). Timing fixes landed:
+  deadline-from-first-request broker clock + startup cap, guest kilo
+  window 150 s, shim reply wait 130 s, atomic shim publish. Battery
+  1225/1216/0/9. C-010 OPEN pending attempt 3 (freshness gate first).
 - Execution note 2027-01-02 (both arms dispatched, neither executed): at
   `b87cb715`, freshness gate passed (pricing `cc34bc69...dfcb9` fresh until
   `2027-01-02T10:55:05.640Z`; financial `8657ee50...4ff2c` matched). Arm A

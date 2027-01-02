@@ -267,3 +267,43 @@ offline expectation unchanged).
 No further dispatch until the audit `code` per arm is read back — a
 blind third attempt would consume fresh authorizations to re-measure
 an undiagnosed harness condition. C-010 remains OPEN.
+
+## Root cause proven + timing fixes (2027-01-02)
+
+PC-side read-back (verbatim audit lines): both arms' `broker-audit.jsonl`
+held exactly one line — `STOP/DEADLINE_EXCEEDED` at elapsed 120121 ms
+(Arm A) / 120067 ms (Arm B), `callsUsed: 0` — and `broker/in` was empty:
+**no request ever reached the broker**. Guest logs show the shim
+listening with the correct adopted run id, model resolved, then
+`kilo exit = TIMEOUT`. Reconstruction: the broker's 120 s clock started
+at broker spawn (on `sandbox-ready`), but the guest still had the
+broker-ready wait, a synchronous cold `kilo models`, and kilo launch
+ahead of it (~96 s), leaving ~24 s of broker life for kilo cold start
+to first request. The spawn-clocked deadline made live success a
+timing lottery (offline r49c passed under the same geometry on a warm
+run). Fixes (`arena/3ffd9bd4-conductor`):
+
+- **Broker deadline clock** (`benchmark-broker.js`): the authorization
+  deadline now bounds the inference burst from the FIRST request
+  arrival; idle waiting for that request is bounded by a separate
+  startup cap (600 s, `CONDUCTOR_BROKER_STARTUP_CAP_MS`). STOP audit
+  detail distinguishes startup expiry from burst deadline. Unit +
+  spawned-broker tests prove a late first request is not
+  deadline-refused.
+- **Guest kilo window** 90 s → 150 s (both entry scripts): covers the
+  120 s burst plus drain for final tool execution; the broker still
+  enforces the inference deadline itself.
+- **Shim reply wait** 25 s → 130 s (entry `--wait`): a live provider
+  turn can exceed 25 s; the shim must outwait the broker's per-call
+  window.
+- **Atomic shim→broker publish** (tmp + rename, both shims): a
+  contained-battery race showed the broker can drain a partially
+  written request file (`BROKER_ERROR` unreadable); publish is now
+  atomic.
+
+Residual risk for attempt 3: multi-turn live latency (sequential
+provider calls + generation) counts against the 120 s burst window
+from first request; a slow provider can still deadline-refuse
+mid-burst — that would be a measured outcome, recorded as such.
+C-010 remains OPEN pending the PC re-run (freshness gate first:
+pricing evidence expired `2027-01-02T10:55:05.640Z`).

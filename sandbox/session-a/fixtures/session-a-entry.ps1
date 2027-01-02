@@ -93,7 +93,7 @@ $ready = $false
 if ($negative -eq 'missing-shim') {
   Add-Line 'A2 shim deliberately not started (negative control: missing shim)'
 } else {
-  $shimProc = Start-Process -FilePath $node -ArgumentList @($shim, '--port', '18081', '--broker', $brokerDir, '--run-id-file', $runIdFile, '--assignment', $assignment) -RedirectStandardOutput $shimLog -RedirectStandardError $shimErr -PassThru -WindowStyle Hidden
+  $shimProc = Start-Process -FilePath $node -ArgumentList @($shim, '--port', '18081', '--broker', $brokerDir, '--run-id-file', $runIdFile, '--assignment', $assignment, '--wait', '130000') -RedirectStandardOutput $shimLog -RedirectStandardError $shimErr -PassThru -WindowStyle Hidden
   Add-Line ("A2 shim pid = " + $shimProc.Id)
 
   for ($i = 0; $i -lt 30; $i++) {
@@ -177,7 +177,10 @@ try {
   Add-Line ("A6 kilo launch failed: " + $_.Exception.Message)
 }
 if ($kp) {
-  $exited = $kp.WaitForExit(90000)
+  # Window covers the broker 120 s inference deadline (from first request)
+  # plus drain for final tool execution; the broker enforces the inference
+  # deadline itself. (Was 90 s: killed live multi-turn runs mid-burst.)
+  $exited = $kp.WaitForExit(150000)
   if (-not $exited) { try { $kp.Kill() } catch { } }
   Add-Line ("A6 kilo exit = " + $(if ($exited) { $kp.ExitCode } else { 'TIMEOUT' }))
   $stdout = $kp.StandardOutput.ReadToEnd()

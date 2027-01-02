@@ -14,6 +14,11 @@
 // authorize. The transport is called with qualification:false because the gate it
 // would apply is the r46 contract, which this broker has already replaced with
 // the benchmark contract above it.
+//
+// Deadline semantics: the authorization deadline bounds the inference
+// burst from the FIRST request arrival (see createBrokerClock); guest
+// cold-start latency before that request is bounded separately by a
+// startup cap. Spawn-clocked deadlines starved live arms (C-010).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -39,6 +44,34 @@ const DEADLINE_MS = Number(process.env.CONDUCTOR_DEADLINE_MS || 120000);
 const STARTED = Date.now();
 
 let callsUsed = 0;
+
+const STARTUP_CAP_MS = Number(process.env.CONDUCTOR_BROKER_STARTUP_CAP_MS || 600000);
+
+// Deadline clock: deadlineMs runs from the first request arrival, not
+// from broker spawn. Guest cold-start latency before that request
+// (sandbox boot tail, synchronous `kilo models`, kilo launch) must not
+// burn the inference budget — both C-010 live arms died this way
+// (broker STOP at spawn+120 s, zero requests drained, guest kilo only
+// just launched). The startup cap bounds idle waiting for request #1.
+function createBrokerClock({ startupCapMs = STARTUP_CAP_MS, deadlineMs = DEADLINE_MS } = {}) {
+  let firstRequestAt = null;
+  return {
+    observeRequest(now, drained) {
+      if (drained > 0 && firstRequestAt === null) firstRequestAt = now;
+    },
+    expired(now, startedAt) {
+      if (firstRequestAt !== null) return now > firstRequestAt + deadlineMs;
+      return now > startedAt + startupCapMs;
+    },
+    remainingMs(now) {
+      if (firstRequestAt === null) return deadlineMs;
+      return Math.max(0, firstRequestAt + deadlineMs - now);
+    },
+    firstRequestAt: () => firstRequestAt
+  };
+}
+
+const clock = createBrokerClock();
 
 function audit(entry) {
   fs.appendFileSync(AUDIT, JSON.stringify(entry) + '\n', 'utf8');
@@ -108,7 +141,7 @@ async function handle(file) {
     return;
   }
 
-  if (elapsedMs() > DEADLINE_MS) {
+  if (clock.expired(Date.now(), STARTED)) {
     refuse(id, 'DEADLINE_EXCEEDED', 'deadline exceeded before dispatch', req);
     return;
   }
@@ -139,7 +172,7 @@ async function handle(file) {
       req,
       endpoint: transport.PINNED_ENDPOINT,
       timeoutMs: DEADLINE_MS,
-      remainingMs: Math.max(0, DEADLINE_MS - elapsedMs()),
+      remainingMs: clock.remainingMs(Date.now()),
       runId: RUN_ID,
       qualification: false,
       requestFn
@@ -202,13 +235,15 @@ async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(READY, 'ready', 'utf8');
   process.stdout.write(JSON.stringify({ broker: 'benchmark', runId: RUN_ID, maxCalls: MAX_CALLS, deadlineMs: DEADLINE_MS }) + '\n');
-  const deadline = Date.now() + DEADLINE_MS;
-  while (Date.now() < deadline) {
-    await drain();
+  while (true) {
+    const drained = await drain();
+    const now = Date.now();
+    clock.observeRequest(now, drained);
+    if (clock.expired(now, STARTED)) break;
     await new Promise((r) => setTimeout(r, 100));
   }
   await drain();
-  audit({ decision: 'STOP', code: 'DEADLINE_EXCEEDED', runId: RUN_ID, callsUsed, callBudget: MAX_CALLS, elapsedMs: elapsedMs(), deadlineMs: DEADLINE_MS, at: new Date().toISOString() });
+  audit({ decision: 'STOP', code: 'DEADLINE_EXCEEDED', detail: clock.firstRequestAt() === null ? 'no first request within startup window' : 'deadline exceeded', runId: RUN_ID, callsUsed, callBudget: MAX_CALLS, elapsedMs: elapsedMs(), deadlineMs: DEADLINE_MS, at: new Date().toISOString() });
   process.exit(0);
 }
 
@@ -219,4 +254,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { transportBoundaryGateOk };
+module.exports = { transportBoundaryGateOk, createBrokerClock };

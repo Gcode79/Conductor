@@ -1,0 +1,105 @@
+'use strict';
+
+// Benchmark broker deadline-clock tests (C-010 allows=0 diagnosis).
+//
+// The broker deadline bounds the inference burst from the FIRST request
+// arrival, not from broker spawn: guest cold-start latency (sandbox boot
+// tail, synchronous `kilo models`, kilo launch) consumed the whole
+// spawn-clocked 120 s before any request could arrive on both live arms.
+// A spawn integration test proves a request arriving after DEADLINE_MS
+// of idle time is refused for its own defect (RUN_ID_MISMATCH), not for
+// deadline — the spawn-clocked broker refused DEADLINE_EXCEEDED first.
+
+const { describe, it, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+
+const { createBrokerClock } = require('../scripts/iso/benchmark-broker');
+
+const ROOT = path.join(__dirname, '..');
+const TMP = path.join(__dirname, 'fixtures', `tmp-benchmark-broker-${process.pid}`);
+const BROKER_SCRIPT = path.join(ROOT, 'scripts/iso/benchmark-broker.js');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitForFile(file, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (fs.existsSync(file)) return true;
+    await sleep(50);
+  }
+  return fs.existsSync(file);
+}
+
+describe('benchmark broker deadline clock', () => {
+  beforeEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
+  afterEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
+
+  it('deadline runs from first request; startup cap bounds idle wait', () => {
+    const clock = createBrokerClock({ startupCapMs: 600000, deadlineMs: 120000 });
+    const t0 = 1000000;
+    // Idle guest cold start: not expired until the startup cap.
+    assert.equal(clock.expired(t0 + 119000, t0), false);
+    assert.equal(clock.expired(t0 + 599000, t0), false);
+    assert.equal(clock.expired(t0 + 601000, t0), true);
+    assert.equal(clock.remainingMs(t0 + 300000), 120000);
+    // First request at +300 s starts the 120 s inference window.
+    clock.observeRequest(t0 + 300000, 1);
+    assert.equal(clock.firstRequestAt(), t0 + 300000);
+    assert.equal(clock.expired(t0 + 419000, t0), false);
+    assert.equal(clock.expired(t0 + 421000, t0), true);
+    assert.equal(clock.remainingMs(t0 + 360000), 60000);
+    assert.equal(clock.remainingMs(t0 + 999000), 0);
+    // No observation without a drained request.
+    const fresh = createBrokerClock({ startupCapMs: 600000, deadlineMs: 120000 });
+    fresh.observeRequest(t0, 0);
+    assert.equal(fresh.firstRequestAt(), null);
+  });
+
+  it('spawned broker does not deadline-refuse a late first request', async () => {
+    const brokerDir = path.join(TMP, 'broker');
+    fs.mkdirSync(path.join(brokerDir, 'in'), { recursive: true });
+    const runId = '11111111-2222-4333-8444-555555555555';
+    const readyFile = path.join(TMP, 'broker-ready.txt');
+    const proc = spawn(process.execPath, [BROKER_SCRIPT], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        CONDUCTOR_BROKER_DIR: brokerDir,
+        CONDUCTOR_RUN_ID: runId,
+        CONDUCTOR_DEADLINE_MS: '500',
+        CONDUCTOR_BROKER_STARTUP_CAP_MS: '8000',
+        CONDUCTOR_MAX_CALLS_PER_RUN: '5',
+        CONDUCTOR_BROKER_READY: readyFile
+      },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    proc.stdout.on('data', () => {});
+    let brokerStderr = '';
+    proc.stderr.on('data', (d) => { brokerStderr += d; });
+    try {
+      assert.equal(await waitForFile(readyFile), true, 'broker ready file');
+      await sleep(900); // idle past the 500 ms spawn-clocked deadline
+      const reqPath = path.join(brokerDir, 'in', 'req1.json');
+      const reqTmp = path.join(brokerDir, 'in', '.req1.tmp');
+      fs.writeFileSync(reqTmp, JSON.stringify({
+        runId: '99999999-2222-4333-8444-555555555555',
+        model: 'kilo/nvidia/nemotron-3.5-super-vl:free',
+        purpose: 'primary',
+        messages: []
+      }), 'utf8');
+      fs.renameSync(reqTmp, reqPath); // atomic publish: broker never drains a partial file
+      const outPath = path.join(brokerDir, 'out', 'req1.json');
+      assert.equal(await waitForFile(outPath), true, `broker reply written (stderr: ${brokerStderr.slice(0, 300)})`);
+      const reply = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+      // Refused for THIS request's defect — proof the deadline clock had
+      // not expired during idle startup (old behavior: DEADLINE_EXCEEDED).
+      assert.equal(reply.code, 'RUN_ID_MISMATCH', `broker detail=${reply.detail} stderr=${brokerStderr.slice(0, 300)}`);
+      assert.equal(reply.ok, false);
+    } finally {
+      try { proc.kill('SIGKILL'); } catch { /* already gone */ }
+    }
+  });
+});
