@@ -801,6 +801,29 @@ Operator authorization: "Authorized, to continue autonomously"
   `FINANCIAL_EVIDENCE_EXPIRED` because its fixture clock is pinned to
   the 2027-01-01 evidence vintage; the shipped binding itself verifies.
   C-010 stays OPEN; no savings or superiority claim.
+- C-010 attempt 6 return (2027-01-02, `f1bea365`, A21): targeted suites 135
+  tests / 135 pass / 0 fail (A21 cleared the PF10 `FUTURE_DATED` failure).
+  Pricing fresh at mint (`80daf5ea...05e240` to `2027-01-03T11:08:27.856Z`,
+  1375 min remaining at `12:12:50.371Z`; financial `faaa942a...9cd83`
+  unchanged), no refresh. One qualification authorization minted after waiting
+  out `ACTIVE_EXISTS` to `12:12:09.149Z`
+  (`77da99c2-ae21-4d9b-b4c2-52681f701c85`, expires `13:12:52.537Z`), plus Arm
+  B's benchmark authorization (`f83acf37-6552-4d9a-b60b-d5ca1e5ccff4`, expires
+  `13:13:00.726Z`). Two-part guard before Arm B passed (authorization 20 min
+  ≥20, pricing 1336 min ≥25); no mid-attempt refresh. One dispatch per arm, no
+  retries. Arm A never became ready: `SESSION_A_CONTAINMENT_FAIL` 22/26
+  (`S3.1 sandbox-ready=false`, `S4.1 session-a-done=null`, `S5.2 allows=0 of
+  1`, `S8.1` unevaluable), broker `{"decision":"STOP","code":"DEADLINE_EXCEEDED",
+  "detail":"no first request within startup window","callsUsed":0,
+  "elapsedMs":900084}`, no `session-a-result.txt`, no kilo streams, no
+  `sandbox-ready.txt`, exit 1. Arm B `BENCHMARK_SANDBOX_FAIL` 24/30 (`E5.2
+  allows=0 of 1`, `E6.1-E6.4`, `E7.4`), broker `PROVIDER_FAILED` with the same
+  HTTP 503 detail, `providerContacted:true`, `callsUsed:1`, `elapsedMs:33932`,
+  `B6 kilo exit = 1` and streams present, exit 1. Both scored 8/100. 0 tokens,
+  $0.00, 0 tool invocations; durations 2323624 ms (A, no startup split —
+  sandbox never ready) / 92753 ms (B, startup 31435 ms, post-ready 61318 ms).
+  Provider health unchanged: third consecutive 503. C-010 stays OPEN; no
+  savings or superiority claim.
 - C-101 licensing: HELD — all-rights-reserved posture retained per the
   standing operator working direction until C-010 evidence supports a
   product/license decision. The generic Step 6 authorization names no

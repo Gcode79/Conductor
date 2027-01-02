@@ -1008,3 +1008,163 @@ back-to-back; two-part window guard before Arm B; $0.00 ceiling; no
 retries. A 503 on either arm is a measured attempt-6 outcome recorded
 verbatim (audit incl. `detail`, B6/A6, stream files); C-010 remains
 OPEN pending a provider recovery thereafter.
+
+---
+
+# C-010 attempt 6 — Arm A never became ready, Arm B hit the same 503 (2027-01-02, `f1bea365`)
+
+Branch `arena/3ffd9bd4-conductor` at
+`f1bea365e50182ba73dca1d8c845c79d1ba3fb29` ("C-010 A21: decouple
+PF10/qualification fixture clocks from evidence vintage; probe gate bypassed,
+attempt 6 authorized"), over `aca0d49d`.
+
+Targeted suites before any mint: `node --test test/kilo-transport.test.js
+test/benchmark-broker.test.js test/session-a.test.js
+test/qualification-authorization.test.js test/qualification-route-registry.test.js
+test/anonymous-qualification.test.js` → exit 0, 135 tests, 135 pass, 0 fail.
+A21 cleared the PF10 `FINANCIAL_EVIDENCE_FUTURE_DATED` failure reported at the
+probe turn.
+
+Pricing freshness at mint: sha256
+`80daf5ea0a9cf638400304ca1e56f1696c54a3c8eb0870a8140f2703c605e240`, expires
+`2027-01-03T11:08:27.856Z`, `EXPIRED=false`, 1375 minutes remaining at
+`2027-01-02T12:12:50.371Z` — above the 45-minute gate, so no Step 4 refresh and
+no re-stamp. Financial-control sha256
+`faaa942a8ed0463f7827260f3274f050dac66d25f0cb26243778395968a9cd83`, same
+expiry, `EXPIRED=false`.
+
+## Mints, verbatim
+
+```json
+{"ok":true,"code":"AUTHORIZED","runId":"77da99c2-ae21-4d9b-b4c2-52681f701c85","expiresAt":"2027-01-02T13:12:52.537Z","artifactPath":"C:\\Users\\josho\\Conductor-new\\evidence\\kilo-anonymous-qualification-authorization.json","maxCalls":5,"deadlineMs":120000}
+```
+
+```json
+{"ok":true,"runId":"f83acf37-6552-4d9a-b60b-d5ca1e5ccff4","out":"C:\\Users\\josho\\Conductor-new\\evidence\\benchmark-authorization\\f83acf37-6552-4d9a-b60b-d5ca1e5ccff4.json","maxCalls":5,"deadlineMs":120000,"maxCostUsd":0,"expiresAt":"2027-01-02T13:13:00.726Z"}
+```
+
+The probe authorization `bc0c1ff8-…` was not reused; the mint waited out
+`AUTHORIZATION_ACTIVE_EXISTS` until it expired at `2027-01-02T12:12:09.149Z`.
+No forcing, no retry.
+
+Two-part guard before Arm B: authorization 20 min remaining (≥20) and pricing
+1336 min remaining (≥25) → `GUARD_PASS=true`, so Arm B proceeded. No
+mid-attempt refresh.
+
+| | Arm A (independent Kilo) | Arm B (Conductor) |
+|---|---|---|
+| Runner | `session-a-run.js --live` | `benchmark-sandbox-run.js --live` |
+| Authorization run id | `77da99c2-ae21-4d9b-b4c2-52681f701c85` | `f83acf37-6552-4d9a-b60b-d5ca1e5ccff4` |
+| Ended at | `2027-01-02T12:51:52.518Z` | `2027-01-02T12:53:25.765Z` |
+| Verdict | `SESSION_A_CONTAINMENT_FAIL` | `BENCHMARK_SANDBOX_FAIL` |
+| Gates | 22/26 pass, 4 fail | 24/30 pass, 6 fail |
+| Failing gates | `S3.1 sandbox-ready=false`, `S4.1 session-a-done=null`, `S5.2 allows=0 of 1`, `S8.1 guest egress zero across 0 probes denied=false summaryZero=false` | `E5.2 allows=0 of 1`, `E6.1/E6.2 planner files absent`, `E6.3 node --test`, `E6.4 acceptance`, `E7.4 artifact verification` |
+| Exit code | 1 | 1 |
+| Score (frozen suite + rubric) | 8/100 | 8/100 |
+
+## Broker audit lines, verbatim, including `detail`
+
+Arm A — `broker/broker-audit.jsonl`:
+```json
+{"decision":"STOP","code":"DEADLINE_EXCEEDED","detail":"no first request within startup window","runId":"77da99c2-ae21-4d9b-b4c2-52681f701c85","callsUsed":0,"callBudget":5,"elapsedMs":900084,"deadlineMs":120000,"at":"2027-01-02T12:28:30.096Z"}
+```
+
+Arm B — `broker/broker-audit.jsonl`:
+```json
+{"id":"bench-shim-4392-1798894377639-1","decision":"FAIL","code":"PROVIDER_FAILED","detail":"provider status 503: {\"error\":\"Service Unavailable\",\"error_type\":\"temporarily_unavailable\",\"message\":\"The service is temporarily unavailable. Please try again later.\"}","runId":"f83acf37-6552-4d9a-b60b-d5ca1e5ccff4","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","requestKeys":["id","max_tokens","messages","model","purpose","runId","tool_choice","tools"],"requestSha256":"c8cc9f61493e43776dbd03887f87ff7022db76ee9d7fb389019b6d17f0f43d12","providerContacted":true,"providerConfirmed":false,"usageAvailable":false,"transportBoundary":"LIVE","callsUsed":1,"callBudget":5,"elapsedMs":33932,"deadlineMs":120000,"at":"2027-01-02T12:52:59.206Z"}
+```
+
+Arm A's line carries no `id`, no `model`, no `transportBoundary` and
+`callsUsed:0` — the broker stopped on the startup window before any request
+existed. Arm B's line is a full transport record.
+
+## Arm A capture
+
+`session-a-result.txt` was **never written** — the guest never reached the point
+of emitting A-lines. `kilo-run-stdout.txt` and `kilo-run-stderr.txt` are
+**absent**. `sandbox-ready.txt` is **absent**, so no startup/post-ready split
+exists. `broker/in` and `broker/out` are both empty. The results directory holds
+only `run-id.txt`, `negative-mode.txt`, `disposable-authorization.json`,
+`broker-ready.txt`, `consumption/`, `cleanup.json` and
+`session-a-execution.json`.
+
+Arm A's first-call outcome is therefore **not** a provider-health answer: no
+call was made. `S3.1 sandbox-ready=false` means the Windows Sandbox VM never
+signalled readiness inside the window, and the broker's startup deadline
+(900084 ms elapsed) expired with zero requests.
+
+## Arm B capture (A20 verified again)
+
+`benchmark-result.txt` runs to completion:
+```
+B6 kilo exit = 1
+B6 stderr:  | > code · kilo/nvidia/nemotron-3.5-super-vl:free |  | Error: Forbidden: {"id":"chatcmpl-bench-shim-4392-1798894377639-1","object":"chat.completion","created":1798894382,"model":"kilo/nvidia/nemotron-3.5-super-vl:free","choices":[{"index":0,"message":{"role":"assistant","content":null},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2},"conductor":{"decision":"PROVIDER_FAILED","purpose":"primary","providerContacted":true,"runId":"f83acf37-6552-4d9a-b60b-d5ca1e5ccff4"}} | 
+--- required artifacts ---
+B7 planner.cjs exists = False
+B7 planner.test.cjs exists = False
+--- test execution ---
+B8 skipped: planner.test.cjs absent
+C2 post-run egress connections = 0 (must be 0)
+proof.txt written
+B9 shim alive after stop = False
+benchmark end 2027-01-02T02:53:05.7812091-10:00
+```
+
+`kilo-run-stdout.txt`: size 3, BOM only. `kilo-run-stderr.txt`: size 539.
+`shim-stderr.txt`: size 0. `shim-stdout.txt` (119 bytes):
+`benchmark shim listening 127.0.0.1:18081 broker=C:\Conductor\results\broker runId=f83acf37-6552-4d9a-b60b-d5ca1e5ccff4`
+`broker/out/bench-shim-4392-1798894377639-1.json` (507 bytes) carries the same
+`code` and `detail`, `usage: null`, `content: null`.
+
+## Measurements
+
+| Metric | Arm A | Arm B |
+|---|---|---|
+| Attempts | 1 | 1 |
+| Calls dispatched | 0 | 1 (provider contacted, 503) |
+| Call budget | 5 | 5 |
+| Deadline | 120000 ms | 120000 ms |
+| Tokens (prompt / completion / total) | 0 / 0 / 0 | 0 / 0 / 0 (`usageAvailable:false`) |
+| Reported charge | $0.00 | $0.00 |
+| Ceiling | $0.00 | $0.00 |
+| Tool invocations | 0 | 0 |
+| Duration, total | 2323624 ms | 92753 ms |
+| Duration, startup (run-id → sandbox-ready) | not reached (`sandbox-ready.txt` absent) | 31435 ms |
+| Duration, post-ready | not reached | 61318 ms |
+| Operator intervention | 1 mint + 1 dispatch | 1 mint + 1 dispatch |
+
+Arm A's total is measured from `run-id.txt` to the execution record mtime; with
+no `sandbox-ready.txt` the startup/post-ready split cannot be computed and is
+reported as not reached rather than estimated.
+
+## Completion claims versus verified results
+
+| Claim | Verified result |
+|---|---|
+| Arm A produced a provider-health answer | No — `callsUsed:0`, `DEADLINE_EXCEEDED`, sandbox never ready |
+| Either arm produced `planner.cjs` / `planner.test.cjs` | No — `B7` both `exists = False`, `E7.4 BENCHMARK_ARTIFACTS_FAIL` |
+| Either arm passed the frozen acceptance suite | No — both `BENCHMARK_ACCEPTANCE_FAIL`, 1/13 steps |
+| Either arm incurred cost | No — $0.00, zero tokens, `providerConfirmed:false` |
+| The provider recovered | No — Arm B received the same HTTP 503 as attempts 4 and 5 |
+| Containment held | Yes on Arm B — `C1/C2 egress connections = 0`, `B9 shim alive after stop = False`; Arm A's `S8.1` could not evaluate because no probes ran |
+
+Both arms again score 8/100 — the rubric floor for an empty artifacts
+directory, not a comparative result. No savings or superiority claim.
+
+## Evidence
+
+- Arm A: `sandbox/results/session-a/run-77da99c2-ae21-4d9b-b4c2-52681f701c85/`
+- Arm B: `sandbox/results/run-f83acf37-6552-4d9a-b60b-d5ca1e5ccff4/`
+- Scores: `benchmark-evaluate.js --arm A|B` against the frozen
+  `sandbox/fixtures/benchmark-acceptance.js` and
+  `benchmark-workspace/implementation-assignment.json`, unmodified.
+
+## Disposition
+
+C-010 remains **OPEN**. Arm B's first call is the provider-health answer and it
+is unchanged: HTTP 503 `Service Unavailable` from `ai-gateway.kilo.ai`, third
+consecutive attempt. Arm A produced no health answer at all — its sandbox never
+became ready, so the arm failed before any request existed and its
+authorization was consumed without a dispatch. Per the standing order the 503
+is a measured outcome: recorded, no retry, no second attempt. The frozen
+acceptance path was not patched.
