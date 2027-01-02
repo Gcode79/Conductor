@@ -703,6 +703,25 @@ Operator authorization: "Authorized, to continue autonomously"
   `sandbox-ready`. Measured outcomes, not retry triggers. C-010 stays
   OPEN; remaining blocker is `allows=0 of 1` on both arms, a shared
   harness/transport condition. No savings or superiority claim.
+- C-010 attempt 3 return (2027-01-02, `2e67caf0`): timing stack fixed.
+  Targeted suites 36 tests / 36 pass / 0 fail. Pricing re-checked fresh
+  before each mint (`cc34bc69...dfcb9` to `2027-01-02T10:55:05.640Z`;
+  financial `8657ee50...4ff2c` unchanged), no refresh. Arm B dispatched
+  first (`4f8a2c61...`), Arm A after the attempt-2 artifact expired at
+  `07:58:08.589Z` (`3cdf2290...`). One dispatch per arm, no retries, no
+  hand-edits. Both consumed their authorization and both were denied
+  before dispatch: Arm A `SESSION_A_CONTAINMENT_FAIL` (25/26,
+  `S5.2 allows=0 of 1`, broker `DENIED_BEFORE_DISPATCH`, `callsUsed:1`,
+  `elapsedMs:429417`, `transportBoundary:LIVE`, `providerContacted:false`,
+  exit 1); Arm B `BENCHMARK_SANDBOX_FAIL` (21/30, `E0.5
+  TASK_NOT_AUTHORIZED`, `E4.1 benchmark-done=null`, `E5.1 audit
+  entries=0`, `E5.2 allows=0 of 0`, `E6.1-E6.4`, `E7.4`, exit 1, no
+  `broker-audit.jsonl` written). Both scored 8/100 — rubric floor for an
+  empty artifacts dir. 0 calls, 0 tokens, $0.00; durations 527999 ms (A)
+  / 444636 ms (B), startup 221075 ms / 208617 ms separated at
+  `sandbox-ready`. Timing starvation is fixed (transport now `LIVE`);
+  remaining blocker is `DENIED_BEFORE_DISPATCH`. C-010 stays OPEN; no
+  savings or superiority claim.
 - C-101 licensing: HELD — all-rights-reserved posture retained per the
   standing operator working direction until C-010 evidence supports a
   product/license decision. The generic Step 6 authorization names no

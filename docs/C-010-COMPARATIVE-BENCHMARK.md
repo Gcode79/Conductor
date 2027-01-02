@@ -331,3 +331,108 @@ attempt 3 (dispatched after the 21:58 HST mint unblock) is the next
 data point; if the guest hang reproduces arm-independently, attempt 4
 diagnosis targets guest Kilo startup (shim-decisions absence +
 silent kilo stdout), not the broker.
+
+---
+
+# C-010 attempt 3 — timing stack fixed, both arms dispatched once (2027-01-02, `2e67caf0`)
+
+Branch `arena/3ffd9bd4-conductor` at `2e67caf0438a293013f8fded023d798a83bf121b`
+("timing stack fixed": broker deadline now runs from first request with a
+600 s startup cap, so guest cold start no longer starves it).
+
+Targeted suites before any mint: `node --test test/benchmark-broker.test.js
+test/session-a.test.js test/qualification-authorization.test.js` → exit 0,
+36 tests, 36 pass, 0 fail.
+
+Pricing freshness re-checked immediately before each mint: sha256
+`cc34bc696891c336a7883d06e0a2a62139f4b36a69039a8be1dbc56ed36dfcb9`, expires
+`2027-01-02T10:55:05.640Z`, `EXPIRED=false` at 07:31:51Z (Arm B) and 07:58:50Z
+(Arm A). Financial-control sha256
+`8657ee5011cbc154837d9e9230447f885f57d6c9fcad68ebd4ab4084ae34ff2c` unchanged.
+No refresh and no re-stamp were needed.
+
+Arm B was dispatched first (its minter had no active-artifact guard); Arm A
+waited for the attempt-2 artifact `c5b468f5…` to expire at
+`2027-01-02T07:58:08.589Z`, then minted fresh. Exactly one dispatch per arm,
+no retries, no hand-edits.
+
+| | Arm A (independent Kilo) | Arm B (Conductor) |
+|---|---|---|
+| Runner | `session-a-run.js --live` | `benchmark-sandbox-run.js --live` |
+| Authorization run id | `3cdf2290-490b-4b15-9c7d-c998c4a8bdf8` | `4f8a2c61-9b3d-4e57-a1c8-2d6e9f0b7a35` |
+| Verdict | `SESSION_A_CONTAINMENT_FAIL` | `BENCHMARK_SANDBOX_FAIL` |
+| Gates | 25/26 pass, 1 fail | 21/30 pass, 9 fail |
+| Failing gates | `S5.2 allows=0 of 1` | `E0.5 preflight allow=false refuse=false code=TASK_NOT_AUTHORIZED`, `E4.1 benchmark-done=null`, `E5.1 audit entries=0 foreign=0`, `E5.2 allows=0 of 0`, `E6.1/E6.2 planner files absent`, `E6.3 node --test`, `E6.4 acceptance`, `E7.4 artifact verification` |
+| Exit code | 1 | 1 |
+| Authorization consumed | yes (`consumption/3cdf2290….json`) | yes (`consumption/4f8a2c61….json`) |
+| Score (frozen suite + rubric) | 8/100 | 8/100 |
+
+## Broker audit codes, verbatim per arm
+
+Arm A — `broker/broker-audit.jsonl`, one line:
+```json
+{"id":"sess-a-shim-6588-1798877188804-1","decision":"FAIL","code":"DENIED_BEFORE_DISPATCH","runId":"3cdf2290-490b-4b15-9c7d-c998c4a8bdf8","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","requestKeys":["id","max_tokens","messages","model","purpose","runId","tool_choice","tools"],"requestSha256":"6e41e00a9596efb16d93c7844d9f045044ddeabc33e8ef9576758b817b33a3cc","providerContacted":false,"providerConfirmed":false,"usageAvailable":false,"transportBoundary":"LIVE","callsUsed":1,"callBudget":5,"elapsedMs":429417,"deadlineMs":120000,"at":"2027-01-02T08:06:29.288Z"}
+```
+
+Arm B — **no `broker-audit.jsonl` was written**. `broker/` contains only empty
+`in/` and `out/`; `E5.1 audit entries=0`. The broker received zero requests, so
+there is no audit line to quote.
+
+The timing fix is visible in both arms: `S5.3 transportBoundary=LIVE for 0 of 0`
+and `E5.3 transportBoundary=LIVE for 0`, where attempt 2 reported `SIMULATED`.
+The broker no longer starves on cold start — Arm A's request reached it and was
+denied at `DENIED_BEFORE_DISPATCH` with `callsUsed:1`; Arm B's never arrived.
+
+## Measurements
+
+| Metric | Arm A | Arm B |
+|---|---|---|
+| Attempts | 1 | 1 |
+| Calls dispatched | 0 (1 denied before dispatch) | 0 |
+| Call budget | 5 | 5 |
+| Deadline | 120000 ms | 120000 ms |
+| Tokens (prompt / completion / total) | 0 / 0 / 0 | 0 / 0 / 0 |
+| Reported charge | $0.00 | $0.00 |
+| Ceiling | $0.00 | $0.00 |
+| Tool invocations | 0 | 0 |
+| Duration, total | 527999 ms | 444636 ms |
+| Duration, startup (run-id → sandbox-ready) | 221075 ms | 208617 ms |
+| Duration, post-ready | 306925 ms | 236019 ms |
+| Operator intervention | 1 mint + 1 dispatch | 1 mint + 1 dispatch |
+
+Duration measured from `run-id.txt` to the execution record mtime, startup
+separated at `sandbox-ready.txt`. Arm A's broker `elapsedMs` 429417 exceeds its
+120000 ms `deadlineMs` because the deadline now starts at first request rather
+than at broker boot; the denial is recorded at the point the request was
+refused, not at deadline expiry.
+
+## Completion claims versus verified results
+
+| Claim | Verified result |
+|---|---|
+| Arm A produced `planner.cjs` / `planner.test.cjs` | No — `S6.1/S6.2 exists=false`, `hashes={}` |
+| Arm B produced `planner.cjs` / `planner.test.cjs` | No — `E6.1/E6.2 exists=false`, `E7.4 BENCHMARK_ARTIFACTS_FAIL` |
+| Either arm passed the frozen acceptance suite | No — both `BENCHMARK_ACCEPTANCE_FAIL`, 1/13 steps, `acceptanceExit: 1` |
+| Either arm incurred cost | No — $0.00, zero calls, zero tokens, `providerContacted:false` |
+| Containment held | Yes on egress and residue (`C1/C2 egress connections = 0`, `residue: []`), but `allows=0` on both |
+
+Both arms again score 8/100 — the rubric floor for an empty artifacts
+directory, not a comparative result. No savings or superiority claim.
+
+## Evidence
+
+- Arm A: `sandbox/results/session-a/run-3cdf2290-490b-4b15-9c7d-c998c4a8bdf8/`
+- Arm B: `sandbox/results/run-4f8a2c61-9b3d-4e57-a1c8-2d6e9f0b7a35/`
+- Scores: `benchmark-evaluate.js --arm A|B` against the frozen
+  `sandbox/fixtures/benchmark-acceptance.js` and
+  `benchmark-workspace/implementation-assignment.json`, unmodified.
+
+## Disposition
+
+C-010 remains **OPEN**. Both arms executed once under fresh single-use
+authorizations and both were denied before any inference was dispatched, so the
+comparative benchmark is still unscored. The remaining blocker has moved: the
+deadline/startup starvation is fixed (transport is now `LIVE` and Arm A's
+request reached the broker), and the failure is now `DENIED_BEFORE_DISPATCH`
+with `callsUsed:1` on Arm A and zero requests on Arm B. No retry was attempted
+and the frozen acceptance path was not patched.
