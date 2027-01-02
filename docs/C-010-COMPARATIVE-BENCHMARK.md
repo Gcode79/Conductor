@@ -946,3 +946,38 @@ today, and no retry was attempted. The harness blockers of attempts 1–4 are al
 cleared — run-id binding, timing starvation, the transport qualification gate,
 and Arm B's guest-side hang. The remaining blocker is upstream provider
 availability, not Conductor. The frozen acceptance path was not patched.
+
+## Attempt-5 disposition — attempt 6 gated on a provider-health probe
+
+Attempt 5 is the first attempt in which every Conductor-side mechanism
+performed as designed on both arms simultaneously: the benchmark-mode
+transport gate admitted both payloads (A18), audit lines carried the
+provider `detail` (A19 — both `provider status 503 ...
+temporarily_unavailable`), and Arm B's guest completed its entry with
+B6 + stream files recorded (A20; 24/30 gates, `E5.1 entries=1`).
+Both dispatches then failed identically upstream: HTTP 503
+`Service Unavailable` / `temporarily_unavailable` from
+`ai-gateway.kilo.ai` for `kilo/nvidia/nemotron-3.5-super-vl:free` —
+Arm A at 12:08 AM HST Jan 2, Arm B at 12:16 AM HST Jan 2, about an
+hour after Arm A's identical attempt-4 rejection. This is the
+trace-A12 signature (Step 4 attempt 4): transient provider outage,
+with recovery observed there on a later attempt. No Conductor defect
+remains open (A14–A20 fixed and live-verified); both arms 8/100 at
+$0.00; C-010 OPEN; consumed authorizations `c211e28e…` / `0e7689ee…`
+never reused.
+
+Attempt 6 is **not** authorized as an immediate re-dispatch. Gate, in
+order: (1) runbook Step-4 pricing refresh + financial re-stamp
+(pricing expired 12:55 AM HST Jan 2; record new shas; never mint on
+expired evidence); (2) exactly ONE r46 proof dispatch as a
+provider-health probe under its own fresh qualification
+authorization — `CORRELATED` means the provider is healthy and
+attempt 6 proceeds on the standing terms (fresh mints, one dispatch
+per arm, $0.00 ceiling, no retries); a probe 503 means the outage
+persists — park C-010 and re-probe no more often than once per
+calendar day (HST) unless the coordinator directs otherwise. The
+probe's authorization is consumed by the probe alone (single-use
+honored; no reuse for the benchmark). Rationale: a benchmark attempt
+on a down provider burns ~30 min of PC time to re-learn the same
+503; the single-call proof probe answers the same question
+definitively (same endpoint/model/route) at minimal cost.

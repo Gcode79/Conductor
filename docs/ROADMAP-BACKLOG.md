@@ -207,6 +207,14 @@ financial controls, authorization, trust anchors).
   recorded, no second attempt today. All harness blockers from attempts 1-4 are
   cleared; the remaining blocker is upstream provider availability. C-010 stays
   OPEN; no savings or superiority claim.
+- Attempt 6 gate 2027-01-02 (coordinator disposition over attempt 5): all
+  Conductor defects A14–A20 closed and live-verified; sole blocker is the
+  upstream 503 `temporarily_unavailable` (A12 signature, both arms, attempts
+  4+5). No immediate re-dispatch: Step-4 pricing refresh + re-stamp first
+  (evidence expired 12:55 AM HST Jan 2), then exactly one r46 proof dispatch
+  as a health probe under its own authorization — CORRELATED authorizes
+  attempt 6 on standing terms; probe 503 parks C-010 with ≤daily re-probes.
+  C-010 OPEN; both arms 8/100 at $0.00.
 - Attempt 4 addendum 2027-01-02 (diagnosis over `2aeb20ee`): trace A19 —
   benchmark-broker audit lines dropped transport `detail`, so Arm A's
   `PROVIDER_FAILED` reason is not in the quoted record (fast ~1.7 s rejection,
