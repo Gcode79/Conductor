@@ -355,3 +355,49 @@ unsplash.com/photos/K7OUs6y_cm8). Unsplash+ premium repair frames were
 rejected on license. Captures additionally require browser tooling
 absent from the Kilo env (no Playwright/Puppeteer) — operator-side
 install or manual capture is an operator decision.
+
+### Round 11 completion (2027-01-02, operator PC)
+
+Replacement executed per B13 and graded. Facts (operator-PC receipts,
+attested by the local agent; captures/probes live in the untracked
+`work/` staging on that machine):
+
+- Photo: “Man repairing Android smartphone” by Clint Bustrillos
+  (Unsplash License) — HTTP 200, JPEG 329,736 B, 1200×2133, embedded
+  as downloaded (under the 400KB budget; no re-encode).
+- Candidate: `749eae36…` base → embedded final sha256
+  `0c8a29e96ed1f4ea3b49bcf87b7ef054604d95023233b8ad4c907b1a59b0857e`
+  (501,942 B; worktree `index.html` identical). Remote srcset/sizes
+  deleted; 1200×800 attrs + fetchpriority=high + eager kept.
+- Alt rewritten from the sighted frame (the dispatched alt claimed
+  "precision tools" / "replace a smartphone screen" — neither is in
+  the frame): *"Man repairing a disassembled Android smartphone,
+  holding its exposed circuit board and battery over a cluttered
+  workbench with tools and cables"*. Figcaption: `Photo by Clint
+  Bustrillos via Unsplash (Unsplash License)`.
+- Lint receipt: `--lint-file --single-file --specimen
+  --hero-archetype local-service --intent booking` → exit 0,
+  failures `[]` (placeholder-contact specimen warning only).
+- Captures: 66 PNGs (32 candidate + 32 baseline at 375/768/1440/1920
+  × 8 sections + 1023/1024 hero pair). Probes: 16 pinned, all pass
+  (`hero:photo-loaded` naturalWidth 1200/complete/isDataUri;
+  `hero:primary-cta` exact reassure match; `nav:instant-arrival`
+  bookingTop 0; contrast:faint-text ratio 4.92).
+- Checker bundle: exit 0, `ok:true`, all seven checks true
+  (identity/diffMap/captures/freshness/cssContrast/premiumLint/
+  verdictConsistent); `verdict: null` in the bundle JSON (no
+  `--build-report --verdict accept` run yet — the ok bundle is the
+  gate receipt; sealing the report verdict is part of Step 6
+  recording). Warnings: visual-diff-zero on unmapped non-hero
+  sections (expected), placeholder-contact specimen warning.
+  Agent note: manifest gained `"singleFile": true, "specimen": true`
+  in the work staging so bundle pins match the lint receipt.
+- Visual grade (agent, from captures): genuine improvement over the
+  v4 baseline at 375/1023/1024/1440/1920 — device mockup + drag
+  handle gone, real photograph in hero; 1023→1024 breakpoint clean.
+  Residual observations (not gate failures): 375px sticky CTA bar
+  overlays the photo mid-frame; portrait source in a 1200×800
+  attribute box renders at natural aspect (not squashed).
+
+Step 5 gate outcome: PASS on mechanical receipts + rendered grade.
+Step 6 recording/decisions remain operator-gated; C-010 stays OPEN.
