@@ -383,6 +383,36 @@ and `E5.3 transportBoundary=LIVE for 0`, where attempt 2 reported `SIMULATED`.
 The broker no longer starves on cold start — Arm A's request reached it and was
 denied at `DENIED_BEFORE_DISPATCH` with `callsUsed:1`; Arm B's never arrived.
 
+## Guest-side capture, verbatim (Arm A)
+
+From `sandbox/results/session-a/run-3cdf2290-490b-4b15-9c7d-c998c4a8bdf8/`,
+quoted as written (BOM stripped, no other edit):
+
+- `session-a-result.txt` line A6: `A6 kilo exit = 1`
+- `kilo-run-stdout.txt`: empty — one blank line, no content
+- `kilo-run-stderr.txt`:
+
+```
+> code · kilo/nvidia/nemotron-3.5-super-vl:free
+
+Error: Forbidden: {"id":"chatcmpl-sess-a-shim-6588-1798877188804-1","object":"chat.completion","created":1798877194,"model":"kilo/nvidia/nemotron-3.5-super-vl:free","choices":[{"index":0,"message":{"role":"assistant","content":null},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2},"conductor":{"decision":"DENIED_BEFORE_DISPATCH","purpose":"primary","providerContacted":false,"runId":"3cdf2290-490b-4b15-9c7d-c998c4a8bdf8"}}
+```
+
+- `broker/shim-decisions.jsonl`: **exists**, 178 bytes, one line:
+
+```json
+{"id":"sess-a-shim-6588-1798877188804-1","action":"forward","code":"FORWARDED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","messageCount":2,"at":"2027-01-02T08:06:28.839Z"}
+```
+
+Arm A's guest therefore started, reached the shim, and the shim forwarded: the
+request was refused by the broker (`DENIED_BEFORE_DISPATCH`, 439 ms later), not
+lost in guest startup. Arm B has no `broker/shim-decisions.jsonl` at all, so the
+arm-independent guest-hang hypothesis stays open for Arm B only.
+
+Suite state after the E0.5 fix: at `d4392dc6` (over `2680e3be`) the same three
+suites report 37 tests, 37 pass, 0 fail, exit 0 — the leaf-module extraction
+added one test. The 36/36 above is the pre-mint run at `2e67caf0`.
+
 ## Measurements
 
 | Metric | Arm A | Arm B |
