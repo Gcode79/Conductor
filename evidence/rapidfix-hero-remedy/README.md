@@ -319,7 +319,10 @@ mechanical gate can verify it).
 
 A working copy of the candidate was remediated sandbox-side:
 `index-9-fixed.html`, sha256 `749eae36a81b3858a01a37293301248d006d6182a00b37de1aae254018d58f6c`
-(62,617 B; original `0937b95d…` unchanged). Fixed: all 18 dead `.ba`
+(62,617 B; original `0937b95d…` unchanged). Tracked copy:
+`index-round11-fixed.html` in this folder (added 2027-01-02 so the
+operator PC can pull it directly; the runbook `work/` staging copy
+stays untracked). Fixed: all 18 dead `.ba`
 CSS rules removed (JS verified byte-identical; the before/after
 slider init is null-guarded on absent elements), and the figcaption
 corrected to the exact asset ID + Unsplash License (false CC0 claim
