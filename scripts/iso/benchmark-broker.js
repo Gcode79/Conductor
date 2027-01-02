@@ -27,6 +27,7 @@ const crypto = require('node:crypto');
 const ROOT = path.resolve(__dirname, '../..');
 const transport = require(path.join(ROOT, 'src/harness/kilo-provider-transport.js'));
 const contract = require(path.join(ROOT, 'sandbox/fixtures/benchmark-shim.js'));
+const { createBrokerClock, transportBoundaryGateOk } = require(path.join(ROOT, 'scripts/iso/benchmark-broker-lib.js'));
 
 const BROKER_DIR = process.env.CONDUCTOR_BROKER_DIR
   ? path.resolve(process.env.CONDUCTOR_BROKER_DIR)
@@ -45,33 +46,7 @@ const STARTED = Date.now();
 
 let callsUsed = 0;
 
-const STARTUP_CAP_MS = Number(process.env.CONDUCTOR_BROKER_STARTUP_CAP_MS || 600000);
-
-// Deadline clock: deadlineMs runs from the first request arrival, not
-// from broker spawn. Guest cold-start latency before that request
-// (sandbox boot tail, synchronous `kilo models`, kilo launch) must not
-// burn the inference budget — both C-010 live arms died this way
-// (broker STOP at spawn+120 s, zero requests drained, guest kilo only
-// just launched). The startup cap bounds idle waiting for request #1.
-function createBrokerClock({ startupCapMs = STARTUP_CAP_MS, deadlineMs = DEADLINE_MS } = {}) {
-  let firstRequestAt = null;
-  return {
-    observeRequest(now, drained) {
-      if (drained > 0 && firstRequestAt === null) firstRequestAt = now;
-    },
-    expired(now, startedAt) {
-      if (firstRequestAt !== null) return now > firstRequestAt + deadlineMs;
-      return now > startedAt + startupCapMs;
-    },
-    remainingMs(now) {
-      if (firstRequestAt === null) return deadlineMs;
-      return Math.max(0, firstRequestAt + deadlineMs - now);
-    },
-    firstRequestAt: () => firstRequestAt
-  };
-}
-
-const clock = createBrokerClock();
+const clock = createBrokerClock({ deadlineMs: DEADLINE_MS });
 
 function audit(entry) {
   fs.appendFileSync(AUDIT, JSON.stringify(entry) + '\n', 'utf8');
@@ -81,15 +56,6 @@ function elapsedMs() {
   return Date.now() - STARTED;
 }
 
-// Transport-boundary gate for the runners' S5.3/E5.3 checks: offline runs
-// must be SIMULATED (fixture transport), live runs must be LIVE (real
-// dispatch, no fixture). Zero allows pass vacuously — the refusal itself
-// is recorded by S5.2/E5.2. (Previously both gates demanded SIMULATED
-// unconditionally, so a successful live allow would have failed them.)
-function transportBoundaryGateOk(allows, live) {
-  const expected = live ? 'LIVE' : 'SIMULATED';
-  return allows.every((e) => e.transportBoundary === expected);
-}
 
 function writeOut(id, body) {
   fs.writeFileSync(path.join(OUT_DIR, `${id}.json`), JSON.stringify(body, null, 2), 'utf8');

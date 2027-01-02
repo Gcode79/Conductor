@@ -23,6 +23,7 @@ must be indexed in this document in the same commit
 | `benchmark-artifact-verify.js` | Benchmark artifact verification (r49). Integrates the existing protected verifier into the benchmark artifact … |
 | `benchmark-artifacts.js` | Benchmark artifact store (F-03 / HOUSEKEEPING H6). Historical benchmark trial outputs (`evidence/benchmark-run… |
 | `benchmark-authorize.js` | Benchmark live authorization minting (r49). Mints ONE single-use authorization for ONE benchmark run. It is an… |
+| `benchmark-broker-lib.js` | Shared benchmark-broker helpers (deadline clock, transport-boundary gate); leaf module with no shim/transport requires — runners load this, never the broker script (shim load-order trap). |
 | `benchmark-broker.js` | Benchmark-specific inference broker. The frozen r46 broker (scripts/iso/file-broker.js, sha ab3f2899…) gates e… |
 | `benchmark-execute.js` | Benchmark execution entry point for the governed Kilo session. This is the entry point the session configurati… |
 | `benchmark-sandbox-run.js` | Benchmark sandbox orchestrator (r49). Runs the benchmark assignment through the qualified r46 Windows Sandbox … |

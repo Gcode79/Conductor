@@ -133,7 +133,7 @@ test('session A: live gate accepts a correctly minted authorization, rejects tam
 });
 
 test('broker transport-boundary gate follows live mode (S5.3/E5.3 fix)', () => {
-  const { transportBoundaryGateOk } = require('../scripts/iso/benchmark-broker');
+  const { transportBoundaryGateOk } = require('../scripts/iso/benchmark-broker-lib');
   assert.strictEqual(transportBoundaryGateOk([], true), true);
   assert.strictEqual(transportBoundaryGateOk([{ transportBoundary: 'SIMULATED' }], false), true);
   assert.strictEqual(transportBoundaryGateOk([{ transportBoundary: 'LIVE' }], true), true);

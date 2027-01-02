@@ -307,3 +307,27 @@ from first request; a slow provider can still deadline-refuse
 mid-burst — that would be a measured outcome, recorded as such.
 C-010 remains OPEN pending the PC re-run (freshness gate first:
 pricing evidence expired `2027-01-02T10:55:05.640Z`).
+
+### Attempt-3 Arm B + E0.5 regression (fixed same day)
+
+Arm B (pivoted first, runId `4f8a2c61…`) dispatched once: broker no
+longer starved (`E5.3 transportBoundary=LIVE`), but again zero
+requests arrived and the guest was torn down mid-`kilo run`. A new
+host-side failure surfaced: `E0.5 preflight allow=false
+code=TASK_NOT_AUTHORIZED` — passed in attempt 2, failed now. Root
+cause traced to the boundary-gate fix (`93e19f4d`): runners began
+requiring `benchmark-broker.js` at top level, which transitively loads
+`benchmark-shim.js`; the shim caches its assignment task at load time
+from `CONDUCTOR_BENCHMARK_ASSIGNMENT`, unset at runner load (the
+runner sets it only just before its own E0.5 require) — cached null
+task, every preflight allow rejected. Fix: helpers moved to leaf
+module `scripts/iso/benchmark-broker-lib.js` (no shim/transport
+requires); runners require the leaf only; source assertions pin the
+load order. E0.5-equivalent probe verified sandbox-side.
+
+Still open after attempt 3: guest Kilo produced no shim request in
+attempts 2–3 (silent `kilo run` until guest/host timeout). Arm A
+attempt 3 (dispatched after the 21:58 HST mint unblock) is the next
+data point; if the guest hang reproduces arm-independently, attempt 4
+diagnosis targets guest Kilo startup (shim-decisions absence +
+silent kilo stdout), not the broker.

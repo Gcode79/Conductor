@@ -24,7 +24,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
 const verifier = require(path.join(ROOT, 'src/core/verifier.js'));
-const { transportBoundaryGateOk } = require(path.join(ROOT, 'scripts/iso/benchmark-broker.js'));
+const { transportBoundaryGateOk } = require(path.join(ROOT, 'scripts/iso/benchmark-broker-lib.js'));
 
 const SESSION_NAMES = 'WindowsSandbox|vmwp|vmmemWindowsSandbox';
 const PROTECTED_ANCHOR = 'C:/ProgramData/Conductor/anchor/verifier-registry.anchor.json';

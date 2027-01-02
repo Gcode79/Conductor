@@ -24,7 +24,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '../..');
 const auth = require(path.join(ROOT, 'src/harness/qualification-authorization.js'));
 const wsbGen = require(path.join(ROOT, 'scripts/iso/qualification-wsb.js'));
-const { transportBoundaryGateOk } = require(path.join(ROOT, 'scripts/iso/benchmark-broker.js'));
+const { transportBoundaryGateOk } = require(path.join(ROOT, 'scripts/iso/benchmark-broker-lib.js'));
 
 const SESSION_A_ROOT = path.join(ROOT, 'sandbox/results/session-a');
 const FIXTURES_A = path.join(ROOT, 'sandbox/session-a/fixtures');

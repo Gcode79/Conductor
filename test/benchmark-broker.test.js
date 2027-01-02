@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const { createBrokerClock } = require('../scripts/iso/benchmark-broker');
+const { createBrokerClock } = require('../scripts/iso/benchmark-broker-lib');
 
 const ROOT = path.join(__dirname, '..');
 const TMP = path.join(__dirname, 'fixtures', `tmp-benchmark-broker-${process.pid}`);
@@ -34,6 +34,18 @@ async function waitForFile(file, timeoutMs = 5000) {
 }
 
 describe('benchmark broker deadline clock', () => {
+  it('runners load the leaf lib, never the broker script (shim load-order trap)', () => {
+    // benchmark-broker.js transitively loads benchmark-shim.js, whose
+    // contract caches its assignment task at load time. A runner that
+    // requires the broker at top level poisons its own E0.5 preflight
+    // (observed live in C-010 attempt 3). Runners must require the leaf.
+    for (const f of ['scripts/iso/session-a-run.js', 'scripts/iso/benchmark-sandbox-run.js']) {
+      const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      assert.ok(src.includes("require(path.join(ROOT, 'scripts/iso/benchmark-broker-lib.js'))"), `${f} must require the leaf lib`);
+      assert.ok(!src.includes("require(path.join(ROOT, 'scripts/iso/benchmark-broker.js'))"), `${f} must not require the broker script`);
+    }
+  });
+
   beforeEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
   afterEach(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
