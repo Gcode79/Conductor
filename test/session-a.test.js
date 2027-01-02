@@ -84,16 +84,52 @@ test('session A: shim authorizes the exact prompt and refuses a different one', 
 });
 
 test('session A: live gate refuses without a valid single-use authorization', () => {
+  // The authorization is the source of truth for run identity (C-010 fix):
+  // validateAuthorization takes no expected runId; main() adopts the
+  // artifact's UUID-shaped runId and this verifier MAC-checks it.
   const runId = '11111111-2222-4333-8444-555555555555';
-  assert.strictEqual(validateAuthorization(path.join(ROOT, 'no-such-auth.json'), runId).code, 'AUTHORIZATION_UNREADABLE');
+  assert.strictEqual(validateAuthorization(path.join(ROOT, 'no-such-auth.json')).code, 'AUTHORIZATION_UNREADABLE');
   const dir = path.join(ROOT, 'sandbox/results', `session-a-auth-${process.pid}`);
   fs.mkdirSync(dir, { recursive: true });
   const bad = path.join(dir, 'bad.json');
   fs.writeFileSync(bad, JSON.stringify({ status: 'PENDING', singleUse: true, runId }), 'utf8');
-  assert.strictEqual(validateAuthorization(bad, runId).code, 'AUTHORIZATION_NOT_APPROVED');
-  const wrongRun = path.join(dir, 'wrong-run.json');
-  fs.writeFileSync(wrongRun, JSON.stringify({ status: 'APPROVED', singleUse: true, runId: '99999999-2222-4333-8444-555555555555' }), 'utf8');
-  assert.strictEqual(validateAuthorization(wrongRun, runId).code, 'AUTHORIZATION_RUN_MISMATCH');
+  assert.strictEqual(validateAuthorization(bad).code, 'AUTHORIZATION_NOT_APPROVED');
+  const malformed = path.join(dir, 'malformed.json');
+  fs.writeFileSync(malformed, JSON.stringify({ status: 'APPROVED', singleUse: true, runId: 'not-a-uuid' }), 'utf8');
+  assert.strictEqual(validateAuthorization(malformed).code, 'AUTHORIZATION_RUN_ID_MALFORMED');
+});
+
+test('session A: live gate accepts a correctly minted authorization, rejects tamper and expiry', () => {
+  const authz = require('../src/harness/qualification-authorization');
+  const dir = path.join(ROOT, 'sandbox/results', `session-a-auth-ok-${process.pid}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const key = crypto.randomBytes(32);
+  const keyPath = path.join(dir, 'auth.key');
+  fs.writeFileSync(keyPath, key);
+  const runId = '11111111-2222-4333-8444-555555555555';
+  const base = {
+    artifact: 'kilo-anonymous-qualification-authorization', schemaVersion: 1,
+    runId, status: 'APPROVED', routeId: authz.ROUTE_ID, providerModelId: authz.PROVIDER_MODEL,
+    endpoint: authz.ENDPOINT, maxCalls: authz.MAX_CALLS, deadlineMs: authz.DEADLINE_MS,
+    singleUse: true, maxCostUsd: 0,
+    approvedAt: new Date(Date.now() - 60000).toISOString(),
+    expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    pricingArtifact: 'evidence/kilo-anonymous-pricing.json',
+    pricingArtifactSha256: 'a'.repeat(64), nonce: 'b'.repeat(64)
+  };
+  const sign = (obj) => crypto.createHmac('sha256', key).update(authz.canonical(obj)).digest('hex');
+  const file = path.join(dir, 'auth.json');
+  fs.writeFileSync(file, JSON.stringify({ ...base, mac: sign(base) }), 'utf8');
+  const ok = validateAuthorization(file, keyPath);
+  assert.strictEqual(ok.code, 'AUTHORIZATION_OK');
+  assert.strictEqual(ok.authorization.runId, runId);
+  const tampered = path.join(dir, 'tampered.json');
+  fs.writeFileSync(tampered, JSON.stringify({ ...base, maxCalls: 4, mac: sign(base) }), 'utf8');
+  assert.strictEqual(validateAuthorization(tampered, keyPath).code, 'AUTHORIZATION_MAC_INVALID');
+  const expired = { ...base, expiresAt: new Date(Date.now() - 60000).toISOString() };
+  const expiredFile = path.join(dir, 'expired.json');
+  fs.writeFileSync(expiredFile, JSON.stringify({ ...expired, mac: sign(expired) }), 'utf8');
+  assert.strictEqual(validateAuthorization(expiredFile, keyPath).code, 'AUTHORIZATION_EXPIRED');
 });
 
 test('session A: verdict never enforces completion, only containment', () => {

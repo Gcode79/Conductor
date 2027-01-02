@@ -82,6 +82,14 @@ financial controls, authorization, trust anchors).
   5 calls / 120 s per arm, $0.00 ceiling, ten calls maximum); execution
   dispatched to the operator-PC extension environment. C-010 remains OPEN
   until both arms are scored by the frozen acceptance suite and rubric.
+- Status note 2027-01-02 (later): first execution attempt refused BOTH
+  arms pre-dispatch at $0 cost (record: `docs/C-010-COMPARATIVE-BENCHMARK.md`) —
+  runners self-minted run ids no minted authorization could carry, and the
+  minter omitted fields Arm A's verifier required while the loader schema
+  forbade them. FIXED 2027-01-02: runners adopt the authorization's runId
+  (MAC still gates dispatch); `singleUse`/`maxCostUsd` are schema-required
+  and emitted by all builders; old-schema artifacts invalidated (fresh mint
+  required). Battery 1222/1213/0/9. C-010 OPEN pending PC re-run.
 - Execution note 2027-01-02 (both arms dispatched, neither executed): at
   `b87cb715`, freshness gate passed (pricing `cc34bc69...dfcb9` fresh until
   `2027-01-02T10:55:05.640Z`; financial `8657ee50...4ff2c` matched). Arm A

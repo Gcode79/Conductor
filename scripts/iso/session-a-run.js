@@ -50,8 +50,11 @@ const LIVE = process.argv.includes('--live');
 
 // Live authorization is validated against the same route, model, endpoint,
 // budget, deadline, cost and MAC contract Session B uses. Session A never mints
-// one; it only accepts an operator-minted single-use artifact.
-function validateAuthorization(file, runId) {
+// one; it only accepts an operator-minted single-use artifact. The
+// authorization is the source of truth for run identity: main() adopts its
+// runId (naming only); this verifier shape-checks it and MAC-verifies before
+// any dispatch. keyPath is injectable for tests; production uses the fixed path.
+function validateAuthorization(file, keyPath = auth.KEY_PATH) {
   let a;
   try {
     a = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -60,7 +63,7 @@ function validateAuthorization(file, runId) {
   }
   if (a.status !== 'APPROVED') return { ok: false, code: 'AUTHORIZATION_NOT_APPROVED' };
   if (a.singleUse !== true) return { ok: false, code: 'AUTHORIZATION_NOT_SINGLE_USE' };
-  if (a.runId !== runId) return { ok: false, code: 'AUTHORIZATION_RUN_MISMATCH' };
+  if (typeof a.runId !== 'string' || !auth.UUID_V4.test(a.runId)) return { ok: false, code: 'AUTHORIZATION_RUN_ID_MALFORMED' };
   if (a.routeId !== auth.ROUTE_ID) return { ok: false, code: 'AUTHORIZATION_ROUTE_MISMATCH' };
   if (a.providerModelId !== auth.PROVIDER_MODEL) return { ok: false, code: 'AUTHORIZATION_MODEL_MISMATCH' };
   if (a.endpoint !== auth.ENDPOINT) return { ok: false, code: 'AUTHORIZATION_ENDPOINT_MISMATCH' };
@@ -70,7 +73,7 @@ function validateAuthorization(file, runId) {
   if (!a.expiresAt || Date.parse(a.expiresAt) <= Date.now()) return { ok: false, code: 'AUTHORIZATION_EXPIRED' };
   const copy = { ...a };
   delete copy.mac;
-  const expected = crypto.createHmac('sha256', fs.readFileSync(auth.KEY_PATH))
+  const expected = crypto.createHmac('sha256', fs.readFileSync(keyPath))
     .update(auth.canonical(copy)).digest('hex');
   if (a.mac !== expected) return { ok: false, code: 'AUTHORIZATION_MAC_INVALID' };
   return { ok: true, code: 'AUTHORIZATION_OK', authorization: a };
@@ -117,7 +120,13 @@ function verdictFor(list, negative) {
 }
 
 function main() {
-  const runId = crypto.randomUUID();
+  // Adopt the operator authorization's runId as the run identity when live
+  // (peek only; S0.6 MAC-verifies before consumption/dispatch). Offline
+  // runs self-mint. Previously the runner self-minted and then demanded the
+  // authorization carry that id, so no minted authorization could ever bind
+  // (C-010 pre-dispatch refusal defect, 2027-01-02).
+  const authFile = LIVE ? arg('--authorization', null) : null;
+  const runId = (authFile && auth.peekAuthorizationRunId(authFile)) || crypto.randomUUID();
   const resultsDir = wsbGen.resultsDirFor(runId, SESSION_A_ROOT);
   fs.mkdirSync(resultsDir, { recursive: true });
 
@@ -141,6 +150,8 @@ function main() {
     endpoint: auth.ENDPOINT,
     maxCalls: auth.MAX_CALLS,
     deadlineMs: auth.DEADLINE_MS,
+    singleUse: true,
+    maxCostUsd: 0,
     approvedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + 3600000).toISOString(),
     pricingArtifact: 'evidence/kilo-anonymous-pricing.json',
@@ -168,8 +179,7 @@ function main() {
     process.exit(code);
   };
   if (LIVE) {
-    const authFile = arg('--authorization', null);
-    const v = authFile ? validateAuthorization(authFile, runId) : { ok: false, code: 'AUTHORIZATION_REQUIRED' };
+    const v = authFile ? validateAuthorization(authFile) : { ok: false, code: 'AUTHORIZATION_REQUIRED' };
     record('S0.6', v.ok, `live authorization code=${v.code}`);
     if (!v.ok) emit('SESSION_A_AUTHORIZATION_REFUSED', 2);
     const c = consume(authFile, runId, resultsDir);

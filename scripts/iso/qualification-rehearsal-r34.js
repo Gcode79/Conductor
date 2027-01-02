@@ -51,6 +51,8 @@ function makeAuthorization(dir, overrides = {}) {
     endpoint: auth.ENDPOINT,
     maxCalls: auth.MAX_CALLS,
     deadlineMs: auth.DEADLINE_MS,
+    singleUse: true,
+    maxCostUsd: 0,
     approvedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + 3600000).toISOString(),
     pricingArtifact: 'evidence/kilo-anonymous-pricing.json',

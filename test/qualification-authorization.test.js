@@ -35,6 +35,8 @@ function baseArtifact(over = {}) {
     endpoint: auth.ENDPOINT,
     maxCalls: 5,
     deadlineMs: 120000,
+    singleUse: true,
+    maxCostUsd: 0,
     approvedAt: '2026-12-24T10:00:00Z',
     expiresAt: '2026-12-24T12:00:00Z',
     pricingArtifact: 'evidence/kilo-anonymous-pricing.json',
@@ -66,6 +68,16 @@ test('authorization: valid artifact loads and authorizes', () => {
   assert.strictEqual(r.ok, true);
   assert.strictEqual(r.code, 'AUTHORIZED');
   assert.strictEqual(r.runId, RUN_ID);
+});
+
+test('authorization: peekAuthorizationRunId adopts only UUID-shaped runIds and never throws', () => {
+  const dir = tmpdir();
+  const { artifactPath } = writeArtifact(dir, baseArtifact());
+  assert.strictEqual(auth.peekAuthorizationRunId(artifactPath), RUN_ID);
+  const badPath = path.join(dir, 'bad.json');
+  fs.writeFileSync(badPath, JSON.stringify({ runId: 'not-a-uuid' }));
+  assert.strictEqual(auth.peekAuthorizationRunId(badPath), null);
+  assert.strictEqual(auth.peekAuthorizationRunId(path.join(dir, 'missing.json')), null);
 });
 
 test('authorization: missing key fails closed', () => {
@@ -134,6 +146,8 @@ test('authorization: route, model, endpoint and limit bindings enforced', () => 
     [{ endpoint: 'https://evil.example/api/v1' }, 'AUTHORIZATION_ENDPOINT'],
     [{ maxCalls: 6 }, 'AUTHORIZATION_LIMITS'],
     [{ deadlineMs: 120001 }, 'AUTHORIZATION_LIMITS'],
+    [{ singleUse: false }, 'AUTHORIZATION_LIMITS'],
+    [{ maxCostUsd: 1 }, 'AUTHORIZATION_LIMITS'],
     [{ pricingArtifact: 'C:\\tmp\\x.json' }, 'AUTHORIZATION_PRICING_PATH'],
     [{ runId: 'not-a-uuid' }, 'AUTHORIZATION_RUN_ID'],
     [{ status: 'PENDING' }, 'AUTHORIZATION_STATUS']
@@ -302,6 +316,8 @@ test('mint: minted artifact loads, authorizes once, and replay is refused', () =
   const loaded = auth.loadAuthorization({ nowMs: NOW, artifactPath, keyPath });
   assert.strictEqual(loaded.ok, true);
   assert.strictEqual(loaded.auth.pricingArtifactSha256, crypto.createHash('sha256').update('{"fixture":true}').digest('hex'));
+  assert.strictEqual(loaded.auth.singleUse, true); // runner-verifier fields are schema-required (C-010 fix)
+  assert.strictEqual(loaded.auth.maxCostUsd, 0);
   assert.strictEqual(auth.authorizeOnce({ nowMs: NOW, artifactPath, keyPath, consumeDir }).ok, true);
   assert.strictEqual(auth.authorizeOnce({ nowMs: NOW, artifactPath, keyPath, consumeDir }).code, 'AUTHORIZATION_REPLAY');
   // The consumed runId can never be re-minted, even after expiry.

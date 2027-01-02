@@ -34,6 +34,8 @@ function artifact(dir, over = {}) {
     endpoint: auth.ENDPOINT,
     maxCalls: 5,
     deadlineMs: 120000,
+    singleUse: true,
+    maxCostUsd: 0,
     approvedAt: '2026-12-24T10:00:00Z',
     expiresAt: '2026-12-24T12:00:00Z',
     pricingArtifact: 'evidence/kilo-anonymous-pricing.json',

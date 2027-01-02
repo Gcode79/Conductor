@@ -48,7 +48,7 @@ const AUTHORIZATION = arg('--authorization', null);
 
 // Live dispatch is refused unless a fresh single-use benchmark authorization is
 // supplied and consumed. The offline path never reaches this function.
-function loadLiveAuthorization(file, runId) {
+function loadLiveAuthorization(file) {
   if (!file) return { ok: false, code: 'MISSING_AUTHORIZATION', reason: '--authorization is required with --live' };
   let parsed;
   try {
@@ -61,7 +61,7 @@ function loadLiveAuthorization(file, runId) {
   }
   if (parsed.status !== 'APPROVED') return { ok: false, code: 'NOT_APPROVED', reason: `status=${parsed.status}` };
   if (parsed.singleUse !== true) return { ok: false, code: 'NOT_SINGLE_USE', reason: 'singleUse must be true' };
-  if (parsed.runId !== runId) return { ok: false, code: 'RUN_ID_MISMATCH', reason: `authorization runId=${parsed.runId}` };
+  if (typeof parsed.runId !== 'string' || !auth.UUID_V4.test(parsed.runId)) return { ok: false, code: 'RUN_ID_MALFORMED', reason: `authorization runId=${parsed.runId}` };
   if (parsed.routeId !== auth.ROUTE_ID) return { ok: false, code: 'ROUTE_MISMATCH', reason: `routeId=${parsed.routeId}` };
   if (parsed.providerModelId !== auth.PROVIDER_MODEL) return { ok: false, code: 'MODEL_MISMATCH', reason: `providerModelId=${parsed.providerModelId}` };
   if (parsed.endpoint !== auth.ENDPOINT) return { ok: false, code: 'ENDPOINT_MISMATCH', reason: `endpoint=${parsed.endpoint}` };
@@ -108,7 +108,12 @@ function stopPid(pid) {
   return String(r.stdout || '').trim();
 }
 
-const runId = crypto.randomUUID();
+// Adopt the operator authorization's runId as the run identity when live
+// (peek only; E0.6 MAC-verifies before consumption/dispatch). Offline runs
+// self-mint. Previously the runner self-minted and then demanded the
+// authorization carry that id, so no minted authorization could ever bind
+// (C-010 pre-dispatch refusal defect, 2027-01-02).
+const runId = (LIVE && AUTHORIZATION && auth.peekAuthorizationRunId(AUTHORIZATION)) || crypto.randomUUID();
 const resultsDir = wsbGen.resultsDirFor(runId);
 fs.mkdirSync(resultsDir, { recursive: true });
 
@@ -125,6 +130,8 @@ const payload = {
   endpoint: auth.ENDPOINT,
   maxCalls: auth.MAX_CALLS,
   deadlineMs: auth.DEADLINE_MS,
+  singleUse: true,
+  maxCostUsd: 0,
   approvedAt: new Date(now).toISOString(),
   expiresAt: new Date(now + 3600000).toISOString(),
   pricingArtifact: 'evidence/kilo-anonymous-pricing.json',
@@ -171,7 +178,7 @@ record('E0.5', preflightAllow.ok === true && preflightRefuse.ok === false,
 // E0.6 — live dispatch requires a fresh single-use authorization.
 let liveAuthorization = null;
 if (LIVE) {
-  const loaded = loadLiveAuthorization(AUTHORIZATION, runId);
+  const loaded = loadLiveAuthorization(AUTHORIZATION);
   record('E0.6', loaded.ok, `live authorization ${loaded.code}${loaded.reason ? ' :: ' + loaded.reason : ''}`);
   if (!loaded.ok) {
     const failedLive = steps.filter((s) => !s.ok).length;

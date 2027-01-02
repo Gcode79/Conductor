@@ -110,3 +110,35 @@ savings claim and no superiority claim is made or implied. Re-running
 requires the run-id binding defect to be fixed and reviewed first; the
 authorizations minted for this attempt were never consumed and expire
 2027-01-02T06:52Z.
+
+## Fix (2027-01-02, sandbox branch arena/3ffd9bd4-conductor)
+
+Root cause had two halves: (1) both runners self-minted a run id and
+then required the operator authorization to carry it — unsatisfiable;
+(2) the qualification minter omitted `singleUse`/`maxCostUsd` that
+Arm A's verifier required, while the adapter loader's exact-key
+schema forbade adding them (mint self-check passed, runner gate
+refused). Fix:
+
+- **Authorization is the run identity.** Both runners adopt the
+  authorization's UUID-shaped runId at entry (`peekAuthorizationRunId`,
+  naming only — MAC verification still gates consumption/dispatch).
+  Results dir and consumption marker bind to the authorized run;
+  replay of the same artifact lands in the same dir and is refused
+  `ALREADY_CONSUMED`. Verifiers shape-check runId
+  (`AUTHORIZATION_RUN_ID_MALFORMED` / `RUN_ID_MALFORMED`) instead of
+  equality against a self-minted id.
+- **One schema.** `singleUse: true` and `maxCostUsd: 0` are now
+  required keys in `qualification-authorization` (`REQUIRED_KEYS` +
+  `AUTHORIZATION_LIMITS` enforcement), emitted by the operator minter
+  and every disposable-payload builder (session-a, benchmark,
+  qualification-run paths, e2e r37/r38, rehearsal r34). Old-schema
+  artifacts fail `AUTHORIZATION_SCHEMA` by design — fresh mint required.
+- **Tests:** session-A gate accepts a correctly minted artifact and
+  rejects tamper (`AUTHORIZATION_MAC_INVALID`) / expiry; schema
+  mutations for both new fields; mint emits both fields; peek
+  adoption unit tests. Battery 1222 tests / 1213 pass / 0 fail.
+
+C-010 remains OPEN pending operator-PC re-run with fresh mints under
+the same acceptance constraints. No live dispatch occurred in the fix
+or its tests.

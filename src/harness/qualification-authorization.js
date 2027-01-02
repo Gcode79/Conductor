@@ -28,8 +28,9 @@ const DEADLINE_MS = 120000;
 
 const REQUIRED_KEYS = Object.freeze([
   'artifact', 'schemaVersion', 'runId', 'status', 'routeId', 'providerModelId',
-  'endpoint', 'maxCalls', 'deadlineMs', 'approvedAt', 'expiresAt',
-  'pricingArtifact', 'pricingArtifactSha256', 'nonce', 'mac'
+  'endpoint', 'maxCalls', 'deadlineMs', 'singleUse', 'maxCostUsd',
+  'approvedAt', 'expiresAt', 'pricingArtifact', 'pricingArtifactSha256',
+  'nonce', 'mac'
 ]);
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
@@ -68,6 +69,7 @@ function validateShape(auth) {
   if (auth.endpoint !== ENDPOINT) return 'AUTHORIZATION_ENDPOINT';
   if (auth.maxCalls !== MAX_CALLS) return 'AUTHORIZATION_LIMITS';
   if (auth.deadlineMs !== DEADLINE_MS) return 'AUTHORIZATION_LIMITS';
+  if (auth.singleUse !== true || auth.maxCostUsd !== 0) return 'AUTHORIZATION_LIMITS';
   if (typeof auth.pricingArtifact !== 'string' || auth.pricingArtifact !== 'evidence/kilo-anonymous-pricing.json') {
     return 'AUTHORIZATION_PRICING_PATH';
   }
@@ -157,6 +159,20 @@ function authorizeOnce(opts = {}) {
   return consume(loaded.runId, opts);
 }
 
+// Naming-only peek: returns the authorization's runId when UUID-shaped,
+// else null. Runners adopt it as the run identity BEFORE verification so
+// results/consumption bind to the authorized run; MAC/expiry/shape
+// verification (loadAuthorization / runner gates) still decides whether
+// dispatch may proceed. Never throws. (C-010 run-id binding fix.)
+function peekAuthorizationRunId(file) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return typeof parsed.runId === 'string' && UUID_V4.test(parsed.runId) ? parsed.runId : null;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   ARTIFACT_PATH,
   KEY_PATH,
@@ -167,6 +183,8 @@ module.exports = {
   MAX_CALLS,
   DEADLINE_MS,
   REQUIRED_KEYS,
+  UUID_V4,
+  peekAuthorizationRunId,
   canonical,
   parseStrictDate,
   validateShape,

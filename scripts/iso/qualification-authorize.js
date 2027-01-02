@@ -77,6 +77,8 @@ function mintAuthorization({
     endpoint: auth.ENDPOINT,
     maxCalls: auth.MAX_CALLS,
     deadlineMs: auth.DEADLINE_MS,
+    singleUse: true,
+    maxCostUsd: 0,
     approvedAt: new Date(nowMs).toISOString(),
     expiresAt: new Date(nowMs + VALIDITY_MS).toISOString(),
     pricingArtifact: 'evidence/kilo-anonymous-pricing.json',
