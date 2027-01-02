@@ -165,4 +165,43 @@ describe('evidence index P1 prototype (isolated fixtures)', () => {
     const v2 = spawnSync(process.execPath, [SCRIPT, 'verify', '--store', store], { encoding: 'utf8' });
     assert.equal(v2.status, 1, v2.stdout);
   });
+
+  it('--tracked-only scopes generation/verify to git-tracked files (dirty-tree scratch excluded)', (t) => {
+    const gitVersion = spawnSync('git', ['--version'], { encoding: 'utf8' });
+    if (gitVersion.error || gitVersion.status !== 0) { t.skip('git unavailable'); return; }
+    const gitRoot = path.join(TMP, 'gitroot');
+    const store = path.join(TMP, 'gitstore');
+    fs.mkdirSync(path.join(gitRoot, 'sub'), { recursive: true });
+    fs.writeFileSync(path.join(gitRoot, 'a.txt'), 'alpha\n');
+    fs.writeFileSync(path.join(gitRoot, 'sub', 'b.txt'), 'beta\n');
+    fs.writeFileSync(path.join(gitRoot, '.gitignore'), 'ignored.txt\n');
+    const git = (args) => {
+      const r = spawnSync('git', args, { cwd: gitRoot, encoding: 'utf8' });
+      assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+    };
+    git(['init', '-q']);
+    git(['add', '-A']);
+    // Untracked + ignored scratch present in the fat tree must not index.
+    fs.writeFileSync(path.join(gitRoot, 'untracked.txt'), 'scratch\n');
+    fs.writeFileSync(path.join(gitRoot, 'ignored.txt'), 'scratch\n');
+    const pub = publishIndex({ root: gitRoot, storeDir: store, trackedOnly: true });
+    assert.deepEqual(pub.doc.entries.map((e) => e.path), ['.gitignore', 'a.txt', 'sub/b.txt']);
+    const v = verifyIndex({ storeDir: store, root: gitRoot, trackedOnly: true });
+    assert.equal(v.ok, true, JSON.stringify(v));
+    assert.deepEqual(v.warnings, []);
+    // CLI parity: verify --tracked-only exits 0 on the dirty tree.
+    const cli = spawnSync(process.execPath, [SCRIPT, 'verify', '--store', store, '--root', gitRoot, '--tracked-only'], { encoding: 'utf8' });
+    assert.equal(cli.status, 0, cli.stdout + cli.stderr);
+  });
+
+  it('--tracked-only fails closed outside a git worktree', () => {
+    // Repo-local dir with an invalid .git file: git ls-files fails
+    // (exit 128), so collection throws. (os.tmpdir() would be denied
+    // by the contained battery's permission model.)
+    const outside = path.join(TMP, 'nogit');
+    fs.mkdirSync(outside, { recursive: true });
+    fs.writeFileSync(path.join(outside, 'a.txt'), 'alpha\n');
+    fs.writeFileSync(path.join(outside, '.git'), 'not-a-gitfile\n');
+    assert.throws(() => buildIndexDoc({ root: outside, trackedOnly: true }), /--tracked-only requires a git worktree/);
+  });
 });

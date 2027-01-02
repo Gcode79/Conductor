@@ -127,7 +127,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/iso/evidence-index.js verify --allow-real-root --root evidence --store evidence/index
+          node scripts/iso/evidence-index.js verify --allow-real-root --root evidence --store evidence/index --tracked-only
 
       - name: node --check every source file
         shell: bash

@@ -34,7 +34,7 @@ must be indexed in this document in the same commit
 | `domain-benchmark-tasks.js` | domain-benchmark-tasks.js — Slice 4 (Track B) per-domain benchmark task definitions: pinned, harness-verified … |
 | `e2e-child.js` | Child process for the end-to-end mock execution. This runs as a REAL spawned process. It has no provider crede… |
 | `e2e-mock-execution.js` | End-to-end mock execution: real spawn, real stdio, real broker, mock provider. Nothing here is injected. The l… |
-| `evidence-index.js` | C-082 P1 prototype: content-addressed evidence index (generate/verify/materialize) over isolated fixture roots; refuses real evidence roots by default (P2 gated). Design: docs/EVIDENCE-INDEX-DESIGN.md. |
+| `evidence-index.js` | C-082 P1 prototype: content-addressed evidence index (generate/verify/materialize) over isolated fixture roots; refuses real evidence roots by default (P2 gated); `--tracked-only` scopes scans to git-tracked files (reproducible publication/CI). Design: docs/EVIDENCE-INDEX-DESIGN.md. |
 | `file-broker.js` | Host-side file-based inference broker for Windows Sandbox qualification. The sandbox has Networking disabled, … |
 | `kilo-config-check.js` | Kilo permission-shape acceptance check. Runs `kilo config check` against each candidate permission shape in an… |
 | `kilo-permission-canary.js` | Kilo permission canary. Drives the real Kilo 7.11.2 permission engine with a loopback mock provider instead of… |

@@ -8,12 +8,18 @@
 // generate/verify/materialize refuse the real repo roots unless
 // --allow-real-root is passed explicitly (the P2 gate decision).
 //
-//   node scripts/iso/evidence-index.js generate    --root <dir> --store <dir> [--commit <sha>] [--tree <sha>] [--manifest <relpath>]...
-//   node scripts/iso/evidence-index.js verify      --store <dir> [--root <dir>]
+//   node scripts/iso/evidence-index.js generate    --root <dir> --store <dir> [--commit <sha>] [--tree <sha>] [--manifest <relpath>]... [--tracked-only]
+//   node scripts/iso/evidence-index.js verify      --store <dir> [--root <dir>] [--tracked-only]
+// --tracked-only scopes the scan to git-tracked files under root (git
+// ls-files, cwd-relative to root): untracked/ignored scratch in a dirty
+// worktree can never enter a published index, so generation is
+// reproducible from any checkout and CI tree-equivalence is exact.
+// Fails closed outside a git worktree.
 //   node scripts/iso/evidence-index.js materialize --store <dir> --dest <empty-or-new-dir>
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { canonical, sha256Bytes } = require('../../src/core/canonical');
 
 const SCHEMA = 'conductor-evidence-index/1';
@@ -42,7 +48,18 @@ function isUnder(child, parent) {
 // Walk a root into sorted entries [{path, sha256, bytes}] with posix
 // relative paths. Store dir (when nested under root) and .git are
 // excluded; symlinks fail closed (the index binds regular-file bytes).
-function scanTree(root, { excludeDir = null } = {}) {
+// Tracked relpaths (posix, relative to root) via git ls-files run in
+// root (output is cwd-relative). Fails closed: any git error throws.
+function collectTrackedPaths(root) {
+  const resolvedRoot = path.resolve(root);
+  const r = spawnSync('git', ['-C', resolvedRoot, 'ls-files'], { encoding: 'utf8' });
+  if (r.error || r.status !== 0) {
+    throw new Error(`evidence-index: --tracked-only requires a git worktree at ${resolvedRoot} (${r.error ? r.error.message : (r.stderr || '').trim()})`);
+  }
+  return new Set(r.stdout.split('\n').filter(Boolean).map((p) => p.split(path.sep).join('/')));
+}
+
+function scanTree(root, { excludeDir = null, onlyPaths = null } = {}) {
   const resolvedRoot = path.resolve(root);
   const entries = [];
   const walk = (dir) => {
@@ -56,9 +73,11 @@ function scanTree(root, { excludeDir = null } = {}) {
         if (excludeDir && path.resolve(full) === path.resolve(excludeDir)) continue;
         walk(full);
       } else if (dent.isFile()) {
+        const rel = toPosix(path.relative(resolvedRoot, full));
+        if (onlyPaths && !onlyPaths.has(rel)) continue;
         const bytes = fs.readFileSync(full);
         entries.push({
-          path: toPosix(path.relative(resolvedRoot, full)),
+          path: rel,
           sha256: sha256Bytes(bytes),
           bytes: bytes.length
         });
@@ -70,8 +89,8 @@ function scanTree(root, { excludeDir = null } = {}) {
   return entries;
 }
 
-function buildIndexDoc({ root, sourceCommit = null, sourceTree = null, runManifests = [], excludeDir = null }) {
-  const entries = scanTree(root, { excludeDir });
+function buildIndexDoc({ root, sourceCommit = null, sourceTree = null, runManifests = [], excludeDir = null, trackedOnly = false }) {
+  const entries = scanTree(root, { excludeDir, onlyPaths: trackedOnly ? collectTrackedPaths(root) : null });
   const blobs = {};
   for (const e of entries) {
     const b = blobs[e.sha256] || (blobs[e.sha256] = { bytes: e.bytes, paths: [] });
@@ -101,9 +120,9 @@ function writeAtomic(file, bytes) {
 
 // Publish blobs, then the index, then the CURRENT pointer (the single
 // commit point). Existing blobs are immutable and never rewritten.
-function publishIndex({ root, storeDir, sourceCommit = null, sourceTree = null, runManifests = [] }) {
+function publishIndex({ root, storeDir, sourceCommit = null, sourceTree = null, runManifests = [], trackedOnly = false }) {
   const store = path.resolve(storeDir);
-  const built = buildIndexDoc({ root, sourceCommit, sourceTree, runManifests, excludeDir: store });
+  const built = buildIndexDoc({ root, sourceCommit, sourceTree, runManifests, excludeDir: store, trackedOnly });
   for (const entry of built.doc.entries) {
     const src = path.join(path.resolve(root), entry.path);
     const dest = path.join(store, blobRelPath(entry.sha256));
@@ -135,7 +154,7 @@ function resolveDigest(storeDir, indexDigest) {
 // Verification = recomputation (design §4). Collects failures with
 // codes; never trusts filenames. With root: also bindings + tree
 // equivalence. Without root: internal + blob checks only.
-function verifyIndex({ storeDir, root = null, indexDigest = null }) {
+function verifyIndex({ storeDir, root = null, indexDigest = null, trackedOnly = false }) {
   const failures = [];
   const warnings = [];
   const digest = resolveDigest(storeDir, indexDigest);
@@ -211,7 +230,7 @@ function verifyIndex({ storeDir, root = null, indexDigest = null }) {
         }
       }
     }
-    const actual = scanTree(resolvedRoot, { excludeDir: storeDir }).map((e) => e.path);
+    const actual = scanTree(resolvedRoot, { excludeDir: storeDir, onlyPaths: trackedOnly ? collectTrackedPaths(resolvedRoot) : null }).map((e) => e.path);
     for (const p of actual) if (!indexedPaths.has(p)) warnings.push({ code: 'UNINDEXED_PATH', detail: p });
   }
   return { ok: failures.length === 0, digest, failures, warnings };
@@ -247,7 +266,7 @@ function materializeIndex({ storeDir, destDir, indexDigest = null }) {
 }
 
 function parseArgs(argv) {
-  const out = { command: argv[0] || null, manifest: [], allowRealRoot: false };
+  const out = { command: argv[0] || null, manifest: [], allowRealRoot: false, trackedOnly: false };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--root') out.root = argv[++i];
@@ -258,6 +277,7 @@ function parseArgs(argv) {
     else if (a === '--manifest') out.manifest.push(argv[++i]);
     else if (a === '--index') out.index = argv[++i];
     else if (a === '--allow-real-root') out.allowRealRoot = true;
+    else if (a === '--tracked-only') out.trackedOnly = true;
     else throw new Error(`evidence-index: unknown argument ${a}`);
   }
   return out;
@@ -268,7 +288,7 @@ function main(argv = process.argv.slice(2)) {
   if (args.command === 'generate') {
     if (!args.root || !args.store) throw new Error('generate requires --root and --store');
     assertNotRealRoot(args.root, args.allowRealRoot);
-    const r = publishIndex({ root: args.root, storeDir: args.store, sourceCommit: args.commit || null, sourceTree: args.tree || null, runManifests: args.manifest });
+    const r = publishIndex({ root: args.root, storeDir: args.store, sourceCommit: args.commit || null, sourceTree: args.tree || null, runManifests: args.manifest, trackedOnly: args.trackedOnly });
     console.log(JSON.stringify({
       digest: r.digest,
       entries: r.doc.entries.length,
@@ -281,7 +301,7 @@ function main(argv = process.argv.slice(2)) {
   if (args.command === 'verify') {
     if (!args.store) throw new Error('verify requires --store');
     if (args.root) assertNotRealRoot(args.root, args.allowRealRoot);
-    const r = verifyIndex({ storeDir: args.store, root: args.root || null, indexDigest: args.index || null });
+    const r = verifyIndex({ storeDir: args.store, root: args.root || null, indexDigest: args.index || null, trackedOnly: args.trackedOnly });
     console.log(JSON.stringify(r, null, 2));
     return r.ok ? 0 : 1;
   }
@@ -291,7 +311,7 @@ function main(argv = process.argv.slice(2)) {
     console.log(JSON.stringify(r));
     return 0;
   }
-  throw new Error('usage: evidence-index <generate|verify|materialize> --root <dir> --store <dir> [--dest <dir>] [--commit <sha>] [--tree <sha>] [--manifest <relpath>]...');
+  throw new Error('usage: evidence-index <generate|verify|materialize> --root <dir> --store <dir> [--dest <dir>] [--commit <sha>] [--tree <sha>] [--manifest <relpath>]... [--tracked-only]');
 }
 
 if (require.main === module) {
@@ -305,5 +325,5 @@ if (require.main === module) {
 
 module.exports = {
   SCHEMA, scanTree, buildIndexDoc, publishIndex, verifyIndex, materializeIndex,
-  assertNotRealRoot, parseArgs, blobRelPath
+  assertNotRealRoot, parseArgs, blobRelPath, collectTrackedPaths
 };
