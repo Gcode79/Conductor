@@ -20,7 +20,7 @@ const { assemblePrompt, dedupePromptSections } = require('./prompt');
 const { canonical } = require('./canonical');
 const { createLedger } = require('./ledger');
 const { resolveContainment, wrapAdapter } = require('./containment-gate');
-const { planSteps, validateLanes, validatePhaseGates, dispatchGateViolation, ROLE_ACTION } = require('./planner');
+const { planSteps, validateLanes, validatePhaseGates, validateSkillEvaluation, dispatchGateViolation, normalizeScope, ROLE_ACTION } = require('./planner');
 const { emptyMetrics, validateBudgets, normalizeAdapterResult, diagnoseFailure } = require('./runtime-support');
 
 
@@ -208,15 +208,28 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
 
   // 2. Capability discovery.
   const match = capability.matchCapabilities({ text });
+  // Planning-phase skill evaluation (operator directive 2027-01-02,
+  // SOP-06 §6): every available skill is evaluated against the intent
+  // at the premium availability standard before selection — a matched
+  // skill whose playbook is SOP-06 §5-non-conformant is unavailable,
+  // excluded here with its reason recorded, never dispatched.
+  const skillEval = capability.evaluateCapabilities({ text });
+  const premiumSkillIds = new Set(skillEval.selectedIds);
+  const selectedCaps = match.selected.filter((c) => premiumSkillIds.has(c.id));
+  for (const c of match.selected) {
+    if (!premiumSkillIds.has(c.id)) {
+      reasons.push(`planning evaluation: capability ${c.id} matched intent but is unavailable at the premium standard (playbook non-conformant, SOP-06 §5) - excluded from selection`);
+    }
+  }
   const direct = classification.verificationDepth === 'none';
-  if (match.selected.length === 0 && !direct) {
+  if (selectedCaps.length === 0 && !direct) {
     // Autonomous remedy (operator directive 2026-12-28): a routing miss is
     // not a dead end. Proceed with a generic workflow composed from the
     // classification-required roles; every step remains individually
     // policy-authorized at dispatch, so the fallback widens nothing. The
     // evidence gate then rests on accountability + reviewer success (no
     // capability contracts selected), which is recorded here for audit.
-    const why = match.rejectReason || 'no capability satisfies intent';
+    const why = match.rejectReason || (match.selected.length > 0 ? 'no conformant capability satisfies intent' : 'no capability satisfies intent');
     reasons.push(`${why} - capability fallback: proceeding with generic workflow under per-step authorization`);
     diagnoses.push(diagnoseFailure({ code: 'CAPABILITY_FALLBACK', stepId: 'plan', role: 'Conductor', retryable: false }));
   }
@@ -233,11 +246,30 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   }
 
   // 3. Team composition: union of intent roles + capability roles, deduplicated.
-  const team = [...new Set([...classification.requiredRoles, ...match.selected.flatMap((c) => c.requiredRoles)])].sort();
+  const team = [...new Set([...classification.requiredRoles, ...selectedCaps.flatMap((c) => c.requiredRoles)])].sort();
 
   // 4. Plan and schedule.
-  const steps = planSteps({ classification, capabilities: match.selected, text, lanes });
+  const steps = planSteps({ classification, capabilities: selectedCaps, text, lanes });
   for (const step of steps) { step.contextId = resolvedContextId; step.domainId = resolvedDomainId; }
+  // Planning-phase resource evaluation (operator directive 2027-01-02):
+  // each step's provisioned resources are decided here, on the plan —
+  // lane steps receive only the policy resources inside their write
+  // scope; other steps receive the full policy scope. Dispatch
+  // provisions exactly this evaluated set (planned.resources), so the
+  // premium resource standard is set at planning and consumed, not
+  // recomputed, in every later phase.
+  const policyResources = Array.isArray(policy.allowedResources) ? policy.allowedResources : [];
+  for (const step of steps) {
+    if (!step.scope) {
+      if (policyResources.length > 0) step.resources = [...policyResources];
+      continue;
+    }
+    const scope = normalizeScope(step.scope);
+    step.resources = policyResources.filter((r) => {
+      const nr = normalizeScope(r);
+      return nr === scope || nr.startsWith(`${scope}/`);
+    });
+  }
   metrics.workflowSteps = steps.length;
   const dag = scheduler.buildDag(steps);
   if (!dag.ok) {
@@ -296,6 +328,23 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     const limit = roles.ROLES[role]?.resourceLimits?.maxCalls;
     if (limit !== undefined && count > limit) {
       premiumReasons.push(`premium gate infeasible: ${role} plan needs ${count} calls but role budget is ${limit}`);
+    }
+  }
+  // Skill-evaluation integrity + premium availability of every bound
+  // skill (SOP-06 §6): the evaluation record must ride the plan, and a
+  // bound playbook must be SOP-06 §5-conformant — checked pre-spend so
+  // a non-conformant method can never reach dispatch.
+  premiumReasons.push(...validateSkillEvaluation(steps).map((i) => `premium gate missing: ${i}`));
+  for (const s of steps) {
+    if (!s.capabilityId) continue;
+    const full = capability.DESCRIPTORS.find((c) => c.id === s.capabilityId);
+    if (!full) {
+      premiumReasons.push(`premium gate: step ${s.id} binds unknown capability ${s.capabilityId}`);
+      continue;
+    }
+    const pbIssues = capability.validatePlaybook(full);
+    if (pbIssues.length > 0) {
+      premiumReasons.push(`premium gate: bound capability ${s.capabilityId} playbook non-conformant (SOP-06 §5): ${pbIssues[0]}`);
     }
   }
   if (premiumReasons.length > 0) {
@@ -609,7 +658,8 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
           lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null,
           candidateHash,
           workspace,
-          allowedResources: Array.isArray(policy?.allowedResources) ? policy.allowedResources : [],
+          allowedResources: Array.isArray(planned.resources) ? planned.resources : (Array.isArray(policy?.allowedResources) ? policy.allowedResources : []),
+          skillEvaluation: planned.skillEvaluation || null,
           priorArtifacts: attemptArtifacts,
           refuteTargets: role === 'Verifier' && lastRejectionGrounds ? lastRejectionGrounds.findings : [],
           previousAttempt: tryNo === 0 ? null : lastStepFailure
@@ -629,7 +679,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
               invocationId: `${stepId}-try${dispatchAttempt}`,
               identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
               capabilityId: planned.capabilityId || 'direct',
-              inputs: { candidateHash, text, workspace, prompt: promptText, provisioned: assembled.provisioned, context: assembled.context, domain: assembled.domain, ruleset: assembled.ruleset, lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt }
+              inputs: { candidateHash, text, workspace, prompt: promptText, provisioned: assembled.provisioned, context: assembled.context, domain: assembled.domain, ruleset: assembled.ruleset, lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt, ...(planned.skillEvaluation ? { skillEvaluation: planned.skillEvaluation } : {}) }
             }, budgets.deadlineMs);
           } finally {
             inFlightDispatches -= 1;
@@ -909,4 +959,4 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   return finish(finalOutcome || 'failed');
 }
 
-module.exports = { runWorkflow, ROLE_ACTION, planSteps, validateLanes, validatePhaseGates, dispatchGateViolation, normalizeAdapterResult };
+module.exports = { runWorkflow, ROLE_ACTION, planSteps, validateLanes, validatePhaseGates, validateSkillEvaluation, dispatchGateViolation, normalizeAdapterResult };

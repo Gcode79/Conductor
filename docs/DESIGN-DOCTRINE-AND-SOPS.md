@@ -600,7 +600,20 @@ implemented at the named seam — never scattered ad hoc through step bodies.
    capabilities attach to the steps that need them automatically (SOP-03
    §6): Conductor's deterministic selection provisions skills, tools, and
    resources by default on every run. A user NEVER has to name a skill to
-   have it used.
+   have it used. **Planning-phase evaluation (operator directive,
+   2027-01-02):** selection is an evaluation, not a lookup — at planning,
+   Conductor evaluates every available skill against the task at the
+   premium standard (tag relevance, role fit, SOP-06 §5 playbook
+   conformance; a non-conformant playbook makes the skill unavailable,
+   excluded with reason recorded) and evaluates each step's resources
+   against policy scope (lane steps receive only in-scope resources).
+   The per-step evaluation record (`skillEvaluation`: candidates ranked
+   by role fit then relevance, disposition + reason each) and the
+   evaluated resource set ride the plan; dispatch provisions exactly
+   that evaluated selection, the prompt states it, and the premium
+   feasibility gate verifies evaluation integrity pre-spend — so the
+   premium standard set at planning is the one consumed in every
+   execution phase.
 
 7. **Leadership inheritance (operator directive, 2026-12-28).** For every
    task, the dispatched agent inherits the leading role in that field:

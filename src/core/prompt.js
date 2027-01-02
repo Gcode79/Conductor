@@ -86,7 +86,7 @@ function renderLeadershipBlock(role, descriptor, leadership) {
     leadership.authorityNote;
 }
 
-function assemblePrompt({ role, stepId, taskText, capability = null, context = null, domain = null, lane = null, candidateHash = null, workspace = null, allowedResources = [], priorArtifacts = [], refuteTargets = [], previousAttempt = null }) {
+function assemblePrompt({ role, stepId, taskText, capability = null, context = null, domain = null, lane = null, candidateHash = null, workspace = null, allowedResources = [], priorArtifacts = [], refuteTargets = [], previousAttempt = null, skillEvaluation = null }) {
   const contract = ROLES[role];
   if (!contract) throw new TypeError(`assemblePrompt: unknown role "${role}"`);
 
@@ -159,6 +159,7 @@ function assemblePrompt({ role, stepId, taskText, capability = null, context = n
       'Attached automatically — use without asking; never request tools or skills by name.\n' +
       `Tools available to ${role}: ${tools.join(', ')}\n` +
       `Skills attached for this step: ${skillsLine}\n` +
+      (skillEvaluation ? `Skill evaluation (planning): ${skillEvaluation.selected || 'none'} selected for ${role} from ${skillEvaluation.candidates.length} evaluated candidate(s) — best-fit carrier preferred; full record rides in dispatch inputs\n` : '') +
       `Operating context: ${contextRef ? `${contextRef.id} (v${contextRef.version})` : 'none bound to this step'}\n` +
       `Field leadership: ${domainRef ? `${domainRef.id} — ${domainRef.title || `${domainDescriptor.name} leadership`} (v${domainRef.version})` : 'none bound to this step'}\n` +
       `Common ruleset: ${rulesetRef.id} v${rulesetRef.version} (${rulesetRef.ruleCount} rules, attached above)\n` +

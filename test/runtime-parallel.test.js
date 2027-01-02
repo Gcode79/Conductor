@@ -268,6 +268,32 @@ describe('task-set lanes (parallel builder fan-out, quality gates unchanged)', (
     assert.equal(verifier.inputs.lane, null, 'non-lane steps carry no lane');
   });
 
+  it('planning resource evaluation scopes lane provisioning; skill evaluation rides dispatch inputs', async () => {
+    const policy = Object.assign({}, BASE_POLICY, { allowedResources: ['beta-0.2a/synthetic/**', 'src/auth/**', 'src/api/**', 'shared/**'] });
+    const seen = [];
+    const inner = createMockAdapter({ scenarioMap: {} });
+    const capturing = { execute: async (req) => { seen.push(req); return inner.execute(req); } };
+    const r = await runtime.runWorkflow({
+      runId: `parallel-eval-${++runSeq}`,
+      text: 'implement a small parser function',
+      policy,
+      ledgerDir: DIR,
+      adapterFactory: () => capturing,
+      candidateHash: 'candidate-A',
+      budgets: { maxAttempts: 2, maxCorrections: 2 },
+      lanes: LANES
+    });
+    assert.equal(r.outcome, 'accepted', r.reasons.join(' | '));
+    const byStep = Object.fromEntries(seen.map((q) => [q.identity.stepId, q]));
+    assert.deepEqual(byStep['s1-auth'].inputs.provisioned.resources, ['src/auth/**'], 'auth lane provisioned only its in-scope policy resources');
+    assert.deepEqual(byStep['s1-api'].inputs.provisioned.resources, ['src/api/**'], 'api lane provisioned only its in-scope policy resources');
+    assert.deepEqual(byStep['ar1'].inputs.provisioned.resources, ['beta-0.2a/synthetic/**', 'src/auth/**', 'src/api/**', 'shared/**'], 'non-lane steps keep full policy scope');
+    assert.equal(byStep['s1-auth'].inputs.skillEvaluation.selected, 'implementation');
+    assert.equal(byStep['s1-api'].inputs.skillEvaluation.selected, null);
+    assert.equal(byStep['s1-api'].inputs.skillEvaluation.candidates[0].disposition, 'bound-elsewhere');
+    assert.ok(byStep['s1-auth'].inputs.prompt.includes('Skill evaluation (planning): implementation selected for Builder'), 'evaluation threaded into the execution prompt');
+  });
+
   it('a failed lane fails the run closed: verifier/reviewer never dispatch', async () => {
     const inner = createMockAdapter({ scenarioMap: {} });
     const seen = [];

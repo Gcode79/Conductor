@@ -136,6 +136,40 @@ function validateCapabilityPlaybooks() {
   return { ok: issues.length === 0, issues };
 }
 
+function matchedTags(descriptor, tokens) {
+  return (descriptor.tags || []).filter((tag) => tokens.some((t) => tagMatches(tag, t)));
+}
+
+// Planning-phase skill evaluation (operator directive 2027-01-02,
+// SOP-06 §6): Conductor evaluates EVERY available skill against the
+// intent before selecting — score by tag overlap, plus the premium
+// availability standard: a playbook must be SOP-06 §5-conformant or
+// the skill is unavailable at planning time, excluded with its reason
+// recorded, instead of failing mid-dispatch. Deterministic: ranked by
+// score desc, then id asc. Selection here feeds planSteps binding;
+// the per-step record (skillEvaluation) rides the plan into dispatch.
+function evaluateCapabilities({ text, descriptors = DESCRIPTORS }) {
+  const tokens = tokenize(text);
+  const ranked = descriptors.map((d) => {
+    const matched = matchedTags(d, tokens);
+    const score = matched.length;
+    const issues = validatePlaybook(d);
+    const conformant = issues.length === 0;
+    let disposition = 'rejected';
+    let reason;
+    if (score === 0) {
+      reason = 'no tag overlap with intent';
+    } else if (!conformant) {
+      reason = `playbook non-conformant (SOP-06 §5): ${issues[0]}`;
+    } else {
+      disposition = 'selected';
+      reason = `matched ${score} tag(s): ${matched.join(', ')}`;
+    }
+    return { id: d.id, score, matchedTags: matched, conformant, disposition, reason };
+  }).sort((a, b) => b.score - a.score || byId(a, b));
+  return { ranked, selectedIds: ranked.filter((r) => r.disposition === 'selected').map((r) => r.id) };
+}
+
 function matchCapabilities({ text }) {
   const tokens = tokenize(text);
   if (tokens.length === 0) {
@@ -149,4 +183,4 @@ function matchCapabilities({ text }) {
   return { selected, omitted };
 }
 
-module.exports = { DESCRIPTORS, listCapabilities, matchCapabilities, descriptorMetadata, loadPlaybook, validatePlaybook, validateCapabilityPlaybooks };
+module.exports = { DESCRIPTORS, listCapabilities, matchCapabilities, evaluateCapabilities, descriptorMetadata, loadPlaybook, validatePlaybook, validateCapabilityPlaybooks };

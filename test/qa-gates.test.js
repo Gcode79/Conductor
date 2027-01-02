@@ -220,3 +220,47 @@ describe('QA phase gates - runtime integration', () => {
     assert.ok(gate && gate.role === 'Verifier' && gate.retryable === true, 'first refusal was retryable within budget');
   });
 });
+
+describe('planning skill evaluation binding (SOP-06 §6)', () => {
+  // capA outranks capB on relevance but requires Verifier, not Builder;
+  // both authorize implement. Best-fit carrier preference must bind
+  // capA to the Verifier step and capB to Builder — the old first-fit
+  // bound capA to Builder (first authorizing step in plan order).
+  const CAP_A = { id: 'cap-a', permittedOperations: ['implement_synthetic', 'verify'], requiredRoles: ['Verifier'], relevance: 9 };
+  const CAP_B = { id: 'cap-b', permittedOperations: ['implement_synthetic'], requiredRoles: ['Builder'], relevance: 1 };
+
+  it('binds each skill to its best-fit carrier step and records the evaluation', () => {
+    const steps = runtime.planSteps({ classification: IMPL_CLASSIFICATION, capabilities: [CAP_A, CAP_B], text: IMPL_TEXT });
+    const builder = steps.find((s) => s.role === 'Builder');
+    const verifier = steps.find((s) => s.role === 'Verifier');
+    assert.equal(builder.capabilityId, 'cap-b');
+    assert.equal(verifier.capabilityId, 'cap-a');
+    assert.equal(builder.skillEvaluation.selected, 'cap-b');
+    const bCands = Object.fromEntries(builder.skillEvaluation.candidates.map((c) => [c.id, c]));
+    assert.equal(bCands['cap-b'].disposition, 'selected');
+    assert.equal(bCands['cap-b'].roleFit, true);
+    assert.equal(bCands['cap-a'].disposition, 'bound-elsewhere');
+    assert.match(bCands['cap-a'].reason, /bound to step v1/);
+    assert.equal(verifier.skillEvaluation.selected, 'cap-a');
+    assert.deepEqual(runtime.validateSkillEvaluation(steps), []);
+  });
+
+  it('steps with no authorizing skill carry no evaluation record', () => {
+    const steps = runtime.planSteps({ classification: IMPL_CLASSIFICATION, capabilities: [], text: IMPL_TEXT });
+    for (const s of steps) assert.equal(s.skillEvaluation, undefined, s.id);
+    assert.deepEqual(runtime.validateSkillEvaluation(steps), []);
+  });
+
+  it('validateSkillEvaluation flags binding without evaluation and mismatched selection', () => {
+    assert.ok(runtime.validateSkillEvaluation([{ id: 's1', role: 'Builder', capabilityId: 'cap-b' }])
+      .some((i) => /without a planning skill evaluation/.test(i)));
+    assert.ok(runtime.validateSkillEvaluation([{
+      id: 's1', role: 'Builder', capabilityId: 'cap-b',
+      skillEvaluation: { selected: 'cap-a', candidates: [{ id: 'cap-b', disposition: 'selected' }] }
+    }]).some((i) => /evaluation selects cap-a but binds cap-b/.test(i)));
+    assert.ok(runtime.validateSkillEvaluation([{
+      id: 's1', role: 'Builder', capabilityId: 'cap-b',
+      skillEvaluation: { selected: 'cap-b', candidates: [{ id: 'cap-b', disposition: 'unbound' }] }
+    }]).some((i) => /disposition is unbound, not selected/.test(i)));
+  });
+});

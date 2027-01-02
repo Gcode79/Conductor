@@ -55,3 +55,40 @@ describe('capability registry (ORC-001 routing)', () => {
     assert.ok(match.rejectReason);
   });
 });
+
+describe('planning skill evaluation (SOP-06 §6, operator directive 2027-01-02)', () => {
+  it('evaluates every available skill with score, matched tags and disposition', () => {
+    const ev = capability.evaluateCapabilities({ text: 'design a landing page with premium visual direction' });
+    assert.equal(ev.ranked.length, capability.listCapabilities().length, 'every available skill evaluated');
+    const top = ev.ranked[0];
+    assert.ok(top.score > 0);
+    assert.equal(top.disposition, 'selected');
+    assert.ok(top.matchedTags.length > 0);
+    assert.match(top.reason, /matched \d+ tag\(s\)/);
+    const scores = ev.ranked.map((r) => r.score);
+    assert.deepEqual(scores, [...scores].sort((a, b) => b - a), 'ranked by score desc');
+    for (const r of ev.ranked) {
+      if (r.disposition !== 'selected') assert.equal(r.reason, 'no tag overlap with intent', r.id);
+    }
+    assert.deepEqual(ev.selectedIds, ev.ranked.filter((r) => r.disposition === 'selected').map((r) => r.id));
+  });
+
+  it('a non-conformant playbook makes a matched skill unavailable, with reason', () => {
+    const good = capability.DESCRIPTORS.find((d) => d.id === 'implementation');
+    const broken = JSON.parse(JSON.stringify(good));
+    broken.playbook.bestPractices = ['only-one'];
+    const evGood = capability.evaluateCapabilities({ text: 'implement a small parser function', descriptors: [good] });
+    assert.equal(evGood.ranked[0].disposition, 'selected');
+    const evBroken = capability.evaluateCapabilities({ text: 'implement a small parser function', descriptors: [broken] });
+    assert.equal(evBroken.ranked[0].disposition, 'rejected');
+    assert.equal(evBroken.ranked[0].conformant, false);
+    assert.match(evBroken.ranked[0].reason, /playbook non-conformant \(SOP-06 §5\)/);
+    assert.deepEqual(evBroken.selectedIds, []);
+  });
+
+  it('is deterministic for identical input', () => {
+    const a = capability.evaluateCapabilities({ text: 'secure the login endpoint' });
+    const b = capability.evaluateCapabilities({ text: 'secure the login endpoint' });
+    assert.deepEqual(a, b);
+  });
+});

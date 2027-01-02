@@ -185,7 +185,6 @@ function planSteps({ classification, capabilities, text = '', lanes = [] }) {
   if (classification.verificationDepth !== 'none') { wanted.add('Verifier'); wanted.add('Reviewer'); }
 
   const steps = [];
-  const bound = new Set();
   // Dependency shape (specialist parallelism): discovery and security
   // review are independent and may run concurrently; the architect builds
   // on discovery AND on security constraints when present, so the plan
@@ -212,21 +211,89 @@ function planSteps({ classification, capabilities, text = '', lanes = [] }) {
   for (const role of ROLE_ORDER.filter((r) => wanted.has(r))) {
     if (role === 'Builder' && lanes.length) {
       for (const lane of lanes) {
-        const laneStep = { id: `s1-${lane.id}`, role, dependsOn: depsFor(role), laneId: lane.id, scope: lane.scope };
-        const cap = caps.find((c) => !bound.has(c.id) && (c.permittedOperations || []).includes(ROLE_ACTION[role]));
-        if (cap) { laneStep.capabilityId = cap.id; bound.add(cap.id); }
-        steps.push(laneStep);
+        steps.push({ id: `s1-${lane.id}`, role, dependsOn: depsFor(role), laneId: lane.id, scope: lane.scope });
       }
       continue;
     }
-    const step = { id: ROLE_STEP_ID[role], role, dependsOn: depsFor(role) };
-    // Each selected capability is bound to the first not-yet-bound step whose
-    // action it authorizes (NEW-1: every capability gets its carrier).
-    const cap = caps.find((c) => !bound.has(c.id) && (c.permittedOperations || []).includes(ROLE_ACTION[role]));
-    if (cap) { step.capabilityId = cap.id; bound.add(cap.id); }
-    steps.push(step);
+    steps.push({ id: ROLE_STEP_ID[role], role, dependsOn: depsFor(role) });
+  }
+  // Skill evaluation + binding (operator directive 2027-01-02, SOP-06 §6):
+  // planning evaluates every selected skill against the steps it could
+  // carry. Caps bind in relevance order (NEW-1: every capability gets
+  // its carrier); the carrier prefers a step whose role the capability
+  // requires — the best-fit step, not merely the first authorizing one.
+  // The per-step skillEvaluation record (candidates ranked by role fit,
+  // then relevance, then id; disposition + reason each) rides the plan
+  // into dispatch and is integrity-checked by the premium gate.
+  const boundTo = new Map();
+  for (const cap of caps) {
+    const carriers = steps.filter((s) => !s.capabilityId && (cap.permittedOperations || []).includes(ROLE_ACTION[s.role]));
+    if (!carriers.length) continue;
+    const carrier = carriers.find((s) => (cap.requiredRoles || []).includes(s.role)) || carriers[0];
+    carrier.capabilityId = cap.id;
+    boundTo.set(cap.id, carrier.id);
+  }
+  const byFit = (role) => (a, b) => {
+    const fit = (c) => ((c.requiredRoles || []).includes(role) ? 1 : 0);
+    return fit(b) - fit(a)
+      || ((b.relevance || 0) - (a.relevance || 0))
+      || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  };
+  for (const step of steps) {
+    const action = ROLE_ACTION[step.role];
+    const candidates = caps.filter((c) => (c.permittedOperations || []).includes(action));
+    if (!candidates.length) continue;
+    step.skillEvaluation = {
+      selected: step.capabilityId || null,
+      candidates: [...candidates].sort(byFit(step.role)).map((c) => {
+        const roleFit = (c.requiredRoles || []).includes(step.role);
+        const here = c.id === step.capabilityId;
+        // No relevance in the record: planning must not depend on
+        // unloaded content, and relevance rides only on matched
+        // metadata — recording it would make metadata and full-
+        // descriptor plans differ (progressive disclosure invariant).
+        return {
+          id: c.id,
+          roleFit,
+          disposition: here ? 'selected' : (boundTo.has(c.id) ? 'bound-elsewhere' : 'unbound'),
+          reason: here
+            ? (roleFit
+              ? `selected: authorizes ${action}; ${step.role} is a required role`
+              : `selected as carrier: authorizes ${action}; no role-fit step remained`)
+            : boundTo.has(c.id) ? `bound to step ${boundTo.get(c.id)}`
+            : `no carrier step remained for ${action}`
+        };
+      })
+    };
   }
   return steps;
 }
 
-module.exports = { planSteps, validateLanes, validatePhaseGates, dispatchGateViolation, PHASE_GATE_PREDECESSORS, normalizeScope, scopesOverlap, ROLE_ACTION, ROLE_ORDER, ROLE_STEP_ID };
+// Premium-gate integrity for the planning skill evaluation: a bound
+// step must carry its evaluation record, the record must name the
+// bound capability as selected, and the bound capability must be
+// among the evaluated candidates. Necessary conditions only — the
+// planner guarantees them by construction; this guards future plan
+// sources (same posture as validatePhaseGates).
+function validateSkillEvaluation(steps = []) {
+  const issues = [];
+  for (const s of steps) {
+    if (!s || !s.role || !s.capabilityId) continue;
+    if (!s.skillEvaluation) {
+      issues.push(`step ${s.id} binds capability ${s.capabilityId} without a planning skill evaluation`);
+      continue;
+    }
+    if (s.skillEvaluation.selected !== s.capabilityId) {
+      issues.push(`step ${s.id} evaluation selects ${s.skillEvaluation.selected} but binds ${s.capabilityId}`);
+    }
+    const win = (s.skillEvaluation.candidates || []).find((c) => c.id === s.capabilityId);
+    if (!win) {
+      issues.push(`step ${s.id} bound capability ${s.capabilityId} was not among evaluated candidates`);
+    } else if (win.disposition !== 'selected') {
+      issues.push(`step ${s.id} bound capability ${s.capabilityId} evaluation disposition is ${win.disposition}, not selected`);
+    }
+  }
+  return issues;
+}
+
+module.exports = { planSteps, validateLanes, validatePhaseGates, validateSkillEvaluation, dispatchGateViolation, PHASE_GATE_PREDECESSORS, normalizeScope, scopesOverlap, ROLE_ACTION, ROLE_ORDER, ROLE_STEP_ID };
