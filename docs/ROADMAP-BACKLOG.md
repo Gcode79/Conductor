@@ -184,6 +184,29 @@ financial controls, authorization, trust anchors).
   outcomes, not retry triggers. C-010 stays OPEN; remaining blockers are
   `PROVIDER_FAILED` on Arm A and zero broker requests on Arm B (guest-side hang,
   arm-specific). No savings or superiority claim.
+- Attempt 5 note 2027-01-02 (`c2f94647`, A19+A20): targeted suites 105 tests /
+  105 pass / 0 fail. Pricing fresh at mint (`cc34bc69...dfcb9` to
+  `2027-01-02T10:55:05.640Z`, 54 min remaining at `10:00:52.456Z`, above the
+  45 min gate), financial `8657ee50...4ff2c` unchanged; no refresh, no re-stamp.
+  One qualification authorization minted after waiting out
+  `AUTHORIZATION_ACTIVE_EXISTS` to `10:00:13.597Z`
+  (`c211e28e-75b9-4d58-ad7a-a22b19d8b301`, expires `11:00:54.063Z`) plus Arm B's
+  benchmark authorization (`0e7689ee-f507-460a-8451-210addaa4c0a`, expires
+  `11:01:00.054Z`). Window guard before Arm B passed on both conditions
+  (authorization 51 min ≥20, pricing 45 min ≥25); no mid-attempt refresh. One
+  dispatch per arm, no retries. Both arms reached the provider and both got
+  HTTP 503: Arm A `SESSION_A_CONTAINMENT_FAIL` (25/26, `S5.2 allows=0 of 1`,
+  broker `PROVIDER_FAILED`, `detail` = provider status 503,
+  `providerContacted:true`, `callsUsed:1`, `elapsedMs:401459`,
+  `transportBoundary:LIVE`, exit 1); Arm B `BENCHMARK_SANDBOX_FAIL` (24/30,
+  `E5.2 allows=0 of 1`, `E6.1-E6.4`, `E7.4`, broker `PROVIDER_FAILED`, same 503
+  detail, `callsUsed:1`, `elapsedMs:220020`, exit 1, `B6 kilo exit = 1` now
+  written and kilo streams present). Both scored 8/100. 0 tokens, $0.00, 0 tool
+  invocations; durations 495821 ms (A) / 488434 ms (B) with startup 211643 ms /
+  209260 ms separated at `sandbox-ready`. A repeat 503 is a measured outcome:
+  recorded, no second attempt today. All harness blockers from attempts 1-4 are
+  cleared; the remaining blocker is upstream provider availability. C-010 stays
+  OPEN; no savings or superiority claim.
 - Attempt 4 addendum 2027-01-02 (diagnosis over `2aeb20ee`): trace A19 —
   benchmark-broker audit lines dropped transport `detail`, so Arm A's
   `PROVIDER_FAILED` reason is not in the quoted record (fast ~1.7 s rejection,

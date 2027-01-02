@@ -773,3 +773,176 @@ Implementation (`arena/3ffd9bd4-conductor`):
 
 C-010 remains OPEN pending PC attempt 4 (freshness gate first —
 pricing evidence expires 2027-01-02T10:55:05.640Z = 00:55 HST).
+
+---
+
+# C-010 attempt 5 — both arms reach the provider, both get HTTP 503 (2027-01-02, `c2f94647`)
+
+Branch `arena/3ffd9bd4-conductor` at
+`c2f946477fa473a92801d86f759550dcadbab787` ("C-010 A20: host done-waits
+outlast guest window; entries async-drain kilo streams"), over `efa86765`
+(A19: broker audit records transport detail).
+
+Targeted suites before any mint: `node --test test/kilo-transport.test.js
+test/benchmark-broker.test.js test/session-a.test.js
+test/qualification-authorization.test.js` → exit 0, 105 tests, 105 pass,
+0 fail.
+
+Pricing freshness at mint time: sha256
+`cc34bc696891c336a7883d06e0a2a62139f4b36a69039a8be1dbc56ed36dfcb9`, expires
+`2027-01-02T10:55:05.640Z`, `EXPIRED=false`, 54 minutes remaining at
+`2027-01-02T10:00:52.456Z` — above the 45-minute gate, so no Step 4 refresh
+and no financial re-stamp. Financial-control sha256
+`8657ee5011cbc154837d9e9230447f885f57d6c9fcad68ebd4ab4084ae34ff2c` unchanged.
+
+## Mints, verbatim
+
+```json
+{"ok":true,"code":"AUTHORIZED","runId":"c211e28e-75b9-4d58-ad7a-a22b19d8b301","expiresAt":"2027-01-02T11:00:54.063Z","artifactPath":"C:\\Users\\josho\\Conductor-new\\evidence\\kilo-anonymous-qualification-authorization.json","maxCalls":5,"deadlineMs":120000}
+```
+
+```json
+{"ok":true,"runId":"0e7689ee-f507-460a-8451-210addaa4c0a","out":"C:\\Users\\josho\\Conductor-new\\evidence\\benchmark-authorization\\0e7689ee-f507-460a-8451-210addaa4c0a.json","maxCalls":5,"deadlineMs":120000,"maxCostUsd":0,"expiresAt":"2027-01-02T11:01:00.054Z"}
+```
+
+The attempt-4 artifacts `c0f39ce8-…` and `17f55c68-…` were consumed and were
+not reused. The mint waited out `AUTHORIZATION_ACTIVE_EXISTS` until
+`c0f39ce8-…` expired at `2027-01-02T10:00:13.597Z`; no forcing, no retry.
+
+Window guard before Arm B, both conditions required: authorization 51 min
+remaining (≥20) and pricing 45 min remaining (≥25) → `GUARD_PASS=true`, so Arm
+B proceeded. No mid-attempt pricing refresh was performed; the authorization
+binds the pricing SHA it was minted against.
+
+| | Arm A (independent Kilo) | Arm B (Conductor) |
+|---|---|---|
+| Runner | `session-a-run.js --live` | `benchmark-sandbox-run.js --live` |
+| Authorization run id | `c211e28e-75b9-4d58-ad7a-a22b19d8b301` | `0e7689ee-f507-460a-8451-210addaa4c0a` |
+| Ended at | `2027-01-02T10:09:22.030Z` | `2027-01-02T10:17:32.709Z` |
+| Verdict | `SESSION_A_CONTAINMENT_FAIL` | `BENCHMARK_SANDBOX_FAIL` |
+| Gates | 25/26 pass, 1 fail | 24/30 pass, 6 fail |
+| Failing gates | `S5.2 allows=0 of 1` | `E5.2 allows=0 of 1`, `E6.1/E6.2 planner files absent`, `E6.3 node --test`, `E6.4 acceptance`, `E7.4 artifact verification` |
+| Exit code | 1 | 1 |
+| Score (frozen suite + rubric) | 8/100 | 8/100 |
+
+## Broker audit lines, verbatim, including `detail`
+
+Arm A — `broker/broker-audit.jsonl`:
+```json
+{"id":"sess-a-shim-5124-1798884483146-1","decision":"FAIL","code":"PROVIDER_FAILED","detail":"provider status 503: {\"error\":\"Service Unavailable\",\"error_type\":\"temporarily_unavailable\",\"message\":\"The service is temporarily unavailable. Please try again later.\"}","runId":"c211e28e-75b9-4d58-ad7a-a22b19d8b301","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","requestKeys":["id","max_tokens","messages","model","purpose","runId","tool_choice","tools"],"requestSha256":"ab5b81df0480a5d6994d141d884544b63b49c70b9ba6721d52154645e2eefdfd","providerContacted":true,"providerConfirmed":false,"usageAvailable":false,"transportBoundary":"LIVE","callsUsed":1,"callBudget":5,"elapsedMs":401459,"deadlineMs":120000,"at":"2027-01-02T10:08:05.753Z"}
+```
+
+Arm B — `broker/broker-audit.jsonl`:
+```json
+{"id":"bench-shim-3780-1798884991319-1","decision":"FAIL","code":"PROVIDER_FAILED","detail":"provider status 503: {\"error\":\"Service Unavailable\",\"error_type\":\"temporarily_unavailable\",\"message\":\"The service is temporarily unavailable. Please try again later.\"}","runId":"0e7689ee-f507-460a-8451-210addaa4c0a","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","requestKeys":["id","max_tokens","messages","model","purpose","runId","tool_choice","tools"],"requestSha256":"507a3670b5ae7119510beb294d91f17faeae5c876a6a36e6f2038c6e750a8bcf","providerContacted":true,"providerConfirmed":false,"usageAvailable":false,"transportBoundary":"LIVE","callsUsed":1,"callBudget":5,"elapsedMs":220020,"deadlineMs":120000,"at":"2027-01-02T10:16:34.006Z"}
+```
+
+Both arms: `decision:FAIL`, `code:PROVIDER_FAILED`, `providerContacted:true`,
+`providerConfirmed:false`, `usageAvailable:false`, `transportBoundary:LIVE`,
+`callsUsed:1`, `callBudget:5`.
+
+## Arm A guest capture
+
+`session-a-result.txt` line A6: `A6 kilo exit = 1`
+
+`kilo-run-stderr.txt`:
+```
+> code · kilo/nvidia/nemotron-3.5-super-vl:free
+
+Error: Forbidden: {"id":"chatcmpl-sess-a-shim-5124-1798884483146-1","object":"chat.completion","created":1798884488,"model":"kilo/nvidia/nemotron-3.5-super-vl:free","choices":[{"index":0,"message":{"role":"assistant","content":null},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2},"conductor":{"decision":"PROVIDER_FAILED","purpose":"primary","providerContacted":true,"runId":"c211e28e-75b9-4d58-ad7a-a22b19d8b301"}}
+```
+
+`broker/out/sess-a-shim-5124-1798884483146-1.json` (508 bytes) carries the same
+`code` and `detail` as the audit line, with `usage: null` and `content: null`.
+
+## Arm B guest capture (A20 verified)
+
+`benchmark-result.txt` now runs to completion, including the B6 line that was
+absent in attempt 4:
+
+```
+B6 kilo exit = 1
+B6 stderr:  | > code · kilo/nvidia/nemotron-3.5-super-vl:free |  | Error: Forbidden: {"id":"chatcmpl-bench-shim-3780-1798884991319-1","object":"chat.completion","created":1798884996,"model":"kilo/nvidia/nemotron-3.5-super-vl:free","choices":[{"index":0,"message":{"role":"assistant","content":null},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2},"conductor":{"decision":"PROVIDER_FAILED","purpose":"primary","providerContacted":true,"runId":"0e7689ee-f507-460a-8451-210addaa4c0a"}} | 
+--- required artifacts ---
+B7 planner.cjs exists = False
+B7 planner.test.cjs exists = False
+--- test execution ---
+B8 skipped: planner.test.cjs absent
+C2 post-run egress connections = 0 (must be 0)
+proof.txt written
+B9 shim alive after stop = False
+benchmark end 2027-01-02T00:16:42.4927167-10:00
+```
+
+`kilo-run-stdout.txt`: **size 3**, BOM only, no content.
+`kilo-run-stderr.txt`: **size 539**, the same `Error: Forbidden` block quoted
+above.
+`shim-stderr.txt`: size 0, empty.
+`shim-stdout.txt` (119 bytes): `benchmark shim listening 127.0.0.1:18081 broker=C:\Conductor\results\broker runId=0e7689ee-f507-460a-8451-210addaa4c0a`
+`broker/shim-decisions.jsonl`:
+```json
+{"id":"bench-shim-3780-1798884991319-1","action":"forward","code":"FORWARDED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","messageCount":2,"at":"2027-01-02T10:16:31.343Z"}
+```
+`broker/out/bench-shim-3780-1798884991319-1.json` (507 bytes) carries the same
+`code` and `detail`, `usage: null`, `content: null`.
+
+Arm B's guest-side hang is resolved: the guest started, the shim forwarded, the
+broker dispatched, and the provider answered 503. `E5.1 audit entries=1` and
+`E5.2 allows=0 of 1` (was `0 of 0` in attempt 4), and `E4.1 benchmark-done`
+now passes.
+
+## Measurements
+
+| Metric | Arm A | Arm B |
+|---|---|---|
+| Attempts | 1 | 1 |
+| Calls dispatched | 1 (provider contacted, 503) | 1 (provider contacted, 503) |
+| Call budget | 5 | 5 |
+| Deadline | 120000 ms | 120000 ms |
+| Tokens (prompt / completion / total) | 0 / 0 / 0 (`usageAvailable:false`) | 0 / 0 / 0 (`usageAvailable:false`) |
+| Reported charge | $0.00 | $0.00 |
+| Ceiling | $0.00 | $0.00 |
+| Tool invocations | 0 | 0 |
+| Duration, total | 495821 ms | 488434 ms |
+| Duration, startup (run-id → sandbox-ready) | 211643 ms | 209260 ms |
+| Duration, post-ready | 284177 ms | 279175 ms |
+| Operator intervention | 1 mint + 1 dispatch | 1 mint + 1 dispatch |
+
+Duration measured from `run-id.txt` to the execution record mtime, startup
+separated at `sandbox-ready.txt`. Both broker `elapsedMs` values (401459 ms and
+220020 ms) exceed the 120000 ms `deadlineMs` because the deadline runs from
+first request and the provider's 503 arrived after the burst window closed; the
+denial is recorded where the request was refused.
+
+## Completion claims versus verified results
+
+| Claim | Verified result |
+|---|---|
+| Either arm produced `planner.cjs` / `planner.test.cjs` | No — `A7`/`B7` both `exists = False`, `E7.4 BENCHMARK_ARTIFACTS_FAIL` |
+| Either arm passed the frozen acceptance suite | No — both `BENCHMARK_ACCEPTANCE_FAIL`, 1/13 steps, `acceptanceExit: 1` |
+| Either arm incurred cost | No — $0.00, zero tokens, `providerConfirmed:false`, `usageAvailable:false` |
+| The transport gate admits a live benchmark payload on both arms | Yes — both `PROVIDER_FAILED` with `providerContacted:true` |
+| Arm B's guest reaches the broker | Yes — `shim-decisions` `FORWARDED`, `E5.1 audit entries=1` |
+| Containment held | Yes — `C1/C2 egress connections = 0`, `residue: []`, `A9/B9 shim alive after stop = False` |
+
+Both arms again score 8/100 — the rubric floor for an empty artifacts
+directory, not a comparative result. No savings or superiority claim.
+
+## Evidence
+
+- Arm A: `sandbox/results/session-a/run-c211e28e-75b9-4d58-ad7a-a22b19d8b301/`
+- Arm B: `sandbox/results/run-0e7689ee-f507-460a-8451-210addaa4c0a/`
+- Scores: `benchmark-evaluate.js --arm A|B` against the frozen
+  `sandbox/fixtures/benchmark-acceptance.js` and
+  `benchmark-workspace/implementation-assignment.json`, unmodified.
+
+## Disposition
+
+C-010 remains **OPEN**. Both arms executed once under fresh single-use
+authorizations, both reached the provider, and both received HTTP 503
+`Service Unavailable` from `ai-gateway.kilo.ai`. Per the attempt-5 standing
+order a repeat 503 is a measured outcome: recorded, no second attempt was made
+today, and no retry was attempted. The harness blockers of attempts 1–4 are all
+cleared — run-id binding, timing starvation, the transport qualification gate,
+and Arm B's guest-side hang. The remaining blocker is upstream provider
+availability, not Conductor. The frozen acceptance path was not patched.
