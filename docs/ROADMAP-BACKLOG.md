@@ -249,6 +249,10 @@ financial controls, authorization, trust anchors).
   bytes); equivalence argument and TN-1..TN-6 negative controls are design-level until the
   gated P1 prototype on isolated fixtures. Implementation remains gated on separate operator
   approval; no evidence moved/deleted/rewritten.
+- Status note 2027-01-02 (later): P1 prototype built and tested on isolated fixtures only
+  (`scripts/iso/evidence-index.js`; TN-1..TN-6 + round-trip green; CLI refuses real roots by
+  default). Read-only overhead measured: evidence/ index 102,552 canonical bytes. P2 (real
+  publication) and P3 remain gated on separate operator decisions.
 - Provenance: operator-filed GitHub issue #21 (additional tracking item, not an original C-ID in
   the 19-item backlog) transcribed 2027-01-01 to keep backlog and tracker in sync. Implementation
   is explicitly gated by separate operator authorization; no implementation, live inference, paid

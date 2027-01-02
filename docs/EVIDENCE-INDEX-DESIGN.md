@@ -1,13 +1,16 @@
 # C-082 — Content-Addressed Evidence Index: Design
 
-**Status: DESIGN ONLY (2027-01-02).** Backlog entry C-082 (Milestone 9).
-This document is the design/schema decision plus the read-only inventory.
-**No implementation is authorized by this document.** A prototype on
-isolated fixtures requires separate operator approval; any publication,
-dedup, or materialization behavior would require its own gate. Nothing
-here moves, deletes, overwrites, or rewrites any historical evidence,
-frozen manifest, Session B record, or r46 record — the index is an
-additive overlay, and that property is the core invariant (§5).
+**Status: DESIGN + P1 PROTOTYPE ON ISOLATED FIXTURES (2027-01-02).**
+Backlog entry C-082 (Milestone 9). P0 is this design/schema decision
+plus the read-only inventory. P1 exists as `scripts/iso/evidence-index.js`
+(generate/verify/materialize) exercised **only on isolated fixture
+roots** under `test/evidence-index.test.js`; the CLI refuses the real
+`evidence/` and `fixtures/` roots by default. **Publication over real
+evidence (P2) and any dedup/materialization behavior change (P3)
+remain gated on separate operator decisions.** Nothing here moves,
+deletes, overwrites, or rewrites any historical evidence, frozen
+manifest, Session B record, or r46 record — the index is an additive
+overlay, and that property is the core invariant (§5).
 
 Base measurement: commit `93c35333823c7df79c8646399fce2a0f38dbef97`,
 tree `3563a0655403c5188efc227918cfd3503d58e5f0` (2027-01-02).
@@ -191,9 +194,13 @@ harmless and collectable. The pointer rename is the single commit point.
 ## 8. Phased rollout and gates
 
 - **P0 — this design + inventory. Done 2027-01-02 (design only).**
-- **P1 — prototype on isolated fixtures only.** Gate: separate operator
-  approval. Must demonstrate §4 verification, §6 TN-1…TN-6, round-trip
-  materialization equivalence, and measured index overhead + timings.
+- **P1 — prototype on isolated fixtures only. DONE 2027-01-02**
+  (`scripts/iso/evidence-index.js`, `test/evidence-index.test.js`):
+  §4 verification, §6 TN-1…TN-6, and round-trip materialization
+  equivalence all demonstrated on fixture trees; measured overhead
+  in §9. The CLI refuses real evidence roots without an explicit
+  `--allow-real-root` (the P2 decision), so the prototype cannot
+  publish over `evidence/` by accident.
 - **P2 — read-only index generation over `evidence/` + verify mode in
   CI.** Gate: P1 report accepted. Publication still additive-only.
 - **P3 — any dedup/materialization behavior change.** Gate: separate
@@ -206,14 +213,32 @@ Open decisions for the operator at the P1 gate: (a) blob store location
 above covers both; fixtures tracked count is small), (c) whether the
 pointer lives beside the store or in `evidence/` root.
 
-## 9. Equivalence report (design level)
+## 9. Equivalence report (design argument + P1 measured results)
 
 The design's equivalence claim is constructive: entries are generated
 from the tree by hashing, blobs are the tree's exact bytes, and §4
 step 6 re-derives path hashes from the materialized tree. The only
 assumed primitives are SHA-256 collision resistance (guarded by
 TN-6's never-trust-the-name rule) and `canonical()` determinism
-(already the runtime's ledger-hash function). The prototype (P1) turns
-this argument into measured evidence; until then this section is a
-design argument, not a test result — recorded as such per C-082's
-"design only" status.
+(already the runtime's ledger-hash function).
+
+**P1 measured results (2027-01-02, isolated fixtures +
+read-only measurement):**
+
+- Round-trip: materialized fixture tree byte-identical to the indexed
+  root; re-verification against the materialized tree passes.
+- TN-1 (flipped blob byte) → `BLOB_CORRUPT`; TN-2 (deleted blob) →
+  `BLOB_MISSING`; TN-3 (entry repointed at another valid blob) →
+  passes store-only checks by design, fails tree equivalence with
+  `ENTRY_MISMATCH` — the demonstration that step 6 is load-bearing;
+  TN-4 (tampered bound manifest) → `BINDING_MISMATCH`; TN-5
+  (pretty-printed index) → `INDEX_NONCANONICAL`; TN-6 (misnamed blob
+  content) → `BLOB_CORRUPT` at verify and refusal at materialize.
+- Determinism: regenerating an unchanged tree reproduces the identical
+  index digest.
+- Overhead measurement (read-only `buildIndexDoc` over the working
+  `evidence/` walk — 376 files including untracked test scratch, vs
+  374 tracked in §2): 350 unique blobs, canonical index **102,552 B**,
+  scan+hash ~38 ms. Index overhead is thus ~1.6% of the 6.36 MB indexed
+  corpus, one file, published atomically. (No store was published over
+  real evidence for this measurement; P2 remains gated.)

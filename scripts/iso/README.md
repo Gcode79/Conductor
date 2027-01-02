@@ -39,7 +39,8 @@ because tests, CI and docs reference these paths directly.
 `kilo-config-check.js`, `kilo-permission-canary.js`,
 `kilo-provider-resolution.js`, `apply-kilo-skills.js`,
 `verify-kilo-skills-diff.js`, `verify-kilo-subset.js`,
-`measure-skill-catalog.js`, `system-prompt-capture.js`,
+`measure-skill-catalog.js`, `evidence-index.js` (C-082 P1 prototype,
+isolated fixtures only), `system-prompt-capture.js`,
 `inspect-outbound-payload.js`, `agent-canary.js`
 
 ## Windows containment probes and canaries
