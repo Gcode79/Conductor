@@ -71,6 +71,17 @@ financial controls, authorization, trust anchors).
 - Dependencies: C-001, C-002, operator authorization per arm
 - Evidence: `docs/` comparative report plus both evidence directories
 - Note: an ordinary implementation failure is a measured outcome, not a retry trigger.
+- Status note 2027-01-02: Step 4 SATISFIED (attempt 5, run
+  `cb11bb18-12bc-4e34-a36c-ac48c51e9061` CORRELATED; pricing sha256
+  `cc34bc69…dfcb9`, financial sha256 `8657ee50…4ff2c`, both expiring
+  `2027-01-02T10:55:05.640Z` — refresh before any later mint) and Step 5
+  Round 11 sealed ACCEPT (checker bundle ok:true, `verdictConsistent:true`;
+  remedy README round record). Operator authorization for C-010 granted
+  2027-01-02 ("Authorized, to continue autonomously") covering both arms
+  under this acceptance's constraints (fresh single-use authorizations,
+  5 calls / 120 s per arm, $0.00 ceiling, ten calls maximum); execution
+  dispatched to the operator-PC extension environment. C-010 remains OPEN
+  until both arms are scored by the frozen acceptance suite and rubric.
 
 ### C-011 Reconcile the reconstructed assignment with the original prompt
 - Risk: M
@@ -256,6 +267,15 @@ financial controls, authorization, trust anchors).
 - Status note 2027-01-02 (later still): P2 scratch generate+verify executed on the operator PC
   at `c47e6d0c` (store in %TEMP%, digest `fca8beda…`, verify ok, nothing published into
   `evidence/`). Publication remains the operator's separate go/no-go.
+- Status note 2027-01-02 (Step 6): P2 publication GO under operator
+  authorization ("Authorized, to continue autonomously"). Decisions:
+  (a) in-repo store `evidence/index/` (`blobs/<aa>/<sha256>`,
+  `index-<digest>.json`, `CURRENT` pointer-last inside the store);
+  (b) scope `evidence/` only (fixtures excluded for now; additive later);
+  (c) pointer beside the store (store-root `CURRENT`, script-native).
+  Generation stays read-only over the tree (store excluded from scan);
+  verify mode added to CI (regression workflow, clean-checkout tree
+  equivalence). P3 remains gated on a separate decision.
 - Provenance: operator-filed GitHub issue #21 (additional tracking item, not an original C-ID in
   the 19-item backlog) transcribed 2027-01-01 to keep backlog and tracker in sync. Implementation
   is explicitly gated by separate operator authorization; no implementation, live inference, paid
@@ -334,3 +354,9 @@ financial controls, authorization, trust anchors).
   and to product pricing). All-rights-reserved posture HELD until C-010
   evidence supports a product/license decision; no OSS relicense without
   explicit operator authorization.
+- Status note 2027-01-02 (Step 6): reviewed under the operator's Step 6
+  authorization. The generic authorization names no license and is NOT
+  treated as relicense authorization; per the standing working direction
+  above, the all-rights-reserved posture is HELD until C-010 evidence
+  supports a product/license decision. C-101 remains an explicit operator
+  decision after C-010.

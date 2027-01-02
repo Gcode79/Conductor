@@ -645,6 +645,36 @@ declared; placeholder-contact downgrades to a warning).
   C-010 live benchmark (authorizations per arm); C-101 licensing;
   C-082 prototype approval; Tier 3. None are authorized by this runbook.
 
+### Step 6 outcome (2027-01-02)
+
+Operator authorization: "Authorized, to continue autonomously"
+(2027-01-02). Decisions taken and executed/recorded:
+
+- Recorded: Step 4 SATISFIED (attempt 5, `cb11bb18…` CORRELATED) and
+  Step 5 Round 11 ACCEPT outcomes in `docs/ROADMAP-BACKLOG.md` (C-010
+  status note); remedy README Round 11 round record.
+- Merge branch → `main`: executed via pull request (merge commit;
+  branch remains the working branch afterwards).
+- C-010: per-arm authorizations granted for BOTH arms under the C-010
+  acceptance constraints (fresh single-use authorizations, 5 calls /
+  120 s per arm, $0.00 ceiling, ten calls maximum). Execution runs on
+  the operator PC in the KiloCode extension environment (extension-only
+  operation; no kilo CLI subcommands). C-010 stays OPEN until both arms
+  are scored by the frozen acceptance suite + 100-point rubric and the
+  consolidated report is recorded. Pricing/financial evidence expiry
+  `2027-01-02T10:55:05.640Z` — refresh/re-stamp before any mint.
+- C-101 licensing: HELD — all-rights-reserved posture retained per the
+  standing operator working direction until C-010 evidence supports a
+  product/license decision. The generic Step 6 authorization names no
+  license and is explicitly NOT a relicense authorization.
+- C-082 P2: publication GO. Store in-repo at `evidence/index/`
+  (`blobs/<aa>/<sha256>`, `index-<digest>.json`, store-root `CURRENT`
+  pointer-last); scope `evidence/` only; generation read-only (store
+  excluded from scan); CI verify mode added (regression workflow).
+  Publication remains additive-only; P3 gated separately.
+- Tier 3: authorized to continue autonomously; next executable backlog
+  item is C-011 (reconcile assignment) after the merge + C-010 dispatch.
+
 ## Rollback
 
 - Code: `git checkout <previous-known-good>` on the operator PC;
