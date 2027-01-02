@@ -58,3 +58,41 @@ current qualification result.
 To proceed: explicit approval naming the executable path to be constrained and
 confirming that a named, reversible firewall rule may be created. Until then
 this remains design only.
+
+## 6. CI coverage and the host-only list — C-090 addendum (2026-12-31)
+
+Which containment negative controls hosted CI exercises, and which it must
+never claim. Hosted regression runs the portable contained suite
+(`node scripts/run-contained.js test`, Node `--permission` in-process) on
+ubuntu-latest and windows-latest; coverage is enforced by
+`test/containment-ci-coverage.test.js`.
+
+**Exercised in hosted CI (contained suite, both OS jobs unless noted):**
+
+| Control | Exercised by |
+|---|---|
+| Broker/launcher resolution; denial before dispatch; runtime blocks run without required containment | `test/containment-gate.test.js` |
+| Contained child has no network (real child under `--permission`, listen denied) | `test/containment-gate.test.js` e2e cases |
+| Broker traversal for every purpose; credential-shaped env vars stripped; fail-closed spawn | `test/appcontainer-launcher.test.js` (injected spawn — logic only) |
+| `.wsb` generation validated structurally before any launch | `test/qualification-wsb-mapping.test.js` (generation only) |
+| Containment plan matrix, `--diagnose` contract, binary discovery, env allowlist | `test/windows-compat.test.js` (platform logic injected/synthetic) |
+| PowerShell completion-gate negative controls | `test/phase3-governance.test.js` (win32 cases), `test/adversarial-recovery.test.js` (win32 case) — **windows job only**; the ubuntu job skips them by design |
+
+**Host-only — never claimed by hosted CI.** These require the operator's
+Windows PC (Windows Sandbox feature, AppContainer tokens, operator Kilo
+config, frozen operator ledger). The only automation that can exercise them
+is the self-hosted `regression-selfhosted.yml` dispatch on the operator PC
+(`conductor-win`); a green hosted run says nothing about these surfaces:
+
+| Surface | Why hosted CI cannot run it |
+|---|---|
+| `test/adversarial-accountability.test.js` | Prereqs: win32 + operator `kilo.jsonc` + operator ledger (skips everywhere else, including windows-latest) |
+| `test/powershell-accountability.integration.test.js` | Same operator-config/ledger prereqs |
+| `test/phase3-governance.test.js` `SKIP_PS_DEFAULTS` cases | Require the frozen operator ledger at its default path |
+| Real Windows Sandbox launches: `scripts/iso/benchmark-sandbox-run.js`, `scripts/iso/qualification-wsb.js` | Sandbox feature exists only on the operator PC; CI validates generation, never launches |
+| Real AppContainer process launches: `src/harness/appcontainer-launcher.js` production spawn path | AppContainer tokens are win32-host facilities; CI injects a fake spawn |
+| `test/dialect-proxy.test.js` pacing case | Skipped under `--permission` containment; runs only in uncontained local runs |
+
+Until a `conductor-win` dispatch is recorded, tier-C evidence comes from
+contained local runs on the operator machine only, and must be described
+that way — never as CI coverage.

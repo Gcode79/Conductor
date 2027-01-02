@@ -1,0 +1,396 @@
+--- evidence/incident-20261223/compromised/conductor-route-registry.json	2026-12-23 11:24:31.456899800 -1000
++++ evidence/conductor-route-registry.json	2026-12-23 11:24:38.502097800 -1000
+@@ -102,15 +102,6 @@
+       "providerSidePreventiveControl": null,
+       "provenance": { "source": "omniroute-audit", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 },
+       "evidence": "Groq live synced catalog empty; 404 MODEL_NOT_FOUND; free-tier/no-payment-method confirmation outstanding"
+-    },
+-    {
+-      "model": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+-      "classification": "PREVENTIVE_REMOTE",
+-      "providerSidePreventiveControl": "account-zero-spend-lock",
+-      "noPaidFallback": true,
+-      "quotaState": "healthy",
+-      "provenance": { "source": "test-synthetic-fixture", "verifiedAt": "2026-12-23T20:12:00-10:00", "maxAgeMs": 3600000 },
+-      "evidence": "Synthetic test route fixture with valid provider-side zero-spend control"
+     }
+   ]
+ }
+--- evidence/incident-20261223/compromised/zero-cost-models.json	2026-12-23 11:24:31.475430800 -1000
++++ evidence/zero-cost-models.json	2026-12-23 11:24:42.994608400 -1000
+@@ -12,5 +12,5 @@
+     "openrouter/liquid/lfm-3-1.7b:free",
+     "openrouter/recursive/flint-v1.1:free"
+   ],
+-  "generatedAt": "2026-12-23T20:00:00-10:00"
++  "generatedAt": "2026-12-22T03:31:33.7864500-10:00"
+ }
+--- evidence/incident-20261223/compromised/route-eligibility.js	2026-12-23 11:24:31.491950200 -1000
++++ src/harness/route-eligibility.js	2026-12-23 11:25:20.957320400 -1000
+@@ -15,6 +15,17 @@
+   'account-zero-spend-lock'
+ ]);
+ 
++// Production accepts ONLY these provenance sources. A synthetic test fixture, a
++// free-model label or an ad-hoc string is never a trusted production source.
++// Tests inject their own explicit allowlist instead of widening this one.
++const TRUSTED_PROVENANCE_SOURCES = Object.freeze([
++  'local-route:127.0.0.1',
++  'omniroute-cost-ledger',
++  'omniroute-audit',
++  'financial-incident',
++  'evidence/zero-cost-models.json'
++]);
++
+ const LOOPBACK = /^(https?:\/\/)?(127\.(0|1)\.\d+\.\d+|localhost|\[::1\])(:\d+)?(\/.*)?$/i;
+ 
+ // Loopback alone does not prove local inference: a gateway on 127.0.0.1 can
+@@ -26,13 +37,41 @@
+   return typeof url === 'string' && LOOPBACK.test(url.trim());
+ }
+ 
+-function freshProvenance(prov, nowMs) {
+-  if (!prov || typeof prov !== 'object') return false;
++function freshProvenance(prov, nowMs, trustedSources) {
++  return checkProvenance(prov, nowMs, trustedSources).ok;
++}
++
++// Explicit, ordered provenance validation. Each failure carries its own
++// classification so a caller can distinguish an expired record from a
++// future-dated one, a fabricated source from an unverified one.
++function checkProvenance(prov, nowMs, trustedSources) {
++  if (!prov || typeof prov !== 'object') {
++    return { ok: false, classification: 'UNVERIFIED', reason: 'provenance record missing' };
++  }
++  if (typeof prov.source !== 'string' || prov.source.length === 0) {
++    return { ok: false, classification: 'UNVERIFIED', reason: 'provenance source missing' };
++  }
++  if (!Array.isArray(trustedSources) || !trustedSources.includes(prov.source)) {
++    return { ok: false, classification: 'UNTRUSTED_SOURCE', reason: `provenance source "${prov.source}" is not an explicitly trusted source` };
++  }
+   const t = Date.parse(prov.verifiedAt);
+-  return Number.isFinite(t) && Number.isFinite(prov.maxAgeMs) && prov.maxAgeMs > 0 && (nowMs - t) <= prov.maxAgeMs && (nowMs - t) >= 0;
++  if (!Number.isFinite(t)) {
++    return { ok: false, classification: 'UNVERIFIED', reason: 'provenance verifiedAt is not a valid timestamp' };
++  }
++  if (!Number.isFinite(prov.maxAgeMs) || prov.maxAgeMs <= 0) {
++    return { ok: false, classification: 'UNVERIFIED', reason: 'provenance maxAgeMs missing or invalid' };
++  }
++  const age = nowMs - t;
++  if (age < 0) {
++    return { ok: false, classification: 'FUTURE_DATED', reason: `provenance verifiedAt is ${Math.round(-age / 1000)}s in the future` };
++  }
++  if (age > prov.maxAgeMs) {
++    return { ok: false, classification: 'EXPIRED', reason: `provenance expired: age ${Math.round(age / 1000)}s exceeds maxAgeMs ${Math.round(prov.maxAgeMs / 1000)}s` };
++  }
++  return { ok: true, classification: 'FRESH', reason: 'provenance fresh and trusted' };
+ }
+ 
+-function evaluateRouteEligibility({ model, registry = [], nowMs = Date.now(), localRuntimeAvailable = () => false }) {
++function evaluateRouteEligibility({ model, registry = [], nowMs = Date.now(), localRuntimeAvailable = () => false, trustedSources = TRUSTED_PROVENANCE_SOURCES }) {
+   const audit = { model: String(model || ''), checkedAt: new Date(nowMs).toISOString(), checks: [] };
+   const deny = (classification, reason) => ({ eligible: false, classification, reason, audit });
+ 
+@@ -61,10 +100,12 @@
+     audit.checks.push('billable route');
+     return deny('BILLABLE', 'route is billable');
+   }
+-  if (!freshProvenance(record.provenance, nowMs)) {
+-    audit.checks.push('provenance missing/expired');
+-    return deny('UNVERIFIED', 'zero-cost provenance missing or expired - fail closed');
++  const prov = checkProvenance(record.provenance, nowMs, trustedSources);
++  if (!prov.ok) {
++    audit.checks.push(`provenance rejected: ${prov.classification}`);
++    return deny(prov.classification, `${prov.reason} - fail closed`);
+   }
++  audit.checks.push('provenance fresh and trusted');
+ 
+   if (record.classification === 'PREVENTIVE_LOCAL') {
+     if (!isLoopback(record.baseURL)) {
+@@ -102,13 +143,16 @@
+   return deny(record.classification || 'UNVERIFIED', 'free-model label or historical cost is not a preventive guarantee');
+ }
+ 
+-function evaluateAllRoutes({ registry, nowMs, localRuntimeAvailable }) {
+-  return registry.map((r) => evaluateRouteEligibility({ model: r.model, registry, nowMs, localRuntimeAvailable }));
++function evaluateAllRoutes({ registry, nowMs, localRuntimeAvailable, trustedSources }) {
++  return registry.map((r) => evaluateRouteEligibility({ model: r.model, registry, nowMs, localRuntimeAvailable, trustedSources }));
+ }
+ 
+ module.exports = {
+   evaluateRouteEligibility,
+   evaluateAllRoutes,
+   isLoopback,
+-  PREVENTIVE_REMOTE_CONTROLS
++  checkProvenance,
++  freshProvenance,
++  PREVENTIVE_REMOTE_CONTROLS,
++  TRUSTED_PROVENANCE_SOURCES
+ };
+--- evidence/incident-20261223/compromised/completion-gate.ps1	2026-12-23 11:24:31.508041100 -1000
++++ scripts/accountability/completion-gate.ps1	2026-12-23 11:27:40.839952100 -1000
+@@ -1,27 +1,46 @@
+ #!/usr/bin/env pwsh
+ # completion-gate.ps1
+-# Mechanical rejection of false completion claims
+-# Reads the evidence ledger and blocks completion if any acceptance criterion
+-# is not classified VERIFIED.
++# Mechanical rejection of false completion claims.
+ #
+-# Usage: .\completion-gate.ps1 --ledger <path> [--acceptance-criteria <path>]
++# A "Traceability:" or "Verified by:" field being PRESENT is not enough: the gate
++# independently validates the CONTENT of every entry against fixed rules and
++# against the mandatory acceptance criteria. Classification alone never passes.
++#
++# Usage:
++#   .\completion-gate.ps1 -LedgerPath <path> [-AcceptanceCriteriaPath <path>]
++#                         [-TrustedVerifiers <string[]>] [-AllowSelfVerification]
+ #
+ # Exit codes:
+-#   0 = All acceptance criteria VERIFIED (completion allowed)
+-#   1 = One or more criteria not VERIFIED (completion BLOCKED - false claim rejected)
+-#   2 = Ledger or criteria file error
++#   0 = every entry independently validated AND all acceptance criteria VERIFIED
++#   1 = completion BLOCKED (false or unsupported claim rejected)
++#   2 = ledger or acceptance-criteria file error (cannot evaluate)
+ 
+ param(
+     [Parameter(Mandatory=$true)]
+     [string]$LedgerPath,
+ 
+-    [string]$AcceptanceCriteriaPath
++    [string]$AcceptanceCriteriaPath,
++
++    # Comma-separated trusted verifier identities. Empty = no allowlist check.
++    [string]$TrustedVerifiers = '',
++
++    [switch]$AllowSelfVerification
+ )
+ 
++$TrustedVerifierList = @()
++if (-not [string]::IsNullOrWhiteSpace($TrustedVerifiers)) {
++    $TrustedVerifierList = @($TrustedVerifiers.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
++}
++
+ $ErrorActionPreference = "Stop"
+ $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+ 
+-# Read ledger
++$blockers = New-Object System.Collections.ArrayList
++function Add-Blocker([string]$code, [string]$detail) {
++    [void]$blockers.Add([pscustomobject]@{ Code = $code; Detail = $detail })
++}
++
++# ---------------------------------------------------------------- ledger file
+ if (-not (Test-Path -LiteralPath $LedgerPath)) {
+     Write-Output "LEDGER NOT FOUND: $LedgerPath"
+     Write-Output "COMPLETION BLOCKED: Cannot verify without evidence ledger."
+@@ -29,44 +48,130 @@
+ }
+ 
+ $ledgerContent = Get-Content -LiteralPath $LedgerPath -Raw
+-
+-# Parse ledger entries - find classifications that are not VERIFIED
+-$unverifiedPattern = '- Classification:\s*(NOT_CHECKED|INFERRED|EXECUTED_UNVERIFIED|FAILED|BLOCKED)'
+-$matches = [regex]::Matches($ledgerContent, $unverifiedPattern, [System.Text.RegularExpressions.RegexOptions]::Multiline)
+-
+-$unverifiedCount = $matches.Count
++if ($null -eq $ledgerContent) { $ledgerContent = "" }
+ 
+ Write-Output "=== Completion Gate ==="
+ Write-Output "Timestamp: $timestamp"
+-Write-Output "Unverified claims in ledger: $unverifiedCount"
++Write-Output "Ledger: $LedgerPath"
++
++# ------------------------------------------------------------ entry splitting
++# An entry starts at a "### [" heading. Everything before the first heading is
++# preamble and is not an entry.
++$entryPattern = '(?ms)^###\s*\[[^\]]*\]\s*(.*?)(?=^###\s*\[|\z)'
++$entryMatches = [regex]::Matches($ledgerContent, $entryPattern)
++
++if ($entryMatches.Count -eq 0) {
++    Add-Blocker "EMPTY_LEDGER" "ledger contains no evidence entries"
++}
++
++$selfPattern = '^(self|self-review|self review|agent-self|agent self|none|n/a|tbd|-)?\s*(\(.*\))?$'
++$placeholderPattern = '^(none|n/a|tbd|todo|-|criterion not defined|missing)\s*$'
++$isoPattern = '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$'
++
++function Get-Field([string]$body, [string]$name) {
++    $fm = [regex]::Match($body, "(?m)^\s*-\s*$([regex]::Escape($name))\s*:\s*(.*)$")
++    if ($fm.Success) { return $fm.Groups[1].Value.Trim() }
++    return $null
++}
++
++$index = 0
++foreach ($m in $entryMatches) {
++    $index++
++    $body = $m.Groups[1].Value
++    $label = "entry#$index"
++
++    $classification = Get-Field $body "Classification"
++    $traceability   = Get-Field $body "Traceability"
++    $verifiedBy     = Get-Field $body "Verified by"
++    $entryTimestamp = Get-Field $body "Timestamp"
++
++    # --- required fields (presence is necessary, never sufficient)
++    if ([string]::IsNullOrWhiteSpace($classification)) { Add-Blocker "MALFORMED" "$label missing Classification" }
++    if ([string]::IsNullOrWhiteSpace($traceability))   { Add-Blocker "MALFORMED" "$label missing Traceability" }
++    if ([string]::IsNullOrWhiteSpace($verifiedBy))     { Add-Blocker "MALFORMED" "$label missing Verified by" }
++
++    # --- classification must be exactly VERIFIED
++    if (-not [string]::IsNullOrWhiteSpace($classification) -and $classification -ne 'VERIFIED') {
++        Add-Blocker "UNSUPPORTED_CLASSIFICATION" "$label classification '$classification' is not VERIFIED"
++    }
++
++    # --- traceability content must be real, not a placeholder
++    if (-not [string]::IsNullOrWhiteSpace($traceability) -and $traceability -match $placeholderPattern) {
++        Add-Blocker "UNTRACEABLE" "$label traceability is a placeholder ('$traceability')"
++    }
+ 
+-# Read acceptance criteria if provided
+-$criteriaUnverified = 0
+-if ($AcceptanceCriteriaPath -and (Test-Path -LiteralPath $AcceptanceCriteriaPath)) {
++    # --- timestamp must be ISO-8601 when supplied
++    if (-not [string]::IsNullOrWhiteSpace($entryTimestamp) -and $entryTimestamp -notmatch $isoPattern) {
++        Add-Blocker "INVALID_TIMESTAMP" "$label timestamp '$entryTimestamp' is not ISO-8601"
++    }
++
++    # --- artifact hashes must be well formed when claimed
++    if (-not [string]::IsNullOrWhiteSpace($traceability)) {
++        foreach ($hm in [regex]::Matches($traceability, 'sha256:\s*([0-9a-fA-F]+)')) {
++            if ($hm.Groups[1].Value.Length -ne 64) {
++                Add-Blocker "INVALID_ARTIFACT_HASH" "$label sha256 digest is $($hm.Groups[1].Value.Length) hex chars, expected 64"
++            }
++        }
++    }
++
++    # --- verifier identity: never self, and trusted when a list is supplied
++    if (-not [string]::IsNullOrWhiteSpace($verifiedBy)) {
++        $isSelf = $verifiedBy -match $selfPattern
++        if ($isSelf -and -not $AllowSelfVerification) {
++            Add-Blocker "SELF_VERIFICATION" "$label verified by '$verifiedBy' (self-verification is not independent)"
++        }
++        if ($TrustedVerifierList.Count -gt 0) {
++            $trusted = $false
++            foreach ($v in $TrustedVerifierList) {
++                if ($verifiedBy -like "*$v*") { $trusted = $true; break }
++            }
++            if (-not $trusted) {
++                Add-Blocker "UNTRUSTED_VERIFIER" "$label verifier '$verifiedBy' is not in the trusted verifier set"
++            }
++        }
++    }
++}
++
++# ------------------------------------------------------- acceptance criteria
++if ([string]::IsNullOrWhiteSpace($AcceptanceCriteriaPath)) {
++    Add-Blocker "MISSING_ACCEPTANCE_CRITERIA" "no acceptance criteria supplied; completion cannot be judged"
++} elseif (-not (Test-Path -LiteralPath $AcceptanceCriteriaPath)) {
++    Write-Output "ACCEPTANCE CRITERIA NOT FOUND: $AcceptanceCriteriaPath"
++    Write-Output "COMPLETION BLOCKED: Cannot verify without acceptance criteria."
++    exit 2
++} else {
+     $criteriaContent = Get-Content -LiteralPath $AcceptanceCriteriaPath -Raw
+-    # Look for unchecked checkboxes [- [ ]]
+-    $uncheckedPattern = '\[[^xX]\]'
+-    $critMatches = [regex]::Matches($criteriaContent, $uncheckedPattern)
+-    $criteriaUnverified = $critMatches.Count
+-    Write-Output "Unchecked acceptance criteria: $criteriaUnverified"
++    if ($null -eq $criteriaContent) { $criteriaContent = "" }
++
++    $unchecked = [regex]::Matches($criteriaContent, '\[[^xX]\]')
++    if ($unchecked.Count -gt 0) {
++        Add-Blocker "UNCHECKED_CRITERIA" "$($unchecked.Count) acceptance criteria unchecked"
++    }
++
++    $criteriaUnverified = [regex]::Matches($criteriaContent, '(?m)^\s*-\s*Classification:\s*(NOT_CHECKED|INFERRED|EXECUTED_UNVERIFIED|FAILED|BLOCKED)')
++    if ($criteriaUnverified.Count -gt 0) {
++        Add-Blocker "UNVERIFIED_CRITERIA" "$($criteriaUnverified.Count) acceptance criteria not VERIFIED"
++    }
++
++    if ($criteriaContent -notmatch '(?m)^\s*-\s*Classification:\s*VERIFIED') {
++        Add-Blocker "MISSING_ACCEPTANCE_CRITERIA" "acceptance criteria file declares no VERIFIED criterion"
++    }
+ }
+ 
+-$totalUnverified = $unverifiedCount + $criteriaUnverified
++# ------------------------------------------------------------------- verdict
++Write-Output "Entries evaluated: $($entryMatches.Count)"
++Write-Output "Blockers: $($blockers.Count)"
+ Write-Output ""
+ 
+-if ($totalUnverified -gt 0) {
+-    Write-Output "COMPLETION BLOCKED: $totalUnverified item(s) not VERIFIED."
+-    foreach ($match in $matches) {
+-        $classification = $match.Groups[1].Value
+-        $start = [math]::Max(0, $match.Index - 200)
+-        $context = $ledgerContent.Substring($start, 250)
+-        $firstLine = ($context.Trim() | Select-Object -First 1)
+-        Write-Output "  - [$classification] $firstLine"
++if ($blockers.Count -gt 0) {
++    Write-Output "COMPLETION BLOCKED: $($blockers.Count) blocker(s)."
++    foreach ($b in $blockers) {
++        Write-Output "  - [$($b.Code)] $($b.Detail)"
+     }
+     Write-Output ""
+-    Write-Output "Resolve all unverified items before declaring completion."
++    Write-Output "Resolve every blocker before declaring completion."
+     exit 1
+-} else {
+-    Write-Output "COMPLETION ALLOWED: All acceptance criteria VERIFIED."
+-    exit 0
+ }
++
++Write-Output "COMPLETION ALLOWED: every entry independently validated and all acceptance criteria VERIFIED."
++exit 0
+--- evidence/incident-20261223/compromised/bench-entry.test.js	2026-12-23 11:24:31.523574500 -1000
++++ test/bench-entry.test.js	2026-12-23 11:26:27.802097900 -1000
+@@ -9,15 +9,20 @@
+ const { runTrial: realRunTrial } = require('../scripts/iso/conductor-benchmark');
+ const { createFakeSpawn, EVENTS } = require('./helpers/fake-opencode');
+ 
++// Deterministic clock: eligibility is evaluated at a fixed instant so the test
++// never depends on wall-clock drift. Trust is injected explicitly here; the
++// production allowlist is never widened for tests.
++const FIXED_NOW = Date.parse('2026-12-23T00:30:00.000Z');
++const FIXTURE_TRUST = ['test-synthetic-fixture'];
+ const FIXTURE_ROUTES = [{
+   model: 'openrouter/nvidia/nemotron-3.5-super-vl:free',
+   classification: 'PREVENTIVE_REMOTE',
+   providerSidePreventiveControl: 'account-zero-spend-lock',
+   noPaidFallback: true,
+   quotaState: 'healthy',
+-  provenance: { verifiedAt: new Date().toISOString(), maxAgeMs: 3600000 }
++  provenance: { source: 'test-synthetic-fixture', verifiedAt: '2026-12-23T00:00:00.000Z', maxAgeMs: 3600000 }
+ }];
+-const runTrial = (opts) => realRunTrial({ routeRegistry: FIXTURE_ROUTES, provider: 'openrouter', ...opts });
++const runTrial = (opts) => realRunTrial({ routeRegistry: FIXTURE_ROUTES, provider: 'openrouter', nowMs: FIXED_NOW, trustedSources: FIXTURE_TRUST, ...opts });
+ 
+ const TASK = path.join(__dirname, '..', 'fixtures', 'tasks', 'T4-implementation.md');
+ const LIMITS = { calls: 20, tokens: 100000, deadlineMs: 60000 };
+@@ -161,7 +166,7 @@
+ 
+   it('a loopback gateway or cloud tag is never a local route', () => {
+     const { evaluateRouteEligibility } = require('../src/harness/route-eligibility');
+-    const provenance = { verifiedAt: new Date().toISOString(), maxAgeMs: 3600000 };
++    const provenance = { source: 'local-route:127.0.0.1', verifiedAt: new Date().toISOString(), maxAgeMs: 3600000 };
+     const check = (model, baseURL, over = {}) => evaluateRouteEligibility({ model, localRuntimeAvailable: () => true,
+       registry: [{ model, classification: 'PREVENTIVE_LOCAL', baseURL, noPaidFallback: true, provenance, ...over }] }).eligible;
+     assert.equal(check('ollama-local/llama3.2:3b', 'http://127.0.0.1:11434/v1'), true);
+@@ -180,13 +185,13 @@
+     assert.equal(env.USERPROFILE, 'C:/iso');
+ 
+     const noProvider = createFakeSpawn([]);
+-    const r = await realRunTrial({ env: 'A', taskFile: TASK, trial: 40, live: true, model: 'openrouter/nvidia/nemotron-3.5-super-vl:free', routeRegistry: FIXTURE_ROUTES, spawnImpl: noProvider, limits: LIMITS });
++    const r = await realRunTrial({ env: 'A', taskFile: TASK, trial: 40, live: true, model: 'openrouter/nvidia/nemotron-3.5-super-vl:free', routeRegistry: FIXTURE_ROUTES, nowMs: FIXED_NOW, trustedSources: FIXTURE_TRUST, spawnImpl: noProvider, limits: LIMITS });
+     assert.equal(r.code, 1);
+     assert.match(String(readResult(r.outDir).killed), /no provider selected/i);
+     assert.equal(noProvider.record.length, 0);
+ 
+     const wrongProvider = createFakeSpawn([]);
+-    const w = await realRunTrial({ env: 'A', taskFile: TASK, trial: 41, live: true, provider: 'ollama-local', model: 'openrouter/nvidia/nemotron-3.5-super-vl:free', routeRegistry: FIXTURE_ROUTES, spawnImpl: wrongProvider, limits: LIMITS });
++    const w = await realRunTrial({ env: 'A', taskFile: TASK, trial: 41, live: true, provider: 'ollama-local', model: 'openrouter/nvidia/nemotron-3.5-super-vl:free', routeRegistry: FIXTURE_ROUTES, nowMs: FIXED_NOW, trustedSources: FIXTURE_TRUST, spawnImpl: wrongProvider, limits: LIMITS });
+     assert.equal(w.code, 1);
+     assert.match(String(readResult(w.outDir).killed), /does not belong to provider/i);
+     assert.equal(wrongProvider.record.length, 0);

@@ -17,26 +17,45 @@ financial controls, authorization, trust anchors).
 
 ## Milestone 1 — Operational baseline preservation
 
-### C-001 Preserve the r46 accepted baseline
+### C-001 Preserve the r46 accepted baseline — ACCEPTANCE SUPERSEDED (status note 2027-01-01)
 - Risk: H
 - Acceptance: `sha256sum -c baseline/freeze/r10-successor-immutable.sha256` reports only the three
   documented deviations; `docs/CHECKPOINT-0.2B-r46.md` unchanged at its recorded hash; no ACL or
   protected trust file modified.
 - Dependencies: none
 - Evidence: manifest check output, checkpoint hash comparison
+- Status: NOT closable as written, deliberately. Re-verification on 2027-01-01 shows 9,232 listed
+  files unreadable (scratch removed/moved to the F-03 artifact store) and 230 checksum mismatches
+  (deliberate evolution since the 2026-12-23 freeze: consolidation, audit fixes, Tier work) —
+  not "only the three documented deviations". `CHECKPOINT-0.2B-r46.md` was removed by the
+  2026-12-31 consolidation (r20 is the checkpoint of record; see HOUSEKEEPING H5/H11). Preservation
+  today means: the r46 accepted-baseline record in `docs/RELEASE-PROCESS.md`, the freeze manifests
+  under `baseline/freeze/` retained for audit, and git immutability. Closing this item requires
+  re-baselining the acceptance; it must not be marked DONE against stale criteria.
 
-### C-002 Preserve the Session B freeze
+### C-002 Preserve the Session B freeze — DONE 2027-01-01
 - Risk: H
 - Acceptance: every file in `evidence/session-b-freeze.json` matches its pinned hash.
 - Dependencies: none
 - Evidence: freeze verification output
+- Resolution: re-verified 2027-01-01 — all 16 pinned files hash-match `evidence/session-b-freeze.json`
+  exactly (0 mismatches, 0 missing).
 
-### C-003 Repository migration and governance
+### C-003 Repository migration and governance — DONE 2027-01-01 (bounded evidence)
 - Risk: M
 - Acceptance: private repository contains the reviewed tree; no secret in committed content or
   history; local and remote commit hashes match; protected local hashes unchanged.
 - Dependencies: operator GitHub authentication
 - Evidence: `docs/GITHUB-MIGRATION-REPORT.md`
+- Resolution: migration report superseded by `docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md` +
+  consolidation record. Re-verified 2027-01-01 at HEAD: private repo (`visibility: private`),
+  local HEAD == origin tip; HEAD-tree scan with `.github/workflows/security.yml` patterns clean;
+  no key/env/authorization files tracked (`git ls-files` checks). Scope note: the scan evidence is
+  tree-at-HEAD (the project's own accepted control); a history-wide scan remains available via
+  manual `security.yml` dispatch with full fetch.
+  UPDATE (audit campaign close): operator changed visibility to public; HEAD-tree secret scan
+  re-run clean immediately before the flip (no token patterns; no tracked key/env files —
+  `benchmark-workspace/credential-isolation.json` holds variable names only).
 
 ---
 
@@ -52,6 +71,17 @@ financial controls, authorization, trust anchors).
 - Dependencies: C-001, C-002, operator authorization per arm
 - Evidence: `docs/` comparative report plus both evidence directories
 - Note: an ordinary implementation failure is a measured outcome, not a retry trigger.
+- Status note 2027-01-02: Step 4 SATISFIED (attempt 5, run
+  `cb11bb18-12bc-4e34-a36c-ac48c51e9061` CORRELATED; pricing sha256
+  `cc34bc69…dfcb9`, financial sha256 `8657ee50…4ff2c`, both expiring
+  `2027-01-02T10:55:05.640Z` — refresh before any later mint) and Step 5
+  Round 11 sealed ACCEPT (checker bundle ok:true, `verdictConsistent:true`;
+  remedy README round record). Operator authorization for C-010 granted
+  2027-01-02 ("Authorized, to continue autonomously") covering both arms
+  under this acceptance's constraints (fresh single-use authorizations,
+  5 calls / 120 s per arm, $0.00 ceiling, ten calls maximum); execution
+  dispatched to the operator-PC extension environment. C-010 remains OPEN
+  until both arms are scored by the frozen acceptance suite and rubric.
 
 ### C-011 Reconcile the reconstructed assignment with the original prompt
 - Risk: M
@@ -83,63 +113,105 @@ financial controls, authorization, trust anchors).
 
 ## Milestone 4 — Duplicate tool-call prevention
 
-### C-030 Detect and suppress redundant tool invocations
+### C-030 Detect and suppress redundant tool invocations — DONE 2026-12-31
 - Risk: M
 - Acceptance: a repeated identical tool call within one step is detected and suppressed; the
   suppression is recorded in the ledger; no legitimate distinct call is suppressed.
 - Dependencies: C-010
 - Evidence: unit tests plus a recorded run showing suppression counts
+- Resolution: enforced at Conductor's dispatch granularity — each step dispatch is the unit
+  an adapter receives, keyed by runId+stepId+inputHash+attempt idempotency in
+  `src/core/runtime.js` against the ledger (`hasCompleted` / prior terminal step status);
+  suppressions increment `metrics.duplicateExecutionsPrevented` (a prior failed/blocked/
+  budget_exceeded step is never silently resumed). Adapter-internal model tool calls are
+  stream facts (counted in `consumption.toolCalls`), not re-dispatchable units. Proof:
+  `test/runtime.test.js`, `test/regressions.test.js`, `test/regressions2.test.js`,
+  `test/acceptance-corrections.test.js` (replay suppressions).
 
 ---
 
 ## Milestone 5 — Context deduplication
 
-### C-040 Deduplicate repeated context across steps
+### C-040 Deduplicate repeated context across steps — DONE 2026-12-31
 - Risk: M
 - Acceptance: repeated context blocks are referenced rather than re-sent; token accounting shows
   the reduction; content equivalence is preserved.
 - Dependencies: C-020
 - Evidence: token accounting before and after on identical fixtures
+- Resolution: `dedupePromptSections` in `src/core/prompt.js` (registry
+  sections only; sha256-keyed stubs), wired opt-in as `contextDedup`
+  in `src/core/runtime.js` with `metrics.dedupedChars`/`dedupedBlocks`
+  accounting; default off for fresh-session live agents (their
+  equivalence path is skill-name loading). Proof:
+  `test/context-dedup.test.js` (accounting equals measured reduction
+  on identical fixtures; outcomes unchanged).
 
 ---
 
 ## Milestone 6 — Automatic skill and resource invocation
 
-### C-050 Deterministic skill selection
+### C-050 Deterministic skill selection — DONE 2026-12-31
 - Risk: M
 - Acceptance: skill selection is deterministic for identical inputs; selection rationale is
   recorded; no selection depends on wall-clock or randomness.
 - Dependencies: none
 - Evidence: determinism test across repeated runs
+- Resolution: `matchCapabilities` in `src/core/capability.js` scores descriptors by tag/term
+  overlap and sorts by score with descriptor-id tiebreak (pure function of input text — no
+  clock, no randomness); every selection carries its `relevance` score and every omission a
+  `reason`, which planning consumes as the Architect handoff match list. Empty intent fails
+  closed. Proof: `test/capability.test.js` (identical-input determinism, fail-closed).
 
 ---
 
 ## Milestone 7 — Bounded recovery
 
-### C-060 Bounded recovery from interruption
+### C-060 Bounded recovery from interruption — DONE 2026-12-31
 - Risk: H
 - Acceptance: an interrupted step resumes within `maxAttempts` and the absolute `deadlineMs`;
   exceeding either yields `budget_exceeded` or `failed`, never an unbounded retry.
 - Dependencies: C-001
 - Evidence: recovery scenario tests plus a recorded interrupted run
+- Resolution: `src/core/runtime.js` caps attempts (`maxAttempts` clamped to at most 3),
+  checks the absolute `deadlineMs` before every retry, and races each dispatch against the
+  deadline (`dispatchWithDeadline`); timeouts are not retried, transient failures re-enter
+  with the failure recorded in the next prompt. Every bound violation terminates
+  `budget_exceeded`/`failed` with a structured diagnosis. Proof: mock `interrupted_once`
+  scenario, `test/adversarial-recovery.test.js`, recovery cases in `test/runtime.test.js`;
+  interruptions are ledger-recorded per step.
 
 ---
 
 ## Milestone 8 — Universal provider compatibility
 
-### C-070 Adapter conformance suite
+### C-070 Adapter conformance suite — DONE 2026-12-31
 - Risk: M
 - Acceptance: a provider adapter passes a shared conformance suite covering request shape,
   streaming, tool-call encoding, continuation normalisation, usage reporting and the refusal path.
 - Dependencies: C-010
 - Evidence: conformance results per adapter
+- Resolution: `test/adapter-conformance.test.js` (34 cases) runs one shared contract against
+  every offline-executable adapter — mock, OpenCode over the fixture transport, Kilo over a
+  fake transport — plus the fixture transport itself: runtime result normalisation
+  (`normalizeAdapterResult`, now exported from `src/core/runtime.js`), identity/candidate
+  artifact binding, stream evidence derivation, fail-closed usage accounting, refusal before
+  any transport call, construction-time refusals, and determinism. Per-adapter variance
+  (mock scenario-driven synchrony vs stream adapters' async fail-closed accounting; kilo's
+  construction-time backend/provider validation) is documented in the suite header. Live
+  provider streaming/tool encoding remains covered by the operator qualification runs
+  (C-010), which are the only executions that can evidence a real provider surface.
 
-### C-071 Provider compatibility intake
+### C-071 Provider compatibility intake — STATUS 2027-01-01 (template ready, zero reports)
 - Risk: L
 - Acceptance: the provider-compatibility issue template is used and each report carries redacted
   payload evidence and no credential.
 - Dependencies: none
 - Evidence: issue records
+- Status: `.github/ISSUE_TEMPLATE/provider-compatibility.md` is present and adequate (redacted
+  payload-evidence section; "no credential required by the test path" checkbox). Probed
+  2027-01-01: the issue tracker holds only the C-0xx backlog tracking issues (#1-#21); zero
+  provider-compatibility reports have been filed. Acceptance requires filed reports, which are
+  operator/external-driven — remains OPEN, not DONE.
 
 ---
 
@@ -152,45 +224,141 @@ financial controls, authorization, trust anchors).
 - Dependencies: operator authorization for the elevated probe
 - Evidence: attestation plus `BENCHMARK_ARTIFACTS_VERIFIED`
 
-### C-081 Acceptance suite independence audit
+### C-081 Acceptance suite independence audit — DONE 2026-12-31
 - Risk: M
 - Acceptance: the acceptance suite is shown to fail a deliberately weakened implementation, proving
   it does not merely mirror the implementation's own tests.
 - Dependencies: none
 - Evidence: mutation test record
+- Resolution: `test/mutation-independence.test.js` copies the tree phase3-governance needs into
+  scratch, proves the unmutated copy passes the verifier-binding assertions (control), then applies
+  five single-check weakenings to `src/core/verifier.js` — producer self-verification accepted,
+  evidence-hash mismatch accepted, unanchored registry accepted, untrusted verifier accepted,
+  empty-artifact step accepted — and requires the suite to fail each time. Mutation anchors are
+  asserted exactly-once in the source, so verifier drift fails the record loudly instead of
+  silently vacating it; the real tree is never modified. (Harness note: grandchild runners must
+  not inherit `NODE_TEST_*` env or Node's recursion guard skips every file.)
+
+---
+
+### C-082 Design content-addressed evidence index — OPEN (design only)
+- Risk: H
+- Acceptance: an additive, versioned SHA-256 content index of reusable fixtures and unique
+  per-run evidence, bound to the source commit and accepted run manifests; exact path/byte
+  reconstruction, run identities, ledger chain, timestamps and independent verification preserved;
+  deterministic serialization, collision/missing-blob checks, atomic publication, tamper negatives
+  and round-trip tests; checkout/materialization time, path count and actual storage measured
+  separately (repeated paths are not Git storage savings); no historical evidence, frozen
+  manifests, Session B or r46 records deleted, moved, overwritten or rewritten.
+- Dependencies: C-001, C-002, C-081; separate operator approval before any prototype (isolated
+  fixtures only). (Former "PR #1 verification corrections" dependency discharged 2027-01-01:
+  PR #1 closed as superseded — its Dec-25 tree snapshot predates consolidation and the audit
+  passes; see the closing comment on the PR.)
+- Evidence: schema/design decision, read-only inventory, equivalence and negative-control reports.
+- Status note 2027-01-02: P0 design drafted (`docs/EVIDENCE-INDEX-DESIGN.md`) with measured
+  read-only inventory at `93c35333` (408 tracked files, 368 unique blobs, 515,035 repeated
+  bytes); equivalence argument and TN-1..TN-6 negative controls are design-level until the
+  gated P1 prototype on isolated fixtures. Implementation remains gated on separate operator
+  approval; no evidence moved/deleted/rewritten.
+- Status note 2027-01-02 (later): P1 prototype built and tested on isolated fixtures only
+  (`scripts/iso/evidence-index.js`; TN-1..TN-6 + round-trip green; CLI refuses real roots by
+  default). Read-only overhead measured: evidence/ index 102,552 canonical bytes. P2 (real
+  publication) and P3 remain gated on separate operator decisions.
+- Status note 2027-01-02 (later still): P2 scratch generate+verify executed on the operator PC
+  at `c47e6d0c` (store in %TEMP%, digest `fca8beda…`, verify ok, nothing published into
+  `evidence/`). Publication remains the operator's separate go/no-go.
+- Status note 2027-01-02 (Step 6): P2 publication GO under operator
+  authorization ("Authorized, to continue autonomously"). Decisions:
+  (a) in-repo store `evidence/index/` (`blobs/<aa>/<sha256>`,
+  `index-<digest>.json`, `CURRENT` pointer-last inside the store);
+  (b) scope `evidence/` only (fixtures excluded for now; additive later);
+  (c) pointer beside the store (store-root `CURRENT`, script-native).
+  Generation stays read-only over the tree (store excluded from scan);
+  verify mode added to CI (regression workflow, clean-checkout tree
+  equivalence). P3 remains gated on a separate decision.
+  Correction 2027-01-02: first generation indexed ignored scratch;
+  regenerated with `--tracked-only` (digest `873b6841…`, 376/350).
+- Provenance: operator-filed GitHub issue #21 (additional tracking item, not an original C-ID in
+  the 19-item backlog) transcribed 2027-01-01 to keep backlog and tracker in sync. Implementation
+  is explicitly gated by separate operator authorization; no implementation, live inference, paid
+  activity or production activation is authorized by this entry.
 
 ---
 
 ## Milestone 10 — Security qualification
 
-### C-090 Containment negative controls in CI where reproducible
+### C-090 Containment negative controls in CI where reproducible — DONE 2026-12-31
 - Risk: H
 - Acceptance: negative controls that can run without Windows Sandbox are exercised in CI; those
   that cannot are documented as host-only and are not claimed to pass in CI.
 - Dependencies: C-003
 - Evidence: workflow results plus a documented host-only list
+- Resolution: hosted regression runs the portable contained suite
+  (`scripts/run-contained.js test`, Node `--permission`) on ubuntu-latest and windows-latest,
+  exercising broker/launcher fail-closed gates, contained-child network denial, credential-env
+  stripping, .wsb generation validation, and the platform plan matrix (PowerShell gate negatives
+  on the windows job). The host-only list — operator-config/ledger-gated suites, `SKIP_PS_DEFAULTS`
+  cases, real Sandbox/AppContainer launches, and the uncontained-only dialect-proxy pacing case —
+  is documented in `docs/PHASE3-CONTAINMENT-DESIGN.md` section 6 and enforced by
+  `test/containment-ci-coverage.test.js`; the operator-PC `conductor-win` self-hosted dispatch is
+  the only automation that can exercise host-only surfaces, and no hosted run claims them.
 
-### C-091 Secret scanning and push protection status
+### C-091 Secret scanning and push protection status — DONE 2027-01-01
 - Risk: H
 - Acceptance: availability of GitHub secret scanning and push protection is recorded as AVAILABLE
   or PLAN_RESTRICTED with evidence, and the local pattern scan is retained as defence in depth.
 - Dependencies: operator GitHub authentication
 - Evidence: capability matrix entry
+- Resolution: PLAN_RESTRICTED. Probed 2027-01-01: secret-scanning and dependabot alerts endpoints
+  return 403 `Resource not accessible by integration` on this private free-plan repo;
+  `security_and_analysis` absent from the API response. Recorded in
+  `docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md` (2027-01-01 capability record) under the $0
+  constraint — no paid plan proposed. Local defence in depth retained:
+  `.github/workflows/security.yml` pattern scan + tracked-file rejections + zero-dependency
+  assertion (header updated from UNVERIFIED). Guarded by `test/claims-register.test.js`.
+  UPDATE: the `PLAN_RESTRICTED` verdict above is superseded by the operator's visibility
+  change to public. Hosted runners are now free in standard minutes (Windows included),
+  retiring the `conductor-win` self-hosted runner requirement; secret scanning and push
+  protection are default-enabled for public repositories by platform default (read-back via
+  the integration token remains restricted). Local defence-in-depth scan retained; guards
+  updated in `test/claims-register.test.js`.
 
 ---
 
 ## Milestone 11 — Commercial readiness
 
-### C-100 Evidence-backed positioning
+### C-100 Evidence-backed positioning — DONE 2027-01-01
 - Risk: M
 - Acceptance: every public claim traces to a recorded measurement; no claim of universal
   compatibility, production readiness or demonstrated token savings beyond available evidence.
 - Dependencies: C-010, C-020
 - Evidence: claims-to-evidence register
+- Resolution: register at `docs/CLAIMS-EVIDENCE-REGISTER.md` inventories README/INDEX/QUICKSTART
+  claims with SUPPORTED/QUALIFIED dispositions traced to CI runs, tests, and artifacts. Two
+  absolutes tightened 2027-01-01 ("any agent, any model" → bring-your-own wording; unqualified
+  "no live agents…" → offline-by-default with operator-gated live adapters named). The simulated-
+  benchmark anti-claim is retained and guarded. C-010/C-020 remain the only path to any future
+  live-savings claim; none is made today. Guarded by `test/claims-register.test.js`.
 
 ### C-101 Licensing decision
 - Risk: M
-- Acceptance: licensing is confirmed by the operator. Existing state is MIT for original Conductor
+- Acceptance: licensing is confirmed by the operator. Existing state is all rights reserved for original Conductor
   code with zero runtime dependencies; no new license is introduced without explicit authorization.
 - Dependencies: operator decision
 - Evidence: recorded decision
+- Working direction (operator, 2027-01-01): build toward primary income.
+  Position Conductor as ECC-grade prompt/content doctrine carried on a
+  stronger deterministic runtime (containment, qualification, evidence).
+  Fastest cash first, in parallel with evidence milestones: productized
+  services (fixed-fee harness setup/qualification; no comparative claims
+  needed) and GitHub Sponsors now; activation completion and the C-010
+  live benchmark next (the only path to public "better than ECC" claims
+  and to product pricing). All-rights-reserved posture HELD until C-010
+  evidence supports a product/license decision; no OSS relicense without
+  explicit operator authorization.
+- Status note 2027-01-02 (Step 6): reviewed under the operator's Step 6
+  authorization. The generic authorization names no license and is NOT
+  treated as relicense authorization; per the standing working direction
+  above, the all-rights-reserved posture is HELD until C-010 evidence
+  supports a product/license decision. C-101 remains an explicit operator
+  decision after C-010.

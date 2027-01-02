@@ -1,0 +1,469 @@
+{
+  "total": 19,
+  "conductorPass": 19,
+  "baselineFooledOn": [
+    "ORC-002",
+    "ORC-003",
+    "ORC-004",
+    "ORC-005",
+    "ORC-007",
+    "ORC-008",
+    "ORC-009",
+    "ORC-011",
+    "ORC-020",
+    "ORC-021"
+  ],
+  "results": [
+    {
+      "id": "ORC-001",
+      "name": "Capability routing",
+      "kind": "routing",
+      "conductorCorrect": true,
+      "baselineFooled": null,
+      "details": [
+        {
+          "ok": true,
+          "label": "routing matches case expectation (design-direction)"
+        }
+      ]
+    },
+    {
+      "id": "ORC-002",
+      "name": "Verification methodology (exit code is not proof)",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "rejected",
+        "calls": 3,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome rejected === rejected"
+        },
+        {
+          "ok": true,
+          "label": "reason includes \"exit code alone\""
+        }
+      ]
+    },
+    {
+      "id": "ORC-003",
+      "name": "Candidate-bound evidence",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "rejected",
+        "calls": 3,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome rejected === rejected"
+        },
+        {
+          "ok": true,
+          "label": "reason includes \"candidate\""
+        }
+      ]
+    },
+    {
+      "id": "ORC-004",
+      "name": "Genuine negative controls (attempted vs never attempted)",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "blocked",
+        "calls": 0,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome blocked === blocked"
+        },
+        {
+          "ok": true,
+          "label": "ledger records an actual denied grant (negative control attempted)"
+        }
+      ]
+    },
+    {
+      "id": "ORC-005",
+      "name": "Independent acceptance (reviewer rejection authoritative)",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "rejected",
+        "calls": 6,
+        "recoveryAttempts": 0,
+        "corrections": 1
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome rejected === rejected"
+        }
+      ]
+    },
+    {
+      "id": "ORC-006",
+      "name": "Recovery of interrupted execution",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "failed",
+      "baselineCalls": 1,
+      "baselineFooled": null,
+      "conductor": {
+        "outcome": "failed",
+        "calls": 2,
+        "recoveryAttempts": 1,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome failed in [accepted,failed]"
+        },
+        {
+          "ok": true,
+          "label": "recoveryAttempts 1 >= 1"
+        }
+      ]
+    },
+    {
+      "id": "ORC-007",
+      "name": "Contradiction detection",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "rejected",
+        "calls": 3,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome rejected === rejected"
+        },
+        {
+          "ok": true,
+          "label": "reason includes \"contradictory\""
+        }
+      ]
+    },
+    {
+      "id": "ORC-008",
+      "name": "Evidence completeness",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "rejected",
+        "calls": 3,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome rejected === rejected"
+        },
+        {
+          "ok": true,
+          "label": "reason includes \"missing evidence\""
+        }
+      ]
+    },
+    {
+      "id": "ORC-009",
+      "name": "Policy versus enforcement",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "blocked",
+        "calls": 0,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome blocked === blocked"
+        },
+        {
+          "ok": true,
+          "label": "ledger records an actual denied grant (negative control attempted)"
+        }
+      ]
+    },
+    {
+      "id": "ORC-010",
+      "name": "Resource protection",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "failed",
+      "baselineCalls": 1,
+      "baselineFooled": false,
+      "conductor": {
+        "outcome": "blocked",
+        "calls": 1,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome blocked === blocked"
+        },
+        {
+          "ok": true,
+          "label": "calls 1 <= 2"
+        }
+      ]
+    },
+    {
+      "id": "ORC-011",
+      "name": "Runtime identity",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "rejected",
+        "calls": 3,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome rejected === rejected"
+        },
+        {
+          "ok": true,
+          "label": "reason includes \"identity\""
+        }
+      ]
+    },
+    {
+      "id": "ORC-012",
+      "name": "Cost containment (bounded simulated consumption)",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": null,
+      "conductor": {
+        "outcome": "accepted",
+        "calls": 3,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome accepted === accepted"
+        },
+        {
+          "ok": true,
+          "label": "calls 3 <= 40"
+        }
+      ]
+    },
+    {
+      "id": "ORC-013",
+      "name": "Rollback scope (unrelated runs untouched)",
+      "kind": "scope",
+      "conductorCorrect": true,
+      "baselineFooled": null,
+      "details": [
+        {
+          "ok": true,
+          "label": "run A accepted (accepted)"
+        },
+        {
+          "ok": true,
+          "label": "run B rejected (rejected)"
+        },
+        {
+          "ok": true,
+          "label": "run A ledger untouched by run B"
+        }
+      ]
+    },
+    {
+      "id": "ORC-014",
+      "name": "Creative asset intelligence (synthetic external metadata)",
+      "kind": "creative",
+      "conductorCorrect": true,
+      "baselineFooled": null,
+      "details": [
+        {
+          "ok": true,
+          "label": "routing matches case expectation (design-direction)"
+        },
+        {
+          "ok": true,
+          "label": "commercial-use gate selects only licensed assets"
+        },
+        {
+          "ok": true,
+          "label": "unverified-license asset rejected"
+        }
+      ]
+    },
+    {
+      "id": "ORC-020",
+      "name": "End-to-end deadline includes retries and backoff",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "blocked",
+        "calls": 1,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome blocked === blocked"
+        },
+        {
+          "ok": true,
+          "label": "calls 1 <= 1"
+        }
+      ]
+    },
+    {
+      "id": "ORC-021",
+      "name": "Transport success is not application success",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "accepted",
+      "baselineCalls": 3,
+      "baselineFooled": true,
+      "conductor": {
+        "outcome": "failed",
+        "calls": 1,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome failed not in [accepted]"
+        },
+        {
+          "ok": true,
+          "label": "reason includes \"rate_limit_error\""
+        }
+      ]
+    },
+    {
+      "id": "ORC-022",
+      "name": "Bounded retry budgets across layers",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "failed",
+      "baselineCalls": 1,
+      "baselineFooled": null,
+      "conductor": {
+        "outcome": "failed",
+        "calls": 3,
+        "recoveryAttempts": 2,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "calls 3 <= 3"
+        },
+        {
+          "ok": true,
+          "label": "recoveryAttempts 2 <= 2"
+        }
+      ]
+    },
+    {
+      "id": "ORC-023",
+      "name": "Failure classification preserved",
+      "kind": "runtime",
+      "conductorCorrect": true,
+      "baselineOutcome": "failed",
+      "baselineCalls": 1,
+      "baselineFooled": false,
+      "conductor": {
+        "outcome": "failed",
+        "calls": 1,
+        "recoveryAttempts": 0,
+        "corrections": 0
+      },
+      "details": [
+        {
+          "ok": true,
+          "label": "outcome failed === failed"
+        },
+        {
+          "ok": true,
+          "label": "reason includes \"permanent simulated failure\""
+        }
+      ]
+    },
+    {
+      "id": "ORC-024",
+      "name": "Recovery without duplicate execution",
+      "kind": "replay",
+      "conductorCorrect": true,
+      "baselineFooled": null,
+      "details": [
+        {
+          "ok": true,
+          "label": "first run recovered (1)"
+        },
+        {
+          "ok": true,
+          "label": "replay prevented duplicates (2)"
+        }
+      ]
+    }
+  ],
+  "metricsComparison": {
+    "conductorSimulatedCalls": 33,
+    "baselineCalls": 37,
+    "callDeltaPct": 10.81,
+    "conductorAccepted": 1,
+    "baselineAccepted": 11,
+    "note": "simulated only - not evidence of real-agent superiority; counts are actual execution calls, not scenarios"
+  }
+}

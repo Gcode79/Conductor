@@ -2,12 +2,19 @@
 
 // Reproducible benchmark report (async harness). Simulated results only - not
 // real-agent performance or commercial evidence.
+//
+// Offline simulated benchmark: explicitly opts into the runtime's test mode
+// (see scripts/demo.js). Production entry points must supply a real
+// accountability context instead of copying this.
+if (process.env.CONDUCTOR_TEST_MODE === undefined) process.env.CONDUCTOR_TEST_MODE = '1';
+
 const fs = require('node:fs');
 const path = require('node:path');
 const benchmark = require('../src/harness/benchmark');
 
-const LEDGER = path.join(__dirname, '..', 'evidence', 'benchmark-ledgers');
-const OUT = path.join(__dirname, '..', 'evidence', 'benchmark-results.json');
+// Scratch output outside the tracked evidence tree (see scripts/demo.js).
+const LEDGER = path.join(__dirname, '..', 'local-out', 'benchmark-ledgers');
+const OUT = path.join(__dirname, '..', 'local-out', 'benchmark-results.json');
 
 async function main() {
   const report = await benchmark.runAll({ ledgerDir: LEDGER });

@@ -81,7 +81,7 @@ describe('code review findings - regressions (round 2)', () => {
   });
 
   it('M6: incorrect_implementation is a real negative control (rejected)', async () => {
-    const r = await run({ scenarioMap: { s1: 'incorrect_implementation' } });
+    const r = await run({ scenarioMap: { s1: 'incorrect_implementation', s2: 'incorrect_implementation', s3: 'incorrect_implementation' } });
     assert.equal(r.outcome, 'rejected');
   });
 
@@ -93,9 +93,13 @@ describe('code review findings - regressions (round 2)', () => {
   });
 
   it('ORC-020: the absolute deadline bounds retries as well as the first call', async () => {
-    const r = await run({ scenarioMap: { s1: 'recoverable_failure' }, budgets: { maxAttempts: 3, deadlineMs: 15 } });
+    // Planning-first: the Architect dispatch (10ms) precedes the builder.
+    // deadlineMs 25 admits the plan + first builder attempt (recoverable,
+    // retry counted), then the retry crosses the deadline and blocks:
+    // 3 calls total, exactly 1 recovery attempt.
+    const r = await run({ scenarioMap: { s1: 'recoverable_failure' }, budgets: { maxAttempts: 3, deadlineMs: 25 } });
     assert.equal(r.outcome, 'blocked');
-    assert.equal(r.metrics.simulatedExecutionCalls, 2);
+    assert.equal(r.metrics.simulatedExecutionCalls, 3);
     assert.equal(r.metrics.recoveryAttempts, 1);
   });
 
@@ -109,7 +113,7 @@ describe('code review findings - regressions (round 2)', () => {
   });
 
   it('evidence identity check rejects artifacts from identities that never ran', async () => {
-    const r = await run({ scenarioMap: { s1: 'spoofed_identity' } });
+    const r = await run({ scenarioMap: { s1: 'spoofed_identity', s2: 'spoofed_identity', s3: 'spoofed_identity' } });
     assert.equal(r.outcome, 'rejected');
   });
 

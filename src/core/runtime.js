@@ -9,98 +9,56 @@
 
 const intent = require('./intent');
 const capability = require('./capability');
+const operatingContext = require('./context');
+const domainRegistry = require('./domain');
 const policyEngine = require('./policy');
 const scheduler = require('./scheduler');
 const evidence = require('./evidence');
 const verifier = require('./verifier');
 const roles = require('./roles');
+const { assemblePrompt, dedupePromptSections } = require('./prompt');
 const { canonical } = require('./canonical');
 const { createLedger } = require('./ledger');
 const { resolveContainment, wrapAdapter } = require('./containment-gate');
+const { planSteps, validateLanes, validatePhaseGates, validateSkillEvaluation, dispatchGateViolation, normalizeScope, ROLE_ACTION } = require('./planner');
+const { emptyMetrics, validateBudgets, normalizeAdapterResult, diagnoseFailure } = require('./runtime-support');
 
-const ROLE_ACTION = Object.freeze({
-  Conductor: 'delegate',
-  Scout: 'discover',
-  Architect: 'plan',
-  Builder: 'implement_synthetic',
-  Verifier: 'verify',
-  Reviewer: 'review',
-  Security: 'evaluate_policy'
-});
 
-function emptyMetrics() {
-  return {
-    roleAssignments: 0,
-    simulatedExecutionCalls: 0,
-    workflowSteps: 0,
-    recoveryAttempts: 0,
-    correctionAttempts: 0,
-    duplicateExecutionsPrevented: 0,
-    unnecessaryDelegations: 0,
-    durationMs: 0,
-    simulatedResourceConsumption: { calls: 0, tokens: 0, bytes: 0 },
-    acceptanceOutcomes: { accepted: 0, rejected: 0, blocked: 0, failed: 0 }
-  };
+
+async function dispatchWithDeadline(adapter, req, timeoutMs) {
+  const attempt = (async () => adapter.execute(req))();
+  if (timeoutMs === undefined) return attempt;
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`adapter dispatch did not return within ${timeoutMs}ms`);
+      err.code = 'DISPATCH_TIMEOUT';
+      reject(err);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([attempt, timeout]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
 }
 
-const ROLE_ORDER = ['Scout', 'Architect', 'Security', 'Builder', 'Verifier', 'Reviewer'];
-const ROLE_STEP_ID = { Scout: 'sc1', Architect: 'ar1', Security: 'sec1', Builder: 's1', Verifier: 'v1', Reviewer: 'r1' };
-
-function planSteps({ classification, capabilities }) {
-  const caps = (capabilities || []).filter(Boolean);
-  const anyOps = (op) => caps.some((c) => (c.permittedOperations || []).includes(op));
-  const cat = classification.category;
-  const wanted = new Set();
-
-  // Translate intent requirements into roles.
-  if ((cat === 'design' || cat === 'research') && anyOps('discover')) wanted.add('Scout');
-  if (cat === 'design' && anyOps('plan')) wanted.add('Architect');
-  if (cat === 'security' || ['high', 'critical'].includes(classification.riskLevel)) wanted.add('Security');
-  // Classification-required roles must participate (NEW-2).
-  for (const role of classification.requiredRoles || []) if (ROLE_STEP_ID[role]) wanted.add(role);
-  // Every role required by EVERY selected capability must participate (NEW-1).
-  for (const cap of caps) for (const role of cap.requiredRoles || []) if (ROLE_STEP_ID[role]) wanted.add(role);
-
-  if (classification.verificationDepth === 'none' && wanted.size === 0) {
-    return [{ id: 's1', role: 'Conductor', direct: true, dependsOn: [] }];
-  }
-  wanted.add('Builder');
-  if (classification.verificationDepth !== 'none') { wanted.add('Verifier'); wanted.add('Reviewer'); }
-
-  const steps = [];
-  let prev = [];
-  const bound = new Set();
-  for (const role of ROLE_ORDER.filter((r) => wanted.has(r))) {
-    const step = { id: ROLE_STEP_ID[role], role, dependsOn: prev };
-    // Each selected capability is bound to the first not-yet-bound step whose
-    // action it authorizes (NEW-1: every capability gets its carrier).
-    const cap = caps.find((c) => !bound.has(c.id) && (c.permittedOperations || []).includes(ROLE_ACTION[role]));
-    if (cap) { step.capabilityId = cap.id; bound.add(cap.id); }
-    steps.push(step);
-    prev = [step.id];
-  }
-  return steps;
-}
-
-const SUPPORTED_BUDGETS = ['maxAttempts', 'maxCorrections', 'deadlineMs', 'calls', 'steps', 'tokens'];
-
-// Validate caller-supplied budgets explicitly: unsupported or malformed
-// parameters are rejected, never silently ignored.
-function validateBudgets(b) {
-  if (b === undefined) return null;
-  if (b === null || typeof b !== 'object' || Array.isArray(b)) return 'budgets must be an object';
-  for (const [k, v] of Object.entries(b)) {
-    if (!SUPPORTED_BUDGETS.includes(k)) return `unsupported budget parameter "${k}" (supported: ${SUPPORTED_BUDGETS.join(', ')})`;
-    if (!Number.isInteger(v) || v < 0) return `budget "${k}" must be a non-negative integer, got ${JSON.stringify(v)}`;
-  }
-  if (b.deadlineMs !== undefined && b.deadlineMs === 0) return 'budget "deadlineMs" must be positive when provided';
-  return null;
-}
-
-async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment }) {
+async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, candidateHash = 'candidate-A', workspace, budgets = {}, accountability, testMode, containment, contextId = null, domainId = null, lanes = [], contextDedup = false }) {
   const budgetError = validateBudgets(budgets);
   if (budgetError) {
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`] };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid budgets: ${budgetError}`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
+  }
+  // Explicit operating contexts/domains fail closed when unregistered -
+  // an invented mode or leadership standard must never reach dispatch.
+  if (contextId && !operatingContext.contextById(contextId)) {
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`unknown operating context "${contextId}" - refusing to run in an unregistered mode`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
+  }
+  if (domainId && !domainRegistry.domainById(domainId)) {
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`unknown domain "${domainId}" - refusing to run without a registered leadership standard`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
+  }
+  const laneIssues = validateLanes(lanes);
+  if (laneIssues.length) {
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics: emptyMetrics(), reasons: [`invalid task-set lanes: ${laneIssues.join('; ')}`], diagnoses: [], incomplete: true, blocking: [], advisory: [] };
   }
   // Execution mode is resolved once, fail-closed. Test mode requires the
   // environment opt-in AND the absence of an explicit opt-out, so a caller
@@ -110,9 +68,23 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   // Budgets are caller-owned but clamped against the role contract limits.
   const maxAttempts = Math.min(budgets.maxAttempts ?? 2, 3);
   const maxCorrections = Math.min(budgets.maxCorrections ?? 2, roles.ROLES.Conductor.resourceLimits.maxCorrections);
+  // Bounded wave concurrency (autonomy knob): independent steps in a wave
+  // dispatch concurrently up to this cap. Hard-clamped here; the call
+  // reservation before each dispatch keeps budgets.calls exact at any
+  // concurrency.
+  const maxParallel = Math.min(budgets.maxParallel ?? 4, 8);
 
   const metrics = emptyMetrics();
+  // C-040 context dedup (opt-in): run-scoped registry of prompt sections
+  // already sent verbatim; later identical sections become references.
+  // Default off — fresh-session live agents always receive full prompts.
+  const seenPromptBlocks = contextDedup ? new Set() : null;
   const reasons = [];
+  const diagnoses = [];
+  let lastRejectionGrounds = null; // SOP-08 refutation targets from the latest reviewer rejection
+  let dispatchedPlanned = new Set(); // planned ids dispatched in the current attempt (incompleteness accounting)
+  let currentPlannedCount = 0;
+  let inFlightDispatches = 0;
   const executed = [];
   let plannedWaves = [];
   const ledger = createLedger({ dir: ledgerDir, runId });
@@ -126,19 +98,28 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   // belong to another run).
   if (!preState) {
     reasons.push('orphan ledger: existing events do not form a valid runtime-written ledger - refusing to adopt or replay');
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
   }
   if (!preState.runCreated && preEvents.length > 0) {
     reasons.push('orphan ledger: events exist without run_created - refusing to adopt or replay');
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
   }
-  const runMeta = {
-    runId,
-    intentHash: evidence.sha256(String(text)),
-    candidateHash,
-    policyHash: policyEngine.hashPolicy(policy),
-    budgetsHash: evidence.sha256(canonical(budgets))
-  };
+  let runMeta;
+  try {
+    runMeta = {
+      runId,
+      intentHash: evidence.sha256(String(text)),
+      candidateHash,
+      policyHash: policyEngine.hashPolicy(policy),
+      budgetsHash: evidence.sha256(canonical(budgets))
+    };
+  } catch (error) {
+    // A policy/budget value that cannot be canonicalised (undefined fields,
+    // Dates, circular data, ...) has no trustworthy identity to bind a run
+    // to. Refuse before anything is persisted or dispatched.
+    reasons.push(`run identity cannot be established: ${error.message}`);
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
+  }
   if (preState && preState.runCreated) {
     // Finding A: a resumed run is bound to its original execution identity.
     // Incompatible reuse (different candidate, intent, policy, budgets or a
@@ -147,17 +128,23 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     const mismatched = Object.keys(runMeta).filter((k) => recorded[k] !== runMeta[k]);
     if (mismatched.length > 0) {
       reasons.push(`run identity mismatch: ${mismatched.join(', ')} differ(s) from the recorded run - refusing to resume or accept`);
-      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
     }
   } else {
     const created = ledger.append({ type: 'run_created', ...runMeta });
     if (!created.ok) {
       reasons.push(`ledger refused run_created: ${created.reason}`);
-      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+      return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
     }
   }
   const ap = (ev) => {
-    const r = ledger.append(ev);
+    let r;
+    try {
+      r = ledger.append(ev);
+    } catch (error) {
+      reasons.push(`ledger refused ${ev.type}: ${error.message}`);
+      return false;
+    }
     if (!r.ok) reasons.push(`ledger refused ${ev.type}: ${r.reason}`);
     return r.ok;
   };
@@ -168,16 +155,42 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const containmentGate = resolveContainment(containment, testModeActive);
   if (!containmentGate.ok) {
     reasons.push(`containment refused: ${containmentGate.code}${containmentGate.detail ? ` (${containmentGate.detail})` : ''}`);
-    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons };
+    return { runId, outcome: 'blocked', steps: [], waves: [], metrics, reasons, diagnoses, incomplete: true, blocking: [], advisory: [] };
   }
-  const adapter = wrapAdapter(adapterFactory(), containmentGate);
-  const inputHash = evidence.sha256(`${text}|${candidateHash}`);
-
   const finish = (outcome) => {
-    ledger.append({ type: 'run_finished', outcome });
+    try {
+      ledger.append({ type: 'run_finished', outcome });
+    } catch (error) {
+      reasons.push(`ledger refused run_finished: ${error.message}`);
+    }
     metrics.acceptanceOutcomes[outcome] += 1;
-    return { runId, outcome, steps: executed, waves: plannedWaves, metrics, reasons };
+    // Workflow return contract (SOP-01 §5): incomplete when planned steps
+    // never dispatched; blocking diagnoses are terminal (non-retryable)
+    // failures, advisory ones were overcome within budget.
+    const incomplete = outcome !== 'accepted' && (currentPlannedCount === 0 || dispatchedPlanned.size < currentPlannedCount);
+    const blocking = outcome === 'accepted' ? [] : diagnoses.filter((d) => !d.retryable);
+    const advisory = outcome === 'accepted' ? diagnoses.filter((d) => d.retryable) : [];
+    return { runId, outcome, steps: executed, waves: plannedWaves, metrics, reasons, diagnoses, incomplete, blocking, advisory };
   };
+
+  // Adapter construction is caller code and can throw; that is a blocked
+  // run with a recorded outcome, never an exception escaping runWorkflow.
+  let adapter;
+  try {
+    adapter = wrapAdapter(adapterFactory(), containmentGate);
+  } catch (error) {
+    reasons.push(`adapter factory failed: ${error && error.message ? error.message : String(error)}`);
+    return finish('blocked');
+  }
+  // Bind the executing adapter into the ledger (V10): mock-adapter runs
+  // discharge evidence with canned artifacts, so synthetic-vs-live must
+  // be mechanically segregated in the record, not inferred from content.
+  {
+    const adapterId = adapter && typeof adapter.id === 'string' && adapter.id ? adapter.id : 'unknown';
+    const adapterKind = adapterId === 'mock' ? 'synthetic' : (adapterId === 'unknown' ? 'unknown' : 'live');
+    ap({ type: 'adapter_bound', adapterId, adapterKind });
+  }
+  const inputHash = evidence.sha256(`${text}|${candidateHash}`);
 
   // Policy identity must be immutable: an agent must never be able to widen its
   // own authorization boundary or weaken acceptance criteria.
@@ -195,22 +208,158 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
 
   // 2. Capability discovery.
   const match = capability.matchCapabilities({ text });
+  // Planning-phase skill evaluation (operator directive 2027-01-02,
+  // SOP-06 §6): every available skill is evaluated against the intent
+  // at the premium availability standard before selection — a matched
+  // skill whose playbook is SOP-06 §5-non-conformant is unavailable,
+  // excluded here with its reason recorded, never dispatched.
+  const skillEval = capability.evaluateCapabilities({ text });
+  const premiumSkillIds = new Set(skillEval.selectedIds);
+  const selectedCaps = match.selected.filter((c) => premiumSkillIds.has(c.id));
+  for (const c of match.selected) {
+    if (!premiumSkillIds.has(c.id)) {
+      reasons.push(`planning evaluation: capability ${c.id} matched intent but is unavailable at the premium standard (playbook non-conformant, SOP-06 §5) - excluded from selection`);
+    }
+  }
   const direct = classification.verificationDepth === 'none';
-  if (match.selected.length === 0 && !direct) {
-    reasons.push(match.rejectReason || 'no capability satisfies intent');
-    return finish('blocked');
+  if (selectedCaps.length === 0 && !direct) {
+    // Autonomous remedy (operator directive 2026-12-28): a routing miss is
+    // not a dead end. Proceed with a generic workflow composed from the
+    // classification-required roles; every step remains individually
+    // policy-authorized at dispatch, so the fallback widens nothing. The
+    // evidence gate then rests on accountability + reviewer success (no
+    // capability contracts selected), which is recorded here for audit.
+    const why = match.rejectReason || (match.selected.length > 0 ? 'no conformant capability satisfies intent' : 'no capability satisfies intent');
+    reasons.push(`${why} - capability fallback: proceeding with generic workflow under per-step authorization`);
+    diagnoses.push(diagnoseFailure({ code: 'CAPABILITY_FALLBACK', stepId: 'plan', role: 'Conductor', retryable: false }));
+  }
+
+  // 2b. Operating context + domain leadership binding (SOP-07 / SOP-06 §7).
+  // Explicit ids win (validated above); otherwise the context derives from
+  // the intent category and the domain from deterministic tag matching, with
+  // the diagnosed generalist-principal fallback instead of a dead end.
+  const domainMatch = domainRegistry.matchDomains({ text });
+  const resolvedDomainId = domainId || (domainMatch.selected[0] ? domainMatch.selected[0].id : domainRegistry.FALLBACK_DOMAIN_ID);
+  const resolvedContextId = contextId || operatingContext.contextForCategory(classification.category);
+  if (!domainId && domainMatch.fallbackDomainId) {
+    reasons.push(`no domain matched intent - binding ${domainRegistry.FALLBACK_DOMAIN_ID} leadership (fallback)`);
   }
 
   // 3. Team composition: union of intent roles + capability roles, deduplicated.
-  const team = [...new Set([...classification.requiredRoles, ...match.selected.flatMap((c) => c.requiredRoles)])].sort();
+  const team = [...new Set([...classification.requiredRoles, ...selectedCaps.flatMap((c) => c.requiredRoles)])].sort();
 
   // 4. Plan and schedule.
-  const steps = planSteps({ classification, capabilities: match.selected });
+  const steps = planSteps({ classification, capabilities: selectedCaps, text, lanes });
+  for (const step of steps) { step.contextId = resolvedContextId; step.domainId = resolvedDomainId; }
+  // Planning-phase resource evaluation (operator directive 2027-01-02):
+  // each step's provisioned resources are decided here, on the plan —
+  // lane steps receive only the policy resources inside their write
+  // scope; other steps receive the full policy scope. Dispatch
+  // provisions exactly this evaluated set (planned.resources), so the
+  // premium resource standard is set at planning and consumed, not
+  // recomputed, in every later phase.
+  const policyResources = Array.isArray(policy.allowedResources) ? policy.allowedResources : [];
+  for (const step of steps) {
+    if (!step.scope) {
+      if (policyResources.length > 0) step.resources = [...policyResources];
+      continue;
+    }
+    const scope = normalizeScope(step.scope);
+    step.resources = policyResources.filter((r) => {
+      const nr = normalizeScope(r);
+      return nr === scope || nr.startsWith(`${scope}/`);
+    });
+  }
   metrics.workflowSteps = steps.length;
   const dag = scheduler.buildDag(steps);
   if (!dag.ok) {
     reasons.push(dag.reason);
     return finish('blocked');
+  }
+
+  // QA phase gates at plan time (SOP-01 §4b): the graph itself must honor
+  // every phase transition — build downstream of the authorized plan (G0),
+  // verify/review downstream of the integrated candidate (G1/G3) — before
+  // any spend. planSteps satisfies this by construction; the gate guards
+  // regressions and future plan sources, failing closed like the premium
+  // feasibility gate below.
+  const phaseGateIssues = validatePhaseGates(steps);
+  if (phaseGateIssues.length > 0) {
+    reasons.push(...phaseGateIssues);
+    diagnoses.push(diagnoseFailure({ code: 'QA_GATE_FAILED', stepId: 'plan', role: 'Conductor', retryable: false }));
+    return finish('blocked');
+  }
+
+  // Premium feasibility gate (SOP-04 §7): fail closed at planning, before
+  // any spend, when the premium standard is structurally unreachable within
+  // the declared budgets — enforcement steps missing from the plan, a step
+  // lacking its bound context/domain, or the plan itself exceeding the
+  // per-role budgets that acceptance minimally requires. Discovering
+  // infeasibility mid-execution would burn budget to learn what planning
+  // already knew; a run that cannot pass the gates must not start. Every
+  // condition here is necessary for acceptance, so this gate cannot block
+  // a run that would otherwise have been accepted.
+  const premiumReasons = [];
+  if (classification.verificationDepth !== 'none') {
+    const plannedRoles = new Set(steps.map((s) => s.role));
+    // Planning-first is part of the premium standard: an execution plan
+    // without an Architect step cannot be authorized (fail to plan is
+    // planning to fail). Only direct trivial questions (depth 'none',
+    // single Conductor step) are exempt — they build nothing.
+    for (const requiredRole of ['Architect', 'Verifier', 'Reviewer']) {
+      if (!plannedRoles.has(requiredRole)) {
+        premiumReasons.push(`premium gate missing: ${requiredRole} step required at verification depth ${classification.verificationDepth}`);
+      }
+    }
+  }
+  for (const s of steps) {
+    if (!s.contextId || !s.domainId) {
+      premiumReasons.push(`premium gate missing: step ${s.id} has no bound context/domain`);
+    }
+  }
+  // Note: workflow steps/calls budgets are intentionally NOT checked here.
+  // Their exact boundary semantics (dispatch up to the cap, then stop) are
+  // pinned by the resource-contract regressions (R1-R10) and enforced by
+  // per-dispatch reservation; a planning-time pre-check would change that
+  // observable boundary without changing any outcome.
+  const stepsByRole = {};
+  for (const s of steps) stepsByRole[s.role] = (stepsByRole[s.role] || 0) + 1;
+  for (const [role, count] of Object.entries(stepsByRole)) {
+    const limit = roles.ROLES[role]?.resourceLimits?.maxCalls;
+    if (limit !== undefined && count > limit) {
+      premiumReasons.push(`premium gate infeasible: ${role} plan needs ${count} calls but role budget is ${limit}`);
+    }
+  }
+  // Skill-evaluation integrity + premium availability of every bound
+  // skill (SOP-06 §6): the evaluation record must ride the plan, and a
+  // bound playbook must be SOP-06 §5-conformant — checked pre-spend so
+  // a non-conformant method can never reach dispatch.
+  premiumReasons.push(...validateSkillEvaluation(steps).map((i) => `premium gate missing: ${i}`));
+  for (const s of steps) {
+    if (!s.capabilityId) continue;
+    const full = capability.DESCRIPTORS.find((c) => c.id === s.capabilityId);
+    if (!full) {
+      premiumReasons.push(`premium gate: step ${s.id} binds unknown capability ${s.capabilityId}`);
+      continue;
+    }
+    const pbIssues = capability.validatePlaybook(full);
+    if (pbIssues.length > 0) {
+      premiumReasons.push(`premium gate: bound capability ${s.capabilityId} playbook non-conformant (SOP-06 §5): ${pbIssues[0]}`);
+    }
+  }
+  if (premiumReasons.length > 0) {
+    reasons.push(...premiumReasons);
+    diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId: 'plan', role: 'Conductor', retryable: false }));
+    return finish('blocked');
+  }
+  // Within-wave order follows the plan (ROLE_ORDER), not the scheduler's
+  // alphabetical sort: dispatch initiation then matches the pre-parallel
+  // serial order exactly, while wave members still execute concurrently.
+  // Any within-wave order is dependency-valid; plan order is the least
+  // surprising deterministic choice.
+  const planIndex = new Map(steps.map((s, i) => [s.id, i]));
+  for (let w = 0; w < dag.waves.length; w++) {
+    dag.waves[w] = [...dag.waves[w]].sort((a, b) => planIndex.get(a) - planIndex.get(b));
   }
   plannedWaves = dag.waves;
   const assignedRoles = new Set(steps.map((s) => s.role));
@@ -240,10 +389,11 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const roleUsage = {};
   // Cumulative workflow accounting, separate from session-local reporting:
   // prior consumption recorded in the ledger counts against every budget.
-  const cumulative = { calls: 0, steps: 0, durationMs: 0, durationUnknown: false, tokens: 0, tokensUnknown: false };
+  const cumulative = { calls: 0, steps: 0, durationMs: 0, durationUnknown: false, tokens: 0, tokensUnknown: false, cost: 0, costUnknown: false };
   const CONSUMING = new Set(['succeeded', 'rejected', 'blocked', 'failed', 'budget_exceeded', 'interrupted']);
   const perStepMs = new Map();
   const perStepTokens = new Map();
+  const perStepCost = new Map();
   const perStepTerminals = new Map();
   const openSteps = new Set();
   for (const prior of preEvents) {
@@ -261,7 +411,7 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       // silently dropping an earlier segment (NEW-F).
       const terminals = (perStepTerminals.get(ev.stepId) || 0) + 1;
       perStepTerminals.set(ev.stepId, terminals);
-      if (terminals > 1) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; }
+      if (terminals > 1) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; cumulative.costUnknown = true; }
       // Per-step latest value, but never credit a LOWER later value (cross-session
       // resume): that would silently drop a prior segment - fail closed instead.
       if (typeof ev.consumptionMs === 'number' && Number.isFinite(ev.consumptionMs) && ev.consumptionMs >= 0) {
@@ -274,12 +424,18 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
         if (prevT !== undefined && ev.consumptionTokens < prevT) cumulative.tokensUnknown = true;
         else perStepTokens.set(ev.stepId, ev.consumptionTokens);
       } else cumulative.tokensUnknown = true;
+      if (typeof ev.consumptionCost === 'number' && Number.isFinite(ev.consumptionCost) && ev.consumptionCost >= 0) {
+        const prevC = perStepCost.get(ev.stepId);
+        if (prevC !== undefined && ev.consumptionCost < prevC) cumulative.costUnknown = true;
+        else perStepCost.set(ev.stepId, ev.consumptionCost);
+      } else cumulative.costUnknown = true;
     }
   }
   // A started-but-never-terminal step (crash) has unrecorded duration.
-  if (openSteps.size > 0) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; }
+  if (openSteps.size > 0) { cumulative.durationUnknown = true; cumulative.tokensUnknown = true; cumulative.costUnknown = true; }
   for (const ms of perStepMs.values()) cumulative.durationMs += ms;
   for (const tk of perStepTokens.values()) cumulative.tokens += tk;
+  for (const c of perStepCost.values()) cumulative.cost += c;
   const roleBudgetExhausted = (role) => {
     const limit = roles.ROLES[role]?.resourceLimits?.maxCalls;
     return limit !== undefined && (roleUsage[role] || 0) >= limit;
@@ -293,6 +449,13 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   const contracts = match.selected.map((c) => c.evidenceContract).filter(Boolean);
   const stepById = new Map(steps.map((s) => [s.id, s]));
   const trustedIdentities = new Set();
+  // QA phase-gate state (SOP-01 §4b): predecessor phase exits within this
+  // run invocation — recorded on step success and on ledger rehydration
+  // during resume, so a resumed run's dispatch gates see the same exits
+  // the original run recorded. builderArtifacts counts candidate-bound
+  // artifacts from Builder exits (the G1 candidate-existence condition).
+  const completedRoles = new Set();
+  let builderArtifacts = 0;
   let finalOutcome = null;
   let lastProducerIdentity = null;
 
@@ -308,204 +471,446 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
     const attemptArtifacts = [];
     const attemptClaims = [];
     const plannedCount = dag.waves.flat().length;
+    dispatchedPlanned = new Set();
+    currentPlannedCount = plannedCount;
 
-    for (const wave of dag.waves) {
-      for (const plannedId of wave) {
-        const planned = stepById.get(plannedId);
-        const stepId = stepIdFor(planned.id);
-        const role = planned.role;
-        const action = ROLE_ACTION[role];
-        const resource = `beta-0.2a/synthetic/${stepId}`;
+    const executeStep = async (plannedId) => {
+      const planned = stepById.get(plannedId);
+      const stepId = stepIdFor(planned.id);
+      const role = planned.role;
+      const action = ROLE_ACTION[role];
+      const resource = `beta-0.2a/synthetic/${stepId}`;
 
-        // 5. Authorization: deny-by-default policy evaluation before dispatch.
-        // Role contracts are enforced, not just declared (L4).
-        if (!roles.canPerform(role, action)) {
-          reasons.push(`role contract violation: ${role} may not perform ${action}`);
-          return finish('blocked');
+      // 5. Authorization: deny-by-default policy evaluation before dispatch.
+      // Role contracts are enforced, not just declared (L4).
+      if (!roles.canPerform(role, action)) {
+        reasons.push(`role contract violation: ${role} may not perform ${action}`);
+        diagnoses.push(diagnoseFailure({ code: 'CONTRACT_VIOLATION', stepId, role, retryable: false }));
+        return { terminal: 'blocked' };
+      }
+      // Capability contracts are enforced too, not merely declared (M8).
+      const capDescriptor = planned.capabilityId ? capability.DESCRIPTORS.find((c) => c.id === planned.capabilityId) : null;
+      if (capDescriptor && !capDescriptor.permittedOperations.includes(action)) {
+        reasons.push(`capability contract violation: ${capDescriptor.id} does not permit ${action}`);
+        diagnoses.push(diagnoseFailure({ code: 'CONTRACT_VIOLATION', stepId, role, retryable: false }));
+        return { terminal: 'blocked' };
+      }
+      const decision = policyEngine.evaluatePolicy({ action, role, task: runId, resource, policy });
+      if (!ap({ type: 'step_authorized', stepId, role, granted: decision.allowed, rule: decision.rule })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
+      if (!decision.allowed) {
+        reasons.push(`policy denied ${role}:${action} - ${decision.reason}`);
+        diagnoses.push(diagnoseFailure({ code: 'POLICY_DENIED', stepId, role, retryable: false }));
+        return { terminal: 'blocked' };
+      }
+
+      const key = scheduler.idempotencyKey({ runId, stepId, inputHash, attempt });
+      const prior = ledger.stepStatus(stepId);
+      if (ledger.hasCompleted(key) || (prior && ['succeeded', 'rejected', 'blocked', 'failed', 'budget_exceeded'].includes(prior))) {
+        metrics.duplicateExecutionsPrevented += 1;
+        skipped += 1;
+        dispatchedPlanned.add(plannedId);
+        if (prior === 'rejected') attemptRejected = true;
+        if (['failed', 'blocked', 'budget_exceeded'].includes(prior)) {
+          // A previously failed attempt is not silently resumed into acceptance.
+          diagnoses.push(diagnoseFailure({ code: 'PRIOR_STEP_FAILED', stepId, role, retryable: false }));
+          return { terminal: ledger.load().state.runOutcome || 'failed' };
         }
-        // Capability contracts are enforced too, not merely declared (M8).
-        const capDescriptor = planned.capabilityId ? capability.DESCRIPTORS.find((c) => c.id === planned.capabilityId) : null;
-        if (capDescriptor && !capDescriptor.permittedOperations.includes(action)) {
-          reasons.push(`capability contract violation: ${capDescriptor.id} does not permit ${action}`);
-          return finish('blocked');
-        }
-        const decision = policyEngine.evaluatePolicy({ action, role, task: runId, resource, policy });
-        if (!ap({ type: 'step_authorized', stepId, role, granted: decision.allowed, rule: decision.rule })) return finish('blocked');
-        if (!decision.allowed) {
-          reasons.push(`policy denied ${role}:${action} - ${decision.reason}`);
-          return finish('blocked');
-        }
-
-        const key = scheduler.idempotencyKey({ runId, stepId, inputHash, attempt });
-        const prior = ledger.stepStatus(stepId);
-        if (ledger.hasCompleted(key) || (prior && ['succeeded', 'rejected', 'blocked', 'failed', 'budget_exceeded'].includes(prior))) {
-          metrics.duplicateExecutionsPrevented += 1;
-          skipped += 1;
-          if (prior === 'rejected') attemptRejected = true;
-          if (['failed', 'blocked', 'budget_exceeded'].includes(prior)) {
-            // A previously failed attempt is not silently resumed into acceptance.
-            return finish(ledger.load().state.runOutcome || 'failed');
+        // A step succeeded in an earlier session must satisfy THIS
+        // session's accountability requirements before its evidence is
+        // replayed into an acceptance. Otherwise a run begun under test
+        // mode (or a weaker context) could be resumed in production and
+        // have its unverified artifacts accepted on the strength of the
+        // ledger marker alone.
+        if (prior === 'succeeded' && !testModeActive) {
+          const existingMarker = ledger.load().state.completed[key];
+          if (!accountability) {
+            reasons.push(`step ${stepId} (${role}) replayed without accountability (ACCOUNTABILITY_CONTEXT_REQUIRED): production resume requires an accountability context`);
+            diagnoses.push(diagnoseFailure({ code: 'ACCOUNTABILITY_FAILED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
           }
-          // Rehydrate evidence from the ledger marker (M1): a resumed run must
-          // validate against the complete evidence, not a partial attempt.
-          const marker = ledger.load().state.completed[key];
-          if (marker?.artifacts) attemptArtifacts.push(...marker.artifacts);
-          if (marker?.claims) attemptClaims.push(...marker.claims);
-          // N3: the dispatch attempt that actually produced the artifacts is
-          // persisted in the marker; replay must not assume attempt 1.
-          trustedIdentities.add(`${role}:${stepId}:${marker?.dispatchAttempt || 1}`);
-          continue;
-        }
-
-        let result = null;
-        let dispatchAttempt = 1;
-        let stepConsumptionMs = 0;
-        let stepConsumptionTokens = 0;
-        for (let tryNo = 0; tryNo < maxAttempts; tryNo++) {
-          // Enforce declared role and workflow budgets BEFORE dispatch.
-          if (roleBudgetExhausted(role)) {
-            reasons.push(`role call budget exhausted: ${role} used ${roleUsage[role]}/${roles.ROLES[role].resourceLimits.maxCalls} calls`);
-            return finish('blocked');
-          }
-          if (budgets.tokens !== undefined) {
-            if (cumulative.tokensUnknown && cumulative.calls > 0) {
-              reasons.push('cannot establish remaining token budget: prior consumption is not recorded in the ledger - failing closed');
-              return finish('blocked');
-            }
-            if (cumulative.tokens + metrics.simulatedResourceConsumption.tokens >= budgets.tokens) {
-              reasons.push(`token budget exhausted: ${cumulative.tokens + metrics.simulatedResourceConsumption.tokens} of ${budgets.tokens} tokens used (cumulative)`);
-              return finish('blocked');
-            }
-          }
-          if (budgets.calls !== undefined && cumulative.calls + metrics.simulatedExecutionCalls >= budgets.calls) {
-            reasons.push(`workflow call budget exhausted: ${cumulative.calls + metrics.simulatedExecutionCalls} of ${budgets.calls} calls used (cumulative)`);
-            return finish('blocked');
-          }
-          if (budgets.steps !== undefined && cumulative.steps + executed.length >= budgets.steps) {
-            reasons.push(`workflow step budget exhausted: ${cumulative.steps + executed.length} of ${budgets.steps} steps used (cumulative)`);
-            return finish('blocked');
-          }
-          if (budgets.deadlineMs !== undefined) {
-            if (cumulative.durationUnknown && cumulative.calls > 0) {
-              reasons.push('cannot establish remaining deadline budget: prior consumption is not recorded in the ledger - failing closed');
-              return finish('blocked');
-            }
-            if (cumulative.durationMs + metrics.durationMs >= budgets.deadlineMs) {
-              reasons.push(`absolute deadline exhausted: ${cumulative.durationMs + metrics.durationMs}ms of ${budgets.deadlineMs}ms used (cumulative) - no further dispatch`);
-              return finish('blocked');
-            }
-          }
-          roleUsage[role] = (roleUsage[role] || 0) + 1;
-          dispatchAttempt = tryNo + 1;
-          if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor) })) return finish('blocked');
-          metrics.roleAssignments += 1;
-          result = await adapter.execute({
-            invocationId: `${stepId}-try${dispatchAttempt}`,
-            identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
-            capabilityId: planned.capabilityId || 'direct',
-            inputs: { candidateHash, text, workspace }
-          });
-          metrics.simulatedExecutionCalls += 1;
-          metrics.simulatedResourceConsumption.calls += result.consumption?.calls ?? 0;
-          metrics.simulatedResourceConsumption.tokens += result.consumption?.tokens ?? 0;
-          metrics.simulatedResourceConsumption.bytes += result.consumption?.bytes ?? 0;
-          metrics.durationMs += result.consumption?.durationMs ?? 0;
-          stepConsumptionMs += result.consumption?.durationMs ?? 0;
-          stepConsumptionTokens += result.consumption?.tokens ?? 0;
-
-          // Absolute execution deadline: bounds the WHOLE lifecycle, including
-          // retries and backoff - distinct from any per-request timeout.
-          if (budgets.deadlineMs !== undefined && cumulative.durationMs + metrics.durationMs > budgets.deadlineMs) {
-            ap({ type: 'step_blocked', stepId, error: 'deadline exceeded', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
-            reasons.push(`absolute deadline exceeded: simulated duration ${cumulative.durationMs + metrics.durationMs}ms > ${budgets.deadlineMs}ms - execution stopped`);
-            return finish('blocked');
-          }
-
-          if (result.status === 'completed') break;
-          if (result.status === 'interrupted' || (result.status === 'failed' && result.recoverable)) {
-            if (tryNo + 1 < maxAttempts) metrics.recoveryAttempts += 1;
-            ap({ type: 'step_interrupted', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
-            continue;
-          }
-          break;
-        }
-
-        if (!result || result.status !== 'completed') {
-          const status = result?.status || 'failed';
-          const terminal = status === 'denied' || status === 'budget_exceeded' ? 'blocked' : 'failed';
-          ap({ type: `step_${terminal}`, stepId, error: result?.error, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
-          reasons.push(`step ${stepId} (${role}) ended ${status}: ${result?.error || 'unknown'}`);
-          return finish(terminal);
-        }
-
-        // Runtime-owned dispatch identity (L5): the identity that actually ran,
-        // not one merely reported by the adapter.
-        const dispatchIdentity = `${role}:${stepId}:${dispatchAttempt}`;
-
-        // Accountability gate (Phase 3): a completed step is only accepted if
-        // every artifact is independently verified by a registered, non-self
-        // verifier bound to the exact evidence bytes. Omitting the context is
-        // NOT a bypass: in production the context is mandatory and its absence
-        // blocks the step. Only an explicit test-mode opt-in may omit it.
-        if (!accountability) {
-          if (!testModeActive) {
-            ap({ type: 'step_blocked', stepId, error: 'accountability: ACCOUNTABILITY_CONTEXT_REQUIRED', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
-            reasons.push(`step ${stepId} (${role}) failed accountability (ACCOUNTABILITY_CONTEXT_REQUIRED): production execution requires an accountability context`);
-            return finish('blocked');
-          }
-        } else {
           const verdict = verifier.validateStepAccountability({
             stepId,
             role,
-            producerIdentity: dispatchIdentity,
-            result,
+            producerIdentity: `${role}:${stepId}:${existingMarker?.dispatchAttempt || 1}`,
+            result: { artifacts: existingMarker?.artifacts || [] },
             registry: accountability.verifierRegistry,
             manifest: accountability.manifest,
-            requireManifest: !testModeActive
+            requireManifest: true
           });
           if (!verdict.ok) {
-            ap({ type: 'step_blocked', stepId, error: `accountability: ${verdict.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens });
-            reasons.push(`step ${stepId} (${role}) failed accountability (${verdict.code}): ${verdict.reason}`);
-            return finish('blocked');
+            reasons.push(`step ${stepId} (${role}) failed accountability on resume (${verdict.code}): ${verdict.reason}`);
+            diagnoses.push(diagnoseFailure({ code: 'ACCOUNTABILITY_FAILED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
           }
         }
+        // Rehydrate evidence from the ledger marker (M1): a resumed run must
+        // validate against the complete evidence, not a partial attempt.
+        const marker = ledger.load().state.completed[key];
+        if (marker?.artifacts) attemptArtifacts.push(...marker.artifacts);
+        if (marker?.claims) attemptClaims.push(...marker.claims);
+        // QA phase gates: a rehydrated exit is still an exit (SOP-01 §4b).
+        completedRoles.add(role);
+        if (role === 'Builder') builderArtifacts += (marker?.artifacts || []).length;
+        // N3: the dispatch attempt that actually produced the artifacts is
+        // persisted in the marker; replay must not assume attempt 1.
+        trustedIdentities.add(`${role}:${stepId}:${marker?.dispatchAttempt || 1}`);
+        return { status: 'skipped' };
+      }
 
-        // 6. Reviewer gate BEFORE success is recorded (H1): rejection is
-        // authoritative, is persisted as step_rejected, and drives bounded
-        // correction. A missing verdict defaults to reject (M1).
-        if (role === 'Reviewer') {
-          const disposition = evidence.reviewDisposition({
-            producerIdentityHash: lastProducerIdentity || 'unknown-producer',
-            reviewerIdentityHash: dispatchIdentity,
-            reviewerRole: 'Reviewer',
-            verdict: result.reviewVerdict || 'reject'
-          });
-          if (!disposition.accepted) {
-            if (!ap({ type: 'step_rejected', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) return finish('blocked');
-            attemptRejected = true;
-            reasons.push(`reviewer rejected attempt ${attempt}: ${result.reviewReason || disposition.reason}`);
+      // QA phase gates (SOP-01 §4b): dispatch only after the predecessor
+      // phase has exited in this run — authorized plan before build (G0),
+      // candidate artifact before verify (G1), builder exit before review
+      // (G3). Already-completed replays returned above with their exits
+      // recorded. A refusal rejects the attempt (never an improvisation
+      // or a silent pass), driving the bounded correction loop; the
+      // diagnosis is retryable exactly while a correction remains.
+      // requireArtifacts only where no evidence contract governs the run
+      // (capability fallback): with contracts, G2 owns artifact
+      // completeness claim-by-claim and the gate must not preempt it.
+      const gateViolation = dispatchGateViolation(planned, { completedRoles, builderArtifacts, requireArtifacts: contracts.length === 0 });
+      if (gateViolation) {
+        attemptRejected = true;
+        reasons.push(`step ${stepId} (${role}) refused at QA phase gate: ${gateViolation}`);
+        diagnoses.push(diagnoseFailure({ code: 'QA_GATE_FAILED', stepId, role, retryable: attempt < maxCorrections + 1 }));
+        return { status: 'rejected' };
+      }
+
+      let result = null;
+      let lastStepFailure = null; // troubleshooting context fed into retry prompts
+      let dispatchAttempt = 1;
+      let stepConsumptionMs = 0;
+      let stepConsumptionTokens = 0;
+      let stepConsumptionCost = 0;
+      for (let tryNo = 0; tryNo < maxAttempts; tryNo++) {
+        // Enforce declared role and workflow budgets BEFORE dispatch.
+        if (roleBudgetExhausted(role)) {
+          reasons.push(`role call budget exhausted: ${role} used ${roleUsage[role]}/${roles.ROLES[role].resourceLimits.maxCalls} calls`);
+          diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+          return { terminal: 'blocked' };
+        }
+        if (budgets.tokens !== undefined) {
+          if (cumulative.tokensUnknown && cumulative.calls > 0) {
+            reasons.push('cannot establish remaining token budget: prior consumption is not recorded in the ledger - failing closed');
+            diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
+          }
+          if (cumulative.tokens + metrics.simulatedResourceConsumption.tokens >= budgets.tokens) {
+            reasons.push(`token budget exhausted: ${cumulative.tokens + metrics.simulatedResourceConsumption.tokens} of ${budgets.tokens} tokens used (cumulative)`);
+            diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
+          }
+        }
+        if (budgets.cost !== undefined) {
+          if (cumulative.costUnknown && cumulative.calls > 0) {
+            reasons.push('cannot establish remaining cost budget: prior consumption is not recorded in the ledger - failing closed');
+            diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
+          }
+          const costUsed = cumulative.cost + metrics.simulatedResourceConsumption.cost;
+          // A zero cost budget means "zero-cost routes only": it blocks only
+          // once spend is observed (enforced again post-dispatch), whereas a
+          // positive exhausted cap blocks the next dispatch outright.
+          if (costUsed > budgets.cost || (budgets.cost > 0 && costUsed >= budgets.cost)) {
+            reasons.push(`cost budget exhausted: ${costUsed} of ${budgets.cost} used (cumulative)`);
+            diagnoses.push(diagnoseFailure({ code: 'COST_BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
+          }
+        }
+        if (budgets.calls !== undefined && cumulative.calls + metrics.simulatedExecutionCalls >= budgets.calls) {
+          reasons.push(`workflow call budget exhausted: ${cumulative.calls + metrics.simulatedExecutionCalls} of ${budgets.calls} calls used (cumulative)`);
+          diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+          return { terminal: 'blocked' };
+        }
+        if (budgets.steps !== undefined && cumulative.steps + executed.length >= budgets.steps) {
+          reasons.push(`workflow step budget exhausted: ${cumulative.steps + executed.length} of ${budgets.steps} steps used (cumulative)`);
+          diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+          return { terminal: 'blocked' };
+        }
+        if (budgets.deadlineMs !== undefined) {
+          if (cumulative.durationUnknown && cumulative.calls > 0) {
+            reasons.push('cannot establish remaining deadline budget: prior consumption is not recorded in the ledger - failing closed');
+            diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
+          }
+          if (cumulative.durationMs + metrics.durationMs >= budgets.deadlineMs) {
+            reasons.push(`absolute deadline exhausted: ${cumulative.durationMs + metrics.durationMs}ms of ${budgets.deadlineMs}ms used (cumulative) - no further dispatch`);
+            diagnoses.push(diagnoseFailure({ code: 'DEADLINE_EXHAUSTED', stepId, role, retryable: false }));
+            return { terminal: 'blocked' };
+          }
+        }
+        roleUsage[role] = (roleUsage[role] || 0) + 1;
+        dispatchedPlanned.add(plannedId);
+        metrics.simulatedExecutionCalls += 1; // call reservation: counted before dispatch so parallel steps cannot overshoot budgets.calls
+        dispatchAttempt = tryNo + 1;
+        if (!ap({ type: 'step_started', stepId, role, dependsOn: planned.dependsOn.map(stepIdFor), contextId: planned.contextId, domainId: planned.domainId, laneId: planned.laneId || null, scope: planned.scope || null })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
+        metrics.roleAssignments += 1;
+        // SOP-03 prompt assembly (Phase 1): pure and synchronous, so it stays
+        // inside the atomic pre-dispatch segment. Tools, skills, and
+        // resources are provisioned by default; the operator never needs to
+        // name a skill for Conductor to use it.
+        const assembled = assemblePrompt({
+          role,
+          stepId,
+          taskText: text,
+          capability: capDescriptor,
+          context: planned.contextId || resolvedContextId,
+          domain: planned.domainId || resolvedDomainId,
+          lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null,
+          candidateHash,
+          workspace,
+          allowedResources: Array.isArray(planned.resources) ? planned.resources : (Array.isArray(policy?.allowedResources) ? policy.allowedResources : []),
+          skillEvaluation: planned.skillEvaluation || null,
+          priorArtifacts: attemptArtifacts,
+          refuteTargets: role === 'Verifier' && lastRejectionGrounds ? lastRejectionGrounds.findings : [],
+          previousAttempt: tryNo === 0 ? null : lastStepFailure
+        });
+        let promptText = assembled.prompt;
+        if (contextDedup) {
+          const dd = dedupePromptSections(assembled.sections, seenPromptBlocks);
+          promptText = dd.sections.map((sec) => sec.text).join('\n\n');
+          metrics.dedupedChars = (metrics.dedupedChars || 0) + dd.savedChars;
+          metrics.dedupedBlocks = (metrics.dedupedBlocks || 0) + dd.dedupedIds.length;
+        }
+        try {
+          inFlightDispatches += 1;
+          if (inFlightDispatches > metrics.maxConcurrentDispatches) metrics.maxConcurrentDispatches = inFlightDispatches;
+          try {
+            result = await dispatchWithDeadline(adapter, {
+              invocationId: `${stepId}-try${dispatchAttempt}`,
+              identity: { runId, stepId, roleId: role, attempt: dispatchAttempt },
+              capabilityId: planned.capabilityId || 'direct',
+              inputs: { candidateHash, text, workspace, prompt: promptText, provisioned: assembled.provisioned, context: assembled.context, domain: assembled.domain, ruleset: assembled.ruleset, lane: planned.laneId ? { id: planned.laneId, scope: planned.scope } : null, refuteTargets: assembled.refuteTargets, previousAttempt: assembled.previousAttempt, ...(planned.skillEvaluation ? { skillEvaluation: planned.skillEvaluation } : {}) }
+            }, budgets.deadlineMs);
+          } finally {
+            inFlightDispatches -= 1;
+          }
+        } catch (error) {
+          // A throwing/rejecting/hanging adapter must never propagate out of
+          // runWorkflow or strand the step in `running`. Thrown dispatch
+          // errors are transient until proven otherwise: retry within
+          // maxAttempts (each try budget-reserved like every dispatch),
+          // feeding the failure into the next prompt as troubleshooting
+          // context. Timeouts are NOT retried: a hanging dispatch would
+          // multiply against the absolute deadline (deadline integrity).
+          const timedOut = Boolean(error && error.code === 'DISPATCH_TIMEOUT');
+          const message = error && error.message ? error.message : String(error);
+          const canRetry = !timedOut && tryNo + 1 < maxAttempts;
+          const ev = { type: canRetry ? 'step_interrupted' : timedOut ? 'step_blocked' : 'step_failed', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost };
+          if (!canRetry) ev.error = message;
+          ap(ev);
+          reasons.push(`step ${stepId} (${role}) dispatch failed: ${message}${canRetry ? ' - retrying within attempt budget' : ''}`);
+          diagnoses.push(diagnoseFailure({ code: timedOut ? 'DISPATCH_TIMEOUT' : 'ADAPTER_EXECUTION_FAILED', stepId, role, retryable: canRetry }));
+          if (canRetry) {
+            metrics.recoveryAttempts += 1;
+            lastStepFailure = { code: timedOut ? 'DISPATCH_TIMEOUT' : 'ADAPTER_EXECUTION_FAILED', message };
             continue;
           }
+          return { terminal: timedOut ? 'blocked' : 'failed' };
+        }
+        const normalized = normalizeAdapterResult(result);
+        if (!normalized.ok) {
+          ap({ type: 'step_failed', stepId, error: normalized.reason, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
+          reasons.push(`step ${stepId} (${role}) malformed adapter result: ${normalized.reason}`);
+          diagnoses.push(diagnoseFailure({ code: 'ADAPTER_CONTRACT_VIOLATION', stepId, role, retryable: false }));
+          return { terminal: 'failed' };
+        }
+        result = normalized.result;
+        metrics.simulatedResourceConsumption.calls += result.consumption.calls;
+        metrics.simulatedResourceConsumption.tokens += result.consumption.tokens;
+        metrics.simulatedResourceConsumption.bytes += result.consumption.bytes;
+        metrics.simulatedResourceConsumption.cost += result.consumption.cost;
+        metrics.durationMs += result.consumption.durationMs;
+        stepConsumptionMs += result.consumption.durationMs;
+        stepConsumptionTokens += result.consumption.tokens;
+        stepConsumptionCost += result.consumption.cost;
+
+        // Absolute execution deadline: bounds the WHOLE lifecycle, including
+        // retries and backoff - distinct from any per-request timeout.
+        if (budgets.deadlineMs !== undefined && cumulative.durationMs + metrics.durationMs > budgets.deadlineMs) {
+          ap({ type: 'step_blocked', stepId, error: 'deadline exceeded', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
+          reasons.push(`absolute deadline exceeded: simulated duration ${cumulative.durationMs + metrics.durationMs}ms > ${budgets.deadlineMs}ms - execution stopped`);
+          diagnoses.push(diagnoseFailure({ code: 'DEADLINE_EXHAUSTED', stepId, role, retryable: false }));
+          return { terminal: 'blocked' };
         }
 
-        if (!ap({ type: 'step_succeeded', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens })) return finish('blocked');
-        const marked = ledger.markCompleted(key, { stepId, dispatchAttempt, artifacts: result.artifacts, claims: result.claims });
-        if (!marked.ok) {
-          reasons.push(`ledger refused completion marker: ${marked.reason}`);
-          return finish('blocked');
+        // Cost budget (paid-tier spend cap): enforced on observed spend,
+        // mirroring the deadline check above. A zero cap therefore still
+        // permits genuinely zero-cost dispatches and blocks the first
+        // dispatch that reports any spend.
+        if (budgets.cost !== undefined && cumulative.cost + metrics.simulatedResourceConsumption.cost > budgets.cost) {
+          ap({ type: 'step_blocked', stepId, error: 'cost budget exceeded', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
+          reasons.push(`cost budget exceeded: ${cumulative.cost + metrics.simulatedResourceConsumption.cost} of ${budgets.cost} used (cumulative) - execution stopped`);
+          diagnoses.push(diagnoseFailure({ code: 'COST_BUDGET_EXHAUSTED', stepId, role, retryable: false }));
+          return { terminal: 'blocked' };
         }
-        trustedIdentities.add(dispatchIdentity);
-        if (role === 'Builder') lastProducerIdentity = dispatchIdentity;
-        attemptArtifacts.push(...result.artifacts);
-        attemptClaims.push(...result.claims);
-        executed.push({
+
+        if (result.status === 'completed') break;
+        if (result.status === 'interrupted' || (result.status === 'failed' && result.recoverable)) {
+          if (tryNo + 1 < maxAttempts) metrics.recoveryAttempts += 1;
+          ap({ type: 'step_interrupted', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
+          lastStepFailure = { code: result.status === 'interrupted' ? 'INTERRUPTED' : 'RECOVERABLE_FAILURE', message: result.error || result.status };
+          continue;
+        }
+        break;
+      }
+
+      if (!result || result.status !== 'completed') {
+        const status = result?.status || 'failed';
+        const terminal = status === 'denied' || status === 'budget_exceeded' ? 'blocked' : 'failed';
+        ap({ type: `step_${terminal}`, stepId, error: result?.error, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
+        reasons.push(`step ${stepId} (${role}) ended ${status}: ${result?.error || 'unknown'}`);
+        diagnoses.push(diagnoseFailure({ code: status === 'denied' ? 'STEP_DENIED' : status === 'budget_exceeded' ? 'BUDGET_EXHAUSTED' : 'STEP_FAILED', stepId, role, retryable: false }));
+        return { terminal };
+      }
+
+      // Runtime-owned dispatch identity (L5): the identity that actually ran,
+      // not one merely reported by the adapter.
+      const dispatchIdentity = `${role}:${stepId}:${dispatchAttempt}`;
+
+      // Accountability gate (Phase 3): a completed step is only accepted if
+      // every artifact is independently verified by a registered, non-self
+      // verifier bound to the exact evidence bytes. Omitting the context is
+      // NOT a bypass: in production the context is mandatory and its absence
+      // blocks the step. Only an explicit test-mode opt-in may omit it.
+      if (!accountability) {
+        if (!testModeActive) {
+          ap({ type: 'step_blocked', stepId, error: 'accountability: ACCOUNTABILITY_CONTEXT_REQUIRED', consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
+          reasons.push(`step ${stepId} (${role}) failed accountability (ACCOUNTABILITY_CONTEXT_REQUIRED): production execution requires an accountability context`);
+          diagnoses.push(diagnoseFailure({ code: 'ACCOUNTABILITY_FAILED', stepId, role, retryable: false }));
+          return { terminal: 'blocked' };
+        }
+      } else {
+        const verdict = verifier.validateStepAccountability({
+          stepId,
+          role,
+          producerIdentity: dispatchIdentity,
+          result,
+          registry: accountability.verifierRegistry,
+          manifest: accountability.manifest,
+          requireManifest: !testModeActive
+        });
+        if (!verdict.ok) {
+          ap({ type: 'step_blocked', stepId, error: `accountability: ${verdict.code}`, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost });
+          reasons.push(`step ${stepId} (${role}) failed accountability (${verdict.code}): ${verdict.reason}`);
+          diagnoses.push(diagnoseFailure({ code: 'ACCOUNTABILITY_FAILED', stepId, role, retryable: false }));
+          return { terminal: 'blocked' };
+        }
+      }
+
+      // 6. Reviewer gate BEFORE success is recorded (H1): rejection is
+      // authoritative, is persisted as step_rejected, and drives bounded
+      // correction. A missing verdict defaults to reject (M1).
+      if (role === 'Reviewer') {
+        const disposition = evidence.reviewDisposition({
+          producerIdentityHash: lastProducerIdentity || 'unknown-producer',
+          reviewerIdentityHash: dispatchIdentity,
+          reviewerRole: 'Reviewer',
+          verdict: result.reviewVerdict || 'reject'
+        });
+        if (!disposition.accepted) {
+          if (!ap({ type: 'step_rejected', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
+          attemptRejected = true;
+          // SOP-08 adversarial verify: blocking findings (critical/high)
+          // become refutation targets for the Verifier in the correction
+          // attempt; lower severities do not drive re-verification.
+          const findings = Array.isArray(result.reviewFindings) ? result.reviewFindings : [];
+          lastRejectionGrounds = {
+            reason: result.reviewReason || disposition.reason,
+            findings: findings
+              .filter((f) => f && ['critical', 'high'].includes(String(f.severity || '').toLowerCase()))
+              .map((f) => String(f.summary || f.id || f.severity))
+          };
+          reasons.push(`reviewer rejected attempt ${attempt}: ${result.reviewReason || disposition.reason}`);
+          diagnoses.push(diagnoseFailure({ code: 'REVIEW_REJECTED', stepId, role, retryable: true }));
+          return { status: 'rejected' };
+        }
+      }
+
+      if (!ap({ type: 'step_succeeded', stepId, consumptionMs: stepConsumptionMs, consumptionTokens: stepConsumptionTokens, consumptionCost: stepConsumptionCost })) { diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false })); return { terminal: 'blocked' }; }
+      const marked = ledger.markCompleted(key, { stepId, dispatchAttempt, artifacts: result.artifacts, claims: result.claims });
+      if (!marked.ok) {
+        reasons.push(`ledger refused completion marker: ${marked.reason}`);
+        diagnoses.push(diagnoseFailure({ code: 'LEDGER_REFUSED', stepId, role, retryable: false }));
+        return { terminal: 'blocked' };
+      }
+      trustedIdentities.add(dispatchIdentity);
+      if (role === 'Builder') lastProducerIdentity = dispatchIdentity;
+      attemptArtifacts.push(...result.artifacts);
+      attemptClaims.push(...result.claims);
+      // QA phase gates: record the phase exit for downstream dispatch
+      // authorization (SOP-01 §4b).
+      completedRoles.add(role);
+      if (role === 'Builder') builderArtifacts += result.artifacts.length;
+      return {
+        status: 'succeeded',
+        entry: {
           ...planned,
           id: stepId,
           dependsOn: planned.dependsOn.map(stepIdFor),
           artifacts: result.artifacts.length,
           claims: result.claims.length
-        });
+        }
+      };
+    };
+
+    for (const wave of dag.waves) {
+      // Wave execution (autonomy within governance): steps in a wave are
+      // independent by scheduler construction, so they dispatch
+      // concurrently up to maxParallel. Each step's pre-dispatch segment
+      // (authorization, budget checks, call reservation) runs synchronously
+      // in planned order before its first await, so reservations cannot
+      // overshoot budgets.calls; completions are collected at the wave
+      // barrier in planned order. A terminal step settles the wave, then
+      // ends the run — dependent waves never start.
+      const waveResults = new Array(wave.length);
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < wave.length) {
+          const index = cursor;
+          cursor += 1;
+          try {
+            waveResults[index] = await executeStep(wave[index]);
+          } catch (error) {
+            // executeStep already fails closed at every known boundary; an
+            // unexpected throw (e.g. a broken caller-supplied accountability
+            // context) must still never escape runWorkflow.
+            const plannedStep = stepById.get(wave[index]);
+            const failedStepId = stepIdFor(plannedStep ? plannedStep.id : wave[index]);
+            reasons.push(`step ${failedStepId} execution failed unexpectedly: ${error && error.message ? error.message : String(error)}`);
+            diagnoses.push(diagnoseFailure({ code: 'STEP_EXECUTION_FAILED', stepId: failedStepId, role: plannedStep ? plannedStep.role : 'unknown', retryable: false }));
+            waveResults[index] = { terminal: 'blocked' };
+          }
+        }
+      };
+      const workers = [];
+      for (let w = 0; w < Math.min(maxParallel, wave.length); w++) workers.push(worker());
+      await Promise.all(workers);
+      let waveTerminal = null;
+      for (const r of waveResults) {
+        if (r && r.entry) executed.push(r.entry);
+        if (!waveTerminal && r && r.terminal) waveTerminal = r.terminal;
       }
+      if (waveTerminal) return finish(waveTerminal);
+      if (budgets.tokens !== undefined && cumulative.tokens + metrics.simulatedResourceConsumption.tokens > budgets.tokens) {
+        reasons.push(`token budget exhausted: ${cumulative.tokens + metrics.simulatedResourceConsumption.tokens} of ${budgets.tokens} tokens used (cumulative)`);
+        diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId: stepIdFor(wave[wave.length - 1]), role: 'Conductor', retryable: false }));
+        return finish('blocked');
+      }
+      if (budgets.cost !== undefined && cumulative.cost + metrics.simulatedResourceConsumption.cost > budgets.cost) {
+        reasons.push(`cost budget exhausted: ${cumulative.cost + metrics.simulatedResourceConsumption.cost} of ${budgets.cost} used (cumulative)`);
+        diagnoses.push(diagnoseFailure({ code: 'COST_BUDGET_EXHAUSTED', stepId: stepIdFor(wave[wave.length - 1]), role: 'Conductor', retryable: false }));
+        return finish('blocked');
+      }
+      // Step-budget barrier: executed.length only grows at this barrier, so
+      // wave-mates share a stale pre-dispatch reading; enforce the declared
+      // step budget here exactly as the token budget is enforced. Without
+      // this, a parallel wave could overshoot budgets.steps and still accept.
+      if (budgets.steps !== undefined && cumulative.steps + executed.length > budgets.steps) {
+        reasons.push(`workflow step budget exhausted: ${cumulative.steps + executed.length} of ${budgets.steps} steps used (cumulative)`);
+        diagnoses.push(diagnoseFailure({ code: 'BUDGET_EXHAUSTED', stepId: stepIdFor(wave[wave.length - 1]), role: 'Conductor', retryable: false }));
+        return finish('blocked');
+      }
+      if (attemptRejected) break;
     }
 
     // Full replay from the ledger: nothing executed again, and the outcome is
@@ -532,6 +937,18 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
       }
       if (!combined.accepted) {
         reasons.push(...combined.reasons.map((x) => x.reason));
+        // Bounded evidence repair (SOP-08): a failed evidence contract
+        // drives a correction attempt within budget instead of ending the
+        // run outright; only the final attempt rejects. The diagnosis is
+        // retryable exactly while a repair attempt remains.
+        const canRepair = attempt < maxCorrections + 1;
+        diagnoses.push(diagnoseFailure({
+          code: 'EVIDENCE_CONTRACT_FAILED',
+          stepId: stepIdFor(dag.waves.flat().at(-1)),
+          role: 'Conductor',
+          retryable: canRepair
+        }));
+        if (canRepair) { metrics.correctionAttempts += 1; continue; }
         finalOutcome = 'rejected';
         continue;
       }
@@ -542,4 +959,4 @@ async function runWorkflow({ runId, text, policy, ledgerDir, adapterFactory, can
   return finish(finalOutcome || 'failed');
 }
 
-module.exports = { runWorkflow, ROLE_ACTION, planSteps };
+module.exports = { runWorkflow, ROLE_ACTION, planSteps, validateLanes, validatePhaseGates, validateSkillEvaluation, dispatchGateViolation, normalizeAdapterResult };

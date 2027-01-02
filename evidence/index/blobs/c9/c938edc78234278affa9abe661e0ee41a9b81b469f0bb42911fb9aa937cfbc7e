@@ -1,0 +1,6 @@
+accepted: clean run                    -> accepted  steps=Builder>Verifier>Reviewer calls=3 recoveries=0 corrections=0 dups=0
+rejected: invalid evidence             -> rejected  steps=Builder>Verifier>Reviewer calls=3 recoveries=0 corrections=0 dups=0
+recovered: interrupted once            -> accepted  steps=Builder>Verifier>Reviewer calls=4 recoveries=1 corrections=0 dups=0
+blocked: absolute deadline             -> blocked   steps=- calls=1 recoveries=0 corrections=0 dups=0
+rejected: reviewer authority           -> rejected  steps=Builder>Verifier>Builder>Verifier calls=6 recoveries=0 corrections=1 dups=0
+blocked: cumulative budget             -> blocked   steps=Builder calls=1 recoveries=0 corrections=0 dups=0

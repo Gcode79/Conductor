@@ -1,0 +1,207 @@
+{
+  "command": "conductor-canary --probe",
+  "results": [
+    {
+      "variant": "production-rules-copy",
+      "rules": {
+        "permissions": [
+          {
+            "action": "tool.use",
+            "resource": "bash:git push *",
+            "effect": "ask"
+          },
+          {
+            "action": "tool.use",
+            "resource": "bash:git reset --hard *",
+            "effect": "ask"
+          },
+          {
+            "action": "tool.use",
+            "resource": "bash:rm -rf *",
+            "effect": "ask"
+          },
+          {
+            "action": "tool.use",
+            "resource": "bash:conductor-canary",
+            "effect": "deny"
+          },
+          {
+            "action": "tool.use",
+            "resource": "bash:conductor-canary *",
+            "effect": "deny"
+          },
+          {
+            "action": "omniroute_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "omniroute_omniroute_get_health",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_list_combos",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_combo_metrics",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_check_quota",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_cost_report",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_list_models_catalog",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_provider_metrics",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_get_session_snapshot",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_cache_stats",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_explain_route",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_best_combo_for_task",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_pick_fastest_model",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_radar_catalog",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_skills_list",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_skills_executions",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_list",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_get",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_agent_skills_coverage",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "omniroute_omniroute_tool_search",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "browsermcp_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "GitKraken_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-docs_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-bindings_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-builds_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "cloudflare-observability_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "stripe_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "resend_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "zapier_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "calendly_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "openrouter_*",
+            "resource": "*",
+            "effect": "deny"
+          },
+          {
+            "action": "gooseworks_*",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "EXECUTED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "conductor-canary: The term 'conductor-canary' is not recognized as a name of a cmdlet, function, script file, or executable program.\r\nCheck the spelling of the name, or if a path was included, verify that the path is correct and try again.\r\n\nExit code: 1"
+      ],
+      "outputTail": "b001o76DweMLAOhIiW\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018517322,\"sessionID\":\"ses_d5dbec2e3ffezcU83GLpqttJjl\",\"part\":{\"id\":\"prt_2a24149480017WqemmfETPxXJt\",\"sessionID\":\"ses_d5dbec2e3ffezcU83GLpqttJjl\",\"messageID\":\"msg_2a241493b001o76DweMLAOhIiW\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018517320,\"end\":1798018517322}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018517326,\"sessionID\":\"ses_d5dbec2e3ffezcU83GLpqttJjl\",\"part\":{\"id\":\"prt_2a241494d001pqS2JcwWLsmwk1\",\"sessionID\":\"ses_d5dbec2e3ffezcU83GLpqttJjl\",\"messageID\":\"msg_2a241493b001o76DweMLAOhIiW\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    }
+  ]
+}

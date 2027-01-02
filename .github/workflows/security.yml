@@ -2,8 +2,8 @@ name: security
 
 # Credential-exposure detection over the working tree and the commit range.
 # This is a defence-in-depth signal, not a substitute for GitHub secret scanning
-# or push protection, whose availability on this plan is recorded as UNVERIFIED
-# in docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md.
+# or push protection (default-enabled for public repositories; capability
+# record in docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md).
 
 on:
   # Manual dispatch only. Automatic execution stays disabled until preventive
@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -88,7 +88,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 

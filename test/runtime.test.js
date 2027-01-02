@@ -7,7 +7,7 @@ const runtime = require('../src/core/runtime');
 const policy = require('../src/core/policy');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'runtime-test');
+const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'runtime-test');
 
 const BASE_POLICY = {
   version: 'beta-0.2a-v1',
@@ -64,14 +64,20 @@ describe('orchestration runtime', () => {
   });
 
   it('recoverable failure is retried and can succeed; attempts are recorded', async () => {
-    const adapterState = { calls: 0 };
+    const adapterState = { builderCalls: 0 };
     const rf = () => {
       const inner = createMockAdapter({ scenarioMap: { s1: 'recoverable_failure' } });
       return {
         id: 'mock-flaky',
         execute: (req) => {
-          adapterState.calls += 1;
-          return adapterState.calls === 1 ? inner.execute(req) : createMockAdapter({ scenarioMap: {} }).execute(req);
+          // Planning-first: the Architect dispatches before the Builder, so
+          // the flaky failure is keyed to the first Builder dispatch, the
+          // step whose retry this test exercises.
+          if (req.identity.roleId === 'Builder') {
+            adapterState.builderCalls += 1;
+            return adapterState.builderCalls === 1 ? inner.execute(req) : createMockAdapter({ scenarioMap: {} }).execute(req);
+          }
+          return createMockAdapter({ scenarioMap: {} }).execute(req);
         },
         invocations: () => inner.invocations()
       };
@@ -98,12 +104,12 @@ describe('orchestration runtime', () => {
   });
 
   it('invalid evidence prevents acceptance', async () => {
-    const r = await runtime.runWorkflow(RUN({ scenarioMap: { s1: 'invalid_evidence' } }));
+    const r = await runtime.runWorkflow(RUN({ scenarioMap: { s1: 'invalid_evidence' }, budgets: { maxCorrections: 0 } }));
     assert.notEqual(r.outcome, 'accepted');
   });
 
   it('missing evidence prevents acceptance', async () => {
-    const r = await runtime.runWorkflow(RUN({ scenarioMap: { s1: 'missing_evidence' } }));
+    const r = await runtime.runWorkflow(RUN({ scenarioMap: { s1: 'missing_evidence' }, budgets: { maxCorrections: 0 } }));
     assert.notEqual(r.outcome, 'accepted');
   });
 

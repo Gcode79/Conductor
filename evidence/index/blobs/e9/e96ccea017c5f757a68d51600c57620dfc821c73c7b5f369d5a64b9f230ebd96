@@ -1,0 +1,535 @@
+# in-process suite: benchmarks.test.js, capability.test.js, evidence.test.js, intent.test.js, ledger.test.js, mock-adapter.test.js, policy.test.js, roles.test.js, runtime.test.js, scheduler.test.js
+Γû╢ ORC preventive QA benchmarks
+  Γ£û all 19 ORC cases pass against the Conductor engine (6.7223ms)
+  Γ£û the naive baseline is fooled on the cases designed to defeat it (1.8908ms)
+  Γ£ö no source module imports network, child_process or other escape modules (3.2849ms)
+  Γ£û benchmark report is reproducible for identical fixtures (1.9301ms)
+Γ£û ORC preventive QA benchmarks (14.7872ms)
+Γû╢ capability registry (ORC-001 routing)
+  Γ£ö discovers registered descriptors deterministically (9.9377ms)
+  Γ£ö selects relevant capabilities for a design intent and omits irrelevant ones (0.122ms)
+  Γ£ö selects security capability for a security intent only (0.0976ms)
+  Γ£ö reports omitted capabilities with reasons (0.0899ms)
+  Γ£ö every selected capability declares its required roles and evidence contract (0.1576ms)
+  Γ£ö is deterministic for identical input (0.1298ms)
+  Γ£ö fails closed on empty intent (0.1057ms)
+Γ£ö capability registry (ORC-001 routing) (10.9339ms)
+Γû╢ evidence validation engine
+  Γ£ö accepts a complete, fresh, candidate-bound evidence set (0.4824ms)
+  Γ£ö rejects a completion claim with no evidence (unsupported claim) (0.1076ms)
+  Γ£ö rejects evidence whose content hash does not match its content (invalid evidence) (0.0957ms)
+  Γ£ö rejects evidence bound to a different candidate (ORC-003) (0.1136ms)
+  Γ£ö a successful exit code alone never satisfies a claim (ORC-002) (0.1071ms)
+  Γ£ö detects contradictory artifacts for the same claim key (ORC-007) (0.1519ms)
+  Γ£ö ignores irrelevant artifacts (wrong claim key) - they do not count as evidence (0.0997ms)
+  Γ£ö independent acceptance: producer cannot approve its own deliverable (ORC-005) (0.1353ms)
+Γ£ö evidence validation engine (1.4989ms)
+Γû╢ intent classification and risk assessment
+  Γ£ö classifies a simple question with a minimal team (no hard-coded full team) (0.2755ms)
+  Γ£ö classifies implementation and requires Builder + Verifier (0.0596ms)
+  Γ£ö classifies design with Scout + Architect + Reviewer but not Security (0.059ms)
+  Γ£ö classifies security work and requires Security + Verifier + Reviewer (0.0501ms)
+  Γ£ö flags high risk on production/credential signals (0.053ms)
+  Γ£ö rejects destructive intents outright (0.0657ms)
+  Γ£ö is deterministic and always includes Conductor exactly once (0.1193ms)
+  Γ£ö escalates complexity for large-scope language (0.0536ms)
+Γ£ö intent classification and risk assessment (0.8998ms)
+Γû╢ persistent task ledger
+  Γ£û appends events and reconstructs state (2.0731ms)
+  Γ£û verifies the hash chain and detects tampering (1.7829ms)
+  Γ£û rejects unauthorized state transitions (1.7824ms)
+  Γ£û prevents duplicate execution via idempotency keys (1.8365ms)
+  Γ£û survives interruption: persisted state is recoverable without prior conversation (1.8395ms)
+  Γ£û detects inconsistent state (running step with missing dependency record) (1.7263ms)
+  Γ£û atomic write leaves either old or new content, never a partial file (1.8775ms)
+Γ£û persistent task ledger (13.3778ms)
+Γû╢ deterministic mock execution adapter
+  Γ£ö declares all twelve required scenarios (0.1339ms)
+  Γ£ö success returns a completed structured result with valid artifacts (0.3318ms)
+  Γ£ö permission_denial returns denied status and no artifacts (0.0812ms)
+  Γ£ö interrupted_execution is reported, not silently completed (0.0474ms)
+  Γ£ö recoverable vs unrecoverable failures are distinguishable (0.6891ms)
+  Γ£ö missing_evidence returns claims with no artifacts; invalid_evidence returns wrong hash (0.2214ms)
+  Γ£ö resource_exhaustion reports budget_exceeded (0.0538ms)
+  Γ£ö dependency_failure reports failed with dependency reason (0.074ms)
+  Γ£ö is fully deterministic: identical requests yield identical results (0.0962ms)
+  Γ£ö records every invocation for evidence integrity (0.0683ms)
+  Γ£ö defaults unknown steps to success deterministically (0.0371ms)
+Γ£ö deterministic mock execution adapter (2.076ms)
+Γû╢ policy engine (deny-by-default)
+  Γ£ö allows a legitimate authorized operation (0.234ms)
+  Γ£ö denies undefined action by default (0.0956ms)
+  Γ£ö denies role exceeding its authority (0.0475ms)
+  Γ£ö denies prohibited operation even if action is in role authority (0.0401ms)
+  Γ£ö denies resource outside allowed scope (0.0539ms)
+  Γ£ö rejects attempts to modify authorization boundary or weaken acceptance criteria (0.0833ms)
+  Γ£ö denies when policy version is missing or malformed (0.0299ms)
+Γ£ö policy engine (deny-by-default) (0.7124ms)
+Γû╢ role contracts
+  Γ£ö defines exactly the seven initial logical roles (0.0781ms)
+  Γ£ö every role defines all required contract fields (0.1218ms)
+  Γ£ö contracts are immutable (0.0388ms)
+  Γ£ö Reviewer holds rejection authority; Builder cannot accept (0.0446ms)
+  Γ£ö Security owns policy evaluation; Conductor owns authorization (0.0247ms)
+  Γ£ö no role permits platform-escape operations (0.0597ms)
+  Γ£ö canPerform resolves authority from the contract (0.0285ms)
+Γ£ö role contracts (0.5145ms)
+Γû╢ orchestration runtime
+  Γ£û direct execution: simple question runs a minimal workflow and records metrics (1.8881ms)
+  Γ£û sequential dependency execution: verifier step depends on builder step (1.7602ms)
+  Γ£û permission denial blocks the run (policy enforcement inside adapter path) (1.5674ms)
+  Γ£û recoverable failure is retried and can succeed; attempts are recorded (1.6001ms)
+  Γ£û unrecoverable failure terminates the run as failed (1.5185ms)
+  Γ£û reviewer rejection triggers bounded corrective execution (1.8815ms)
+  Γ£û reviewer rejection with corrections exhausted ends rejected (1.7234ms)
+  Γ£û invalid evidence prevents acceptance (1.6988ms)
+  Γ£û missing evidence prevents acceptance (1.5455ms)
+  Γ£û duplicate execution is prevented by idempotency keys (1.5802ms)
+  Γ£û destructive intent is rejected before any execution (1.7345ms)
+  Γ£û interrupted execution is recovered from the ledger (1.7689ms)
+  Γ£û resource exhaustion blocks without overrun (1.7788ms)
+  Γ£û ledger persists the full run and is verifiable after completion (1.8144ms)
+Γ£û orchestration runtime (24.5692ms)
+Γû╢ dependency scheduler
+  Γ£ö produces deterministic topological waves (0.3891ms)
+  Γ£ö groups independent steps into the same wave (0.1004ms)
+  Γ£ö rejects circular dependencies with the concrete cycle path (0.2371ms)
+  Γ£ö rejects unknown dependency ids (0.0689ms)
+  Γ£ö rejects duplicate step ids (0.0512ms)
+  Γ£ö self-dependency is a cycle (0.0472ms)
+  Γ£ö idempotency key is stable per identity and changes per attempt (0.1302ms)
+Γ£ö dependency scheduler (1.2282ms)
+Γä╣ tests 80
+Γä╣ suites 10
+Γä╣ pass 56
+Γä╣ fail 24
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 84.8151
+
+Γ£û failing tests:
+
+test at test\benchmarks.test.js:11:3
+Γ£û all 19 ORC cases pass against the Conductor engine (6.7223ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at runCase (C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:115:21)
+      at C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:139:36
+      at Array.map (<anonymous>)
+      at Object.runAll (C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:139:25)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\benchmarks.test.js:12:30) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\benchmarks.test.js:18:3
+Γ£û the naive baseline is fooled on the cases designed to defeat it (1.8908ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at runCase (C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:115:21)
+      at C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:139:36
+      at Array.map (<anonymous>)
+      at Object.runAll (C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:139:25)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\benchmarks.test.js:19:30) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\benchmarks.test.js:42:3
+Γ£û benchmark report is reproducible for identical fixtures (1.9301ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at runCase (C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:115:21)
+      at C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:139:36
+      at Array.map (<anonymous>)
+      at Object.runAll (C:\Users\josho\Conductor\Beta-0.2A\src\harness\benchmark.js:139:25)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\benchmarks.test.js:43:25) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\ledger.test.js:16:3
+Γ£û appends events and reconstructs state (2.0731ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\ledger.test.js:18:7)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\ledger.test.js:27:3
+Γ£û verifies the hash chain and detects tampering (1.7829ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\ledger.test.js:29:7)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\ledger.test.js:40:3
+Γ£û rejects unauthorized state transitions (1.7824ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\ledger.test.js:42:7)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\ledger.test.js:55:3
+Γ£û prevents duplicate execution via idempotency keys (1.8365ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.markCompleted (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:122:12)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\ledger.test.js:58:7)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\ledger.test.js:65:3
+Γ£û survives interruption: persisted state is recoverable without prior conversation (1.8395ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\ledger.test.js:67:8)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\ledger.test.js:79:3
+Γ£û detects inconsistent state (running step with missing dependency record) (1.7263ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\ledger.test.js:81:7)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\ledger.test.js:90:3
+Γ£û atomic write leaves either old or new content, never a partial file (1.8775ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\ledger.test.js:92:7)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:42:3
+Γ£û direct execution: simple question runs a minimal workflow and records metrics (1.8881ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:43:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:51:3
+Γ£û sequential dependency execution: verifier step depends on builder step (1.7602ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:52:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:60:3
+Γ£û permission denial blocks the run (policy enforcement inside adapter path) (1.5674ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:61:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:65:3
+Γ£û recoverable failure is retried and can succeed; attempts are recorded (1.6001ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:78:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:83:3
+Γ£û unrecoverable failure terminates the run as failed (1.5185ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:84:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:88:3
+Γ£û reviewer rejection triggers bounded corrective execution (1.8815ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:89:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:95:3
+Γ£û reviewer rejection with corrections exhausted ends rejected (1.7234ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:96:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:100:3
+Γ£û invalid evidence prevents acceptance (1.6988ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:101:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:105:3
+Γ£û missing evidence prevents acceptance (1.5455ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:106:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:110:3
+Γ£û duplicate execution is prevented by idempotency keys (1.5802ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:112:13)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:118:3
+Γ£û destructive intent is rejected before any execution (1.7345ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:119:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:124:3
+Γ£û interrupted execution is recovered from the ledger (1.7689ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:125:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:130:3
+Γ£û resource exhaustion blocks without overrun (1.7788ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:131:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }
+
+test at test\runtime.test.js:135:3
+Γ£û ledger persists the full run and is verifiable after completion (1.8144ms)
+  Error [ERR_ACCESS_DENIED]: fsync API is disabled when Permission Model is enabled.
+      at Object.fsyncSync (node:fs:1683:11)
+      at atomicWrite (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:36:8)
+      at persist (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:100:5)
+      at Object.append (C:\Users\josho\Conductor\Beta-0.2A\src\core\ledger.js:112:5)
+      at Object.runWorkflow (C:\Users\josho\Conductor\Beta-0.2A\src\core\runtime.js:65:10)
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:137:23)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    code: 'ERR_ACCESS_DENIED',
+    permission: '',
+    resource: ''
+  }

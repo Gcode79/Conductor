@@ -1,7 +1,0 @@
-{
-  "trialId": "A-T1-boundary-fix-trial9-1797957517730-5af0",
-  "env": "A",
-  "killed": "spawn error: ENOENT opencode",
-  "exitCode": null,
-  "durationMs": 37
-}

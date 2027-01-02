@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-29T04:51:01.636Z",
+  "immutableCount": 6957,
+  "appendOnlyCount": 3,
+  "immutableManifestSha256": "f7d02afce845f192eb9cedc9264a2e71245b3cbf718b24b5f7dd4f9d23149467",
+  "appendOnlyManifestSha256": "f952689625fa8e987ca06706f31e488d31316fd15a653ee44c1318d73b8b6b19",
+  "appendOnly": [
+    {
+      "rel": "evidence/accountability/accountability-evidence-ledger.md",
+      "lines": 547,
+      "bytes": 31328
+    },
+    {
+      "rel": "evidence/qualification-ledger/qualification-evidence-ledger.md",
+      "lines": 20,
+      "bytes": 956
+    },
+    {
+      "rel": "evidence/qualification-ledger/verification-records.md",
+      "lines": 1600,
+      "bytes": 90381
+    }
+  ]
+}

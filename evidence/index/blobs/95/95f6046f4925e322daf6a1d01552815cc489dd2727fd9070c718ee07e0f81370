@@ -1,0 +1,118 @@
+Γû╢ cumulative workflow budgets
+  Γ£û R1: independent reproduction - 3 prior calls against {calls:3} blocks with zero new dispatch (45.0005ms)
+  Γ£û R2: partially consumed - 2 prior calls against {calls:3} dispatch exactly one more (35.4614ms)
+  Γ£ö R3: exact boundary - {calls:1} dispatches exactly one call then stops (16.2795ms)
+  Γ£û R4: step budget is cumulative across resume (35.4463ms)
+  Γ£ö R5: legitimate execution with sufficient budget still completes (25.1054ms)
+  Γ£û R6: deadline is cumulative and fails closed when prior consumption is unrecorded (29.7123ms)
+  Γ£û R7: recorded prior consumption counts against the deadline (29.367ms)
+Γ£û cumulative workflow budgets (217.478ms)
+Γä╣ tests 7
+Γä╣ suites 1
+Γä╣ pass 2
+Γä╣ fail 5
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 221.3529
+
+Γ£û failing tests:
+
+test at test\contracts-resources.test.js:39:3
+Γ£û R1: independent reproduction - 3 prior calls against {calls:3} blocks with zero new dispatch (45.0005ms)
+  AssertionError [ERR_ASSERTION]: []
+  + actual - expected
+  
+  + 'accepted'
+  - 'blocked'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\contracts-resources.test.js:45:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'accepted',
+    expected: 'blocked',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\contracts-resources.test.js:49:3
+Γ£û R2: partially consumed - 2 prior calls against {calls:3} dispatch exactly one more (35.4614ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'accepted'
+  - 'blocked'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\contracts-resources.test.js:55:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'accepted',
+    expected: 'blocked',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\contracts-resources.test.js:66:3
+Γ£û R4: step budget is cumulative across resume (35.4463ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'accepted'
+  - 'blocked'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\contracts-resources.test.js:75:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'accepted',
+    expected: 'blocked',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\contracts-resources.test.js:85:3
+Γ£û R6: deadline is cumulative and fails closed when prior consumption is unrecorded (29.7123ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'accepted'
+  - 'blocked'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\contracts-resources.test.js:91:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'accepted',
+    expected: 'blocked',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\contracts-resources.test.js:96:3
+Γ£û R7: recorded prior consumption counts against the deadline (29.367ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'accepted'
+  - 'blocked'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\contracts-resources.test.js:102:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'accepted',
+    expected: 'blocked',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

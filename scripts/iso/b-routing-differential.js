@@ -10,6 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { opencodeCommand } = require('./resolve-opencode');
 
 const BASE = path.resolve(__dirname, '..', '..');
 const ISO = path.join(BASE, 'session-state', 'iso');
@@ -52,7 +53,8 @@ function resolveFromDebug(raw) {
 
 function runDebugConfig(envHome) {
   const env = { ...process.env, USERPROFILE: envHome, HOME: envHome, PONYTAIL_DEFAULT_MODE: 'off' };
-  const r = spawnSync('opencode', ['--standalone', 'debug', 'config'], { env, encoding: 'utf8', timeout: 60000, shell: true });
+  const oc = opencodeCommand(['--standalone', 'debug', 'config'], { env });
+  const r = spawnSync(oc.command, oc.args, { env, encoding: 'utf8', timeout: 60000 });
   return { exitCode: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
 }
 

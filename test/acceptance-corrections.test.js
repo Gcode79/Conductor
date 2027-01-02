@@ -9,7 +9,7 @@ const runtime = require('../src/core/runtime');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 const { basePolicy } = require('../src/harness/benchmark');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'acceptance-test');
+const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'acceptance-test');
 
 describe('Finding A - stale candidate acceptance', () => {
   beforeEach(() => fs.rmSync(DIR, { recursive: true, force: true }));
@@ -26,6 +26,16 @@ describe('Finding A - stale candidate acceptance', () => {
 
   it('baseline: accepted with candidate-A', async () => {
     assert.equal((await runtime.runWorkflow(cfg())).outcome, 'accepted');
+  });
+
+  it('V10: ledger stamps the adapter binding (mock adapter = synthetic kind)', async () => {
+    assert.equal((await runtime.runWorkflow(cfg())).outcome, 'accepted');
+    const loaded = ledgerModule.createLedger({ dir: DIR, runId: 'ident-run' }).load();
+    const bound = loaded.events.map((r) => r.ev).filter((e) => e.type === 'adapter_bound');
+    assert.equal(bound.length, 1);
+    assert.equal(bound[0].adapterId, 'mock');
+    assert.equal(bound[0].adapterKind, 'synthetic');
+    assert.deepEqual(loaded.state.adapter, { adapterId: 'mock', adapterKind: 'synthetic' });
   });
 
   it('A1: same runId with candidate-B is blocked with zero execution calls', async () => {

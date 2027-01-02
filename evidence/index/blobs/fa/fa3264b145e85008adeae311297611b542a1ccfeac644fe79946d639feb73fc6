@@ -1,0 +1,25 @@
+canary profile: conductor.exec.20261223134558
+isAdmin: False
+create hr=0x00000000
+profile sid: S-1-15-2-2279877711-747756079-3951229160-1357755357-2706109374-2319813684-2449439300
+sid prefix for findstr: S-1-15-2-2279877711-747756079
+T1 launch: exit=7 win32=0 pid=8200
+T1 VERDICT: EXECUTION CONFIRMED
+T2 token-sid: exit=255 win32=0 pid=18556
+T2 VERDICT: INCONCLUSIVE exit=255
+T3 descendant: exit=255 win32=0 pid=20124
+T3 VERDICT: INCONCLUSIVE exit=255
+T4 icmp: exit=11 win32=0 pid=3036
+T4 VERDICT: ICMP DENIED
+T5 tcp-https: exit=51 win32=0 pid=6488
+T5 VERDICT: TCP/HTTPS DENIED
+T6 control-icmp: exit=0
+T6 control-tcp: exit=0
+T6 ICMP CONTROL: VALID (works outside, so T4 denial is meaningful)
+T6 TCP CONTROL: VALID (works outside, so T5 denial is meaningful)
+delete hr=0x00000000
+registryKeyExists=False
+packageFolderExists=False
+canaryPids=8200,18556,20124,3036,6488
+canaryPidsStillAlive=
+CLEANUP: no canary process remains

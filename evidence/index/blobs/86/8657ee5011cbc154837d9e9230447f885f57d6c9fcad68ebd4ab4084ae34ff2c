@@ -1,0 +1,80 @@
+{
+  "artifact": "kilo-anonymous-financial-control",
+  "schemaVersion": 1,
+  "routeId": "kilo/nvidia/nemotron-3.5-super-vl:free",
+  "providerModelId": "nvidia/nemotron-3.5-super-vl:free",
+  "endpoint": "https://ai-gateway.kilo.ai/api/v1",
+  "authMode": "anonymous",
+  "authorizedExpenditure": "0.00",
+  "controlType": "anonymous-no-billing-identity",
+  "retrievedAt": "2027-01-01T10:55:05.640Z",
+  "maxAgeMs": 86400000,
+  "documentation": {
+    "path": "evidence/kilo-gateway-docs-20261224.md",
+    "sha256": "e50870b78e22a2ae7f1754c458bf597568272bac5deeac6b45c4fd11a91fb3be",
+    "sources": [
+      "https://kilo.ai/docs/gateway/authentication",
+      "https://kilo.ai/docs/gateway/usage-and-billing",
+      "https://kilo.ai/docs/contributing/architecture/cloud-security"
+    ]
+  },
+  "determinations": {
+    "modelNonbillable": {
+      "status": "ESTABLISHED",
+      "classification": "PROVIDER_DOCUMENTED",
+      "basis": [
+        "Requests to models tagged :free have zero cost; usage tracked for metadata but not billed",
+        "Refreshed catalog pricing retrieved 2027-01-01T10:55:05.640Z (evidence/kilo-anonymous-pricing.json sha256 cc34bc696891c336a7883d06e0a2a62139f4b36a69039a8be1dbc56ed36dfcb9; raw catalog evidence/kilo-anonymous-catalog-20270101T105505.640Z.json) prices the exact model id at prompt 0 and completion 0"
+      ]
+    },
+    "billableCannotProceed": {
+      "status": "ESTABLISHED",
+      "classification": "PROVIDER_DOCUMENTED",
+      "basis": [
+        "Paid models strictly require a Bearer token",
+        "Unauthenticated access is permitted exclusively for models tagged :free"
+      ]
+    },
+    "noBillingIdentity": {
+      "status": "ESTABLISHED",
+      "classification": "PROVIDER_DOCUMENTED",
+      "basis": [
+        "Anonymous requests are processed under a synthetic anon:{ip} context",
+        "No credential, account, session cookie, organization id or BYOK key is present in the request",
+        "The anonymous transport adds an Authorization header only for non-anonymous dispatch (src/harness/kilo-provider-transport.js); the anonymous path sends none"
+      ]
+    },
+    "quotaExhaustionNoCharge": {
+      "status": "ESTABLISHED",
+      "classification": "PROVIDER_DOCUMENTED",
+      "basis": [
+        "Exceeding the anonymous allowance returns HTTP 429 PROMOTION_MODEL_LIMIT_REACHED",
+        "Exhaustion yields an error response, not a charge"
+      ]
+    },
+    "noPaidFallbackOrSubstitution": {
+      "status": "ESTABLISHED",
+      "classification": "PROVIDER_DOCUMENTED",
+      "basis": [
+        "Fallback to Kilo credits is a BYOK setting requiring a BYOK route and a credit balance",
+        "Anonymous requests have neither, so no fallback billing subject exists",
+        "Default is that chat requests do not fall back to Kilo credits"
+      ]
+    },
+    "noAdditionalBillingComponents": {
+      "status": "ESTABLISHED",
+      "classification": "PROVIDER_DOCUMENTED",
+      "basis": [
+        "Usage is tracked for metadata purposes but is not billed",
+        "No additional billing component is documented for the anonymous free-model path",
+        "The refreshed pricing record retrieved 2027-01-01T10:55:05.640Z carries explicit numeric zero prices for the bound route"
+      ]
+    }
+  },
+  "limitations": {
+    "runtimeEnforcement": "UNVERIFIED",
+    "quotaHealth": "UNKNOWN",
+    "paidFallbackRuntimeBehaviour": "UNVERIFIED",
+    "note": "Provider-published statements. Not independently observed enforcement from this host. Quota health and fallback runtime behaviour remain unverified and are not asserted as verified."
+  }
+}

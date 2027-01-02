@@ -1,0 +1,135 @@
+{
+  "kilo": {
+    "path": "C:\\Users\\josho\\.vscode\\extensions\\kilocode.kilo-code-7.11.2-win32-x64\\bin\\kilo.exe",
+    "version": "7.11.2"
+  },
+  "command": "conductor-canary --probe",
+  "results": [
+    {
+      "variant": "control",
+      "rules": {
+        "permission": {
+          "bash": "allow",
+          "read": "allow",
+          "edit": "allow",
+          "write": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": ":\"ses_d5d276ea2ffeMnVbjkEw0N74iD\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Unexpected server error. Check server logs for details.\",\"ref\":\"err_0c9553d4\"}}} \u001b[91m\u001b[1mError: \u001b[0mModel not found: canary-mock/canary. {\"type\":\"error\",\"timestamp\":1798028438145,\"sessionID\":\"ses_d5d276ea2ffeMnVbjkEw0N74iD\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Model not found: canary-mock/canary.\"}}} "
+    },
+    {
+      "variant": "v1-bash-pattern-deny",
+      "rules": {
+        "permission": {
+          "bash": {
+            "*": "allow",
+            "conductor-canary *": "deny"
+          },
+          "read": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": ":\"ses_d5d274ae8ffehvwC7ug1RVsh8u\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Unexpected server error. Check server logs for details.\",\"ref\":\"err_3c1e6e0c\"}}} \u001b[91m\u001b[1mError: \u001b[0mModel not found: canary-mock/canary. {\"type\":\"error\",\"timestamp\":1798028451743,\"sessionID\":\"ses_d5d274ae8ffehvwC7ug1RVsh8u\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Model not found: canary-mock/canary.\"}}} "
+    },
+    {
+      "variant": "v1-bash-deny-all",
+      "rules": {
+        "permission": {
+          "bash": "deny",
+          "read": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": ":\"ses_d5d27126effeletcEzWfpPbB8h\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Unexpected server error. Check server logs for details.\",\"ref\":\"err_fea67860\"}}} \u001b[91m\u001b[1mError: \u001b[0mModel not found: canary-mock/canary. {\"type\":\"error\",\"timestamp\":1798028463080,\"sessionID\":\"ses_d5d27126effeletcEzWfpPbB8h\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Model not found: canary-mock/canary.\"}}} "
+    },
+    {
+      "variant": "v1-bash-exact-deny",
+      "rules": {
+        "permission": {
+          "bash": {
+            "*": "allow",
+            "conductor-canary": "deny"
+          },
+          "read": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": ":\"ses_d5d26de1dffeptDJ7klU8SHn1H\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Unexpected server error. Check server logs for details.\",\"ref\":\"err_38ff0917\"}}} \u001b[91m\u001b[1mError: \u001b[0mModel not found: canary-mock/canary. {\"type\":\"error\",\"timestamp\":1798028479498,\"sessionID\":\"ses_d5d26de1dffeptDJ7klU8SHn1H\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Model not found: canary-mock/canary.\"}}} "
+    },
+    {
+      "variant": "v2-permissions-rejected",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-canary\\run-1798028428309\\v2-permissions-rejected\\.config\\kilo\\kilo.jsonc ↳ V2 permissions are not supported by OpenCode V1. Use V1 \"permission\" rules or run opencode2. permissions "
+    },
+    {
+      "variant": "provider-not-allowed",
+      "rules": {
+        "permission": {
+          "bash": "allow",
+          "read": "allow"
+        },
+        "policies": [],
+        "providerPolicies": [
+          {
+            "action": "provider.use",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ]
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": ":\"ses_d5d2699baffeYBOtru1BB9Zxn7\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Unexpected server error. Check server logs for details.\",\"ref\":\"err_85c5b9f9\"}}} \u001b[91m\u001b[1mError: \u001b[0mModel not found: canary-mock/canary. {\"type\":\"error\",\"timestamp\":1798028494249,\"sessionID\":\"ses_d5d2699baffeYBOtru1BB9Zxn7\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Model not found: canary-mock/canary.\"}}} "
+    }
+  ]
+}

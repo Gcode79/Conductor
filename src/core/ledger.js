@@ -72,7 +72,7 @@ function recoverPrimary(file) {
 // state change is validated: terminal states can never be reversed by any
 // event sequence (requeue, completion markers, run completion included).
 const KNOWN_EVENTS = new Set([
-  'run_created', 'run_finished', 'step_authorized', 'step_started', 'step_requeued',
+  'run_created', 'run_finished', 'adapter_bound', 'step_authorized', 'step_started', 'step_requeued',
   'step_succeeded', 'step_rejected', 'step_blocked', 'step_failed', 'step_interrupted',
   'step_budget_exceeded', 'completed_marker'
 ]);
@@ -84,6 +84,8 @@ function applyEvent(state, ev) {
   if (ev.type === 'run_created') {
     state.runCreated = true;
     state.runMeta = { runId: ev.runId, intentHash: ev.intentHash, candidateHash: ev.candidateHash, policyHash: ev.policyHash, budgetsHash: ev.budgetsHash };
+  } else if (ev.type === 'adapter_bound') {
+    state.adapter = { adapterId: ev.adapterId, adapterKind: ev.adapterKind };
   } else if (ev.type === 'step_started') state.steps[ev.stepId] = { status: 'running', dependsOn: ev.dependsOn || [] };
   else if (ev.type === 'step_requeued') { if (state.steps[ev.stepId]) state.steps[ev.stepId].status = 'pending'; }
   else if (ev.type.startsWith('step_') && STEP_STATES.has(ev.type.slice(5))) { if (state.steps[ev.stepId]) state.steps[ev.stepId].status = ev.type.slice(5); }
@@ -114,6 +116,12 @@ function transitionError(state, ev) {
   }
   if (ev.type === 'step_authorized') {
     if (!state.runCreated) return 'transition denied: step_authorized before run_created';
+    return state.runOutcome === undefined ? null : 'transition denied: run already finished';
+  }
+  if (ev.type === 'adapter_bound') {
+    if (!state.runCreated) return 'transition denied: adapter_bound before run_created';
+    if (typeof ev.adapterId !== 'string' || ev.adapterId.length === 0) return 'transition denied: adapter_bound requires adapterId';
+    if (!['synthetic', 'live', 'unknown'].includes(ev.adapterKind)) return 'transition denied: adapter_bound requires adapterKind synthetic|live|unknown';
     return state.runOutcome === undefined ? null : 'transition denied: run already finished';
   }
   if (ev.type === 'completed_marker') {
@@ -222,9 +230,19 @@ function createLedger({ dir, runId }) {
     if (tErr) return { ok: false, reason: tErr };
     const prevHash = events.length ? events[events.length - 1].eventHash : 'GENESIS';
     const seq = events.length + 1;
-    const record = { seq, ev, prevHash, eventHash: eventHash({ seq, ev, prevHash }) };
+    let record;
+    let line;
     try {
-      fs.appendFileSync(file, JSON.stringify(record) + '\n');
+      // Canonicalisation must succeed on exactly the bytes that will be
+      // stored; an event that cannot be serialised faithfully is refused
+      // here rather than written as a record that can never re-verify.
+      record = { seq, ev, prevHash, eventHash: eventHash({ seq, ev, prevHash }) };
+      line = JSON.stringify(record) + '\n';
+    } catch (error) {
+      return { ok: false, reason: `unserialisable event: ${error.message}` };
+    }
+    try {
+      fs.appendFileSync(file, line);
     } catch (error) {
       return { ok: false, reason: `ledger write failed: ${error.message}` };
     }

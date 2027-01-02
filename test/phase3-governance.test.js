@@ -27,7 +27,10 @@ const { basePolicy } = require('../src/harness/benchmark');
 const { runTrial } = require('../scripts/iso/conductor-benchmark');
 
 const ROOT = path.join(__dirname, '..');
-const DIR = path.join(ROOT, 'evidence', 'phase3-test');
+// Scratch ledger directory. This previously pointed at
+// evidence/phase3-test, whose beforeEach rmSync deleted the tracked
+// empty-ledger fixture on every run; test scratch belongs under fixtures/.
+const DIR = path.join(ROOT, 'test', 'fixtures', 'phase3-test');
 const HISTORICAL_LEDGER = path.join(ROOT, 'evidence', 'accountability', 'accountability-evidence-ledger.md');
 const QUAL_DIR = path.join(ROOT, 'evidence', 'qualification-ledger');
 const QUAL_LEDGER = path.join(QUAL_DIR, 'qualification-evidence-ledger.md');
@@ -35,6 +38,20 @@ const QUAL_MANIFEST = path.join(QUAL_DIR, 'manifest.json');
 const GATE_SCRIPT = path.join(ROOT, 'scripts', 'accountability', 'completion-gate.ps1');
 
 const sha256File = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+// PowerShell/cmd-backed assertions only run on Windows; elsewhere they are
+// reported as skipped rather than failing on a missing `powershell` binary.
+const SKIP_WINDOWS = process.platform !== 'win32' ? 'requires Windows PowerShell' : false;
+// verify-integrity.ps1 compares the ledger target against a hardcoded
+// operator-machine path; off that machine its frozen-ledger redirect does not
+// trigger, so the two item-9 PowerShell assertions skip rather than fail (or
+// mutate the frozen ledger). See scripts/accountability/verify-integrity.ps1.
+const OPERATOR_LEDGER_DEFAULT = 'C:/Users/josho/Conductor/Beta-0.2A/evidence/accountability/accountability-evidence-ledger.md';
+// Same containment guard as the accountability suites: a denied existsSync
+// outside the granted roots must skip, not crash the in-process suite load.
+function safeExists(p) { try { return fs.existsSync(p); } catch { return false; } }
+const SKIP_PS_DEFAULTS = SKIP_WINDOWS || (!safeExists(OPERATOR_LEDGER_DEFAULT)
+  ? 'requires operator accountability paths (verify-integrity.ps1 hardcoded defaults)' : false);
 
 // A registry is only usable when anchored to an independently protected anchor
 // file, so every test registry is built against a fixture anchor written to disk
@@ -49,7 +66,7 @@ const anchoredRegistry = (trusted) => {
 };
 
 function runGate(ledgerPath, extra = []) {
-  const r = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', GATE_SCRIPT, '-LedgerPath', ledgerPath, ...extra], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+  const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', GATE_SCRIPT, '-LedgerPath', ledgerPath, ...extra], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
   return { exitCode: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
 }
 
@@ -410,7 +427,7 @@ describe('Phase 3 item 6 - child-process containment is independent of Node perm
     assert.doesNotMatch(`${r.stdout}`, /CONTAINMENT_PROBE/);
   });
 
-  it('granting --allow-child-process lets PowerShell run outside the Node fs allowlist', () => {
+  it('granting --allow-child-process lets PowerShell run outside the Node fs allowlist', { skip: SKIP_WINDOWS }, () => {
     const script = "const{spawnSync}=require('node:child_process');const r=spawnSync('powershell',['-NoProfile','-NonInteractive','-Command','(Get-Content C:/Windows/win.ini -TotalCount 1)'],{encoding:'utf8'});process.stdout.write(String(r.status)+'|'+(r.stdout||'').trim())";
     const r = spawnSync(NODE, ['--permission', '--allow-child-process', `--allow-fs-read=${ROOT}/*`, '-e', script], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
@@ -418,14 +435,41 @@ describe('Phase 3 item 6 - child-process containment is independent of Node perm
     assert.ok(r.stdout.length > 3, 'child read produced no content');
   });
 
-  it('the Node fs allowlist still denies the same path in-process (control)', () => {
+  it('the Node fs allowlist still denies the same path in-process (control)', { skip: SKIP_WINDOWS }, () => {
     const r = spawnSync(NODE, ['--permission', `--allow-fs-read=${ROOT}/*`, '-e', "try{require('node:fs').readFileSync('C:/Windows/win.ini');console.log('READ_OK')}catch(e){console.log('DENIED '+e.code)}"], { encoding: 'utf8' });
     assert.match(r.stdout, /DENIED ERR_ACCESS_DENIED/);
   });
 
-  it('the suite runner grants --allow-child-process, so containment is not provided by Node', () => {
+  it('the suite runner grants --allow-child-process (via the contained launcher), so containment is not provided by Node', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    assert.match(pkg.scripts.test, /--allow-child-process/);
+    assert.match(pkg.scripts.test, /run-contained\.js test/);
+    const launcher = fs.readFileSync(path.join(ROOT, 'scripts', 'run-contained.js'), 'utf8');
+    assert.match(launcher, /--allow-child-process/);
+  });
+
+  it('PowerShell spawns are profile-free and verify-integrity self-repairs its module path', () => {
+    // Regression (operator-local): `npm test` launched from PowerShell 7
+    // spawned 5.1 hosts inheriting a PS7-flavoured PSModulePath, so
+    // Microsoft.PowerShell.Utility (Get-FileHash) failed to auto-load and
+    // verify-integrity.ps1 died mid-run with empty stdout; a developer
+    // profile could also pollute spawn output. Pin deterministic spawns
+    // and a self-repairing script so neither depends on the launching shell.
+    const files = [
+      'test/adversarial-accountability.test.js',
+      'test/powershell-accountability.integration.test.js',
+      'test/adversarial-recovery.test.js',
+      'test/phase3-governance.test.js',
+    ];
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      assert.match(src, /spawnSync\('powershell', \[\s*'-NoProfile',\s*'-NonInteractive'/, f);
+      assert.doesNotMatch(src, /spawnSync\('powershell', \[\s*'-ExecutionPolicy'/, f);
+    }
+    const ps1 = fs.readFileSync(path.join(ROOT, 'scripts/accountability/verify-integrity.ps1'), 'utf8');
+    assert.match(ps1, /Join-Path \$PSHOME 'Modules'/);
+    assert.match(ps1, /Microsoft\.PowerShell\.Utility\.psd1/);
+    assert.match(ps1, /Import-Module \$utilityManifest -Force/);
+    assert.match(ps1, /Import-Module Microsoft\.PowerShell\.Utility -Force/);
   });
 });
 
@@ -433,14 +477,16 @@ describe('Phase 3 item 9 - regression coverage for the repaired defects', () => 
   const VERIFY_SCRIPT = path.join(ROOT, 'scripts', 'accountability', 'verify-integrity.ps1');
   const BASELINE_MANIFEST = path.join(ROOT, 'baseline', 'accountability', 'kilo.jsonc.sha256-manifest.json');
   const DUPLICATE_MANIFEST = path.join(ROOT, 'rollbacks', 'kilo-jsonc-repair-20261223-123849', 'kilo.jsonc.sha256-manifest.json.bak');
-  const HISTORICAL_PIN = '813eb085c19b8af6abe94740abb5fc62e8f893b5e5b901e2ddca97e8c26fad21';
+  // Rebaselined for the GitHub-migration content of the historical ledger
+// (see docs/INTEGRITY-SUCCESSOR.md); the pin is over the LF bytes now in git.
+  const HISTORICAL_PIN = 'bedec9c42429733b9dfb96ee10e5ee35beef3268b0f0c255f0b3100121cd1733';
 
   const runVerify = (manifest, ledger = HISTORICAL_LEDGER) => {
     const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', VERIFY_SCRIPT, '-LedgerPath', ledger, '-Mode', 'verify', '-ManifestPath', manifest], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     return { exitCode: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
   };
 
-  it('verification is read-only against the frozen historical ledger', () => {
+  it('verification is read-only against the frozen historical ledger', { skip: SKIP_PS_DEFAULTS }, () => {
     const before = sha256File(HISTORICAL_LEDGER);
     assert.equal(before, HISTORICAL_PIN);
     const r = runVerify(BASELINE_MANIFEST);
@@ -448,7 +494,7 @@ describe('Phase 3 item 9 - regression coverage for the repaired defects', () => 
     assert.equal(sha256File(HISTORICAL_LEDGER), before);
   });
 
-  it('a conflicting duplicate manifest is rejected rather than resolved', () => {
+  it('a conflicting duplicate manifest is rejected rather than resolved', { skip: SKIP_PS_DEFAULTS }, () => {
     const before = sha256File(HISTORICAL_LEDGER);
     const r = runVerify(DUPLICATE_MANIFEST);
     assert.equal(r.exitCode, 1);
@@ -538,7 +584,7 @@ describe('Phase 3 item 9 - regression coverage for the repaired defects', () => 
     assert.equal(testMode.ok, true, testMode.reason);
   });
 
-  it('the canary probe is an existing command that prints a marker', () => {
+  it('the canary probe is an existing command that prints a marker', { skip: SKIP_WINDOWS }, () => {
     const src = fs.readFileSync(path.join(ROOT, 'scripts', 'iso', 'kilo-permission-canary.js'), 'utf8');
     assert.match(src, /const COMMAND = 'cmd \/c echo canary-probe-ok'/);
     assert.doesNotMatch(src, /conductor-canary/);
@@ -609,7 +655,7 @@ describe('Phase 3 item 5 - ledger separation', () => {
     assert.equal(/^###\s*\[/m.test(qual), false);
   });
 
-  it('the gate fails closed on an empty ledger (isolated fixture)', () => {
+  it('the gate fails closed on an empty ledger (isolated fixture)', { skip: SKIP_WINDOWS }, () => {
     // The operational qualification ledger is a live artifact: it may legitimately
     // gain entries. The empty-ledger contract is therefore proven against an
     // isolated fixture, not by requiring the operational ledger to stay empty.
@@ -624,10 +670,111 @@ describe('Phase 3 item 5 - ledger separation', () => {
     assert.equal(sha256File(QUAL_LEDGER), before);
   });
 
-  it('the gate still blocks the historical ledger on self-verification', () => {
+  it('the gate still blocks the historical ledger on self-verification', { skip: SKIP_WINDOWS }, () => {
     const r = runGate(HISTORICAL_LEDGER, ['-AcceptanceCriteriaPath', path.join(ROOT, 'fixtures', 'tasks', 'T4-implementation.md')]);
     assert.equal(r.exitCode, 1);
     assert.match(r.stdout, /SELF_VERIFICATION/);
     assert.match(r.stdout, /COMPLETION BLOCKED/);
+  });
+});
+
+// Advanced Premium standards (operator directive 2026-12-28; SOP-04 §7):
+// every assigned role is held to the premium evidentiary standard by the
+// runtime gates, regardless of model tier. This pins the contract-level
+// half of that standard for all seven roles so no role can drift below the
+// bar (unfrozen contract, unbounded calls, missing output standard, or an
+// action outside its SOP) without CI failing. The dispatch-level half
+// (policy authorization, accountability binding, evidence contracts,
+// reviewer authority) is pinned by items 3-4 above and the adversarial
+// suites.
+describe('Advanced Premium standards per role', () => {
+  const { ROLES, canPerform } = require('../src/core/roles');
+  const ROLE_IDS = ['Conductor', 'Scout', 'Architect', 'Builder', 'Security', 'Verifier', 'Reviewer'];
+  const PLATFORM_PROHIBITED = ['network', 'child_process', 'live_agent', 'provider_call', 'credential_access'];
+
+  it('every role carries a frozen, bounded, checkable contract', () => {
+    assert.deepEqual(Object.keys(ROLES).sort(), [...ROLE_IDS].sort());
+    const allOps = new Set(ROLE_IDS.flatMap((id) => ROLES[id].permittedOperations));
+    for (const id of ROLE_IDS) {
+      const c = ROLES[id];
+      assert.ok(Object.isFrozen(c), `${id} contract must be frozen`);
+      assert.ok(Object.isFrozen(c.permittedOperations), `${id} permittedOperations must be frozen`);
+      assert.ok(Object.isFrozen(c.prohibitedOperations), `${id} prohibitedOperations must be frozen`);
+      assert.ok(c.permittedOperations.length > 0, `${id} must declare permitted operations`);
+      assert.ok(c.process.length > 0, `${id} must declare an SOP process`);
+      assert.ok(c.acceptanceCriteria.length > 0, `${id} must declare acceptance criteria`);
+      assert.ok(c.outputContract.resultShape, `${id} must declare an output result shape`);
+      assert.ok(c.outputContract.verdictSemantics, `${id} must declare verdict semantics`);
+      // Budget discipline is part of the standard: no unbounded role.
+      assert.ok(Number.isFinite(c.resourceLimits.maxCalls) && c.resourceLimits.maxCalls > 0,
+        `${id} must carry a finite positive maxCalls budget`);
+      // Platform escapes are prohibited for every role, premium or not.
+      for (const p of PLATFORM_PROHIBITED) {
+        assert.ok(c.prohibitedOperations.includes(p), `${id} must prohibit ${p}`);
+        assert.equal(canPerform(id, p), false, `${id} must not perform ${p}`);
+      }
+      // Action confinement: a role may perform exactly its SOP actions.
+      for (const op of allOps) {
+        assert.equal(canPerform(id, op), c.permittedOperations.includes(op),
+          `${id} canPerform(${op}) must match its contract exactly`);
+      }
+      // Self-dealing is never a permitted operation for any role.
+      assert.equal(canPerform(id, 'self_accept'), false, `${id} must not self-accept`);
+      assert.equal(canPerform(id, 'self_review'), false, `${id} must not self-review`);
+    }
+  });
+
+  it('gate-critical authorities are unique to their SOP role', () => {
+    const exclusive = {
+      authorize: 'Conductor', accept: 'Conductor',
+      discover: 'Scout', plan: 'Architect', define_criteria: 'Architect',
+      implement_synthetic: 'Builder', verify: 'Verifier', negative_control: 'Verifier',
+      review: 'Reviewer', reject: 'Reviewer', evaluate_policy: 'Security',
+    };
+    for (const [op, owner] of Object.entries(exclusive)) {
+      for (const id of ROLE_IDS) {
+        assert.equal(canPerform(id, op), id === owner, `only ${owner} may perform ${op} (checked ${id})`);
+      }
+    }
+  });
+
+  it('the directive itself is recorded in the doctrine (SOP-04 §6-7)', () => {
+    const doctrine = fs.readFileSync(path.join(ROOT, 'docs/DESIGN-DOCTRINE-AND-SOPS.md'), 'utf8');
+    assert.match(doctrine, /Premium blindness is non-negotiable/);
+    assert.match(doctrine, /Advanced Premium standards \(operator directive/);
+  });
+
+  it('premium feasibility is enforced at planning, before any spend', async () => {
+    let seq = 0;
+    const run = (overrides = {}) => runtime.runWorkflow({
+      runId: `premium-feas-${++seq}`,
+      text: 'implement a small parser function',
+      policy: basePolicy(),
+      ledgerDir: DIR,
+      adapterFactory: () => createMockAdapter({ scenarioMap: {} }),
+      budgets: {},
+      ...overrides,
+    });
+    fs.rmSync(DIR, { recursive: true, force: true });
+
+    // More Builder lanes than the Builder role budget allows: acceptance
+    // is structurally impossible (the role budget is exhausted before the
+    // plan completes), so the run blocks at planning with zero dispatches
+    // instead of discovering it after spending on earlier lanes. (Workflow
+    // steps/calls budget boundaries are deliberately not planning-gated:
+    // their exact dispatch-then-stop semantics are pinned by the
+    // resource-contract regressions R1-R10.)
+    const lanes = Array.from({ length: 11 }, (_, i) => ({ id: `lane-${i}`, scope: `src/lane-${i}` }));
+    const tooManyLanes = await run({ lanes });
+    assert.equal(tooManyLanes.outcome, 'blocked');
+    assert.equal(tooManyLanes.metrics.simulatedExecutionCalls, 0);
+    assert.ok(tooManyLanes.reasons.some((r) => /Builder plan needs 11 calls but role budget is 10/.test(r)), tooManyLanes.reasons.join(' | '));
+
+    // Control: a feasible plan passes the planning gate and reaches
+    // dispatch (it then stops at the production accountability gate,
+    // with calls spent - not at planning, with zero calls).
+    const feasible = await run({ budgets: { steps: 50, calls: 100 } });
+    assert.ok(feasible.metrics.simulatedExecutionCalls > 0, 'feasible plan must reach dispatch');
+    assert.ok(!feasible.reasons.some((r) => r.includes('premium gate')), feasible.reasons.join(' | '));
   });
 });

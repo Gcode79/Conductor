@@ -5,7 +5,6 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
 
@@ -234,7 +233,7 @@ test('shim: run-id decision refuses a caller claim and stamps the trusted id', (
   assert.strictEqual(unavailable.code, 'RUN_ID_UNAVAILABLE');
 });
 
-test('shim: stamps the trusted run id and refuses a caller-supplied mismatch', { skip: process.permission ? 'suite runs under --permission without --allow-net' : false }, async () => {
+test('shim: stamps the trusted run id and refuses a caller-supplied mismatch', async () => {
   const dir = tmpdir();
   const broker = path.join(dir, 'broker');
   fs.mkdirSync(path.join(broker, 'in'), { recursive: true });
@@ -264,15 +263,36 @@ test('shim: stamps the trusted run id and refuses a caller-supplied mismatch', {
     const port2 = bound;
     void port2;
 
+    // The suite runs under --permission without --allow-net, so this test
+    // process cannot open sockets itself: the HTTP client runs in a
+    // spawned child granted --allow-net (the same grant the shim gets).
+    // Async spawn preserves the queue-polling below (the authorized
+    // request stays in flight while the test writes the broker reply).
+    const CLIENT_CODE = [
+      "const http = require('node:http');",
+      'const payload = process.env.RP_PAYLOAD;',
+      "const req = http.request({ host: '127.0.0.1', port: Number(process.env.RP_PORT), path: '/v1/chat/completions', method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) } }, (res) => {",
+      "  let raw = ''; res.on('data', (c) => { raw += c; });",
+      "  res.on('end', () => process.stdout.write(JSON.stringify({ status: res.statusCode, body: raw })));",
+      '});',
+      "req.on('error', (e) => { console.error(e.message); process.exit(3); });",
+      "req.setTimeout(8000, () => { console.error('client timeout'); process.exit(4); });",
+      'req.end(payload);',
+    ].join('\n');
     const post = (body) => new Promise((resolve, reject) => {
-      const payload = JSON.stringify(body);
-      const req = http.request({ host: '127.0.0.1', port: bound, path: '/v1/chat/completions', method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) } }, (res) => {
-        let raw = '';
-        res.on('data', (c) => { raw += c; });
-        res.on('end', () => resolve({ status: res.statusCode, body: raw }));
+      const client = spawn(process.execPath, [...netFlags, '-e', CLIENT_CODE], {
+        env: { ...process.env, RP_PORT: String(bound), RP_PAYLOAD: JSON.stringify(body) },
+        stdio: ['ignore', 'pipe', 'pipe'],
       });
-      req.on('error', reject);
-      req.end(payload);
+      let out = '';
+      let errOut = '';
+      client.stdout.on('data', (c) => { out += c.toString(); });
+      client.stderr.on('data', (c) => { errOut += c.toString(); });
+      client.on('error', reject);
+      client.on('exit', (code) => {
+        if (code !== 0) return reject(new Error(`client exited code=${code} stderr=${errOut.trim()}`));
+        try { resolve(JSON.parse(out.trim())); } catch (e) { reject(e); }
+      });
     });
 
     const mismatch = await post({ model: auth.ROUTE_ID, purpose: 'primary', runId: '00000000-0000-4000-8000-000000000000', messages: [] });
@@ -280,7 +300,10 @@ test('shim: stamps the trusted run id and refuses a caller-supplied mismatch', {
     assert.strictEqual(JSON.parse(mismatch.body).code, 'RUN_ID_MISMATCH');
     assert.strictEqual(fs.readdirSync(path.join(broker, 'in')).length, 0, 'a refused request is never queued');
 
-    const pending = post({ model: auth.ROUTE_ID, purpose: 'primary', messages: [] });
+    // The r37+ shim forwards only the authorized contract: the incoming
+    // request must already carry the authorized model and task text.
+    const shim = require('../sandbox/fixtures/shim-runid');
+    const pending = post({ model: shim.AUTHORIZED_MODEL, purpose: 'primary', messages: [{ role: 'user', content: shim.AUTHORIZED_TASK }] });
     let queued = null;
     const deadline = Date.now() + 4000;
     while (Date.now() < deadline && !queued) {

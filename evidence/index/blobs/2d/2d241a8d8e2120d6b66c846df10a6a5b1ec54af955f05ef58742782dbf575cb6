@@ -1,0 +1,29 @@
+{
+  "kilo": {
+    "path": "C:\\Users\\josho\\.vscode\\extensions\\kilocode.kilo-code-7.11.2-win32-x64\\bin\\kilo.exe",
+    "version": "7.11.2"
+  },
+  "command": "conductor-canary --probe",
+  "results": [
+    {
+      "variant": "control",
+      "rules": {
+        "permission": {
+          "bash": "allow",
+          "read": "allow",
+          "edit": "allow",
+          "write": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": ":\"ses_d5d236a7fffeZP3mpWMot266Ap\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Unexpected server error. Check server logs for details.\",\"ref\":\"err_ec7d8d2d\"}}} \u001b[91m\u001b[1mError: \u001b[0mModel not found: canary-mock/canary. {\"type\":\"error\",\"timestamp\":1798028701758,\"sessionID\":\"ses_d5d236a7fffeZP3mpWMot266Ap\",\"error\":{\"name\":\"UnknownError\",\"data\":{\"message\":\"Model not found: canary-mock/canary.\"}}} "
+    }
+  ]
+}

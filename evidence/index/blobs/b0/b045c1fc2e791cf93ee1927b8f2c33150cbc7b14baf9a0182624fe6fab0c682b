@@ -1,0 +1,41 @@
+{
+  "kilo": "7.11.2",
+  "results": [
+    {
+      "shape": "v2-permissions-array",
+      "exitCode": 1,
+      "accepted": false,
+      "output": "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-config-check\\run-1798028715584\\v2-permissions-array\\.config\\kilo\\kilo.jsonc ↳ V2 permissions are not supported by OpenCode V1. Use V1 \"permission\" rules or run opencode2. permissions"
+    },
+    {
+      "shape": "v1-permission-map",
+      "exitCode": 0,
+      "accepted": true,
+      "output": "No config warnings."
+    },
+    {
+      "shape": "v1-permission-scalar",
+      "exitCode": 0,
+      "accepted": true,
+      "output": "No config warnings."
+    },
+    {
+      "shape": "v1-permission-exact",
+      "exitCode": 0,
+      "accepted": true,
+      "output": "No config warnings."
+    },
+    {
+      "shape": "v1-permission-ask",
+      "exitCode": 0,
+      "accepted": true,
+      "output": "No config warnings."
+    },
+    {
+      "shape": "v1-plus-policy",
+      "exitCode": 1,
+      "accepted": false,
+      "output": "\u001b[93m\u001b[1mC:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-config-check\\run-1798028715584\\v1-plus-policy\\.config\\kilo\\kilo.jsonc\u001b[0m Configuration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-config-check\\run-1798028715584\\v1-plus-policy\\.config\\kilo\\kilo.jsonc: Un"
+    }
+  ]
+}

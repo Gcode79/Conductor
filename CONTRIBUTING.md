@@ -84,5 +84,5 @@ result it did not observe.
 
 ## Licensing
 
-Original Conductor code is MIT. Do not introduce a new license or a third-party dependency
+Original Conductor code is copyrighted by Gcode79 (all rights reserved, see `LICENSE`); Conductor is independent and unaffiliated. Do not introduce a new license or a third-party dependency
 without explicit authorization. See `docs/licensing-and-provenance.md`.

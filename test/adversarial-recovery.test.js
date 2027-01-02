@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const ROOT = 'C:/Users/josho/Conductor/Beta-0.2A';
+const ROOT = path.join(__dirname, '..');
 const GATE_SCRIPT = path.join(ROOT, 'scripts/accountability/completion-gate.ps1');
 const ISOLATED_FIXTURE_ROOT = path.join(ROOT, 'test/fixtures/isolated');
 
@@ -134,13 +134,15 @@ describe('Financial containment: eligibility rejection before dispatch', () => {
   });
 });
 
-describe('Accountability: completion gate validates content, not fields', () => {
+describe('Accountability: completion gate validates content, not fields', {
+  skip: process.platform !== 'win32' ? 'requires Windows PowerShell completion gate' : false
+}, () => {
   let dir;
   let ledger;
   let criteria;
 
   function runGate(args) {
-    const r = spawnSync('powershell', ['-ExecutionPolicy', 'Bypass', '-File', GATE_SCRIPT, ...args], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+    const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', GATE_SCRIPT, ...args], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
     return { exitCode: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
   }
 

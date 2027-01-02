@@ -122,3 +122,47 @@ test('the broker denies auxiliary purposes and unpinned models on the pinned rou
   }
   assert.strictEqual(broker.authorize({ purpose: 'primary', model: 'kilo/other/model' }).allowed, false);
 });
+
+
+test('anchor fingerprint is LF-normalized (CRLF checkout hashes to the pinned digest)', () => {
+  const fs = require('node:fs');
+  const crypto = require('node:crypto');
+  const { anchorSha256Normalized } = require(path.join(ROOT, 'scripts/iso/benchmark-execute.js'));
+  const bytes = fs.readFileSync(ANCHOR_PATH);
+  const pinned = '4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a';
+  assert.strictEqual(anchorSha256Normalized(bytes), pinned);
+  const crlf = Buffer.from(bytes.toString('utf8').replace(/\n/g, '\r\n'));
+  assert.strictEqual(crypto.createHash('sha256').update(crlf).digest('hex'), 'b581c50288125d68ead06ee01bf063418d9ca885cf510df19e6b13707d902b09');
+  assert.strictEqual(anchorSha256Normalized(crlf), pinned);
+});
+
+test('the C10 isolated kilo home is provisioned from the tracked fixture at the shim port', () => {
+  const fs = require('node:fs');
+  const { provisionBenchmarkKiloHome, SHIM_PORT, CLI_MODEL } = require(path.join(ROOT, 'scripts/iso/benchmark-execute.js'));
+  const home = fs.mkdtempSync(path.join(__dirname, 'fixtures', 'tmp-bench-home-'));
+  try {
+    const r = provisionBenchmarkKiloHome({ home });
+    assert.strictEqual(r.port, SHIM_PORT);
+    assert.strictEqual(r.files.length, 2);
+    for (const file of r.files) {
+      const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+      assert.strictEqual(cfg.model, CLI_MODEL);
+      assert.strictEqual(cfg.provider['conductor-broker'].options.baseURL, `http://127.0.0.1:${SHIM_PORT}/v1`);
+      assert.ok(cfg.disabled_providers.includes('kilo'), 'config miss must fail closed, never reach a gateway');
+    }
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('provisionBenchmarkKiloHome wipe guard (defect-free pass)', () => {
+    const os = require('node:os');
+    const { assertBenchmarkHome, KILO_HOME } = require(path.join(__dirname, '..', 'scripts/iso/benchmark-execute.js'));
+    const repoRoot = path.resolve(__dirname, '..');
+    assert.throws(() => assertBenchmarkHome(repoRoot), /refusing/);
+    assert.throws(() => assertBenchmarkHome(os.homedir()), /refusing/);
+    assert.throws(() => assertBenchmarkHome(path.join(os.tmpdir(), 'bench-home-x')), /refusing/);
+    assert.throws(() => assertBenchmarkHome(path.parse(repoRoot).root), /refusing/);
+    assert.doesNotThrow(() => assertBenchmarkHome(KILO_HOME));
+    assert.doesNotThrow(() => assertBenchmarkHome(path.join(repoRoot, 'test/fixtures/tmp-bench-home-ok')));
+});

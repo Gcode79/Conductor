@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "conductor://schemas/role.schema.json",
+  "title": "Conductor role contract",
+  "description": "SOP-02 role definition: identity, authority, process, output contract. Instances: src/core/roles.js ROLES.",
+  "type": "object",
+  "required": [
+    "id",
+    "responsibilities",
+    "authority",
+    "requiredInputs",
+    "expectedOutputs",
+    "permittedOperations",
+    "prohibitedOperations",
+    "acceptanceCriteria",
+    "handoffRequirements",
+    "resourceLimits",
+    "failureConditions",
+    "escalationConditions",
+    "delegationDescription",
+    "modelTier",
+    "process",
+    "outputContract",
+    "example"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z]*$"
+    },
+    "responsibilities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "authority": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "requiredInputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "expectedOutputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "permittedOperations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "prohibitedOperations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "acceptanceCriteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "handoffRequirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "resourceLimits": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "maxSteps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxCalls": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxCorrections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxDiscoveryItems": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "failureConditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "escalationConditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "delegationDescription": {
+      "type": "string",
+      "minLength": 41
+    },
+    "modelTier": {
+      "enum": [
+        "premium",
+        "mid",
+        "cheap"
+      ]
+    },
+    "process": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "outputContract": {
+      "type": "object",
+      "required": [
+        "resultShape",
+        "verdictSemantics"
+      ],
+      "properties": {
+        "resultShape": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verdictSemantics": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "example": {
+      "type": "string",
+      "minLength": 21
+    }
+  }
+}

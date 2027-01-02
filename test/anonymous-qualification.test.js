@@ -40,12 +40,17 @@ describe('anonymous qualification offline only', () => {
 
   it('refuses native dispatch without an eligible route', async () => {
     const req = q.initialRequest();
-    assert.equal(q.preflight(req).code, 'FINANCIAL_CONTROL_ESTABLISHED');
+    // Deterministic clock inside the shipped financial-control evidence
+    // freshness window (retrievedAt + maxAgeMs); the real clock passed this
+    // window permanently once the fixture aged out. Window refreshed
+    // 2027-01-01 (retrievedAt 2027-01-01T10:55:05.640Z, +24h).
+    const freshNow = Date.parse('2027-01-01T11:00:00.000Z');
+    assert.equal(q.preflight(req, { nowMs: freshNow }).code, 'FINANCIAL_CONTROL_ESTABLISHED');
     const registry = require('../src/harness/qualification-route-registry');
     const loaded = registry.loadQualificationRegistry();
     assert.equal(registry.assertProductionIneligible({ routes: loaded.routes }).ok, true);
     const tampered = { ...req, max_tokens: 4096 };
-    assert.equal(q.preflight(tampered).code, 'PAYLOAD');
+    assert.equal(q.preflight(tampered, { nowMs: freshNow }).code, 'PAYLOAD');
     const result = await transport.dispatchAnonymous({ req: tampered });
     assert.equal(result.outcome, transport.OUTCOME.DENIED);
     assert.equal(result.providerContacted, false);

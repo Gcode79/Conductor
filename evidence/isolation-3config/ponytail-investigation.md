@@ -6,7 +6,7 @@
 
 | Item | Value |
 |---|---|
-| Package | `@dietrichgebert/ponytail` v5.4.0, MIT (Dietrich Gebert) |
+| Package | `@dietrichgebert/ponytail` v5.4.0, REDACTED (Dietrich Gebert) |
 | Resolved location | `C:\Users\josho\.cache\opencode\npm\@dietrichgebert\ponytail@latest\<rev>\node_modules\@dietrichgebert\ponytail` (OpenCode npm plugin cache) |
 | Entry point | `.opencode/plugins/ponytail.mjs` |
 | OpenCode hooks registered | `setup`, `command.transform`, `system.push`, `session.hook`, `experimental.chat` |

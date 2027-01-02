@@ -8,7 +8,7 @@ const runtime = require('../src/core/runtime');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 const { basePolicy } = require('../src/harness/benchmark');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'regression-test');
+const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'regression-test');
 
 let runSeq = 0;
 const run = async (overrides = {}) => await runtime.runWorkflow({

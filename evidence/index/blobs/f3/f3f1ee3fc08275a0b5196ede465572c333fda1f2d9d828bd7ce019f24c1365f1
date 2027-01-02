@@ -1,0 +1,12 @@
+{
+  "env": "A",
+  "eccRefs": 1,
+  "home": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A",
+  "instructions": false,
+  "ownProvider": true,
+  "paths": "home       C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\r\ndata       C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.local\\share\\opencode\r\ncache      C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.cache\\opencode\r\nconfig     C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.config\\opencode\r\nstate      C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.local\\state\\opencode\r\ntmp        C:\\Users\\josho\\AppData\\Local\\Temp\\opencode\r\nbin        C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.cache\\opencode\\bin\r\nlog        C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.local\\share\\opencode\\log\r\nrepos      C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.local\\share\\opencode\\repos\r\ndb         C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.local\\share\\opencode\\opencode.db",
+  "ownModel": true,
+  "eccComponents": 0,
+  "sharedPluginRefs": "1 (@dietrichgebert/ponytail - shared across A/B/C, neutralized via PONYTAIL_DEFAULT_MODE=off)",
+  "eccRefsNote": "eccRefs is a raw regex count and includes the shared ponytail plugin; see eccComponents for actual ECC"
+}

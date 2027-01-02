@@ -1,0 +1,16 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "agent": "builder",
+  "codemode": false,
+  "exitCode": 0,
+  "killed": null,
+  "toolCalls": 0,
+  "tools": [],
+  "nativeExecution": false,
+  "codeModeUsed": false,
+  "jsonAsText": true,
+  "tokens": 1443,
+  "textTail": "{\"name\": \"read\", \"arguments\": {\"path\": \"PROMPT.md\"}}",
+  "workspace": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\native\\run-1798022784608\\qwen2.5_coder_7b-builder\\workspace",
+  "rawTail": "art\":1798022788604,\"end\":1798022789233}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798022789239,\"sessionID\":\"ses_d5d7d9744ffeLYTVSQaIHBxdWB\",\"part\":{\"id\":\"prt_2a2827877001dUR70kyP7O1wt9\",\"sessionID\":\"ses_d5d7d9744ffeLYTVSQaIHBxdWB\",\"messageID\":\"msg_2a2826dc2001l88YEtqoTkj7zr\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":1424,\"output\":19,\"reasoning\":0,\"cache\":{\"read\":4,\"write\":0}}}}\r\n"
+}

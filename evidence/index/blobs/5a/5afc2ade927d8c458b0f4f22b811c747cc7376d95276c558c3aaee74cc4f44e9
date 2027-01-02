@@ -1,0 +1,9 @@
+probe name: conductor.probe.20261223133156
+isAdmin: False
+1. CreateAppContainerProfile hr=0x00000000
+   sid: S-1-15-2-298393531-2793699247-2315559958-664389532-267131861-440989757-2105459206
+2. Derive hr=0x00000000 match=True
+3. GetAppContainerFolderPath hr=0x00000000 path=C:\Users\josho\AppData\Local\Packages\conductor.probe.20261223133156\AC
+4. DeleteAppContainerProfile hr=0x00000000
+5. post-delete derive hr=0x00000000 registryKeyExists=False
+RESULT: PROBE CLEAN - profile created, used and removed

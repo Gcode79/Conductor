@@ -1,0 +1,790 @@
+[
+  {
+    "id": "design-direction",
+    "name": "Premium design direction",
+    "tags": [
+      "design",
+      "visual",
+      "ui",
+      "ux",
+      "interface",
+      "premium",
+      "direction",
+      "creative"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "direction_rationale",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "rendered_inspection",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 6,
+      "useWhen": "Use when the task asks for a user-facing visual or interface result — pages, screens, components, brand direction — where hierarchy, consistency, and rendered quality decide acceptance.",
+      "bestPractices": [
+        "State the visual hierarchy before styling: one primary action or message per view, then secondary content in reading order. Premium type discipline: extreme display/body scale contrast (at least 10:1), negative tracking on display type, deliberate line breaks at key breakpoints, real photography over stock clichés — typography carries hierarchy before color does. Build according to intent: state the surface's one intended downstream event (business model → archetype → conversion event) first, and derive every hierarchy, visual, motion, and copy choice from that intent — a pattern borrowed from another intent is a defect however polished (device mockup on a booking surface, transactional ask on cold traffic, motion spectacle on a utility surface). Pin the intent at dispatch (--intent, pair-validated against --hero-archetype) so premium lint enforces the match: mismatched pairs fail, and a hero with no primary action for the pinned intent fails.",
+        "Reuse the workspace's existing design tokens, components, and spacing rhythm; introduce a new token only when the task requires it and say why. One container serves every section and vertical section padding follows one spacing scale: a block narrower than ~60% of the container is centered (margin-inline: auto) or deliberately paired in a multi-column layout — narrow blocks hugging the container edge with dead space opposite fail, unless asymmetric composition is the documented design.",
+        "Inspect the rendered result (browser/screenshot/render output) at the target viewport(s) before claiming completion; code-only review is not rendered inspection. Capture and inspect a rendered screenshot of the hero and of every section at each declared target width (desktop, mobile, breakpoint±1) on the exact final bytes: headline line breaks (no hyphen-split key phrase, no single-word orphan last line — breaks fall at phrase boundaries via manual break spans, a measure cap in ch, or text-wrap: balance), overflow/clipping, dead-space orphan blocks, panel-internal alignment, and each section's inventory against its brief clause are layout defects a DOM walk cannot see; bind captures to the candidate hash and pair them with executed probes — a screenshot alone is never evidence. Specify exactly one signature moment per surface (trigger, phases, timing, mobile version, reduced-motion version, static fallback); twenty scattered effects read as noise and cost both design and usability.",
+        "Check contrast, focus visibility, and target sizes against WCAG AA as the floor, and label any deliberate deviation. Compute contrast per text style actually used (size/weight/foreground/background pairs — ≥4.5:1 normal text, ≥3:1 large) for every token in use, not a spot-check of the primary token. Performance budgets bind design: hero content visible on first paint (reveals below the fold only, never delaying the LCP candidate), LCP under 1.5s target / 2.5s ceiling, CLS under 0.05 target, first-view page weight under 3MB.",
+        "Cover empty, loading, error, and long-content states for every new surface; a happy-path-only design is incomplete. Walk every reachable control and selectable option end-to-end at each target viewport before claiming completion (menus open, every card/radio/select choice completes its flow); a control that never appears or an option that crashes fails rendered inspection. Pin per-component breakpoint visibility (at/above/below each threshold) in the plan and probe at threshold±1 widths; simulate every interaction modality (pointer across the full target area, keyboard, touch), not only the primary input path. Mobile is designed, not shrunk: stack vertically (never preserve a desktop split-screen), keep the primary CTA and proof in the first viewport at 375px, and give every hover reveal a touch and keyboard equivalent."
+      ],
+      "antiPatterns": [
+        "Claiming rendered_inspection without actually rendering and looking at the result; equally, claiming layout verified from DOM/console probes alone, which cannot observe line breaks, dead space, or alignment.",
+        "Decorative gradients, stock imagery, or motion added without a hierarchy or comprehension purpose.",
+        "Pixel-chasing a reference while breaking the existing component system or accessibility. Implementing visibility/state two different ways across components (e.g. class toggling in one, attribute toggling in another) with no cross-layer check that each mechanism actually shows and hides is the same class of failure."
+      ],
+      "relatedCapabilities": [
+        "implementation",
+        "verification"
+      ]
+    }
+  },
+  {
+    "id": "security-review",
+    "name": "Security review",
+    "tags": [
+      "security",
+      "injection",
+      "vulnerab",
+      "secret",
+      "audit",
+      "auth",
+      "xss",
+      "csrf"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Security",
+      "Verifier",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "evaluate_policy",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "high"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "finding_with_location",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "negative_control_attempted",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task touches authentication, authorization, sessions, secrets, input handling, cryptography, data-layer queries, or any trust boundary — or when risk signals force the Security dimension.",
+      "bestPractices": [
+        "Trace each trust boundary explicitly: source, trust crossing, sink — and name the attacker capability assumed at each crossing.",
+        "Report every finding with a file:line location, the violated property, and a concrete failure scenario — never a bare category label.",
+        "Attempt at least one negative control per claim (bypass attempt, malformed input, unauthorized identity) and report its outcome as evidence.",
+        "Prefer deny-by-default and least privilege in recommendations; every allow exception must name its scope and expiry condition.",
+        "For cryptographic or token handling, check algorithm, key lifecycle, expiry, and replay resistance — not just the presence of a hash function."
+      ],
+      "antiPatterns": [
+        "Declaring a surface 'secure' from code reading alone, without a reproduction or negative-control attempt.",
+        "Fixing the reported instance while leaving the same sink reachable through a sibling path.",
+        "Reproducing, printing, or storing secret material while demonstrating a finding."
+      ],
+      "relatedCapabilities": [
+        "verification",
+        "dependency-audit"
+      ]
+    }
+  },
+  {
+    "id": "dependency-audit",
+    "name": "Dependency and licensing audit",
+    "tags": [
+      "dependency",
+      "licens",
+      "provenance",
+      "third-party",
+      "attribution"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Security",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "discover",
+      "evaluate_policy",
+      "review"
+    ],
+    "riskTags": [
+      "medium"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "license_identified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "attribution_recorded",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when adding, upgrading, or vendoring any third-party dependency, or when licensing, provenance, or supply-chain risk must be established before use.",
+      "bestPractices": [
+        "Inventory exact packages and versions from the lockfile/manifest, including transitive dependencies that carry obligations.",
+        "Identify the license of each package from its authoritative source (package metadata or LICENSE file) and record attribution requirements.",
+        "Check provenance signals: publisher identity, release integrity/signature where available, maintenance activity, and known advisories.",
+        "Prefer the smallest dependency surface that satisfies the task; justify every addition against a stdlib or existing-tree alternative.",
+        "Record pinned versions and the audit outcome as evidence; an unpinned 'latest' is not an auditable state."
+      ],
+      "antiPatterns": [
+        "Assuming a license from memory or from a neighbouring package instead of reading its terms.",
+        "Adding a dependency for a trivially implementable function without recording why the standard library was insufficient.",
+        "Auditing direct dependencies only and ignoring transitive licensing or advisory exposure."
+      ],
+      "relatedCapabilities": [
+        "security-review",
+        "research-discovery"
+      ]
+    }
+  },
+  {
+    "id": "implementation",
+    "name": "Synthetic implementation",
+    "tags": [
+      "implement",
+      "function",
+      "parser",
+      "code",
+      "build",
+      "feature"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "artifact_produced",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "test_executed",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 4,
+      "useWhen": "Use when the task requires producing or modifying executable code (or config with executable effect) inside an assigned scope, judged by tests and artifact evidence.",
+      "bestPractices": [
+        "Restate scope and acceptance criteria before editing; touch only files the task requires, and keep unrelated refactors out of the change.",
+        "Implement in the smallest verifiable increments: one behaviour, run its tests, then continue — never one unverified big bang.",
+        "Run the repository's existing test suite (or the narrowest relevant subset plus the new tests) against the shipped candidate artifact — tests must load/execute the actual candidate files — and capture exact commands, exit codes, and output as evidence.",
+        "Handle the failure paths of the new code deliberately: empty/invalid input, boundary values, and error propagation matching surrounding style. Probe boundaries at threshold±1 (exact counts, widths, first/last values) — a happy-path example at the midpoint proves nothing about the edges. Isolate feature initialization so one component's failure cannot cascade-disable unrelated features — in a single-file artifact one top-level throw kills every feature initialized after it; guard each init.",
+        "Match the codebase's existing idioms, error shapes, and naming; a correct-but-foreign implementation still fails review."
+      ],
+      "antiPatterns": [
+        "Claiming tests pass, or test_executed evidence, without actually running them in this session. Re-implementing the candidate's logic inside the test and asserting the copy (clone-testing) proves only the copy while the shipped artifact may be broken; a mutation control (alter the shipped artifact, the probe must fail) exposes it.",
+        "Scope creep: opportunistic fixes, formatting sweeps, or dependency changes outside the assignment.",
+        "Silencing errors, weakening tests, or special-casing test inputs to make a run green."
+      ],
+      "relatedCapabilities": [
+        "verification",
+        "security-review"
+      ]
+    }
+  },
+  {
+    "id": "research-discovery",
+    "name": "Research and evidence discovery",
+    "tags": [
+      "research",
+      "investigate",
+      "market",
+      "compare",
+      "landscape"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "discover",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "source_cited",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task needs external or repository evidence gathered before deciding — comparisons, options research, capability/asset discovery, or fact-finding.",
+      "bestPractices": [
+        "Prefer primary sources (official docs, specs, source code, registries) over summaries; cite each claim to the exact source used.",
+        "Date every externally-sourced claim and flag fast-moving facts (prices, versions, availability) with their retrieval context.",
+        "Separate observed facts from inferences; label inferences as such instead of presenting them as sourced findings.",
+        "Cover the credible alternatives, including the do-nothing/status-quo option, with the criterion that would change the recommendation.",
+        "Record negative results (source searched, nothing found) — absence of evidence is a finding, not a gap to hide."
+      ],
+      "antiPatterns": [
+        "Single-source conclusions, especially marketing copy treated as specification.",
+        "Undated claims about versions, pricing, or capabilities that rot silently.",
+        "Citing a source that was not actually opened in this session."
+      ],
+      "relatedCapabilities": [
+        "dependency-audit",
+        "design-direction"
+      ]
+    }
+  },
+  {
+    "id": "verification",
+    "name": "Verification and acceptance",
+    "tags": [
+      "verify",
+      "test",
+      "acceptance",
+      "evidence",
+      "validat",
+      "control"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Verifier",
+      "Reviewer"
+    ],
+    "permittedOperations": [
+      "verify",
+      "negative_control",
+      "review"
+    ],
+    "riskTags": [
+      "medium"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "verification_methodology",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "negative_control_attempted",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task is to test, verify, or accept a candidate — reproducing claims against exact candidate bytes with independent controls.",
+      "bestPractices": [
+        "Bind every check to the exact candidate under test (hash/artifact identity); re-derive evidence from those bytes, never from producer assertions.",
+        "Report the exact commands run, their exit codes, and their outputs; an exit code alone never satisfies a claim.",
+        "Attempt negative controls explicitly: wrong candidate, tampered artifact, unauthorized identity — and record whether each was caught.",
+        "Reproduce failures before reporting them, and keep the failing input/command in the evidence bundle for the correction loop.",
+        "State the verification methodology (what was checked, how, and what was not covered) so the Reviewer can judge sufficiency."
+      ],
+      "antiPatterns": [
+        "Accepting producer claims, screenshots, or pasted logs without independent re-execution.",
+        "Verifying a different revision than the candidate under test (stale checkout, wrong branch).",
+        "Declaring negative controls 'attempted' without performing a concrete falsification attempt."
+      ],
+      "relatedCapabilities": [
+        "implementation",
+        "security-review"
+      ]
+    }
+  },
+  {
+    "id": "scaling",
+    "name": "Scaling & reliability engineering",
+    "tags": [
+      "scale",
+      "scaling",
+      "load",
+      "throughput",
+      "capacity",
+      "slo",
+      "reliability",
+      "autoscaling",
+      "latency",
+      "stress"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "medium"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "slo_defined",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "capacity_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "observability_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task touches capacity, performance under load, reliability targets, or production readiness — where the premium bar is measured in SLOs, error budgets, and rehearsed recovery, not vibes.",
+      "bestPractices": [
+        "Define SLIs/SLOs before scaling work: availability (default 99.9% over 30 days = 0.1% error budget), latency thresholds per service, each with measurement source, window, owner, and approver. Alert on error-budget burn rate (short + long windows), never on static CPU/memory thresholds.",
+        "Instrument RED (rate, errors, duration) on every request-driven service and USE (utilization, saturation, errors) on every resource; every alert links a runbook and a named owner.",
+        "Prove capacity with load tests at expected peak and stress tests at least 50% beyond peak, reporting the bottleneck and saturation point, not a headline request rate; validate autoscaling by triggering scale events and measuring response and stability.",
+        "Every outbound call gets an explicit timeout (3s or less by default), retries only on idempotent operations with exponential backoff and jitter, bounded connection pools and queues, circuit breakers or fallbacks, and graceful degradation proven by failure injection.",
+        "Classify production readiness on evidence as Go / Conditional-Go / No-Go with blockers named by owner and deadline: rollback rehearsed and timed (under 5 minutes), PITR backups where state is owned, restore exercised against stated RTO/RPO, schema changes backward-compatible or with tested rollback."
+      ],
+      "antiPatterns": [
+        "Adding instances before finding the bottleneck and saturation point — headroom purchased without diagnosis.",
+        "Unbounded retries, timeouts, or queues, and alerting on infrastructure thresholds instead of user-impacting error-budget burn.",
+        "Declaring production-ready on a green deploy: no rollback rehearsal, no restore exercise, no tested failure mode."
+      ],
+      "relatedCapabilities": [
+        "implementation",
+        "verification"
+      ]
+    }
+  },
+  {
+    "id": "marketing",
+    "name": "Marketing strategy & funnel",
+    "tags": [
+      "marketing",
+      "funnel",
+      "conversion",
+      "audience",
+      "positioning",
+      "copywriting",
+      "seo"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "audience_evidenced",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "funnel_instrumented",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "baseline_measured",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task is marketing strategy, funnel design, positioning, or conversion work — judged on business outcomes against precomputed break-even economics, never on platform vanity metrics.",
+      "bestPractices": [
+        "Optimize business outcomes — new customers, LTV:CAC, MER — and treat platform ROAS/CTR as diagnostics only; compute break-even CPA/ROAS from margin before any spend (break-even ROAS = 1 / gross margin) and judge every channel against it.",
+        "Instrument the full funnel (impression, click, landing, conversion, retained) from one source of truth before optimizing anything; an uninstrumented funnel cannot be optimized, only guessed at.",
+        "Baseline with medians over 30–90 days excluding learning periods (about 7 days after any change); investigate any core metric deviating more than 30% from its 30-day median for 3+ consecutive days — diagnosis before budget moves.",
+        "Keep one promise per funnel stage: creative, landing page, and offer continue the same narrative; high CTR with poor conversion is diagnosed as promise/landing mismatch before audience or bid changes.",
+        "Test systematically: one variable per test, predeclared hypothesis, success metric, and minimum volume/duration before any kill or scale decision — never change budget or targeting on single-day noise."
+      ],
+      "antiPatterns": [
+        "Optimizing platform-reported ROAS or CTR while acquisition economics (CAC versus LTV) lose money.",
+        "Scaling spend on uninstrumented or unbaselined funnels, or reacting to one-day noise with budget changes.",
+        "Generic positioning copy with no evidenced audience, differentiator, or proof — brand claims without sources."
+      ],
+      "relatedCapabilities": [
+        "advertising",
+        "design-direction"
+      ]
+    }
+  },
+  {
+    "id": "advertising",
+    "name": "Advertising & creative performance",
+    "tags": [
+      "advertising",
+      "ads",
+      "paid-media",
+      "creative",
+      "ppc",
+      "campaign"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "creative_scored",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "performance_baseline",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "kill_rules_defined",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task is paid advertising or ad creative — where assets are scored before spend, attention metrics gate action metrics, and kill/scale decisions follow predeclared rules, not impulses.",
+      "bestPractices": [
+        "Score every asset against a creative-quality checklist before spend (hook within 3 seconds, brand early, single clear CTA, native format, legible text/captions): target the top-third quality band (at least 67% of best-practice signals present) — top-third creative runs about 15% cheaper CPM with higher ad recall than bottom-third.",
+        "Judge attention before action: hook rate (3-second plays / impressions; 25–30% solid, above 40% elite), hold rate (15-second / 3-second plays; 40–50% typical, above 60% strong), then CTR judged within placement and format (feed structurally beats reels/stories on link CTR).",
+        "Predeclare kill/scale rules per asset (for example kill when CTR falls below 50% of control or CPA runs more than 25% worse than target sustained 48–72 hours) and minimum test volume/duration (at least 3 days, roughly 2,000 impressions or 50–100 clicks) before evaluating — never kill or crown on noise.",
+        "Watch fatigue explicitly: frequency past about 2.5–3.0 on cold audiences with rising CPM means refresh the creative or expand the audience; never raise bids into fatigue.",
+        "Every ad maps to a landing experience that continues its promise (headline, offer, visual); verify message match post-click before touching targeting or bids, and judge CPA against break-even economics, checking incrementality with holdouts where feasible."
+      ],
+      "antiPatterns": [
+        "Scaling spend behind bottom-third creative and compensating with targeting or bid sophistication.",
+        "Killing or crowning ads before minimum volume/duration, or changing variables mid-test without re-baselining.",
+        "Platform vanity metrics (impressions or CTR alone) with no CPA-versus-break-even or incrementality check."
+      ],
+      "relatedCapabilities": [
+        "marketing",
+        "design-direction"
+      ]
+    }
+  },
+  {
+    "id": "hero-design",
+    "name": "Hero section systems",
+    "tags": [
+      "hero",
+      "headline",
+      "fold",
+      "landing",
+      "proposition"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "hero_concept_defined",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "value_proposition_pinned",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "above_fold_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 5,
+      "useWhen": "Use when the task is a hero section or landing-page entry view — where comprehension in five seconds and one clear action decide whether anything below the fold gets seen at all.",
+      "bestPractices": [
+        "Write the one-sentence concept statement first (what it is about, for whom, emotional register), then choose exactly ONE hero idea and specify it precisely: trigger, phases, timing, mobile version, reduced-motion version, static fallback. Twenty scattered effects are noise; one signature moment is the design.",
+        "Above the fold must answer outcome + audience + why-you within a five-second exposure: headline states the concrete outcome in the visitor's language (5–8 words target, 25 max), a supporting line names audience or mechanism, exactly one primary CTA labelled with the result ('Get my free quote', not 'Submit'), and one proof element (metric, rating, logo strip, tied quote) adjacent to the claim — fewer than 4 of 5 test respondents recalling all three means the hero fails. Control the rendered headline breaks: the key phrase must never hyphen-split across lines and the last line must never strand a single word — pin breaks at phrase boundaries (manual line-break spans, a measure cap in ch, or text-wrap: balance) and verify in rendered output at 375px, desktop, and every breakpoint width, since break points move with viewport. Specificity beats adjectives: no unquantified superlatives (powerful, seamless, world-class, leading); every claim carries a number, timeframe, price-from, or guarantee or is cut, and specific counts beat round ones. Name the category's baked-in objection above the fold and reverse the risk in place (firm quote before work starts, no card required, cancel anytime); put reassurance microcopy adjacent to the primary CTA stating what happens next and what proceeding costs.",
+        "Hero content is visible on first paint and hero media obeys LCP discipline: no reveal animation delays headline, CTA, or LCP image; pin the hero-image weight and first-view page weight (under 3MB target), reserve aspect ratios (CLS under 0.05 target).",
+        "Design mobile first: stack vertically (never preserve a desktop split-screen), keep headline large, and CTA plus proof visible without scrolling at 375px; every hover reveal gets touch and keyboard equivalents; desktop expands from mobile and is proven at threshold±1 widths.",
+        "Match the archetype to the business model and declare the downstream conversion event (booking, trial, purchase, inquiry) the hero is judged on before building: outcome+proof-led for local services, product-led for SaaS, editorial/photographic for ecommerce, immersive signature for portfolio/agency, typography-first for personal brand. Match arrival intent: campaigned traffic sees the ad promise repeated in the same words above the fold; cold traffic orients (what, who, why) before any ask, and the ask's friction matches intent stage. CTA hierarchy integrity: exactly one visually primary CTA (secondary actions subordinate text links or ghosts; repeating the same primary action in header or sticky bar is allowed, competing equal-weight actions are a defect), proof placed between claim and ask with a compact proof element repeated immediately adjacent to the primary CTA at the highest-doubt moment. Hold a cognitive-load budget — at most three competing focal points above the fold, one reading path (headline, support, proof, CTA) that survives a heavy-blur test — and make the visual carry the proof: the actual product or outcome in action (real UI, real before/after), never generic stock or decorative atmosphere. Visual proof is applied automatically, not hand-curated: a simulated CSS/SVG mockup of a real product, place, or person never carries proof — route to photographic-direction, which sources genuine or verified free-license real photography by codified checklist (license recorded, watermarked/paid-stock previews rejected, responsive delivery, credited provenance), and the premium lint fails the build until the hero visual is a compliant real image. Derive the archetype from the intended business model and its one downstream conversion event before any visual is chosen: local service (bookings/calls) is outcome+proof-led with real place/team/process photography — a device/product mockup there is a SaaS pattern that auto-fails however polished; SaaS/product is product-led with the real UI/product in use; ecommerce is an editorial/photographic product hero; portfolio/agency is an immersive signature; personal brand is typography-first. Pin the archetype at dispatch (--hero-archetype) so premium lint enforces the match instead of trusting the designer's default pattern."
+      ],
+      "antiPatterns": [
+        "Headlines naming features or mechanisms in company language ('streamline your solutions') instead of the concrete outcome the visitor wants, or a headline whose uncontrolled wrapping splits its highlighted phrase at a hyphen or strands one word on the last line at a target width.",
+        "Multiple competing CTAs above the fold, or proof buried below the fold while the claim sits above it. Vague superlatives doing the work of proof, strong stats sitting below the buttons while the CTA demands trust above them, or generic stock imagery illustrating a claim it does not evidence are the same defect class. A CSS/SVG simulated device mockup posing as the real product is in that class however polished.",
+        "Reveal-on-load choreography that hides the hero or delays LCP behind animation — beauty purchased with comprehension and Core Web Vitals."
+      ],
+      "relatedCapabilities": [
+        "design-direction",
+        "motion-design",
+        "photographic-direction"
+      ]
+    }
+  },
+  {
+    "id": "motion-design",
+    "name": "Advanced motion systems",
+    "tags": [
+      "motion",
+      "animation",
+      "scroll",
+      "parallax",
+      "gsap",
+      "transition",
+      "choreography"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "motion_system_defined",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "frame_budget_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "reduced_motion_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 2,
+      "useWhen": "Use when the task asks for scroll choreography, page transitions, or interaction motion — where premium means compositor-cheap, orchestrated, and honest about reduced-motion users, never effects for their own sake.",
+      "bestPractices": [
+        "Animate transform and opacity only (the compositor thread): never width, height, top, left, margin, box-shadow, or filter in scroll-driven motion; budget about 10ms of JS per 60fps frame and prove it with a 4x-CPU-throttled scroll recording showing no layout or paint bands. Click response is instant: anchors and programmatic navigation land at the destination immediately (scroll-behavior:auto, behavior:'instant') — animated scroll travel between sections delays the customer and is a defect, not polish; brief in-place feedback may animate, but arrival may not be delayed. Prefer declarative scroll-driven timelines (scroll()/view() with animation-range, @supports-gated so unsupported browsers show static content) over scroll listeners; under reduced motion reset animation-timeline:auto explicitly — collapsing duration alone leaves view()-timeline elements stuck invisible.",
+        "Set hidden states in JavaScript inside the motion branch, never in CSS: no-JS and reduced-motion states are fully visible by definition; reduced motion swaps travel, parallax, and scrub for short fades, freezes scrubbed media on its best frame, and auto-reverts via matchMedia when the OS setting flips mid-visit. View transitions do not manage focus: move focus to the new heading/container (tabindex=\"-1\") as the DOM updates, or keyboard users are abandoned mid-transition.",
+        "Orchestrate instead of scattering: custom easing curves over browser defaults, stagger/batch grouped reveals instead of dozens of separate triggers, measure geometry once and cache it (no layout reads inside write loops), debounce resize recalculation, reserve pin spacing in CSS before scripts run. Layout changes use FLIP via WAAPI (apply the final layout instantly once, animate transform, cancel in-flight before re-measuring), and view/state changes may use the View Transitions API with unique shared-element names — never for anchor travel, which is instant.",
+        "Scope will-change to the animation's duration and remove it after; dozens of permanently promoted layers exhaust GPU memory on phones. Sustained 60fps on a named mid-range device is the acceptance bar, not a desktop browser. Gesture-driven motion (drag release, knobs, sheets) is spring-based so velocity hands off on release/interrupt (UI bounce ≤0.2); choreographed sequences remain duration-based tweens.",
+        "Every motion answers 'why does this move?': purpose over decoration, custom curves over defaults, orchestration over isolation — and every hover reveal ships touch and keyboard equivalents. Name durations and easings as tokens before markup (enter decelerates, exit accelerates at ~2/3 the enter duration, linear only for continuous indicators); duration scales with the area traversed."
+      ],
+      "antiPatterns": [
+        "Animating layout properties on scroll — the library is fast, but the chosen property decides the cost. Scroll listeners writing styles per frame stutter and tax INP — use declarative timelines or IntersectionObserver.",
+        "CSS-hidden reveal states that leave content invisible when JavaScript fails or reduced motion is on — including scroll-driven from-states outside @supports/reduced-motion guards, and view transitions that strand focus or freeze input during long animations.",
+        "Blanket will-change layer promotion and one ScrollTrigger per element across hundreds of items instead of batching. Fixed-duration tweens for gesture release (no velocity handoff) and bouncy springs on system panels."
+      ],
+      "relatedCapabilities": [
+        "design-direction",
+        "hero-design"
+      ]
+    }
+  },
+  {
+    "id": "web3d-experiences",
+    "name": "3D & WebGL experiences",
+    "tags": [
+      "3d",
+      "webgl",
+      "threejs",
+      "immersive",
+      "shader",
+      "glb"
+    ],
+    "requiredRoles": [
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "medium"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "scene_budget_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "fallback_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "interaction_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 1,
+      "useWhen": "Use when the task includes a WebGL/Three.js scene, product viewer, or immersive hero — judged on a published scene budget and a designed static path, because mobile GPUs are not desktop GPUs.",
+      "bestPractices": [
+        "Budget the scene before building it and report the table as evidence: compressed .glb under about 1.5MB mobile target (3–5MB hard ceiling), triangles 5k–25k mobile target, draw calls under about 25 mobile / 50 ceiling, textures at most 1024 (2048 single hero texture) as KTX2/WebP, geometry via Draco or Meshopt.",
+        "Cap pixel ratio at Math.min(devicePixelRatio, 2) (1.5 for background shaders — an uncapped 3x phone renders 9x the pixels), pause rendering off-screen and when hidden (IntersectionObserver + visibilitychange), render on demand for static viewers, and degrade shadows/post-processing first on low tiers.",
+        "The 2D path is a design, not an error state: designed poster still in a reserved aspect-ratio box, headline/copy/CTA in real HTML rendering without WebGL, and context-lost, no-WebGL, and reduced-motion paths all land on the poster with layout intact; lazy-mount the engine near the viewport so 3D never blocks LCP or hydration.",
+        "Dispose geometry, material, texture, and renderer on unmount or model switch (garbage collection does not free GPU memory), handle webglcontextlost/restored explicitly, and prove no GPU leak across mount/unmount cycles in DevTools.",
+        "Interaction parity and thermal truth: drag/rotate by touch and pointer, keyboard-operable equivalents for every 3D action, reduced motion disables auto-rotation/damping — acceptance is a named mid-range phone holding frame rate for at least 60 seconds, not five seconds on a flagship."
+      ],
+      "antiPatterns": [
+        "Uncapped pixel ratio, an unconditional animation loop, or bloom/shadows left enabled for low-end devices.",
+        "The black rectangle: no poster fallback, no context-loss handling, content locked inside the canvas.",
+        "Testing only on a desktop GPU — mobile tile-based GPUs can drop tenfold in frame rate and throttle on heat."
+      ],
+      "relatedCapabilities": [
+        "motion-design",
+        "photographic-direction"
+      ]
+    }
+  },
+  {
+    "id": "photographic-direction",
+    "name": "Photographic direction & imagery systems",
+    "tags": [
+      "photography",
+      "imagery",
+      "photoshoot",
+      "art-direction"
+    ],
+    "requiredRoles": [
+      "Scout",
+      "Architect",
+      "Builder",
+      "Verifier"
+    ],
+    "permittedOperations": [
+      "discover",
+      "plan",
+      "implement_synthetic",
+      "verify",
+      "review"
+    ],
+    "riskTags": [
+      "low"
+    ],
+    "evidenceContract": {
+      "requiredClaims": [
+        {
+          "claimType": "art_direction_defined",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "image_budget_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "responsive_imagery_verified",
+          "minEvidence": 1
+        },
+        {
+          "claimType": "image_provenance_verified",
+          "minEvidence": 1
+        }
+      ]
+    },
+    "playbook": {
+      "version": 2,
+      "useWhen": "Use when imagery carries the design — hero photography, product/editorial imagery, or proof visuals — where art direction, responsive crops, and weight budgets decide whether the page looks premium or assembled.",
+      "bestPractices": [
+        "Art-direct before sourcing: concept, focal subject, and grade/treatment tokens (one consistent color grade, overlay or duotone system) defined up front; decide where photography must be real (people, places, products, proof) versus illustrated — stock clichés and placeholder imagery never ship. Application is automatic, not curated by taste: when a surface's visual would simulate a real product, person, or place (CSS/SVG device mockup, gradient scene, fake UI built from divs) instead of showing it, the simulation is a defect — replace it by sourcing, in order, genuine project assets or verified free-license library photography (per-image license page recorded; watermarked previews and paid-stock hosts rejected automatically), selected by codified checklist (real action/subject evidencing the claim, focal subject intact at the mobile crop, no watermark, no prominent third-party branding) and recorded as image_provenance_verified evidence with source page, photographer, and license URL.",
+        "Responsive art direction per breakpoint: srcset with width descriptors and sizes, distinct mobile crops that preserve the focal point (object-position verified at 375px, subject never amputated by a shrunk desktop crop), AVIF/WebP with fallbacks, lazy loading below the fold. Single-file surfaces with no asset pipeline satisfy this by embedding one optimized WebP/JPEG data-URI inside the page-weight budget instead of srcset — the deviation is documented in the evidence, never silent; external delivery always carries srcset.",
+        "Weight and layout budgets: the hero image is managed as the LCP candidate (fetchpriority=\"high\", never lazy-loaded, no reveal delay — the round checker's premium lint fails hero images violating any of this), aspect-ratio reserved on every image (CLS under 0.05 target), and first-view imagery kept inside the page-weight budget.",
+        "Treatment consistency: one grade system (temperature, contrast, overlay opacity tokens) across all imagery so the page reads as one brand; alt text conveys content for content images and stays empty for decoration; provenance credited on the image itself (figcaption or photo-credit line naming source and license) whenever photography is licensed library or third-party material — uncredited licensed imagery fails premium lint.",
+        "Proof over decoration where intent is commercial: imagery shows the actual outcome, place, product, or people behind the claim, placed adjacent to the claim it supports — generic beauty shots disconnected from the offer are cut. Hero proof visuals follow the same automatic protocol as hero-design: a simulated mockup never discharges proof adjacency, however polished the simulation."
+      ],
+      "antiPatterns": [
+        "Stock clichés or generic generated imagery disconnected from the subject the page claims to be about.",
+        "One desktop crop shrunk to mobile with the subject amputated, no srcset, or unreserved aspect ratios shifting layout — or a simulated CSS/SVG device mockup standing in for the real product, place, or people the claim is about.",
+        "Mixed grades and filters per image, making the surface look assembled from different brands."
+      ],
+      "relatedCapabilities": [
+        "hero-design",
+        "design-direction"
+      ]
+    }
+  }
+]

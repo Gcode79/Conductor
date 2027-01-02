@@ -1,0 +1,22 @@
+HTTP/1.1 200 OK
+Access-Control-Allow-Headers: Authorization, Content-Type, Accept, X-KiloCode-OrganizationId, *
+Access-Control-Allow-Methods: GET, POST, OPTIONS
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: Retry-After, retry-after-ms, WWW-Authenticate, x-should-retry, x-request-id, request-id, x-kilo-resolved-model
+Access-Control-Max-Age: 86400
+Age: 53
+Cache-Control: public, max-age=0
+Content-Type: application/json
+Date: Thu, 24 Dec 2026 10:09:15 GMT
+Etag: "13ead69604d6685f16717bdaf90baa49850efe6917357ac1a0ee184951476ff4"
+Referrer-Policy: no-referrer
+Server: Vercel
+Set-Cookie: _vcrr_29a0f54ab1d200c5=dpl_EHgHmTELvsbpkRPx3oNsCCRnMVMx|0.1051; Path=/; Secure; HttpOnly; SameSite=None
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Vary: Authorization, x-vercel-ip-country
+X-Content-Type-Options: nosniff
+X-Matched-Path: /api/v1/models
+X-Vercel-Cache: HIT
+X-Vercel-Id: pdx1::sfo1::wx76k-1798107008602-282be4e1669d
+Transfer-Encoding: chunked
+

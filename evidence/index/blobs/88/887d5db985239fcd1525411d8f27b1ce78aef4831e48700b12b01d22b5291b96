@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-23T06:08:34.701Z",
+  "defect": "Config B policies deny provider.use \"*\" then allow only openrouter-free, opencode, omniroute; ollama-local omitted -> provider.no-route",
+  "correction": "Additive single rule {\"action\":\"provider.use\",\"resource\":\"ollama-local\",\"effect\":\"allow\"} in isolated B-policy-fixed only",
+  "protectedConfigTouched": false,
+  "target": "ollama-local/llama3.2:3b",
+  "staticResolution": {
+    "A_hasTarget": true,
+    "B_before_hasTarget": false,
+    "B_policy_fixed_hasTarget": true,
+    "B_before_modelCount": 38,
+    "B_policy_fixed_modelCount": 41,
+    "A_modelCount": 394,
+    "addedModelsVsB": [
+      "ollama-local/llama3.2:3b",
+      "ollama-local/qwen2.5-coder:7b",
+      "ollama-local/qwen3:4b"
+    ],
+    "removedModelsVsB": [],
+    "debugConfigParsed": true,
+    "debugConfigOllamaLocalPresent": true,
+    "debugConfigHasLlama32": true,
+    "defaultModelUnchanged": true,
+    "permissionsIdentical": true,
+    "mcpIdentical": true,
+    "providersIdentical": true,
+    "policiesDelta": {
+      "before": 4,
+      "after": 5,
+      "addedRule": {
+        "action": "provider.use",
+        "resource": "ollama-local",
+        "effect": "allow"
+      }
+    }
+  },
+  "runtimeAvailability": {
+    "ollamaPort11434Listening": false,
+    "note": "Ollama was uninstalled in the owner-authorized workstation optimization; static resolution is corrected, live local inference remains unavailable without Ollama."
+  },
+  "acceptance": {
+    "configBResolvesTargetStatically": true,
+    "equivalentToAForTarget": true,
+    "noUnintendedModelChanges": false,
+    "noPermissionOrProviderChanges": true
+  }
+}

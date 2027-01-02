@@ -1,0 +1,107 @@
+{
+  "name": "Conductor Beta 0.2B - Route Eligibility Registry",
+  "generatedAt": "2026-12-22T20:15:00-10:00",
+  "authoritativeSources": [
+    "C:\\Users\\josho\\omniroute-audit-20261222-final\\REPORT.md (Astro OmniRoute full provider & free-tier verification, 2026-12-22T12:24:28-10:00)",
+    "C:\\Users\\josho\\Conductor\\Beta-0.2A\\evidence\\availability-registry.md",
+    "C:\\Users\\josho\\Conductor\\Beta-0.2A\\evidence\\operations-findings-2026-12-22.md",
+    "C:\\Users\\josho\\Conductor\\Beta-0.2A\\evidence\\zero-cost-models.json",
+    "C:\\Users\\josho\\.omniroute\\strict-test-guard.json (enabled: false - neutralized during native restoration)"
+  ],
+  "policy": "PREVENTIVE guarantee required before dispatch. Free-model labels, historical zero-cost ledger entries, application allowlists, post-charge alerts and reactive kill switches are insufficient. Fail closed when eligibility is unestablished.",
+  "routes": [
+    {
+      "model": "ollama-local/llama3.2:3b",
+      "classification": "PREVENTIVE_LOCAL",
+      "baseURL": "http://127.0.0.1:11434/v1",
+      "noPaidFallback": true,
+      "provenance": { "source": "local-route:127.0.0.1", "verifiedAt": "2026-12-22T20:15:00-10:00", "maxAgeMs": 21600000 },
+      "runtimeStatus": "AVAILABLE - portable runtime 0.40.25 restored and serving 3 models on 127.0.0.1:11434, cloud disabled (verified 2026-12-22T23:52:00-10:00)"
+    },
+    {
+      "model": "ollama-local/qwen2.5-coder:7b",
+      "classification": "PREVENTIVE_LOCAL",
+      "baseURL": "http://127.0.0.1:11434/v1",
+      "noPaidFallback": true,
+      "provenance": { "source": "local-route:127.0.0.1", "verifiedAt": "2026-12-22T20:15:00-10:00", "maxAgeMs": 21600000 },
+      "runtimeStatus": "AVAILABLE - portable runtime 0.40.25 restored and serving 3 models on 127.0.0.1:11434, cloud disabled (verified 2026-12-22T23:52:00-10:00)"
+    },
+    {
+      "model": "ollama-local/qwen3:4b",
+      "classification": "PREVENTIVE_LOCAL",
+      "baseURL": "http://127.0.0.1:11434/v1",
+      "noPaidFallback": true,
+      "provenance": { "source": "local-route:127.0.0.1", "verifiedAt": "2026-12-22T20:15:00-10:00", "maxAgeMs": 21600000 },
+      "runtimeStatus": "AVAILABLE - portable runtime 0.40.25 restored and serving 3 models on 127.0.0.1:11434, cloud disabled (verified 2026-12-22T23:52:00-10:00)"
+    },
+    {
+      "model": "omniroute/openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "classification": "FREE_LABEL_ONLY",
+      "quotaState": "exhausted",
+      "noPaidFallback": false,
+      "providerSidePreventiveControl": null,
+      "provenance": { "source": "omniroute-cost-ledger", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 },
+      "evidence": "OpenRouter 1000/day free cap exhausted (X-RateLimit-Remaining 0); no enforceable zero-spend control; hedging present in OmniRoute"
+    },
+    {
+      "model": "omniroute/openrouter/nvidia/nemotron-3.5-lightning:free",
+      "classification": "FREE_LABEL_ONLY",
+      "quotaState": "exhausted",
+      "noPaidFallback": false,
+      "providerSidePreventiveControl": null,
+      "provenance": { "source": "omniroute-cost-ledger", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 }
+    },
+    {
+      "model": "omniroute/openrouter/z-ai/glm-5.3:free",
+      "classification": "FREE_LABEL_ONLY",
+      "quotaState": "exhausted",
+      "noPaidFallback": false,
+      "providerSidePreventiveControl": null,
+      "provenance": { "source": "omniroute-cost-ledger", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 }
+    },
+    {
+      "model": "omniroute/openrouter/scaledown/toolcall:free",
+      "classification": "FREE_LABEL_ONLY",
+      "quotaState": "exhausted",
+      "noPaidFallback": false,
+      "providerSidePreventiveControl": null,
+      "provenance": { "source": "omniroute-cost-ledger", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 }
+    },
+    {
+      "model": "omniroute/cloudflare-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "classification": "FREE_LABEL_ONLY",
+      "quotaState": "exhausted",
+      "noPaidFallback": false,
+      "providerSidePreventiveControl": null,
+      "provenance": { "source": "omniroute-audit", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 },
+      "evidence": "Daily free neuron allocation (10,000/day) exhausted"
+    },
+    {
+      "model": "omniroute/nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "classification": "FREE_LABEL_ONLY",
+      "quotaState": "healthy",
+      "noPaidFallback": false,
+      "providerSidePreventiveControl": null,
+      "provenance": { "source": "omniroute-audit", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 },
+      "evidence": "VERIFIED FREE (recurring-uncapped) label + 200 OMNIROUTE_OK; no provider-side zero-spend guarantee established; OmniRoute strict-test-guard.json disabled"
+    },
+    {
+      "model": "omniroute/gemini/gemini-3.1-flash-lite",
+      "classification": "BILLABLE",
+      "quotaState": "unknown",
+      "noPaidFallback": false,
+      "providerSidePreventiveControl": null,
+      "provenance": { "source": "financial-incident", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 },
+      "evidence": "$1.409 observed charge; global billable default; financially excluded"
+    },
+    {
+      "model": "omniroute/groq/openai/gpt-oss-120b",
+      "classification": "UNVERIFIED",
+      "quotaState": "unavailable",
+      "noPaidFallback": false,
+      "providerSidePreventiveControl": null,
+      "provenance": { "source": "omniroute-audit", "verifiedAt": "2026-12-22T12:24:28-10:00", "maxAgeMs": 21600000 },
+      "evidence": "Groq live synced catalog empty; 404 MODEL_NOT_FOUND; free-tier/no-payment-method confirmation outstanding"
+    }
+  ]
+}

@@ -12,7 +12,16 @@ function deny(reason, rule) {
 
 function matchesAny(resource, patterns) {
   // Normalize separators and reject traversal segments before matching.
-  const normalized = String(resource).replace(/\\/g, '/');
+  // Percent-encoding is decoded (repeatedly, bounded) first: "%2e%2e" must
+  // not sail past the ".." check only to become a traversal when a
+  // downstream consumer decodes it. Undecodable input is denied.
+  let normalized = String(resource).replace(/\\/g, '/');
+  for (let i = 0; i < 3; i++) {
+    let decoded;
+    try { decoded = decodeURIComponent(normalized); } catch { return false; }
+    if (decoded === normalized) break;
+    normalized = decoded.replace(/\\/g, '/');
+  }
   if (normalized.split('/').includes('..')) return false;
   return patterns.some((pat) => {
     if (typeof pat !== 'string') return false;

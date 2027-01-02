@@ -1,0 +1,58 @@
+C C-T4-implementation-trial1-1797958259604-f3cd: accepted calls=3
+Γû╢ benchmark entry point (offline subprocess fixture)
+  Γ£ö C: Conductor-controlled dispatch through the real entry point (99.7971ms)
+A A-T4-implementation-trial2-1797958259705-6d74: exit=0 killed=no
+B B-T4-implementation-trial2-1797958259738-10d2: exit=0 killed=no
+  Γ£ö A and B: direct execution preserves raw evidence (65.0358ms)
+C C-T4-implementation-trial3-1797958259770-24ef: accepted calls=3
+  Γ£ö delayed completion is awaited (168.4702ms)
+C C-T4-implementation-trial4-1797958259939-d33f: failed calls=2
+  Γ£ö process failure is classified, not accepted (61.651ms)
+C C-T4-implementation-trial5-1797958260001-816d: failed calls=1
+  Γ£ö malformed accounting is refused (no step_finish cost) (37.9788ms)
+A A-T4-implementation-trial6-1797958260039-5133: exit=null killed=absolute deadline exceeded (trial-wide)
+  Γ£ö trial-wide deadline kills a hanging process (113.9427ms)
+A A-T4-implementation-trial7-1797958260154-46e9: exit=0 killed=budget exceeded mid-stream: tokens: 1800000 > 1000
+  Γ£ö mid-stream token budget kills the process (31.1809ms)
+A A-T4-implementation-trial8-1797958260185-840e: exit=0 killed=non-zero cost observed (0.01) - paid fallback refused
+  Γ£ö observed non-zero cost kills the process (31.6355ms)
+A A-T4-implementation-trial9-1797958260217-e47a: exit=null killed=spawn error: ENOENT opencode
+  Γ£ö spawn error is reported as a failed trial, not a crash (47.3701ms)
+C C-T4-implementation-trial10-1797958260265-9a1d: rejected calls=9
+  Γ£ö unsupported acceptance claim (silent reviewer) is not accepted (257.683ms)
+A A-T4-implementation-trial13-1797958260523-f25f: exit=null killed=absolute deadline exceeded (trial-wide)
+  Γ£ö trial-wide deadline discriminates from per-dispatch limits (103.3188ms)
+A A-T4-implementation-trial20-1797958260626-2ad8: exit=1 killed=no
+A A-T4-implementation-trial21-1797958260658-b23b: exit=0 killed=no
+  Γ£û A and B: failed transport exit is NOT misclassified as success (63.2987ms)
+live inference is gated: pass --live-approved only after isolation, adapter behavior and zero-cost safeguards are verified
+refusing: openrouter/unknown is not in the verified zero-cost allowlist
+  Γ£ö refuses without live approval and for unlisted models (0.8242ms)
+Γ£û benchmark entry point (offline subprocess fixture) (1087.5363ms)
+Γä╣ tests 13
+Γä╣ suites 1
+Γä╣ pass 12
+Γä╣ fail 1
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 1093.4105
+
+Γ£û failing tests:
+
+test at test\bench-entry.test.js:119:3
+Γ£û A and B: failed transport exit is NOT misclassified as success (63.2987ms)
+  AssertionError [ERR_ASSERTION]: A: missing exit status must fail closed
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\bench-entry.test.js:126:14)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

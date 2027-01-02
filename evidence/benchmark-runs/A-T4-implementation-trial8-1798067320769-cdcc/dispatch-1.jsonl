@@ -1,2 +1,0 @@
-{"type":"step_start","timestamp":1000}
-{"type":"step_finish","timestamp":2100,"part":{"cost":0.01,"tokens":{"input":10,"output":5}}}

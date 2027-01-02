@@ -11,11 +11,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
+const crypto = require('node:crypto');
 
-const ACCOUNTABILITY_DIR = 'C:/Users/josho/Conductor/Beta-0.2A';
+const ACCOUNTABILITY_DIR = path.join(__dirname, '..');
 const VERIFY_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/verify-integrity.ps1');
 const GATE_SCRIPT = path.join(ACCOUNTABILITY_DIR, 'scripts/accountability/completion-gate.ps1');
-const PROD_KILO_JSONC = 'C:/Users/josho/.config/kilo/kilo.jsonc';
+const PROD_KILO_JSONC = process.env.CONDUCTOR_TEST_KILO_CONFIG
+  || path.join(os.homedir(), '.config', 'kilo', 'kilo.jsonc');
 const PROD_LEDGER = path.join(ACCOUNTABILITY_DIR, 'evidence/accountability/accountability-evidence-ledger.md');
 const PROD_MANIFEST = path.join(ACCOUNTABILITY_DIR, 'baseline/accountability/kilo.jsonc.sha256-manifest.json');
 
@@ -24,13 +26,30 @@ const PROD_MANIFEST = path.join(ACCOUNTABILITY_DIR, 'baseline/accountability/kil
 // configs are never modified by tests.
 const ISOLATED_FIXTURE_ROOT = path.join(ACCOUNTABILITY_DIR, 'test/fixtures/isolated');
 
+// See test/adversarial-accountability.test.js: skip (do not crash the suite)
+// when Windows/PowerShell or the operator Kilo config is unavailable.
+// Under --permission containment an existsSync outside the granted roots
+// THROWS ERR_ACCESS_DENIED (win32 resource in \\?\\ extended form) instead
+// of returning false; unguarded at module scope that killed the whole
+// in-process contained suite at load time on windows-latest (the instant
+// exit-7 class). Denial means "not available here" -> skip, never crash.
+function safeExists(p) { try { return fs.existsSync(p); } catch { return false; } }
+const PREREQS = process.platform === 'win32' && safeExists(PROD_KILO_JSONC) && safeExists(PROD_LEDGER);
+const SKIP_REASON = PREREQS ? false
+  : 'requires Windows, PowerShell and an operator Kilo config (CONDUCTOR_TEST_KILO_CONFIG or ~/.config/kilo/kilo.jsonc)';
+
 let FIXTURE_DIR;
 let FIXTURE_KILO_JSONC;
 let FIXTURE_LEDGER;
 let FIXTURE_MANIFEST;
 
+// -NoProfile/-NonInteractive: spawned hosts must be deterministic - a
+// developer profile must never pollute output and a prompt must never hang
+// the suite. The script itself also repairs its module path (see header).
 function runPs1(script, args) {
   const result = spawnSync('powershell', [
+    '-NoProfile',
+    '-NonInteractive',
     '-ExecutionPolicy', 'Bypass',
     '-File', script,
     ...args
@@ -43,12 +62,12 @@ function runPs1(script, args) {
 }
 
 function sha256File(file) {
-  const result = spawnSync('powershell', [
-    '-ExecutionPolicy', 'Bypass',
-    '-Command',
-    `(Get-FileHash -LiteralPath '${file}' -Algorithm SHA256).Hash`
-  ], { encoding: 'utf8' });
-  return result.stdout.trim();
+  // Node-side hash (uppercase hex, Get-FileHash-compatible; the script's
+  // comparisons are case-insensitive). Avoids spawning a PowerShell host
+  // just to hash a fixture: spawned hosts inherit the launching shell's
+  // environment (e.g. a PS7-flavoured PSModulePath under which 5.1 cannot
+  // auto-load Microsoft.PowerShell.Utility), which made this return ''.
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').toUpperCase();
 }
 
 function readLedger(file) {
@@ -63,7 +82,7 @@ function countUnverified(ledgerContent) {
   return count;
 }
 
-describe('PowerShell accountability controls integration', () => {
+describe('PowerShell accountability controls integration', { skip: SKIP_REASON }, () => {
   beforeEach(() => {
     // Create isolated fixture directory with copies of production files
     FIXTURE_DIR = fs.mkdtempSync(path.join(ISOLATED_FIXTURE_ROOT, 'kilo-accountability-test-'));

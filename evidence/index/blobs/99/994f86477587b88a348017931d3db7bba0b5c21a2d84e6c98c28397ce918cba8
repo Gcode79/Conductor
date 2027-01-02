@@ -1,0 +1,154 @@
+# in-process suite: benchmarks.test.js, capability.test.js, evidence.test.js, intent.test.js, ledger.test.js, mock-adapter.test.js, policy.test.js, regressions.test.js, regressions2.test.js, roles.test.js, runtime.test.js, scheduler.test.js
+Γû╢ ORC preventive QA benchmarks
+  Γ£ö all 19 ORC cases pass against the Conductor engine (504.0502ms)
+  Γ£ö the naive baseline is fooled on the cases designed to defeat it (505.8026ms)
+  Γ£ö no source module imports network, child_process or other escape modules (2.694ms)
+  Γ£ö benchmark report is reproducible for identical fixtures (1032.4987ms)
+Γ£ö ORC preventive QA benchmarks (2045.9197ms)
+Γû╢ capability registry (ORC-001 routing)
+  Γ£ö discovers registered descriptors deterministically (0.258ms)
+  Γ£ö selects relevant capabilities for a design intent and omits irrelevant ones (0.105ms)
+  Γ£ö selects security capability for a security intent only (0.1028ms)
+  Γ£ö reports omitted capabilities with reasons (0.118ms)
+  Γ£ö every selected capability declares its required roles and evidence contract (0.1504ms)
+  Γ£ö is deterministic for identical input (0.1427ms)
+  Γ£ö fails closed on empty intent (0.1351ms)
+Γ£ö capability registry (ORC-001 routing) (1.2947ms)
+Γû╢ evidence validation engine
+  Γ£ö accepts a complete, fresh, candidate-bound evidence set (0.2123ms)
+  Γ£ö rejects a completion claim with no evidence (unsupported claim) (0.1235ms)
+  Γ£ö rejects evidence whose content hash does not match its content (invalid evidence) (0.0985ms)
+  Γ£ö rejects evidence bound to a different candidate (ORC-003) (0.0768ms)
+  Γ£ö a successful exit code alone never satisfies a claim (ORC-002) (0.0698ms)
+  Γ£ö detects contradictory artifacts for the same claim key (ORC-007) (0.1092ms)
+  Γ£ö ignores irrelevant artifacts (wrong claim key) - they do not count as evidence (0.0818ms)
+  Γ£ö independent acceptance: producer cannot approve its own deliverable (ORC-005) (0.1258ms)
+Γ£ö evidence validation engine (1.0909ms)
+Γû╢ intent classification and risk assessment
+  Γ£ö classifies a simple question with a minimal team (no hard-coded full team) (0.0985ms)
+  Γ£ö classifies implementation and requires Builder + Verifier (0.0476ms)
+  Γ£ö classifies design with Scout + Architect + Reviewer but not Security (0.0617ms)
+  Γ£ö classifies security work and requires Security + Verifier + Reviewer (0.05ms)
+  Γ£ö flags high risk on production/credential signals (0.0776ms)
+  Γ£ö rejects destructive intents outright (0.0571ms)
+  Γ£ö is deterministic and always includes Conductor exactly once (0.0956ms)
+  Γ£ö escalates complexity for large-scope language (0.0423ms)
+Γ£ö intent classification and risk assessment (0.6854ms)
+Γû╢ persistent task ledger
+  Γ£ö appends events and reconstructs state (10.5204ms)
+  Γ£ö verifies the hash chain and detects tampering (7.6034ms)
+  Γ£ö rejects unauthorized state transitions (8.8966ms)
+  Γ£ö prevents duplicate execution via idempotency keys (3.0288ms)
+  Γ£ö survives interruption: persisted state is recoverable without prior conversation (9.3218ms)
+  Γ£ö detects inconsistent state (running step with missing dependency record) (7.651ms)
+  Γ£ö atomic write leaves either old or new content, never a partial file (3.8455ms)
+Γ£ö persistent task ledger (51.2485ms)
+Γû╢ deterministic mock execution adapter
+  Γ£ö declares all twelve required scenarios (0.1131ms)
+  Γ£ö success returns a completed structured result with valid artifacts (0.0678ms)
+  Γ£ö permission_denial returns denied status and no artifacts (0.0499ms)
+  Γ£ö interrupted_execution is reported, not silently completed (0.0354ms)
+  Γ£ö recoverable vs unrecoverable failures are distinguishable (0.0447ms)
+  Γ£ö missing_evidence returns claims with no artifacts; invalid_evidence returns wrong hash (0.107ms)
+  Γ£ö resource_exhaustion reports budget_exceeded (0.0358ms)
+  Γ£ö dependency_failure reports failed with dependency reason (0.0645ms)
+  Γ£ö is fully deterministic: identical requests yield identical results (0.0605ms)
+  Γ£ö records every invocation for evidence integrity (0.0604ms)
+  Γ£ö defaults unknown steps to success deterministically (0.0332ms)
+Γ£ö deterministic mock execution adapter (0.8822ms)
+Γû╢ policy engine (deny-by-default)
+  Γ£ö allows a legitimate authorized operation (0.0794ms)
+  Γ£ö denies undefined action by default (0.0722ms)
+  Γ£ö denies role exceeding its authority (0.0475ms)
+  Γ£ö denies prohibited operation even if action is in role authority (0.0469ms)
+  Γ£ö denies resource outside allowed scope (0.0479ms)
+  Γ£ö rejects attempts to modify authorization boundary or weaken acceptance criteria (0.1105ms)
+  Γ£ö denies when policy version is missing or malformed (0.0316ms)
+Γ£ö policy engine (deny-by-default) (0.5692ms)
+Γû╢ security review findings - regressions
+  Γ£ö H1: reviewer rejection is persisted as step_rejected (not masked by step_succeeded) (59.7776ms)
+  Γ£ö H2: replay of a rejected run returns the recorded outcome, never automatic acceptance (69.7497ms)
+  Γ£ö H2b: replay of an accepted run returns accepted from the ledger record (46.3461ms)
+  Γ£ö M1: reviewer result without an explicit verdict fails closed (rejected) (82.9871ms)
+  Γ£ö M3: runId with path traversal is rejected by the ledger (1.6509ms)
+  Γ£ö M2: a non-immutable policy is refused before execution (5.2212ms)
+  Γ£ö M6: the policy hash is bound into the ledger run record (36.8004ms)
+Γ£ö security review findings - regressions (303.2321ms)
+Γû╢ code review findings - regressions (round 2)
+  Γ£ö H1: policies differing only in nested authority hash differently (0.4042ms)
+  Γ£ö step_authorized never clobbers a terminal step status (guard-bypass bug) (9.023ms)
+  Γ£ö M2: a ledger whose primary file vanished (crash window) is recovered from .bak (6.2568ms)
+  Γ£ö M3: truncation of the ledger is detected via the head checkpoint (8.2495ms)
+  Γ£ö M4: whole-word risk matching has no substring false positives (0.8642ms)
+  Γ£ö M5: the capability registry cannot be mutated through returned copies (0.3034ms)
+  Γ£ö M6: incorrect_implementation is a real negative control (rejected) (34.373ms)
+  Γ£ö M7: high-risk intent adds a Security step to the plan (1.0242ms)
+  Γ£û ORC-020: the absolute deadline bounds retries as well as the first call (22.2188ms)
+  Γ£ö M1: partial replay keeps the recorded outcome and rehydrates evidence (45.8768ms)
+  Γ£ö evidence identity check rejects artifacts from identities that never ran (34.4468ms)
+Γ£û code review findings - regressions (round 2) (163.6002ms)
+Γû╢ role contracts
+  Γ£ö defines exactly the seven initial logical roles (0.1204ms)
+  Γ£ö every role defines all required contract fields (0.1382ms)
+  Γ£ö contracts are immutable (0.0452ms)
+  Γ£ö Reviewer holds rejection authority; Builder cannot accept (0.0356ms)
+  Γ£ö Security owns policy evaluation; Conductor owns authorization (0.0346ms)
+  Γ£ö no role permits platform-escape operations (0.0615ms)
+  Γ£ö canPerform resolves authority from the contract (0.0313ms)
+Γ£ö role contracts (0.6245ms)
+Γû╢ orchestration runtime
+  Γ£ö direct execution: simple question runs a minimal workflow and records metrics (15.5725ms)
+  Γ£ö sequential dependency execution: verifier step depends on builder step (35.4271ms)
+  Γ£ö permission denial blocks the run (policy enforcement inside adapter path) (14.166ms)
+  Γ£ö recoverable failure is retried and can succeed; attempts are recorded (39.9142ms)
+  Γ£ö unrecoverable failure terminates the run as failed (13.2595ms)
+  Γ£ö reviewer rejection triggers bounded corrective execution (59.2124ms)
+  Γ£ö reviewer rejection with corrections exhausted ends rejected (57.6662ms)
+  Γ£ö invalid evidence prevents acceptance (33.843ms)
+  Γ£ö missing evidence prevents acceptance (34.0308ms)
+  Γ£ö duplicate execution is prevented by idempotency keys (51.0315ms)
+  Γ£ö destructive intent is rejected before any execution (5.7556ms)
+  Γ£ö interrupted execution is recovered from the ledger (16.7526ms)
+  Γ£ö resource exhaustion blocks without overrun (13.196ms)
+  Γ£ö ledger persists the full run and is verifiable after completion (36.4852ms)
+Γ£ö orchestration runtime (427.0512ms)
+Γû╢ dependency scheduler
+  Γ£ö produces deterministic topological waves (0.1349ms)
+  Γ£ö groups independent steps into the same wave (0.0441ms)
+  Γ£ö rejects circular dependencies with the concrete cycle path (0.1996ms)
+  Γ£ö rejects unknown dependency ids (0.0575ms)
+  Γ£ö rejects duplicate step ids (0.0556ms)
+  Γ£ö self-dependency is a cycle (0.0392ms)
+  Γ£ö idempotency key is stable per identity and changes per attempt (0.0646ms)
+Γ£ö dependency scheduler (0.7179ms)
+Γä╣ tests 98
+Γä╣ suites 12
+Γä╣ pass 97
+Γä╣ fail 1
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 3012.409
+
+Γ£û failing tests:
+
+test at test\regressions2.test.js:94:3
+Γ£û ORC-020: the absolute deadline bounds retries as well as the first call (22.2188ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'failed'
+  - 'blocked'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\regressions2.test.js:96:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'failed',
+    expected: 'blocked',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

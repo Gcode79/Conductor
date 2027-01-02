@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-12-22T20:05:29.0196355-10:00",
+  "manifestFile": "protected-configs.sha256.csv",
+  "manifestSHA256": "61A9F61EAB2D9759429C9E9287A788035FFCD98188638FEB0F82C4622A9D2BCB",
+  "protectedFilesHashed": 708,
+  "nodeVersion": "v26.15.1",
+  "ollamaInstalled": false,
+  "ollamaListening11434": false,
+  "opencodeProcesses": [
+    "opencode-cli",
+    "opencode-desktop",
+    "opencode-pty"
+  ],
+  "powershell7": "C:\\Users\\josho\\AppData\\Local\\Microsoft\\WindowsApps\\Microsoft.PowerShell_8wekyb3d8bbwe\\pwsh.exe",
+  "thirdPartyServices": [
+    "ArmouryCrateService",
+    "asComSvc",
+    "LSM",
+    "MDCoreSvc",
+    "NvContainerLocalSystem",
+    "ROG Live Service",
+    "WdNisSvc",
+    "WinDefend",
+    "WSLService"
+  ],
+  "eccAgents": 25,
+  "eccSkills": 221,
+  "eccCommands": 105,
+  "beta02aCandidateFingerprint": "33336927cfb88908844258b4eda5749ce8800aaeab303c789b331726f4d05450",
+  "beta02aArchiveSHA256": "D300506A486913508DF543689698D8E91E8C5B57A64D300D03E1C90790A3224E"
+}

@@ -13,7 +13,7 @@ const { canonical, sha256 } = require('../src/core/canonical');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 const { basePolicy } = require('../src/harness/benchmark');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'contract-test');
+const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'contract-test');
 let seq = 0;
 const run = async (over = {}) => runtime.runWorkflow({
   runId: over.runId || `ct-${++seq}`,
@@ -106,7 +106,7 @@ describe('Finding G - capability registry completeness (registry-derived)', () =
     it(`G[${cap.id}]: invalid evidence rejected`, async () => {
       const first = await run({ text });
       const firstStepId = first.steps[0].id;
-      const bad = await run({ text, scenarioMap: { [firstStepId]: 'invalid_evidence' } });
+      const bad = await run({ text, scenarioMap: { [firstStepId]: 'invalid_evidence' }, budgets: { maxCorrections: 0 } });
       assert.equal(bad.outcome, 'rejected');
     });
 

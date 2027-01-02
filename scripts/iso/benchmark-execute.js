@@ -17,6 +17,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const crypto = require('node:crypto');
 const net = require('node:net');
 const { spawn, spawnSync } = require('node:child_process');
@@ -32,6 +33,56 @@ const KILO_WORK = path.join(ROOT, 'sandbox/generated/benchmark-work');
 const SHIM_DECISIONS = path.join(ROOT, 'sandbox/results/benchmark-shim-decisions.jsonl');
 const SHIM_PORT = 18099;
 const CLI_MODEL = 'conductor-broker/kilo/nvidia/nemotron-3.5-super-vl:free';
+const BENCHMARK_KILO_FIXTURE = path.join(ROOT, 'sandbox', 'fixtures', 'kilo-benchmark.json');
+
+// The pinned provisioning digest is defined over LF bytes (repo policy:
+// .gitattributes eol=lf). A Windows checkout can still materialize CRLF
+// (observed 2026-12-28: raw sha b581c5... = CRLF form of the pinned file),
+// so the fingerprint is computed over LF-normalized bytes; the parsed
+// anchor content remains bound by its internal digest (C4.2) either way.
+function anchorSha256Normalized(bytes) {
+  const text = Buffer.isBuffer(bytes) ? bytes.toString('utf8') : String(bytes);
+  return crypto.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');
+}
+
+// Provision the isolated Kilo home for the C10 real-process rehearsal from
+// the tracked fixture. This directory is gitignored generated state: on a
+// fresh clone it does not exist, and kilo then cannot resolve the
+// conductor-broker provider (dispatch dies before any shim request - the
+// 2026-12-28 fresh-clone failure). The fixture's historical port 18081 is
+// rewritten to this rehearsal's shim port.
+// Wipe guard (mirrors conductor-only-run's assertScratchHome): the
+// provisioner rmSyncs its home before rewriting it, so refuse filesystem
+// roots, the repo root, the operator home, and anything outside the repo.
+function assertBenchmarkHome(resolvedHome) {
+  const parsed = path.parse(resolvedHome);
+  if (resolvedHome === parsed.root || resolvedHome === ROOT || resolvedHome === os.homedir() || !resolvedHome.startsWith(ROOT + path.sep)) {
+    throw new Error(`refusing to use "${resolvedHome}" as a benchmark scratch home`);
+  }
+}
+
+function provisionBenchmarkKiloHome({ home = KILO_HOME, fixturePath = BENCHMARK_KILO_FIXTURE, port = SHIM_PORT } = {}) {
+  const raw = fs.readFileSync(fixturePath, 'utf8');
+  const configText = raw.replace('http://127.0.0.1:18081/v1', `http://127.0.0.1:${port}/v1`);
+  if (!configText.includes(`127.0.0.1:${port}/v1`)) {
+    throw new Error(`benchmark kilo fixture does not target the shim port ${port}`);
+  }
+  const parsed = JSON.parse(configText);
+  if (!parsed.provider || !parsed.provider['conductor-broker']) {
+    throw new Error('benchmark kilo fixture is missing the conductor-broker provider');
+  }
+  const resolvedHome = path.resolve(home);
+  assertBenchmarkHome(resolvedHome);
+  fs.rmSync(resolvedHome, { recursive: true, force: true });
+  const files = [];
+  for (const dir of [path.join(resolvedHome, '.config', 'kilo'), path.join(resolvedHome, '.kilo')]) {
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'kilo.jsonc');
+    fs.writeFileSync(file, configText);
+    files.push(file);
+  }
+  return { home, files, port };
+}
 
 const runtime = require(path.join(ROOT, 'src/core/runtime.js'));
 const capability = require(path.join(ROOT, 'src/core/capability.js'));
@@ -120,12 +171,13 @@ async function main() {
   record('C4.0', true, `protected anchor ${PROTECTED_ANCHOR} readable=${protectedReadable} (${protectedReason || 'readable'}); authorized path is the elevated LOCAL SERVICE probe`);
 
   const anchorBytes = fs.readFileSync(ANCHOR_PATH);
-  const anchorSha = crypto.createHash('sha256').update(anchorBytes).digest('hex');
+  const anchorShaRaw = crypto.createHash('sha256').update(anchorBytes).digest('hex');
+  const anchorSha = anchorSha256Normalized(anchorBytes);
   const anchor = JSON.parse(anchorBytes.toString('utf8'));
   const registry = verifier.createVerifierRegistry({ trusted: anchor.trusted, anchorPath: ANCHOR_PATH });
   record('C4.1', registry.anchored === true, `verifier registry anchored=${registry.anchored} source=${registry.anchorSource}`);
   record('C4.2', registry.digest === anchor.digest, `registry digest ${registry.digest} reproduces the anchor's declared digest`);
-  record('C4.3', anchorSha === '4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a', `anchor file sha256 ${anchorSha} matches the pinned provisioning digest`);
+  record('C4.3', anchorSha === '4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a', `anchor file sha256 ${anchorSha} matches the pinned provisioning digest${anchorShaRaw !== anchorSha ? ` (LF-normalized; raw checkout sha256 ${anchorShaRaw} differs only by line endings)` : ''}`);
   record('C4.4', registry.size === 1 && registry.isTrusted('verifier-independent-01'), 'trusted verifier verifier-independent-01 present');
 
   // ---- C5: broker and containment ----
@@ -175,11 +227,22 @@ async function main() {
   record('C6.3', rolesCovered && policy.denyByDefault === true && policy.immutable === true, 'policy is deny-by-default, immutable, and grants every contracted role');
   record('C6.4', policy.allowedResources[0] === 'beta-0.2a/synthetic/**', `workspace scope ${policy.allowedResources[0]}`);
 
+  // Tier-registry binding shared by every Kilo adapter below: the pinned
+  // session route registered as a free route with the contract budget as its
+  // per-route budget. Authorization flows through the same tier gate as the
+  // live paths; the legacy zero-cost parameters are retained alongside.
+  const benchmarkTierRoutes = [{
+    backend: 'kilo', model: route, provider: session.modelBinding.provider,
+    tier: 'free', noPaidFallback: true,
+    budget: { calls: contract.budgets.calls, durationMs: contract.budgets.deadlineMs }
+  }];
+
   const adapter = createKiloAdapter({
     transport: offlineTransport,
     backend: 'kilo',
     model: route,
     provider: session.modelBinding.provider,
+    tierRoutes: benchmarkTierRoutes,
     zeroCostModels: [route],
     zeroCostProvenance: {
       source: 'fixture/benchmark-offline',
@@ -269,6 +332,7 @@ async function main() {
     backend: 'kilo',
     model: route,
     provider: session.modelBinding.provider,
+    tierRoutes: benchmarkTierRoutes,
     zeroCostModels: [route],
     zeroCostProvenance: { source: 'fixture/benchmark-offline', verifiedAt: new Date().toISOString(), maxAgeMs: 3600000 },
     limits: { calls: contract.budgets.calls, durationMs: contract.budgets.deadlineMs },
@@ -356,6 +420,12 @@ async function main() {
   // ---- C10: real Kilo process through the isolated, broker-mediated path ----
   let real = null;
   if (realKilo) {
+    let provisioned = null;
+    let provisionError = null;
+    try { provisioned = provisionBenchmarkKiloHome(); } catch (e) { provisionError = e; }
+    record('C10.0', provisioned !== null, provisioned
+      ? `isolated kilo home provisioned at ${KILO_HOME} (conductor-broker -> 127.0.0.1:${SHIM_PORT}/v1)`
+      : `isolated kilo home provisioning failed: ${provisionError && provisionError.message}`);
     const transportModule = require(path.join(ROOT, 'scripts/iso/kilo-transport.js'));
     const discovered = transportModule.discoverKilo({});
     record('C10.1', discovered.ok === true, `kilo executable discovered at ${discovered.path || discovered.reason}`);
@@ -408,6 +478,7 @@ async function main() {
       backend: 'kilo',
       model: route,
       provider: session.modelBinding.provider,
+      tierRoutes: benchmarkTierRoutes,
       zeroCostModels: [route],
       zeroCostProvenance: { source: 'fixture/benchmark-offline', verifiedAt: new Date().toISOString(), maxAgeMs: 3600000 },
       limits: { calls: contract.budgets.calls, durationMs: contract.budgets.deadlineMs },
@@ -532,7 +603,14 @@ async function main() {
   return failed === 0 ? 0 : 1;
 }
 
-main().then(c => { process.exitCode = c; }).catch(e => {
-  process.stderr.write(`FATAL ${e && e.stack ? e.stack : e}\n`);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  main().then(c => { process.exitCode = c; }).catch(e => {
+    process.stderr.write(`FATAL ${e && e.stack ? e.stack : e}\n`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  provisionBenchmarkKiloHome, assertBenchmarkHome, anchorSha256Normalized,
+  KILO_HOME, KILO_WORK, SHIM_PORT, CLI_MODEL, BENCHMARK_KILO_FIXTURE
+};

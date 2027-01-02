@@ -1,0 +1,17 @@
+Γû╢ cumulative workflow budgets
+  Γ£ö R1: independent reproduction - 3 prior calls against {calls:3} blocks with zero new dispatch (24.9128ms)
+  Γ£ö R2: partially consumed - 2 prior calls against {calls:3} dispatch exactly one more (23.1139ms)
+  Γ£ö R3: exact boundary - {calls:1} dispatches exactly one call then stops (14.5559ms)
+  Γ£ö R4: step budget is cumulative across resume (22.6059ms)
+  Γ£ö R5: legitimate execution with sufficient budget still completes (28.4051ms)
+  Γ£ö R6: deadline is cumulative and fails closed when prior consumption is unrecorded (12.2788ms)
+  Γ£ö R7: recorded prior consumption counts against the deadline (13.9142ms)
+Γ£ö cumulative workflow budgets (141.5762ms)
+Γä╣ tests 7
+Γä╣ suites 1
+Γä╣ pass 7
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 146.3179

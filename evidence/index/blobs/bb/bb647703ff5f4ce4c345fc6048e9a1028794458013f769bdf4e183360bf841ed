@@ -1,0 +1,47 @@
+[
+  {
+    "type": "document",
+    "path": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.config\\opencode\\opencode.json",
+    "info": {
+      "$schema": "https://opencode.ai/config.json",
+      "model": {
+        "providerID": "omniroute",
+        "model": "openrouter/nvidia/nemotron-3.5-super-vl:free"
+      },
+      "providers": {
+        "omniroute": {
+          "name": "OmniRoute",
+          "package": "@ai-sdk/openai-compatible",
+          "settings": {
+            "baseURL": "http://localhost:20128/v1",
+            "apiKey": "***"
+          },
+          "models": {
+            "openrouter/nvidia/nemotron-3.5-super-vl:free": {
+              "name": "NVIDIA: Nemotron 3.5 Super VL (free)"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "directory",
+    "path": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\A\\.config\\opencode"
+  },
+  {
+    "type": "document",
+    "path": "C:\\Users\\josho\\.opencode\\opencode.json",
+    "info": {
+      "$schema": "https://opencode.ai/config.json",
+      "plugins": [
+        "@dietrichgebert/ponytail"
+      ]
+    }
+  },
+  {
+    "type": "directory",
+    "path": "C:\\Users\\josho\\.opencode"
+  }
+]
+

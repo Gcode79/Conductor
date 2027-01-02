@@ -1,0 +1,1 @@
+{"type":"error","timestamp":1797961920001,"sessionID":"ses_d611e55f2ffeeDqj83yvpx25tS","error":{"type":"provider.no-route","message":"Model unavailable: ollama-local/qwen2.5-coder:7b"}}

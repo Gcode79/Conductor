@@ -1,12 +1,21 @@
 # Conductor Core — Beta 0.2A
 
 Independent, platform-agnostic orchestration core with a deterministic mock execution adapter.
-Offline R&D prototype: **no live agents, no external inference, no network, no credentials.**
+Offline by default: **the core, demo and test suite run with no live agents, no external inference and no credentials**; live provider adapters exist only behind explicit operator-run qualification entry points (see `docs/PREMIUM-QUALIFICATION.md`).
 
 ## Requirements
 
 - Node.js >= 26 (uses the built-in `node:test` runner and the `--permission` model)
 - Zero npm dependencies
+
+## Try Conductor in Kilo (bring your own agent and model)
+
+```
+node scripts/wire-kilo.js --skills-only          # dry-run plan, writes nothing
+node scripts/wire-kilo.js --apply --skills-only  # backup, then install skills + SOP instructions
+```
+
+Installs the skill layer only — no agent files; keep your current Kilo agent and model. Full setup paths (skill layer, conductor agent mode, offline demo), prerequisites, and undo: [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ## Single demonstration command
 
@@ -25,10 +34,9 @@ directory, no network, no child processes): accepted, rejected (invalid evidence
 npm test
 ```
 
-The full suite runs in-process under containment (`scripts/run-tests.js`), because the built-in
+The full suite runs in-process under containment (`scripts/run-contained.js` launches `scripts/run-tests.js`), because the built-in
 `node --test` runner spawns child processes, which containment correctly denies.
-645 tests across 56 suites: 644 pass, 0 fail, 1 skipped. Unit, integration, contract matrices,
-qualification envelope and transport fixtures, benchmark acceptance, and Session A isolation.
+The suite covers unit, integration, contract matrices, qualification envelope and transport fixtures, benchmark acceptance, and Session A isolation (counts vary by platform — clean Linux checkout vs the Windows/PowerShell accountability suites; the run summary reports pass/fail/skip with reasons).
 
 ## Benchmarks
 
@@ -37,7 +45,7 @@ npm run benchmark
 ```
 
 Runs ORC-001…014 and ORC-020…024 against the Conductor engine and a naive baseline on identical
-fixtures; writes `evidence/benchmark-results.json`. **Simulated results only** — they are not
+fixtures; writes `local-out/benchmark-results.json` (gitignored; local runs never mutate tracked `evidence/`). **Simulated results only** — they are not
 evidence of real-model-token savings, live-agent superiority or commercial effectiveness.
 
 ## Architecture (summary)
@@ -46,7 +54,10 @@ evidence of real-model-token savings, live-agent superiority or commercial effec
 src/core/
   canonical.js    recursive canonical JSON + SHA-256 (single hashing source)
   intent.js       intent classification, risk assessment, dynamic role selection
-  capability.js   capability registry and deterministic relevance routing
+  capability.js   capability registry, deterministic relevance routing, SOP-06 playbooks (metadata-only planning views; bodies load at dispatch)
+  domain.js       domain leadership registry (SOP-06 §7 leadership inheritance; metadata-only planning views)
+  context.js      operating contexts (develop/research/review; SOP-07 modes)
+  ruleset.js      versioned common ruleset (always-on, digest-bound)
   roles.js        seven immutable role contracts (Conductor, Scout, Architect,
                   Builder, Verifier, Reviewer, Security)
   policy.js       deny-by-default policy engine (role authority, scope, prohibited ops)
@@ -83,5 +94,9 @@ Corrections are bounded (`maxCorrections`, clamped to the Conductor contract); r
 
 ## Licensing
 
-Original Conductor code: MIT. No third-party runtime dependencies.
+Original Conductor code: Copyright (c) 2026 Gcode79, all rights reserved (see `LICENSE`). Conductor is independent and unaffiliated; no third-party runtime dependencies.
 See `docs/licensing-and-provenance.md`.
+
+## Design doctrine
+
+Orchestration, role, prompt, routing, guardrail, and verification standards are governed by `docs/DESIGN-DOCTRINE-AND-SOPS.md`.

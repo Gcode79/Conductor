@@ -31,6 +31,20 @@ function writeReq(dir, id, body) {
   fs.writeFileSync(path.join(dir, 'in', `${id}.json`), JSON.stringify(req), 'utf8');
 }
 
+// Seed the broker's own durable state file so the deadline scenarios are
+// deterministic. The previous form (CONDUCTOR_DEADLINE_MS=1 against a fresh
+// broker) raced process startup: whether the 1 ms deadline had already
+// expired by the time drain() ran depended on host speed, so on fast hosts
+// the request was legitimately dispatched. Seeding startedAtEpochMs is the
+// broker's supported cross-restart mechanism, not a test hook: it exercises
+// exactly the restored-elapsed-time path a restarted supervisor hits.
+function seedBrokerState(dir, startedAgoMs) {
+  fs.writeFileSync(path.join(dir, 'broker-state.json'), JSON.stringify({
+    seen: {}, primarySeen: {}, startedAtEpochMs: Date.now() - startedAgoMs
+  }), 'utf8');
+}
+
+
 function runBroker(dir, env) {
   const r = spawnSync(process.execPath, [BROKER, '--once'], {
     encoding: 'utf8',
@@ -97,6 +111,7 @@ test('an unparseable limit fails closed at startup', () => {
 
 test('an expired deadline refuses dispatch', () => {
   const dir = makeDir('deadline');
+  seedBrokerState(dir, 10000); // deadline already expired before the drain begins
   writeReq(dir, 'e1', {});
   const r = runBroker(dir, { CONDUCTOR_DEADLINE_MS: '1' });
   assert.strictEqual(r.status, 0, r.stderr);
@@ -190,6 +205,7 @@ test('a delayed upstream is cancelled at the deadline and consumes the call', ()
 
 test('no dispatch occurs after the deadline expires', () => {
   const dir = makeDir('no-dispatch');
+  seedBrokerState(dir, 10000); // deadline already expired before the drain begins
   writeReq(dir, 'i1', {});
   const r = runBroker(dir, { CONDUCTOR_DEADLINE_MS: '1' });
   assert.strictEqual(r.status, 0, r.stderr);
@@ -244,27 +260,41 @@ test('both deadline refusal paths produce zero transport dispatches', () => {
   // Path 1: the deadline has already expired when the drain begins, so the
   // broker records a STOP and never reaches the queue.
   const early = makeDir('deadline-early');
+  seedBrokerState(early, 10000);
   writeReq(early, 'p1', {});
   const r1 = runBroker(early, { CONDUCTOR_DEADLINE_MS: '1' });
   assert.strictEqual(r1.status, 0, r1.stderr);
 
-  // Path 2: the deadline expires during the drain, so the request is answered
-  // with a DEADLINE_EXCEEDED refusal instead.
+  const earlyAudit = auditLines(early);
+  assert.strictEqual(earlyAudit.filter((l) => l.decision === 'ALLOW').length, 0,
+    'early: no dispatch may be authorized');
+  assert.ok(earlyAudit.some((l) => l.decision === 'STOP' && l.code === 'DEADLINE_EXCEEDED'),
+    'early: the drain must record a deadline STOP');
+  assert.deepStrictEqual(fs.readdirSync(path.join(early, 'out')), [],
+    'early: no response may be produced for a queued request after the deadline');
+
+  // Path 2: the deadline expires during the drain. The broker starts ~2.2 s
+  // into a 3 s budget (the ~850 ms margin absorbs process startup), the mock
+  // upstream delay carries the first request across the deadline (cancelled
+  // in flight, slot consumed, never dispatched), and the second request is
+  // then refused by authorize() with DEADLINE_EXCEEDED. File processing
+  // order is not assumed; the outcome set is what matters.
   const late = makeDir('deadline-late');
-  writeReq(late, 'p2', {});
-  const r2 = runBroker(late, { CONDUCTOR_DEADLINE_MS: '1' });
+  seedBrokerState(late, 2150);
+  writeReq(late, 'p2a', {});
+  writeReq(late, 'p2b', {});
+  const r2 = runBroker(late, { CONDUCTOR_DEADLINE_MS: '3000', CONDUCTOR_MOCK_DELAY_MS: '5000' });
   assert.strictEqual(r2.status, 0, r2.stderr);
 
-  for (const [label, dir] of [['early', early], ['late', late]]) {
-    const audit = auditLines(dir);
-    const allows = audit.filter((l) => l.decision === 'ALLOW');
-    assert.strictEqual(allows.length, 0, `${label}: no dispatch may be authorized`);
-    const outDir = path.join(dir, 'out');
-    const outFiles = fs.existsSync(outDir) ? fs.readdirSync(outDir) : [];
-    for (const f of outFiles) {
-      const body = JSON.parse(fs.readFileSync(path.join(outDir, f), 'utf8'));
-      assert.strictEqual(body.ok, false, `${label}: no successful response may be produced`);
-      assert.strictEqual(body.code, 'DEADLINE_EXCEEDED', `${label}: only a deadline refusal is permitted`);
-    }
-  }
+  const lateAudit = auditLines(late);
+  assert.strictEqual(lateAudit.filter((l) => l.decision === 'ALLOW').length, 0,
+    'late: no dispatch may be authorized');
+  const outCodes = ['p2a', 'p2b'].map((id) => {
+    const body = readOut(late, id);
+    assert.ok(body, `late: ${id} must receive a refusal response`);
+    assert.strictEqual(body.ok, false, `late: ${id} must not succeed`);
+    return body.code;
+  }).sort();
+  assert.deepStrictEqual(outCodes, ['CANCELLED', 'DEADLINE_EXCEEDED'],
+    'late: one in-flight cancellation and one authorize-time deadline refusal');
 });

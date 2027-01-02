@@ -182,6 +182,43 @@ describe('structured event parsing and evidence attribution', () => {
     for (const c of r.claims) assert.ok(r.artifacts.some((a) => a.id === c.evidenceIds[0]));
   });
 
+  it('mints candidate-bound artifacts from agent-declared conductor-claims (V15)', async () => {
+    const events = [
+      { type: 'step_start', timestamp: 1000, sessionID: 'ses_decl', part: { type: 'step-start' } },
+      { type: 'text', timestamp: 2000, sessionID: 'ses_decl', part: { type: 'text', text: 'Done.\n```conductor-claims\n' + JSON.stringify([
+        { claimType: 'above_fold_verified', content: 'Rendered screenshot at 375px shows headline, proof and CTA above the fold.' },
+        { claimType: 'trivial', content: 'short' },
+        { claimType: 'Bad Type!', content: 'content that is long enough to pass the length floor' },
+      ]) + '\n```' } },
+      { type: 'step_finish', timestamp: 2100, sessionID: 'ses_decl', part: { cost: 0, tokens: { input: 10, output: 10 } } },
+    ];
+    const r = await adapterFor('success', { transport: fakeTransport(events) }).execute(REQ());
+    assert.equal(r.status, 'completed');
+    const declared = r.artifacts.filter((a) => a.claimType === 'above_fold_verified');
+    assert.equal(declared.length, 1);
+    assert.equal(declared[0].candidateHash, 'candidate-A');
+    assert.equal(declared[0].producedByIdentityHash, 'Builder:s1:1');
+    const claim = r.claims.find((c) => c.claimType === 'above_fold_verified');
+    assert.ok(claim);
+    assert.equal(claim.evidenceIds[0], declared[0].id);
+    assert.equal(claim.claimKey, declared[0].claimKey);
+    // Trivial-content and malformed-type entries are dropped fail-closed.
+    assert.ok(!r.claims.some((c) => c.claimType === 'trivial'));
+    assert.ok(!r.artifacts.some((a) => /Bad Type/.test(a.claimType)));
+  });
+
+  it('a malformed conductor-claims block mints nothing but breaks nothing (V15)', async () => {
+    const events = [
+      { type: 'step_start', timestamp: 1000, sessionID: 'ses_bad', part: { type: 'step-start' } },
+      { type: 'text', timestamp: 2000, sessionID: 'ses_bad', part: { type: 'text', text: 'Done.\n```conductor-claims\n{not json\n```' } },
+      { type: 'step_finish', timestamp: 2100, sessionID: 'ses_bad', part: { cost: 0, tokens: { input: 10, output: 10 } } },
+    ];
+    const r = await adapterFor('success', { transport: fakeTransport(events) }).execute(REQ());
+    assert.equal(r.status, 'completed');
+    assert.ok(r.artifacts.some((a) => a.claimType === 'artifact_produced'), 'generic minting unaffected');
+    assert.ok(!r.claims.some((c) => c.claimKey.startsWith('kilo-claim-')));
+  });
+
   it('classifies a test command as test_executed and other tools as tool_executed', async () => {
     const tests = await adapterFor('success-with-tests').execute(REQ());
     assert.equal(tests.status, 'completed');
@@ -293,11 +330,22 @@ describe('kilo transport - discovery, isolation, lifecycle', () => {
 
   it('enforces the verified version window', () => {
     assert.equal(versionCompatible(parseVersion('7.11.2')).ok, true);
+    // 7.11.3 confirmed live on the operator PC during activation Step 2
+    // (benchmark-execute --real-kilo, 52/52) while an exact-pin probe refused it.
+    assert.equal(versionCompatible(parseVersion('7.11.3')).ok, true);
     assert.equal(versionCompatible(parseVersion('7.10.0')).ok, false);
     assert.equal(versionCompatible(parseVersion('6.99.99')).ok, false);
     assert.equal(versionCompatible(parseVersion('8.0.0')).ok, false);
     assert.equal(versionCompatible(parseVersion('no version here')).ok, false);
     assert.equal(parseVersion('kilo 7.11.2').join('.'), '7.11.2');
+  });
+
+  it('iso probe scripts gate on the verified range, never an exact version pin (activation Step 2 defect)', () => {
+    for (const name of ['kilo-config-check.js', 'kilo-permission-canary.js', 'kilo-provider-resolution.js', 'verify-kilo-subset.js']) {
+      const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'iso', name), 'utf8');
+      assert.doesNotMatch(src, /VERIFIED_VERSION|validated against [0-9.]+ only/, name);
+      assert.match(src, /versionCompatible\(version\)/, name);
+    }
   });
 
   it('strips every credential from the child environment', () => {
@@ -348,6 +396,49 @@ describe('kilo transport - discovery, isolation, lifecycle', () => {
     assert.match(r.killed, /deadline 5ms exceeded/);
   });
 
+  it('kills a silent child on stall and attributes it (stall watchdog)', async () => {
+    const child = fakeChild(779);
+    const killed = [];
+    const t = createKiloTransport({
+      verifyImpl: STUB,
+      killImpl: (pid) => { killed.push(pid); setImmediate(() => child.emit('close', null)); },
+      spawnImpl: () => child
+    });
+    const r = await t.run({ model: MODEL, agent: 'build', task: 'x', stallMs: 30 });
+    assert.deepEqual(killed, [779]);
+    assert.match(r.killed, /stalled: no output for 30ms/);
+  });
+
+  it('does not stall-kill a child that keeps emitting output', async () => {
+    const child = fakeChild(780);
+    const killed = [];
+    const t = createKiloTransport({
+      verifyImpl: STUB,
+      killImpl: (pid) => killed.push(pid),
+      spawnImpl: () => {
+        const iv = setInterval(() => child.stdout.emit('data', '{"type":"text","part":{"text":"tick"}}\n'), 10);
+        setTimeout(() => { clearInterval(iv); child.emit('close', 0); }, 200);
+        return child;
+      }
+    });
+    const r = await t.run({ model: MODEL, agent: 'build', task: 'x', stallMs: 120 });
+    assert.deepEqual(killed, []);
+    assert.equal(r.killed, null);
+    assert.equal(r.exitCode, 0);
+    assert.ok(r.events.length >= 3);
+  });
+
+  it('stall watchdog is off unless stallMs is set', async () => {
+    const child = fakeChild(781);
+    const t = createKiloTransport({
+      verifyImpl: STUB,
+      spawnImpl: () => { setTimeout(() => child.emit('close', 0), 40); return child; }
+    });
+    const r = await t.run({ model: MODEL, agent: 'build', task: 'x' });
+    assert.equal(r.killed, null);
+    assert.equal(r.exitCode, 0);
+  });
+
   it('cancel() kills the active tree and marks the run cancelled', async () => {
     const child = fakeChild(888);
     const killed = [];
@@ -365,6 +456,19 @@ describe('kilo transport - discovery, isolation, lifecycle', () => {
     assert.equal(t.activePid(), null);
   });
 
+  it('--auto is passed only when requested (headless real-home permission prompts)', async () => {
+    const seen = [];
+    const mk = () => createKiloTransport({
+      verifyImpl: STUB,
+      spawnImpl: (_p, a) => { seen.push([...a]); const child = fakeChild(); setImmediate(() => child.emit('close', 0)); return child; }
+    });
+    await mk().run({ model: MODEL, agent: 'build', task: 'x' });
+    assert.ok(!seen[0].includes('--auto'), 'no --auto by default');
+    await mk().run({ model: MODEL, agent: 'build', task: 'x', auto: true });
+    assert.equal(seen[1][0], 'run');
+    assert.equal(seen[1][1], '--auto');
+  });
+
   it('closes stdin so the CLI cannot wait for input', async () => {
     const child = fakeChild();
     let options;
@@ -379,7 +483,7 @@ describe('kilo transport - discovery, isolation, lifecycle', () => {
 });
 
 describe('runtime integration over the kilo adapter', () => {
-  const DIR = path.join(__dirname, '..', 'evidence', 'kilo-test');
+  const DIR = path.join(__dirname, '..', 'session-state', 'iso', 'kilo-test');
   beforeEach(() => fs.rmSync(DIR, { recursive: true, force: true }));
 
   it('drives a full workflow to acceptance through the kilo adapter', async () => {
@@ -406,6 +510,39 @@ describe('runtime integration over the kilo adapter', () => {
     assert.ok(roleTransport.calls.length > 0);
   });
 
+  it('drives a hero-design workflow to acceptance via agent-declared claims (V15)', async () => {
+    const claimEvents = (claims) => [
+      { type: 'step_start', timestamp: 1000, sessionID: 'ses_hero', part: { type: 'step-start' } },
+      { type: 'text', timestamp: 2000, sessionID: 'ses_hero', part: { type: 'text', text: 'Hero built.\n```conductor-claims\n' + JSON.stringify(claims) + '\n```' } },
+      { type: 'step_finish', timestamp: 2100, sessionID: 'ses_hero', part: { cost: 0, tokens: { input: 120, output: 30 } } },
+    ];
+    const heroClaims = [
+      { claimType: 'hero_concept_defined', content: 'Concept: outcome+proof-led hero for a local repair service whose intent is booking.' },
+      { claimType: 'value_proposition_pinned', content: 'Headline outcome plus audience plus why-you pinned and rendered above the fold.' },
+      { claimType: 'above_fold_verified', content: 'Rendered captures at 375px and 1440px show headline, proof row, and single CTA above the fold.' },
+    ];
+    const roleTransport = {
+      id: 'kilo',
+      calls: [],
+      async run(req) {
+        this.calls.push(req);
+        if (req.role === 'Builder') return { exitCode: 0, events: claimEvents(heroClaims), killed: null };
+        const map = { Verifier: 'success-with-tests', Reviewer: 'reviewer-accept' };
+        return { exitCode: 0, events: EVENTS(map[req.role] || 'success'), killed: null };
+      }
+    };
+    const r = await runtime.runWorkflow({
+      runId: 'kilo-hero',
+      text: 'hero headline above the fold landing page proposition',
+      policy: basePolicy(),
+      ledgerDir: DIR,
+      adapterFactory: () => adapterFor('success', { transport: roleTransport }),
+      candidateHash: 'candidate-A',
+      budgets: {}
+    });
+    assert.equal(r.outcome, 'accepted', JSON.stringify(r.reasons));
+  });
+
   it('blocks when the adapter refuses on financial grounds', async () => {
     const r = await runtime.runWorkflow({
       runId: 'kilo-denied',
@@ -418,5 +555,35 @@ describe('runtime integration over the kilo adapter', () => {
     });
     assert.equal(r.outcome, 'blocked');
     assert.ok(r.reasons.some((x) => /zero-cost allowlist/.test(x)));
+  });
+});
+
+describe('conduction-time premium gate at minting (Round 11 gate audit)', () => {
+  const eventsWithText = (text) => [
+    { type: 'step_start', timestamp: 1000, sessionID: 'ses_gate', part: { type: 'step-start' } },
+    { type: 'text', timestamp: 2000, sessionID: 'ses_gate', part: { type: 'text', text } },
+    { type: 'step_finish', timestamp: 2100, sessionID: 'ses_gate', part: { cost: 0, tokens: { input: 10, output: 10 } } },
+  ];
+  const DEFECTIVE = '<!DOCTYPE html><html><head><title>t</title></head><body><section class="hero"><div class="device-mock">fake visual</div><h1>Hi</h1></section></body></html>';
+  const CLEAN = '<!DOCTYPE html><html><head><title>t</title></head><body><section class="hero"><h1>Hi</h1><figure><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Technician portrait" width="10" height="10" fetchpriority="high" loading="eager"><figcaption>Photo: Alex Rivera, Rivera Studio</figcaption></figure></section></body></html>';
+
+  it('fails before minting anything when final HTML trips premium lint', async () => {
+    const r = await adapterFor('success', { transport: fakeTransport(eventsWithText(DEFECTIVE)) }).execute(REQ());
+    assert.equal(r.status, 'failed');
+    assert.match(r.error, /premium lint failed before minting/);
+    assert.match(r.error, /hero-fake-visual/);
+    assert.ok(!r.artifacts || r.artifacts.length === 0, 'no artifact may mint past the gate');
+    assert.ok(!r.claims || r.claims.length === 0, 'no claim may mint past the gate');
+  });
+
+  it('mints normally when final HTML passes premium lint', async () => {
+    const r = await adapterFor('success', { transport: fakeTransport(eventsWithText(CLEAN)) }).execute(REQ());
+    assert.equal(r.status, 'completed');
+    assert.ok(r.artifacts.length > 0);
+  });
+
+  it('does not lint plain-text output', async () => {
+    const r = await adapterFor('success', { transport: fakeTransport(eventsWithText('Version v26 reported.')) }).execute(REQ());
+    assert.equal(r.status, 'completed');
   });
 });

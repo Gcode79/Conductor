@@ -1,0 +1,49 @@
+{
+  "candidateFingerprint": "33336927cfb88908844258b4eda5749ce8800aaeab303c789b331726f4d05450",
+  "boundArchive": "evidence/package/conductor-beta-0.2a-evidence-v12.zip (D300506A486913508DF543689698D8E91E8C5B57A64D300D03E1C90790A3224E)",
+  "generatedAt": "2026-12-22T08:23:57.8231058-10:00",
+  "state": "Conductor preparation PAUSED (stop condition reached 2026-12-22)",
+  "postV12Evidence": [
+    {
+      "path": "evidence/availability-registry.md",
+      "sha256": "BD177520505528F271082446A2B0AE8C9D27BAE7E0447662507401B983DAF7FE",
+      "bytes": 4316
+    },
+    {
+      "path": "evidence/operations-findings-2026-12-22.md",
+      "sha256": "11F46D70164B716B8CED91E129333E8CB79C13C6A518F9333D0629A84A1E7205",
+      "bytes": 2511
+    },
+    {
+      "path": "evidence/isolation-3config/config-equivalence-verified.json",
+      "sha256": "D71875D1D1A7390B8599A6D43B9F9429B79535DAF5966D14D6F1901CB87956D1",
+      "bytes": 734
+    },
+    {
+      "path": "evidence/isolation-3config/b-reconstruction.json",
+      "sha256": "10B9455B1870D8E06305470456ED66EE640E2F83CD905027B11B3297FBABC39E",
+      "bytes": 279
+    },
+    {
+      "path": "evidence/local-qualification/qualification-summary.json",
+      "sha256": "AAD476F36B08E338A506B351CAAFD5DAC1D4A38894B08CA8C5C1E8DAEB4A22C7",
+      "bytes": 475
+    }
+  ],
+  "remainingReconstructionSequence": [
+    "1. permissions section (copy from the original B profile)",
+    "2. MCP server entries",
+    "3. additional provider declarations (openrouter-free, nvidia, opencode)",
+    "4. model default sections (model, small_model, agents.title model)"
+  ],
+  "preserved": [
+    "Beta 0.2A implementation + archives v3-v12",
+    "A/B/C isolated environments + working B-recon foundation",
+    "reconstruction evidence and raw routing results",
+    "outstanding acceptance conditions",
+    "local model qualification failures",
+    "remote inference availability registry",
+    "financial exposure findings (separate unresolved incident)"
+  ],
+  "sanitization": "No credentials or sensitive configuration values included; only file paths and SHA-256 hashes."
+}

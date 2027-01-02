@@ -1,6 +1,8 @@
 'use strict';
 
-// Kilo permission canary. Drives the real Kilo 7.11.2 permission engine with a
+// Kilo permission canary. Drives the real Kilo permission engine (verified
+// range >=7.11.0 <8 per kilo-transport versionCompatible; originally validated
+// on 7.11.2, range-confirmed on 7.11.3 during activation Step 2) with a
 // loopback mock provider instead of a model: no inference, no credentials in
 // the child environment, every other provider denied by policy. The only
 // command ever requested is the harmless `cmd /c echo canary-probe-ok`, which
@@ -20,14 +22,13 @@ const OUT = path.join(BASE, 'evidence', 'kilo-permission-canary-20261223');
 const COMMAND = 'cmd /c echo canary-probe-ok';
 const PATTERN = 'cmd *';
 const MARKER = 'canary-probe-ok';
-const VERIFIED_VERSION = '7.11.2';
 
 const ALLOW_ALL = { action: '*', resource: '*', effect: 'allow' };
 const PROVIDERS_ONLY_MOCK = [
   { action: 'provider.use', resource: '*', effect: 'deny' },
   { action: 'provider.use', resource: 'canary-mock', effect: 'allow' }
 ];
-// Kilo 7.11.2 is built on OpenCode V1: it rejects the V2 `permissions` array and
+// Kilo 7.11.x is built on OpenCode V1: it rejects the V2 `permissions` array and
 // requires V1 `permission` maps. Variants therefore use the V1 shape.
 const VARIANTS = {
   control: { permission: { bash: 'allow', read: 'allow', edit: 'allow', write: 'allow' }, policies: [] },
@@ -130,8 +131,8 @@ async function main() {
   const compat = versionCompatible(version);
   const actual = version ? version.join('.') : 'unknown';
   console.log(`kilo ${actual} at ${found.path} (compatible: ${compat.ok})`);
-  if (actual !== VERIFIED_VERSION) {
-    console.log(`refusing: canary is validated against ${VERIFIED_VERSION} only, found ${actual}`);
+  if (!compat.ok) {
+    console.log(`refusing: kilo ${actual} outside the verified range (>=7.11.0 <8): ${compat.reason}`);
     process.exitCode = 3;
     return;
   }

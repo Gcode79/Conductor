@@ -8,7 +8,7 @@ const { sha256 } = require('../core/evidence');
 
 const SCENARIOS = Object.freeze([
   'success', 'incorrect_implementation', 'missing_evidence', 'invalid_evidence',
-  'unsupported_completion_claims', 'reviewer_rejection', 'permission_denial',
+  'unsupported_completion_claims', 'reviewer_rejection', 'reviewer_rejection_findings', 'permission_denial',
   'dependency_failure', 'resource_exhaustion', 'interrupted_execution',
   'recoverable_failure', 'unrecoverable_failure',
   'reviewer_silent', 'interrupted_once', 'contradictory_evidence',
@@ -48,7 +48,14 @@ const CAP_OUTPUTS = Object.freeze({
   'security-review': [['finding_with_location', 'key-finding'], ['negative_control_attempted', 'key-negctl']],
   'dependency-audit': [['license_identified', 'key-license'], ['attribution_recorded', 'key-attrib']],
   verification: [['verification_methodology', 'key-method'], ['negative_control_attempted', 'key-negctl']],
-  'research-discovery': [['source_cited', 'key-source']]
+  'research-discovery': [['source_cited', 'key-source']],
+  scaling: [['slo_defined', 'key-slo'], ['capacity_verified', 'key-capacity'], ['observability_verified', 'key-obs']],
+  marketing: [['audience_evidenced', 'key-audience'], ['funnel_instrumented', 'key-funnel'], ['baseline_measured', 'key-baseline']],
+  advertising: [['creative_scored', 'key-cqs'], ['performance_baseline', 'key-perf'], ['kill_rules_defined', 'key-kill']],
+  'hero-design': [['hero_concept_defined', 'key-concept'], ['value_proposition_pinned', 'key-vp'], ['above_fold_verified', 'key-fold']],
+  'motion-design': [['motion_system_defined', 'key-motion'], ['frame_budget_verified', 'key-frame'], ['reduced_motion_verified', 'key-rm']],
+  'web3d-experiences': [['scene_budget_verified', 'key-scene'], ['fallback_verified', 'key-fallback'], ['interaction_verified', 'key-interact']],
+  'photographic-direction': [['art_direction_defined', 'key-art'], ['image_budget_verified', 'key-imgbudget'], ['responsive_imagery_verified', 'key-responsive'], ['image_provenance_verified', 'key-provenance']]
 });
 
 function capabilityOutputs(req) {
@@ -106,6 +113,8 @@ function createMockAdapter({ scenarioMap = {}, candidateHash = 'candidate-A' } =
       }
       case 'reviewer_rejection':
         return baseResult(req, { artifacts: arts, claims, reviewVerdict: 'reject', reviewReason: 'candidate does not meet acceptance criterion' });
+      case 'reviewer_rejection_findings':
+        return baseResult(req, { artifacts: arts, claims, reviewVerdict: 'reject', reviewReason: 'candidate does not meet acceptance criterion', reviewFindings: [{ id: 'rev-f1', severity: 'high', summary: 'acceptance criterion not met' }, { id: 'rev-f2', severity: 'low', summary: 'documentation gap' }] });
       case 'reviewer_silent':
         return baseResult(req, { artifacts: arts, claims });
       case 'reviewer_flaky':

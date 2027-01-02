@@ -1,7 +1,0 @@
-{
-  "trialId": "A-T4-implementation-trial7-1798111537646-b8f7",
-  "env": "A",
-  "killed": "budget exceeded mid-stream: tokens: 1800000 > 1000",
-  "exitCode": 0,
-  "durationMs": 19
-}

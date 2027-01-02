@@ -23,6 +23,7 @@ const routeEligibility = require('../../src/harness/route-eligibility.js');
 const qualificationAuthorization = require('../../src/harness/qualification-authorization.js');
 const qualificationException = require('../../src/harness/qualification-exception.js');
 const qualificationRouteRegistry = require('../../src/harness/qualification-route-registry.js');
+const { canonical } = require('../../src/core/canonical.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 // The broker directory must match the sandbox's writable mapping for the current
@@ -48,6 +49,10 @@ const ALLOWED_PURPOSES = new Set(
 // refuses it rather than silently serving a capability the config turned off.
 const BLOCKED_PURPOSES = new Set(['compaction']);
 const MAX_TOKENS = 4096;
+// Upper bound on one queued request file. The broker reads whole files into
+// memory, so an unbounded queue entry from a compromised sandbox child is a
+// host memory-exhaustion vector for no legitimate reason.
+const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 
 // Deliberately delayed mock upstream, used to demonstrate cancellation. Zero by
 // default so ordinary runs are unaffected.
@@ -197,20 +202,73 @@ if (!ENDPOINT_RESULT.ok) {
 }
 const PROVIDER_ENDPOINT = ENDPOINT_RESULT.endpoint;
 
+// Durable broker state: call-budget consumption and the run start time are
+// persisted in the broker directory so restarting the broker process does
+// not reset either limit (previously both lived only in memory, so a second
+// --once invocation - the normal supervisor pattern - received a fresh
+// five-call budget and a fresh deadline). A malformed state file fails
+// closed at startup rather than silently resetting the counters.
+const STATE_PATH = path.join(BROKER_DIR, 'broker-state.json');
+function loadPersistedState() {
+  if (!fs.existsSync(STATE_PATH)) return { seen: {}, primarySeen: {}, startedAtEpochMs: null };
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
+  } catch (e) {
+    console.error(JSON.stringify({ fatal: 'broker state unreadable', detail: e.message }));
+    process.exit(2);
+  }
+  const validCounts = (o) => o && typeof o === 'object' && !Array.isArray(o)
+    && Object.values(o).every((v) => Number.isInteger(v) && v >= 0);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || !validCounts(parsed.seen || {}) || !validCounts(parsed.primarySeen || {})
+    || !(parsed.startedAtEpochMs === null || Number.isFinite(parsed.startedAtEpochMs))) {
+    console.error(JSON.stringify({ fatal: 'broker state invalid' }));
+    process.exit(2);
+  }
+  return { seen: parsed.seen || {}, primarySeen: parsed.primarySeen || {}, startedAtEpochMs: parsed.startedAtEpochMs ?? null };
+}
+const persistedState = loadPersistedState();
+const seen = new Map(Object.entries(persistedState.seen));
+// LIVE retry absorption cache: payload hash -> failed outcome template.
+// See absorbedRetry() below; in-memory only (one authorized run per broker).
+const retryCache = new Map();
+const primarySeen = new Map(Object.entries(persistedState.primarySeen));
+
 // Trusted monotonic clock. Date.now() is wall-clock and can move backwards, so
-// the deadline is measured with hrtime, which cannot.
+// elapsed time is hrtime-based within a process, plus the wall-clock elapsed
+// span restored from the persisted start time across restarts.
 const STARTED_AT = process.hrtime.bigint();
+const RESTORED_ELAPSED_MS = persistedState.startedAtEpochMs === null
+  ? 0 : Math.max(0, Date.now() - persistedState.startedAtEpochMs);
+let startedAtEpochMs = persistedState.startedAtEpochMs;
+
+function persistState() {
+  if (startedAtEpochMs === null) startedAtEpochMs = Date.now() - RESTORED_ELAPSED_MS;
+  fs.mkdirSync(BROKER_DIR, { recursive: true });
+  const tmp = `${STATE_PATH}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({
+    seen: Object.fromEntries(seen),
+    primarySeen: Object.fromEntries(primarySeen),
+    startedAtEpochMs
+  }), 'utf8');
+  fs.renameSync(tmp, STATE_PATH);
+}
+if (startedAtEpochMs === null) {
+  try { persistState(); } catch (e) {
+    console.error(JSON.stringify({ fatal: 'broker state could not be initialised', detail: e.message }));
+    process.exit(2);
+  }
+}
 
 function elapsedMs() {
-  return Number((process.hrtime.bigint() - STARTED_AT) / 1000000n);
+  return RESTORED_ELAPSED_MS + Number((process.hrtime.bigint() - STARTED_AT) / 1000000n);
 }
 
 function deadlineExpired() {
   return elapsedMs() >= DEADLINE_MS;
 }
 
-const seen = new Map();
-const primarySeen = new Map();
 // Reservations taken before dispatch, released only if dispatch throws.
 const reserved = new Map();
 
@@ -310,6 +368,15 @@ function authorize(req) {
   // never completes and then dispatch a sixth time.
   seen.set(runId, used + 1);
   reserved.set(req.id, runId);
+  try {
+    persistState();
+  } catch (e) {
+    // The reservation is not durable, so it must not be spendable: roll it
+    // back and deny rather than dispatch against an unrecorded slot.
+    seen.set(runId, used);
+    reserved.delete(req.id);
+    return { code: 'BROKER_FAILURE', detail: `call reservation could not be persisted: ${e.message}` };
+  }
   return null;
 }
 
@@ -378,11 +445,78 @@ function checkQualificationException(model) {
   return null;
 }
 
+function retryKey(req) {
+  const payload = {};
+  for (const k of Object.keys(req)) {
+    if (k !== 'id') payload[k] = req[k];
+  }
+  // authorize() derives purpose when the caller omits it, between the
+  // absorption check (pre-authorize) and recordLive (post-authorize);
+  // derive identically here so both sides hash the dispatched payload.
+  if (typeof payload.purpose !== 'string' || payload.purpose.length === 0) {
+    payload.purpose = derivePurpose(payload);
+  }
+  return crypto.createHash('sha256').update(canonical(payload)).digest('hex');
+}
+
+// Retry absorption (LIVE only): the in-VM SDK retries an identical
+// failed dispatch automatically; each retry previously burned a fresh
+// budget slot (activation attempt 4: five slots in ~55s against a
+// provider 503). An identical payload (transport id excluded) whose
+// first dispatch already failed is answered from the recorded outcome
+// — no budget consumed, no provider contact. Successes are never
+// absorbed: a repeated success-seeking call is a new call. Mock mode
+// is exempt (its tool-call sequencing counts distinct primaries).
+function absorbedRetry(req, id) {
+  if (!req || typeof req !== 'object' || Array.isArray(req)) return null;
+  let prior;
+  try {
+    prior = retryCache.get(retryKey(req));
+  } catch {
+    return null;
+  }
+  if (!prior) return null;
+  // The template carries the first dispatch's outcome; for THIS id no
+  // provider contact occurred, so contact flags are rewritten, not copied.
+  const live = Object.assign({}, prior, {
+    id, absorbedRetry: true, callConsumed: false, providerContacted: false, providerConfirmed: false
+  });
+  fs.writeFileSync(path.join(OUT_DIR, `${id}.json`), JSON.stringify(live, null, 2), 'utf8');
+  audit({
+    id,
+    decision: 'FAIL',
+    code: live.code,
+    ...(live.gateCode ? { gateCode: live.gateCode } : {}),
+    runId: AUTHORIZED_RUN_ID,
+    model: req.model,
+    purpose: req.purpose,
+    authMode: AUTH_MODE,
+    requestKeys: Object.keys(req).sort(),
+    requestSha256: crypto.createHash('sha256').update(JSON.stringify(req)).digest('hex'),
+    providerContacted: false,
+    providerConfirmed: false,
+    transportBoundary: REHEARSAL_REQUEST_FN ? 'SIMULATED' : 'LIVE',
+    usageAvailable: false,
+    callConsumed: false,
+    absorbedRetry: true,
+    callsUsed: seen.get(typeof req.runId === 'string' ? req.runId : 'default') || 0,
+    callBudget: MAX_CALLS_PER_RUN,
+    elapsedMs: elapsedMs(),
+    deadlineMs: DEADLINE_MS,
+    at: new Date().toISOString()
+  });
+  return live;
+}
+
 function recordLive(id, req, out, authMode) {
   const live = {
     id,
     ok: out.outcome === transport.OUTCOME.CONFIRMED || out.outcome === transport.OUTCOME.USAGE_UNAVAILABLE,
     code: out.outcome,
+    // The transport's specific code (e.g. the anonymous gate's FINANCIAL_*
+    // or PAYLOAD denial) rides along separately; outcome alone cannot
+    // diagnose a withheld dispatch (activation attempt 3).
+    ...(typeof out.code === 'string' && out.code ? { gateCode: out.code } : {}),
     model: req.model,
     purpose: req.purpose,
     detail: out.detail,
@@ -402,6 +536,7 @@ function recordLive(id, req, out, authMode) {
     id,
     decision: live.ok ? 'ALLOW' : 'FAIL',
     code: out.outcome,
+    ...(typeof out.code === 'string' && out.code ? { gateCode: out.code } : {}),
     runId: AUTHORIZED_RUN_ID,
     model: req.model,
     purpose: req.purpose,
@@ -422,6 +557,9 @@ function recordLive(id, req, out, authMode) {
     deadlineMs: DEADLINE_MS,
     at: new Date().toISOString()
   });
+  if (!live.ok) {
+    try { retryCache.set(retryKey(req), live); } catch { /* outcome already recorded; absorption is best-effort */ }
+  }
   return live;
 }
 
@@ -442,10 +580,23 @@ async function handleAsync(file) {
   let req;
   try {
     let raw = fs.readFileSync(file, 'utf8');
+    if (Buffer.byteLength(raw, 'utf8') > MAX_REQUEST_BYTES) {
+      return deny(id, 'MALFORMED_REQUEST', `request exceeds ${MAX_REQUEST_BYTES} bytes`);
+    }
     if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
     req = JSON.parse(raw);
   } catch (e) {
     return deny(id, 'MALFORMED_REQUEST', `unparseable JSON: ${e.message}`);
+  }
+  // The queue filename is the broker's correlation id for the response and
+  // audit trail. A body claiming a different id would desynchronise
+  // reservations, responses and audit entries, so refuse it outright.
+  if (req && typeof req === 'object' && req.id !== undefined && req.id !== id) {
+    return deny(id, 'MALFORMED_REQUEST', `request id does not match queue file ${id}`);
+  }
+  if (BROKER_MODE === 'LIVE') {
+    const absorbed = absorbedRetry(req, id);
+    if (absorbed) return absorbed;
   }
   const rejection = authorize(req);
   if (rejection) return deny(id, rejection.code, rejection.detail);
@@ -559,6 +710,7 @@ async function handleAsync(file) {
     const runKey = typeof req.runId === 'string' ? req.runId : 'default';
     const priorPrimary = primarySeen.get(runKey) || 0;
     primarySeen.set(runKey, priorPrimary + 1);
+    try { persistState(); } catch { /* tool-call sequencing only; the call budget was already persisted at reservation time */ }
     if (priorPrimary === 0) {
       res.tool_calls = [
         {

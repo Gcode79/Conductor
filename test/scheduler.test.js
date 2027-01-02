@@ -63,3 +63,25 @@ describe('dependency scheduler', () => {
     assert.match(k1, /^[a-f0-9]{64}$/);
   });
 });
+
+describe('dependency scheduler: degenerate depth (audit pass 2027-01-01)', () => {
+  it('handles a 50k acyclic chain', () => {
+    const N = 50000;
+    const steps = [];
+    for (let i = 0; i < N; i++) steps.push({ id: `s${i}`, dependsOn: i > 0 ? [`s${i - 1}`] : [] });
+    const r = scheduler.buildDag(steps);
+    assert.equal(r.ok, true);
+    assert.equal(r.waves.flat().length, N);
+  });
+
+  it('reports the cycle in a 50k cyclic chain instead of overflowing the stack', () => {
+    const N = 50000;
+    const steps = [];
+    for (let i = 0; i < N; i++) steps.push({ id: `s${i}`, dependsOn: [i > 0 ? `s${i - 1}` : `s${N - 1}`] });
+    const r = scheduler.buildDag(steps);
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /cycle/i);
+    assert.equal(r.cyclePath.length, N + 1);
+    assert.equal(r.cyclePath[0], r.cyclePath[N]);
+  });
+});

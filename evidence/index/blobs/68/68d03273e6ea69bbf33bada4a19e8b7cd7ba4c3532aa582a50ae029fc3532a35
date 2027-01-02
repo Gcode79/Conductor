@@ -1,0 +1,70 @@
+{
+  "kilo": "7.11.2",
+  "run": "run-1798029294684",
+  "results": [
+    {
+      "probe": "a-provider-only",
+      "configMerged": [
+        "canary-mock"
+      ],
+      "providerSurvived": true,
+      "enabledProviders": [
+        "omniroute",
+        "openrouter"
+      ],
+      "resolvedModel": "omniroute/gemini/gemini-3.1-flash-lite",
+      "mergedError": null,
+      "modelsExit": 1,
+      "modelsOutput": "\u001b[91m\u001b[1mError: \u001b[0mProvider not found: canary-mock",
+      "canaryInFullList": false
+    },
+    {
+      "probe": "b-enabled-provider",
+      "configMerged": [
+        "canary-mock"
+      ],
+      "providerSurvived": true,
+      "enabledProviders": [
+        "omniroute",
+        "openrouter"
+      ],
+      "resolvedModel": "omniroute/gemini/gemini-3.1-flash-lite",
+      "mergedError": null,
+      "modelsExit": 1,
+      "modelsOutput": "\u001b[91m\u001b[1mError: \u001b[0mProvider not found: canary-mock",
+      "canaryInFullList": false
+    },
+    {
+      "probe": "c-enabled-with-omniroute",
+      "configMerged": [
+        "canary-mock"
+      ],
+      "providerSurvived": true,
+      "enabledProviders": [
+        "omniroute",
+        "openrouter"
+      ],
+      "resolvedModel": "omniroute/gemini/gemini-3.1-flash-lite",
+      "mergedError": null,
+      "modelsExit": 1,
+      "modelsOutput": "\u001b[91m\u001b[1mError: \u001b[0mProvider not found: canary-mock",
+      "canaryInFullList": false
+    },
+    {
+      "probe": "d-qualified-model-id",
+      "configMerged": [
+        "canary-mock"
+      ],
+      "providerSurvived": true,
+      "enabledProviders": [
+        "omniroute",
+        "openrouter"
+      ],
+      "resolvedModel": "omniroute/gemini/gemini-3.1-flash-lite",
+      "mergedError": null,
+      "modelsExit": 1,
+      "modelsOutput": "\u001b[91m\u001b[1mError: \u001b[0mProvider not found: canary-mock",
+      "canaryInFullList": false
+    }
+  ]
+}

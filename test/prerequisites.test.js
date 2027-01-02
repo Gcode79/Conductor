@@ -11,7 +11,10 @@ const { canonical, sha256 } = require('../src/core/canonical');
 const { createMockAdapter } = require('../src/adapters/mock-adapter');
 const { basePolicy } = require('../src/harness/benchmark');
 
-const DIR = path.join(__dirname, '..', 'evidence', 'prereq-test');
+// Scratch under the gitignored isolated-fixtures root: ledger output is
+// test residue, never tracked evidence (HOUSEKEEPING H4 — writing here
+// dirtied evidence/prereq-test/*.jsonl on every battery run).
+const DIR = path.join(__dirname, '..', 'fixtures', 'isolated', 'prereq-test');
 const TEXT = 'implement a small parser function';
 let seq = 0;
 const run = async (over = {}) => await runtime.runWorkflow({
@@ -38,7 +41,7 @@ describe('pre-live prerequisites', () => {
 
   it('multi-capability: each capability contract is enforced (invalid evidence on one carrier rejects)', async () => {
     const text = 'security injection xss csrf design interface';
-    const r = await run({ text, scenarioMap: { sc1: 'invalid_evidence' } });
+    const r = await run({ text, scenarioMap: { sc1: 'invalid_evidence' }, budgets: { maxCorrections: 0 } });
     assert.equal(r.outcome, 'rejected');
   });
 

@@ -2,7 +2,7 @@
 
 // Kilo execution transport. Spawns the Kilo CLI in headless JSON mode and
 // returns the raw event stream. This module owns process lifecycle only:
-// discovery, credential isolation, deadline enforcement and orphan prevention.
+// discovery, credential isolation, deadline + stall enforcement and orphan prevention.
 // It performs no policy, budget or evidence decisions - the adapter does.
 
 const fs = require('node:fs');
@@ -88,6 +88,9 @@ function versionCompatible(v) {
 function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, verifyImpl, timeoutGraceMs = 5000 } = {}) {
   const cache = { version: null, checked: false };
   let active = null;
+  // Cumulative observed spend across dispatches (paid-tier cap accounting).
+  // Unknown accounting poisons the total to +Infinity (fail closed).
+  let cumulativeCost = 0;
 
   function verify() {
     if (cache.checked) return cache.result;
@@ -116,11 +119,14 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
     if (active) { active.cancelled = true; killTree(active.pid); }
   }
 
-  async function run({ model, agent, task, workspace, deadlineAt, timeoutMs }) {
+  async function run({ model, agent, task, workspace, deadlineAt, timeoutMs, stallMs, tier = 'free', maxCost, auto = false }) {
     const verified = verify();
     if (!verified.ok) return { exitCode: null, events: [], killed: `kilo unavailable: ${verified.reason}`, unavailable: true };
     if (!agent) return { exitCode: null, events: [], killed: 'no agent selected - refusing dispatch', unavailable: true };
     if (!model) return { exitCode: null, events: [], killed: 'no model selected - refusing dispatch', unavailable: true };
+    if (tier === 'paid' && !(Number.isFinite(maxCost) && maxCost > 0)) {
+      return { exitCode: null, events: [], killed: 'paid route without a registered spend cap - refusing dispatch', unavailable: true };
+    }
 
     const env = childEnv(process.env, envHome);
     const leaked = leakedSecrets(env);
@@ -129,7 +135,12 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
     const budgetMs = deadlineAt !== undefined ? Math.max(0, deadlineAt - Date.now()) : timeoutMs;
     if (budgetMs !== undefined && budgetMs <= 0) return { exitCode: null, events: [], killed: 'deadline already exceeded before dispatch', unavailable: true };
 
-    const args = ['run', '--format', 'json', '-m', model, '--agent', agent, task];
+    // --auto approves permission prompts autonomously headless. Off by
+    // default (an 'ask' permission auto-rejects the run, fail-closed);
+    // callers pass it only for explicitly operator-invoked headless runs
+    // in a real home whose permissions would otherwise prompt (combined
+    // comparison arm). Isolated homes need no approval and never set it.
+    const args = ['run', ...(auto ? ['--auto'] : []), '--format', 'json', '-m', model, '--agent', agent, task];
     const child = spawnImpl(verified.path, args, {
       cwd: workspace,
       env,
@@ -140,12 +151,28 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
     active = { pid: child.pid, cancelled: false };
 
     let raw = '';
-    child.stdout.on('data', (d) => { raw += d; });
-    child.stderr.on('data', (d) => { raw += d; });
+    let lastOutputAt = Date.now();
+    const noteOutput = () => { lastOutputAt = Date.now(); };
+    child.stdout.on('data', (d) => { raw += d; noteOutput(); });
+    child.stderr.on('data', (d) => { raw += d; noteOutput(); });
 
     let killed = null;
     const timer = budgetMs !== undefined
-      ? setTimeout(() => { killed = `deadline ${budgetMs}ms exceeded`; killTree(child.pid); }, budgetMs)
+      ? setTimeout(() => { if (!killed) killed = `deadline ${budgetMs}ms exceeded`; killTree(child.pid); }, budgetMs)
+      : null;
+    // Stall watchdog (opt-in, Phase 4b): a child that emits nothing for
+    // stallMs is killed and attributed as stalled instead of burning
+    // the whole deadline in a silent retry loop (observed shape:
+    // credential cooling — Kilo retries on a ~60s cadence with no
+    // stdout progress until the deadline kill). First kill reason wins.
+    const stall = Number.isFinite(stallMs) && stallMs > 0 ? Math.floor(stallMs) : 0;
+    const stallTimer = stall > 0
+      ? setInterval(() => {
+          if (!killed && Date.now() - lastOutputAt >= stall) {
+            killed = `stalled: no output for ${stall}ms`;
+            killTree(child.pid);
+          }
+        }, Math.max(10, Math.min(1000, Math.floor(stall / 4))))
       : null;
 
     const exitCode = await new Promise((resolve) => {
@@ -153,6 +180,7 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
       child.on('close', resolve);
     });
     if (timer) clearTimeout(timer);
+    if (stallTimer) clearInterval(stallTimer);
     const cancelled = active?.cancelled === true;
     active = null;
 
@@ -161,12 +189,28 @@ function createKiloTransport({ kiloPath, envHome, spawnImpl = spawn, killImpl, v
       if (!line.trim()) continue;
       try { events.push(JSON.parse(line)); } catch { /* non-JSON diagnostic line */ }
     }
+    // Paid-tier spend accounting: fold this dispatch into the cumulative
+    // total and enforce the registered cap. The Kilo stream is buffered
+    // whole-process (the adapter applies the same cumulative gate before
+    // accepting evidence), so cap breach reports as killed here and the
+    // adapter maps it to budget_exceeded with no evidence accepted.
+    const finishes = events.filter((e) => e.type === 'step_finish');
+    const costKnown = finishes.length > 0 && finishes.every((e) => Number.isFinite(e.part?.cost));
+    const dispatchCost = costKnown ? finishes.reduce((sum, e) => sum + e.part.cost, 0) : 0;
+    cumulativeCost = costKnown ? cumulativeCost + dispatchCost : Number.POSITIVE_INFINITY;
+    let spendKilled = null;
+    if (tier === 'paid' && cumulativeCost > maxCost) {
+      spendKilled = `paid route spend budget exceeded (${cumulativeCost} > ${maxCost})`;
+    }
     return {
       exitCode,
       events,
-      killed: killed || (cancelled ? 'cancelled by operator' : null),
+      killed: killed || spendKilled || (cancelled ? 'cancelled by operator' : null),
       cancelled,
-      rawBytes: raw.length
+      rawBytes: raw.length,
+      cost: dispatchCost,
+      costKnown,
+      cumulativeCost
     };
   }
 

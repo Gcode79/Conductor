@@ -1,0 +1,25 @@
+# Conductor line-ending policy.
+#
+# Evidence, freeze manifests and hash-pinned records were historically
+# recorded against whatever line endings the author's working tree happened
+# to have, which made integrity verification depend on the checkout machine.
+# Pin every text file to LF on every platform so file bytes - and therefore
+# hashes - are identical for every clone. Binary artefacts are exempt.
+* text=auto eol=lf
+*.zip binary
+*.db-wal binary
+*.sqlite binary
+*.sqlite3 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+
+# Round 11 remediated candidate: sha-pinned byte-exact (CRLF as dispatched)
+evidence/rapidfix-hero-remedy/index-round11-fixed.html -text
+
+# C-082 P2 evidence index store: blob bytes are hash-pinned; the store must
+# round-trip byte-exact through git (no EOL normalization), like the
+# Round 11 candidate above.
+evidence/index/** -text

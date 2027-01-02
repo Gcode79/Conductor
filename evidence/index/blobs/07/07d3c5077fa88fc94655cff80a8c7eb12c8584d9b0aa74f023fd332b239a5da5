@@ -1,0 +1,2 @@
+{"seq":1,"ev":{"type":"step_started","stepId":"r1"},"prevHash":"GENESIS","eventHash":"82948df4d023a1852e0bcef62c4b0ca315a527bea9452fd2445a5aa29019f36a"}
+{"seq":2,"ev":{"type":"step_rejected","stepId":"r1"},"prevHash":"82948df4d023a1852e0bcef62c4b0ca315a527bea9452fd2445a5aa29019f36a","eventHash":"131b6ec3f8a8f363bc96a00238b54cb44100c04726b341b6b708e2e93408dc4f"}

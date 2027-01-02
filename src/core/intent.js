@@ -2,10 +2,15 @@
 
 // Intent classification and risk assessment. Deterministic keyword rules.
 // Selects roles from task requirements - never a fixed full team.
+// Planning-first (operator directive 2026-12-30): every execution category
+// carries the Architect, so a plan (step graph + measurable criteria)
+// exists before any Builder dispatch. Only trivial questions run direct
+// under the Conductor alone — the analogue of answering a simple question
+// without convening a team, never a licence to build unplanned work.
 
 const CATEGORY_RULES = Object.freeze([
   { category: 'design', patterns: ['design', 'visual', 'landing', 'interface', 'ui', 'ux', 'brand', 'creative'] },
-  { category: 'security', patterns: ['security', 'injection', 'vulnerab', 'auth', 'xss', 'csrf', 'secret', 'audit'] },
+  { category: 'security', patterns: ['security', 'secure', 'injection', 'vulnerab', 'auth', 'xss', 'csrf', 'secret', 'audit'] },
   { category: 'verification', patterns: ['verify', 'test', 'acceptance', 'evidence', 'validate', 'control'] },
   { category: 'research', patterns: ['research', 'investigate', 'compare', 'market'] },
   { category: 'implementation', patterns: ['implement', 'parser', 'function', 'code', 'build', 'feature', 'refactor'] }
@@ -21,11 +26,11 @@ const RISK_SIGNALS = Object.freeze([
 
 const ROLE_SETS = Object.freeze({
   question: ['Conductor'],
-  research: ['Conductor', 'Scout'],
-  implementation: ['Conductor', 'Builder', 'Verifier'],
-  verification: ['Conductor', 'Verifier', 'Reviewer'],
+  research: ['Conductor', 'Scout', 'Architect'],
+  implementation: ['Conductor', 'Architect', 'Builder', 'Verifier'],
+  verification: ['Conductor', 'Architect', 'Verifier', 'Reviewer'],
   design: ['Conductor', 'Scout', 'Architect', 'Reviewer'],
-  security: ['Conductor', 'Security', 'Verifier', 'Reviewer']
+  security: ['Conductor', 'Architect', 'Security', 'Verifier', 'Reviewer']
 });
 
 const VERIFICATION_DEPTH = Object.freeze({
@@ -50,10 +55,25 @@ function classifyIntent({ text }) {
     return { category: 'question', complexity: 'trivial', riskLevel: 'medium', riskSignals: [], requiredRoles: ['Conductor'], verificationDepth: 'none', rejectReason: 'intent rejected: empty intent' };
   }
 
+  // Category by matched-pattern count, then earliest mention. A pattern
+  // only counts at a word boundary: raw substring matching classified
+  // "build" as design (contains "ui") and "contest" as verification
+  // (contains "test"), and list order let any single early-category word
+  // override a task that mentioned several other kinds of work.
   let category = 'question';
+  let best = null;
+  const atBoundary = (idx) => idx === 0 || !/[a-z0-9-]/.test(lower[idx - 1]);
   for (const rule of CATEGORY_RULES) {
-    if (rule.patterns.some((p) => lower.includes(p))) { category = rule.category; break; }
+    const hits = rule.patterns
+      .map((p) => lower.indexOf(p))
+      .filter((idx) => idx >= 0 && atBoundary(idx));
+    if (hits.length === 0) continue;
+    const candidate = { category: rule.category, count: hits.length, first: Math.min(...hits) };
+    if (!best || candidate.count > best.count || (candidate.count === best.count && candidate.first < best.first)) {
+      best = candidate;
+    }
   }
+  if (best) category = best.category;
 
   let riskLevel = 'low';
   if (riskSignals.length > 0) riskLevel = 'medium';

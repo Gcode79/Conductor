@@ -1,0 +1,45 @@
+name: regression-selfhosted
+
+# $0 pivot (docs/HOUSEKEEPING.md H12): runs the contained suite on the
+# OPERATOR'S OWN Windows machine via a registered self-hosted runner —
+# consumes ZERO hosted Actions minutes. Manual dispatch only; the
+# hosted regression.yml remains the milestone-confirmation path.
+#
+# Operator setup (one time, on the Windows box):
+#   1. Install Node 26 (nodejs.org) and Git for Windows (provides bash).
+#   2. GitHub repo Settings -> Actions -> Runners -> New self-hosted
+#      runner (Windows x64); add the label `conductor-win`.
+#   3. Run the runner (install as a service so it survives logoff).
+# Dispatch: gh workflow run regression-selfhosted.yml --ref <branch>
+# Caveat: whether GitHub serves self-hosted jobs while hosted quota is
+# exhausted is unverified until first dispatch; post-reset it simply
+# preserves hosted minutes indefinitely. The PC must be on and online.
+
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-selfhosted-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: suite (self-hosted windows, node 26)
+    runs-on: [self-hosted, windows, conductor-win]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Report environment
+        shell: bash
+        run: |
+          node --version
+
+      - name: Run suite (contained, self-hosted)
+        shell: bash
+        run: node scripts/run-contained.js test

@@ -1,0 +1,11 @@
+{
+  "loaded": false,
+  "anchored": false,
+  "anchorSource": null,
+  "usedRepoFallback": false,
+  "digest": null,
+  "anchorPath": "C:\\ProgramData\\Conductor-probe-20261224T122733Z\\results\\absent-anchor\\verifier-registry.anchor.json",
+  "code": "MISSING_ANCHOR_SOURCE",
+  "reason": "anchor not readable: ENOENT: no such file or directory, open 'C:\\ProgramData\\Conductor-probe-20261224T122733Z\\results\\absent-anchor\\verifier-registry.anchor.json'",
+  "error": "anchor not readable: ENOENT: no such file or directory, open 'C:\\ProgramData\\Conductor-probe-20261224T122733Z\\results\\absent-anchor\\verifier-registry.anchor.json'"
+}

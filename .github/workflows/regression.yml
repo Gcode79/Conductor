@@ -1,17 +1,36 @@
 name: regression
 
-# Regression suite. Runs the in-process test runner directly rather than through
-# `npm test`, because package.json pins absolute host paths for the Node
-# --permission containment wrapper, which do not exist on a hosted runner.
-# Consequence, stated plainly: CI exercises the suite WITHOUT that containment
-# wrapper. It is a regression signal, not a containment proof.
+# Regression suite. Runs the full in-process suite through the portable
+# containment launcher (scripts/run-contained.js) on every OS, so both jobs
+# exercise the same Node --permission containment as a local `npm test`.
+# (The historical instant contained-child death on windows-latest was a
+# load-time test-probe crash, not a permission-model failure; root-caused
+# 2026-12-28 via the diagnose step below - see scripts/run-contained.js.)
+# Zero-spend by construction: no secrets, `contents: read` token, no installs
+# (zero npm dependencies), no provider contact. Push/pull_request triggers were
+# enabled 2026-12-28 once containment became portable and the suite passed
+# green under it locally (see docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md
+# addendum). acceptance/integrity/security remain manual-dispatch.
+#
+# $0 BUDGET (operator hard constraint, 2026-12-31): GitHub free tier only —
+# the account spending limit stays $0, so when free Actions minutes are
+# exhausted jobs REFUSE TO START ("recent account payments have failed...")
+# instead of billing. That annotation means quota, not code failure.
+# Conserve minutes: batch commits, `[skip ci]` for docs/infra-only pushes,
+# no rerun loops. Quota resets monthly. See docs/HOUSEKEEPING.md H12.
+# Structural guard (2027-01-01): paths-ignore keeps docs-only pushes/PRs
+# off hosted runners even without `[skip ci]`; workflow_dispatch always runs.
 
 on:
-  # Manual dispatch only. Automatic execution stays disabled until preventive
-  # zero-spend containment is established and verified (see
-  # docs/GITHUB-ENGINEERING-INFRASTRUCTURE.md). Re-enabling push/pull_request
-  # triggers is a separate, reviewed change.
   workflow_dispatch:
+  push:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
 permissions:
   contents: read
 
@@ -31,12 +50,12 @@ jobs:
         node: ["26"]
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: ${{ matrix.node }}
 
@@ -46,9 +65,48 @@ jobs:
           node --version
           npm --version
 
-      - name: Run suite
+      - name: Capture contained-launch diagnose (windows)
+        if: runner.os == 'Windows'
         shell: bash
-        run: node scripts/run-tests.js
+        run: |
+          set +e
+          node scripts/run-contained.js --diagnose 2>&1 | tee diagnose.txt
+          {
+            echo '## Windows contained-launch diagnose'
+            echo '```text'
+            cat diagnose.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          enc() { sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}'; }
+          echo "::notice title=win-diag-a::$(sed -n '1,9p' diagnose.txt | enc)"
+          echo "::notice title=win-diag-b::$(sed -n '10,99p' diagnose.txt | enc)"
+
+      - name: Upload diagnose evidence (windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: windows-diagnose-${{ github.run_id }}
+          path: diagnose.txt
+          if-no-files-found: ignore
+
+      - name: Run suite (ubuntu, contained)
+        if: runner.os != 'Windows'
+        shell: bash
+        # Retry once on failure: one ubuntu contained-suite flake was
+        # observed 2026-12-29 (CODE-REVIEW F-08, since removed in consolidation;
+        # identical battery green locally and on rerun). A second
+        # failure still fails the step; repeats should be filed as
+        # flake bugs against the contained runner, not absorbed here.
+        run: |
+          node scripts/run-contained.js test || {
+            echo "::warning::contained suite failed on attempt 1 - retrying once (F-08 flake class)"
+            node scripts/run-contained.js test
+          }
+
+      - name: Run suite (windows, contained)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: node scripts/run-contained.js test
 
   syntax:
     name: syntax and configuration validation
@@ -56,14 +114,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: "26"
+
+      - name: Verify evidence index store (C-082 P2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/iso/evidence-index.js verify --allow-real-root --root evidence --store evidence/index --tracked-only
 
       - name: node --check every source file
         shell: bash
@@ -82,11 +146,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          fail=0
-          while IFS= read -r f; do
-            if ! node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$f"; then
-              echo "JSON FAIL: $f"
-              fail=1
-            fi
-          done < <(find evidence baseline sandbox benchmark-workspace -type f -name '*.json' -not -path '*/node_modules/*' | head -2000)
-          exit "$fail"
+          # Single process, every JSON artifact (no arbitrary head truncation).
+          # A leading UTF-8 BOM is tolerated: several historical
+          # Windows-generated records carry one and are frozen evidence;
+          # stripping it for validation mirrors the broker's request parsing.
+          node -e '
+            const fs = require("fs");
+            const { execFileSync } = require("child_process");
+            const out = execFileSync("find", ["evidence", "baseline", "sandbox", "benchmark-workspace", "-type", "f", "-name", "*.json", "-not", "-path", "*/node_modules/*"], { encoding: "utf8" });
+            const files = out.split("\n").filter(Boolean);
+            let fail = 0;
+            for (const f of files) {
+              let s = fs.readFileSync(f, "utf8");
+              if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
+              try { JSON.parse(s); } catch (e) { console.log("JSON FAIL: " + f + " :: " + e.message); fail = 1; }
+            }
+            console.log("validated " + files.length + " JSON files");
+            process.exit(fail);
+          '
+
+      - name: Validate definitions and surface map (Phase 4)
+        shell: bash
+        run: node scripts/validate-definitions.js --check

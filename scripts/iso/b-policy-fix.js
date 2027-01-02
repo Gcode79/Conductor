@@ -9,6 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { opencodeCommand } = require('./resolve-opencode');
 
 const BASE = path.resolve(__dirname, '..', '..');
 const ISO = path.join(BASE, 'session-state', 'iso');
@@ -22,7 +23,8 @@ const A = JSON.parse(fs.readFileSync(path.join(ISO, 'A', '.config', 'opencode', 
 
 function run(envHome, args) {
   const env = { ...process.env, USERPROFILE: envHome, HOME: envHome, PONYTAIL_DEFAULT_MODE: 'off' };
-  return spawnSync('opencode', ['--standalone', ...args], { env, encoding: 'utf8', timeout: 60000, shell: true });
+  const oc = opencodeCommand(['--standalone', ...args], { env });
+  return spawnSync(oc.command, oc.args, { env, encoding: 'utf8', timeout: 60000 });
 }
 
 function redact(s) {

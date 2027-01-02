@@ -14,7 +14,11 @@ const FIX = path.join(ROOT, 'test', 'fixtures', 'isolated');
 fs.mkdirSync(FIX, { recursive: true });
 
 test('evidence chain verifies against the recorded baseline', () => {
-  const r = verify();
+  // The r10 chain is a frozen historical record of the ledgers as they were
+  // at r10; the working ledgers have legitimately grown since. Verification
+  // runs against the current successor chain (docs/INTEGRITY-SUCCESSOR.md),
+  // whose closed prefix must still match the records byte-for-byte.
+  const r = verify(path.join(ROOT, 'baseline', 'freeze', 'evidence-chain-current.json'));
   assert.strictEqual(r.ok, true, JSON.stringify(r.problems));
   assert.deepStrictEqual(r.problems, []);
 });

@@ -1,0 +1,38 @@
+{
+  "artifact": "benchmark-anchor-attestation",
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-25T06:24:01.483Z",
+  "probeRunId": "20261225T062336Z",
+  "procedure": "scripts/iso/ops-probe-run.ps1",
+  "procedureSha256": "28cf14a7640cd731be9fa96afd530d1e98dea23896d5e2fe4c1f31b7ed093bea",
+  "elevation": "NT AUTHORITY\\LOCAL SERVICE via temporary scheduled task",
+  "readOnly": true,
+  "aclModified": false,
+  "trustFilesModified": false,
+  "loaded": true,
+  "anchored": true,
+  "anchorSource": "C:\\ProgramData\\Conductor\\anchor\\verifier-registry.anchor.json",
+  "usedRepoFallback": false,
+  "digest": "414b34cc902ee29afee8684f75b142deb2739f01d07aece7713a18bb3b132718",
+  "code": "OK",
+  "probe": {
+    "steps": 17,
+    "failed": 0
+  },
+  "negativeControl": {
+    "code": "MISSING_ANCHOR_SOURCE",
+    "loaded": false,
+    "anchored": false,
+    "usedRepoFallback": false
+  },
+  "cleanup": {
+    "taskRemoved": true,
+    "probeDirRemoved": true
+  },
+  "evidenceHashes": {
+    "probe-result.json": "61b139915cd57cf79f71fda240d1a87a4d9ca8a7c92f1bf7d9118b5c3002695c",
+    "verifier-result.json": "3a72beead3230b93f1015cf398cbd741e4239c41d58aa25b9ea6f3ad1648510a",
+    "negative-control.json": "72da0b1cdf2f232ea14fb4f64e6c2035f24476c9926715295be2d7bdab5e2aa7",
+    "orchestrator-summary.json": "937ec2b4e23732a897b96904c57a7768a821c6a1a5f08341e066259b33929054"
+  }
+}

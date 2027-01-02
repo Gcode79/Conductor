@@ -1,0 +1,54 @@
+name: windows containment diagnose
+
+# Manual-dispatch evidence capture for the win32 contained-launch failure
+# (contained child exits immediately, code 7, under Node 26 on windows-latest;
+# see docs/WINDOWS-KILO-TESTING.md). Runs scripts/run-contained.js --diagnose,
+# which probes contained startup / nested read / file entrypoint under four
+# grant spellings, and publishes the output as the run artifact + step summary.
+# Zero-spend by construction: no secrets, contents: read token, no installs
+# (zero npm dependencies), no provider contact - the probes are local
+# node --permission invocations only.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    name: contained-launch probes (windows-latest, node 26)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "26"
+
+      - name: Run containment diagnose probes
+        shell: bash
+        run: |
+          node --version
+          node scripts/run-contained.js --diagnose 2>&1 | tee diagnose.txt
+          {
+            echo '## Windows contained-launch diagnose'
+            echo '```text'
+            cat diagnose.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          enc() { sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}'; }
+          echo "::notice title=win-diag-a::$(sed -n '1,9p' diagnose.txt | enc)"
+          echo "::notice title=win-diag-b::$(sed -n '10,99p' diagnose.txt | enc)"
+
+      - name: Upload diagnose evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: windows-diagnose-${{ github.run_id }}
+          path: diagnose.txt
+          if-no-files-found: error

@@ -6,13 +6,45 @@ Local project: `C:\Users\josho\Conductor\Beta-0.2A`
 Scope: zero-spend. No paid service activated, no live inference, no deployment, no benchmark
 execution, no production activation.
 
+**Addendum — 2026-12-31 (supersedes §0 and the gap list below where they conflict):**
+the workflows HAVE executed since 2026-12-28 (regression suite green on
+ubuntu-latest + windows-latest under the portable contained runner,
+validate-definitions enforced in CI); actions are SHA-pinned;
+`regression.yml` is zero-spend by construction (read-only token, no
+installs/secrets). The account's $0 spending limit is a hard operator
+constraint: when free Actions minutes exhaust, jobs refuse to start
+rather than bill — that annotation means quota, not code failure.
+Minute conservation + the $0 self-hosted pivot are codified in
+`docs/HOUSEKEEPING.md` H11/H12. The dated sections below are the
+2026-12-25 migration record, retained as history.
+
+**Capability record — secret scanning / push protection (probed 2027-01-01; superseded by operator visibility change): PLAN_RESTRICTED → public-repo defaults.**
+While this was a private, free-plan repository, secret scanning and push
+protection were unavailable: `GET /repos/Gcode79/Conductor/secret-scanning/alerts`
+returned 403 `Resource not accessible by integration` (dependabot alerts
+likewise), and `security_and_analysis` was absent from the repo API
+response — recorded at the time as `PLAN_RESTRICTED` under the $0
+constraint (`docs/HOUSEKEEPING.md` H12), with no paid plan proposed. The
+operator then made the repository **public**, which dissolves both halves
+of that constraint: GitHub-hosted runners are free in standard minutes
+(Windows included; the `conductor-win` self-hosted runner is no longer
+needed), and GitHub enables secret scanning and push protection by
+default for public repositories. (Read-back of `security_and_analysis`
+through the integration token still returns nothing — the integration
+lacks repo-admin scope — so enablement rests on GitHub's documented
+public-repository defaults, not on a probe.) Defence in depth is retained
+regardless: `.github/workflows/security.yml` (manual dispatch) scans
+tracked files for high-confidence secret patterns, rejects tracked
+key/env files and authorization artifacts, and asserts the
+zero-dependency surface. Guarded by `test/claims-register.test.js`.
+
 ---
 
 ## 0. Status update — 2026-12-25T07:45Z
 
 The migration is complete. Conductor is committed and pushed to `Gcode79/Conductor` at
 `70adb9b7245309bfe48a4e26fe76b1c98ffc33fe`, branch `main`, 37,568 files, verified by an independent
-fetch of the remote. Full detail in `docs/GITHUB-MIGRATION-REPORT.md`.
+fetch of the remote. Full detail in `docs/GITHUB-MIGRATION-REPORT.md` (that report file was later removed in the 2026-12-31 consolidation; the migration record now lives in this document's dated sections and git history — see also line ~140's contemporary note that it was never produced in the form §0 describes).
 
 Authentication resolved into two separate mechanisms, which is why the earlier block cleared
 without the connector:
@@ -408,4 +440,13 @@ authorization was touched.
    are tracked, partially tracked, or excluded.
 3. Authorize SHA pinning of the four workflows' actions before activation.
 4. Decide whether to clean the 4 residual sandbox processes.
-5. Confirm licensing remains MIT for original Conductor code (no new license introduced).
+5. Confirm licensing remains all-rights-reserved for original Conductor code (no new license introduced).
+
+
+---
+
+## Addendum — 2026-12-28 (license cleanup + regression activation)
+
+- Licensing: root `LICENSE` added for original Conductor code (Copyright (c) 2026 Gcode79); `docs/licensing-and-provenance.md` corrected (ECC-derived config acknowledged; OpenCode and Node.js verified upstream). Superseded the same day by the operator-directed full purge to all-rights-reserved — see `docs/INTEGRITY-SUCCESSOR.md` addendum. `inventories/licensing/licensing-inventory.md` retained as the historical Beta 0.1 record, marked superseded.
+- Regression workflow: `push`/`pull_request` triggers enabled and the suite now runs through `scripts/run-contained.js` (portable Node --permission containment; windows-latest runs the direct in-process runner pending investigation of an instant contained-child exit (exit 7) there). Zero-spend properties unchanged (no secrets, read-only token, no installs, offline). `acceptance`, `integrity`, and `security` remain `workflow_dispatch` only pending separate review.
+- The r10 successor manifest remains a frozen historical record (see `docs/INTEGRITY-SUCCESSOR.md`); it was not regenerated.

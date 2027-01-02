@@ -1,0 +1,16 @@
+{
+  "model": "qwen3:4b",
+  "agent": "builder",
+  "codemode": false,
+  "exitCode": 0,
+  "killed": null,
+  "toolCalls": 0,
+  "tools": [],
+  "nativeExecution": false,
+  "codeModeUsed": false,
+  "jsonAsText": false,
+  "tokens": 4798,
+  "textTail": "<function-call>\n{\n  \"name\": \"opencode_models\",\n  \"arguments\": {\n    \"type\": \"chat\",\n    \"limit\": 5\n  }\n}\n</function-call>",
+  "workspace": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\native\\run-1798023178926\\qwen3_4b-builder\\workspace",
+  "rawTail": "t\":1798023338821,\"end\":1798023339541}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798023339544,\"sessionID\":\"ses_d5d7792e7ffe9cCHKqqHU3yAcP\",\"part\":{\"id\":\"prt_2a28ade18001uRt9oT0boTFKtG\",\"sessionID\":\"ses_d5d7792e7ffe9cCHKqqHU3yAcP\",\"messageID\":\"msg_2a28a19080014O4kQHYVqahyFm\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":2046,\"output\":2752,\"reasoning\":0,\"cache\":{\"read\":4,\"write\":0}}}}\r\n"
+}
