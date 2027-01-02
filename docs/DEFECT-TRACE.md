@@ -57,6 +57,7 @@ artifact.** Treatments are classified:
 | C3 | Omniroute `limit`-without-`output` → `ConfigInvalidError` (10 entries) | One-time repair script deletes incomplete limits, backs up original | `scripts/patch-kilo-omniroute-limits.js` | Mechanical |
 | C4 | MCP `openrouter` still `needs_auth` after C3 repair | Operator re-auth in a fresh Kilo session (Step 3) — outstanding | Runbook Step 3 | External (operator) |
 | C5 | Checker run from wrong cwd (`C:\Users\josho`) silently targets nothing | Commands pin `cd` to repo root; known-trap record | Runbook command blocks | Procedural |
+| C6 | Kilo-side conductor wiring (skill/agent files) presence rested on operator memory — config-check proved config *shape*, never that `wire-kilo --apply` output exists or is current | Wiring-inventory phase in `kilo-config-check.js`: every existing kilo config dir must hold the full generated asset set byte-identical (skills+instructions required in all modes; agents complete+fresh when present, skills-only mode reported); absent/stale/partial fails Step 2 closed (exit 3) naming the remedy | `kilo-config-check.js` `checkWiringInventory`; `test/kilo-config-check.test.js`; `wire-kilo.js` `buildWiringAssets` | Mechanical |
 
 ## D. Development-process traps observed this session
 

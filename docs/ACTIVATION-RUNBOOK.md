@@ -43,7 +43,10 @@ node scripts/iso/benchmark-execute.js --real-kilo
 node scripts/iso/premium-qualification-run.js --mission js-money-rounding --dry-run
 ```
 
-Acceptance: contained battery 0 failures; config-check clean;
+Acceptance: contained battery 0 failures; config-check clean
+(including the conductor wiring inventory: `CURRENT` — every kilo
+config dir byte-current vs `wire-kilo.js` generation; exit 3 with the
+remedy named if absent/stale/partial);
 `--real-kilo` drives the real `kilo.exe` through the adapter/evidence
 path against the loopback shim (no inference spend) and passes;
 dry-run negative control discriminates. Any failure here stops the
