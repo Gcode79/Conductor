@@ -981,3 +981,30 @@ honored; no reuse for the benchmark). Rationale: a benchmark attempt
 on a down provider burns ~30 min of PC time to re-learn the same
 503; the single-call proof probe answers the same question
 definitively (same endpoint/model/route) at minimal cost.
+
+## Health-probe outcome — gate bypassed, attempt 6 authorized directly
+
+The single r46 proof probe (2027-01-02; pricing `80daf5ea…` and
+financial `faaa942a…` refreshed first, registry `MATCH=true`) returned
+`CORRELATION_NO_AUDIT`, supervisor exit 9: the guest result ends at the
+kilo-run header, broker state empty, no audit line, $0.00, 0 dispatched
+calls — the probe's own supervisor correlation window closed the guest
+~80 s after sandbox-ready, before any request. **No provider contact
+occurred, so the probe answered nothing about provider health**
+(neither `CORRELATED` nor 503). The r46 supervisor path is frozen
+qualification infrastructure and is not surgically widened to repair a
+health gate. (The refresh also exposed PF10 fixture coupling to the
+evidence vintage — fixed test-only as trace A21.)
+
+Coordinator decision: the probe gate is **bypassed**. Benchmark Arm
+A's first dispatch is itself the definitive health probe — same
+endpoint/model/route, with A19 `detail` capture — at the cost of one
+runner run instead of a frozen-path repair cycle. Attempt 6 is
+authorized on the standing terms: pricing freshness gate at mint
+(`80daf5ea…` expires 1:08 AM HST Jan 3; ≥45 min validity else Step-4
+refresh first); fresh single-use mints (`bc0c1ff8…` probe authorization
+never reused — wait out `ACTIVE_EXISTS`); exactly one dispatch per arm
+back-to-back; two-part window guard before Arm B; $0.00 ceiling; no
+retries. A 503 on either arm is a measured attempt-6 outcome recorded
+verbatim (audit incl. `detail`, B6/A6, stream files); C-010 remains
+OPEN pending a provider recovery thereafter.

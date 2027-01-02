@@ -31,6 +31,17 @@ function writeRegistry(dir, mutate) {
   return p;
 }
 
+// PF10 reads the SHIPPED financial-control evidence via the registry
+// binding (there is no injection point), so fixture clocks must be
+// derived from that document's own retrieval window. Pinning absolute
+// 2027-01-01 dates broke on the 2027-01-02 Step-4 refresh (A21).
+function shippedFinancialWindow() {
+  const reg = JSON.parse(fs.readFileSync(registry.REGISTRY_PATH, 'utf8'));
+  const control = reg.routes[0].financialControl;
+  const doc = JSON.parse(fs.readFileSync(path.join(ROOT, control.evidenceArtifact), 'utf8'));
+  return { retrievedAt: doc.retrievedAt, maxAgeMs: doc.maxAgeMs, retrievedMs: Date.parse(doc.retrievedAt) };
+}
+
 // ---------------------------------------------------------------- registry
 
 test('r32: shipped qualification registry loads and is exact', () => {
@@ -209,15 +220,15 @@ test('r32: preflight passes every structural check for a fresh authorization', (
   const key = crypto.randomBytes(32);
   fs.writeFileSync(keyPath, key);
 
-  // Inside the refreshed 2027-01-01 evidence windows (pricing retrieved
-  // 2027-01-01T10:55:05.640Z +24h; financial-control evidence same instant
-  // +24h). A tmp pricing fixture carries the retrieval; the shipped repo
-  // pricing record is the stale 2026-12-24 capture.
-  const now = Date.parse('2027-01-01T11:00:00.000Z');
+  // Inside the shipped financial-control evidence window (derived from
+  // the shipped document itself, A21). A tmp pricing fixture carries the
+  // same retrieval instant; the shipped repo pricing record may lag.
+  const fin = shippedFinancialWindow();
+  const now = fin.retrievedMs + 300000;
   const pricingPath = path.join(dir, 'pricing.json');
   fs.writeFileSync(pricingPath, JSON.stringify({
     source: 'kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models',
-    retrievedAt: '2027-01-01T10:55:05.640Z',
+    retrievedAt: fin.retrievedAt,
     maxAgeMs: 86400000,
     models: [{ routeId: auth.ROUTE_ID, providerModelId: auth.PROVIDER_MODEL, inputPricePerMillion: 0, outputPricePerMillion: 0 }]
   }, null, 2));
@@ -266,16 +277,17 @@ test('preflight: expired financial-control evidence is a free pre-consume refusa
   const key = crypto.randomBytes(32);
   fs.writeFileSync(keyPath, key);
 
-  // Past the refreshed financial-control window (retrievedAt
-  // 2027-01-01T10:55:05.640Z + 86400000ms). Pricing here is freshly
-  // retrieved, so PF10 is the only failing check — the activation
-  // attempt-3 regression (expiry discovered at dispatch, after the
-  // authorization had been consumed).
-  const now = Date.parse('2027-01-02T10:56:00.000Z');
+  // Past the shipped financial-control window (derived from the shipped
+  // document itself, A21). Pricing here is freshly retrieved relative
+  // to the same fixture clock, so PF10 is the only failing check — the
+  // activation attempt-3 regression (expiry discovered at dispatch,
+  // after the authorization had been consumed).
+  const fin = shippedFinancialWindow();
+  const now = fin.retrievedMs + fin.maxAgeMs + 60000;
   const pricingPath = path.join(dir, 'pricing.json');
   fs.writeFileSync(pricingPath, JSON.stringify({
     source: 'kilo-catalog:GET https://ai-gateway.kilo.ai/api/v1/models',
-    retrievedAt: '2027-01-02T10:55:00.000Z',
+    retrievedAt: new Date(now - 60000).toISOString(),
     maxAgeMs: 86400000,
     models: [{ routeId: auth.ROUTE_ID, providerModelId: auth.PROVIDER_MODEL, inputPricePerMillion: 0, outputPricePerMillion: 0 }]
   }, null, 2));

@@ -215,6 +215,13 @@ financial controls, authorization, trust anchors).
   as a health probe under its own authorization — CORRELATED authorizes
   attempt 6 on standing terms; probe 503 parks C-010 with ≤daily re-probes.
   C-010 OPEN; both arms 8/100 at $0.00.
+- Probe outcome + attempt 6 authorized 2027-01-02: r46 health probe
+  `CORRELATION_NO_AUDIT` (supervisor closed guest ~80 s post-ready; zero
+  provider contact, $0.00) — probe gate bypassed by coordinator decision;
+  Arm A's dispatch is the definitive probe (A19 detail). PF10 vintage
+  coupling fixed as A21 (test-only; clocks derived from shipped evidence).
+  Attempt 6 on standing terms against fresh pricing `80daf5ea…` (expires
+  1:08 AM HST Jan 3; ≥45 min at mint else Step-4 refresh). C-010 OPEN.
 - Attempt 4 addendum 2027-01-02 (diagnosis over `2aeb20ee`): trace A19 —
   benchmark-broker audit lines dropped transport `detail`, so Arm A's
   `PROVIDER_FAILED` reason is not in the quoted record (fast ~1.7 s rejection,

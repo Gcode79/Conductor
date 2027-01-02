@@ -41,10 +41,12 @@ describe('anonymous qualification offline only', () => {
   it('refuses native dispatch without an eligible route', async () => {
     const req = q.initialRequest();
     // Deterministic clock inside the shipped financial-control evidence
-    // freshness window (retrievedAt + maxAgeMs); the real clock passed this
-    // window permanently once the fixture aged out. Window refreshed
-    // 2027-01-01 (retrievedAt 2027-01-01T10:55:05.640Z, +24h).
-    const freshNow = Date.parse('2027-01-01T11:00:00.000Z');
+    // freshness window, derived from the shipped document itself via the
+    // registry binding (A21: pinning absolute dates broke on refresh).
+    const registry0 = require('../src/harness/qualification-route-registry');
+    const regDoc = JSON.parse(fs.readFileSync(registry0.REGISTRY_PATH, 'utf8'));
+    const finDoc = JSON.parse(fs.readFileSync(path.join(root, regDoc.routes[0].financialControl.evidenceArtifact), 'utf8'));
+    const freshNow = Date.parse(finDoc.retrievedAt) + 300000;
     assert.equal(q.preflight(req, { nowMs: freshNow }).code, 'FINANCIAL_CONTROL_ESTABLISHED');
     const registry = require('../src/harness/qualification-route-registry');
     const loaded = registry.loadQualificationRegistry();
