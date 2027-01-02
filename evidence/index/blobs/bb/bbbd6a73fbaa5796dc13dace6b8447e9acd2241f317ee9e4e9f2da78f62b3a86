@@ -1,0 +1,123 @@
+{
+  "generatedAt": "2026-12-23T06:06:56.050Z",
+  "method": "static `opencode --standalone debug config` differential; no inference or network dispatch",
+  "target": "ollama-local/llama3.2:3b",
+  "results": [
+    {
+      "stage": "stage1-permissions",
+      "addedSurfaces": [
+        "permissions"
+      ],
+      "exitCode": 0,
+      "parsed": true,
+      "configPath": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage1-permissions\\.config\\opencode\\opencode.json",
+      "providerIds": [
+        "omniroute",
+        "ollama-local"
+      ],
+      "ollamaLocalPresent": true,
+      "ollamaLocalBaseURLHost": "http://127.0.0.1:11434/v1",
+      "hasLlama32": true,
+      "defaultModel": "omniroute/openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "stderrFirstLine": ""
+    },
+    {
+      "stage": "stage2-mcp",
+      "addedSurfaces": [
+        "permissions",
+        "mcp"
+      ],
+      "exitCode": 0,
+      "parsed": true,
+      "configPath": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage2-mcp\\.config\\opencode\\opencode.json",
+      "providerIds": [
+        "omniroute",
+        "ollama-local"
+      ],
+      "ollamaLocalPresent": true,
+      "ollamaLocalBaseURLHost": "http://127.0.0.1:11434/v1",
+      "hasLlama32": true,
+      "defaultModel": "omniroute/openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "stderrFirstLine": ""
+    },
+    {
+      "stage": "stage3-provider",
+      "addedSurfaces": [
+        "permissions",
+        "mcp",
+        "providers"
+      ],
+      "exitCode": 0,
+      "parsed": true,
+      "configPath": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage3-provider\\.config\\opencode\\opencode.json",
+      "providerIds": [
+        "omniroute",
+        "ollama-local",
+        "openrouter-free"
+      ],
+      "ollamaLocalPresent": true,
+      "ollamaLocalBaseURLHost": "http://127.0.0.1:11434/v1",
+      "hasLlama32": true,
+      "defaultModel": "omniroute/openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "stderrFirstLine": ""
+    },
+    {
+      "stage": "stage4-model-default",
+      "addedSurfaces": [
+        "permissions",
+        "mcp",
+        "providers",
+        "model",
+        "small_model",
+        "compaction",
+        "watcher",
+        "lsp"
+      ],
+      "exitCode": 0,
+      "parsed": true,
+      "configPath": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage4-model-default\\.config\\opencode\\opencode.json",
+      "providerIds": [
+        "omniroute",
+        "ollama-local",
+        "openrouter-free"
+      ],
+      "ollamaLocalPresent": true,
+      "ollamaLocalBaseURLHost": "http://127.0.0.1:11434/v1",
+      "hasLlama32": true,
+      "defaultModel": "omniroute/gemini/gemini-3.1-flash-lite",
+      "stderrFirstLine": ""
+    },
+    {
+      "stage": "stage5-all-surfaces",
+      "addedSurfaces": [
+        "permissions",
+        "mcp",
+        "providers",
+        "model",
+        "small_model",
+        "compaction",
+        "watcher",
+        "lsp",
+        "policies",
+        "plugin",
+        "skills",
+        "instructions",
+        "agents",
+        "default_agent"
+      ],
+      "exitCode": 0,
+      "parsed": true,
+      "configPath": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage5-all-surfaces\\.config\\opencode\\opencode.json",
+      "providerIds": [
+        "omniroute",
+        "ollama-local",
+        "openrouter-free"
+      ],
+      "ollamaLocalPresent": true,
+      "ollamaLocalBaseURLHost": "http://127.0.0.1:11434/v1",
+      "hasLlama32": true,
+      "defaultModel": "omniroute/gemini/gemini-3.1-flash-lite",
+      "stderrFirstLine": ""
+    }
+  ]
+}

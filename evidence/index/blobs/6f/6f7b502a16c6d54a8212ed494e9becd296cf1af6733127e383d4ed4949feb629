@@ -1,0 +1,8 @@
+{
+  "reconstruction": "B-recon under session-state/iso/B-recon",
+  "stage4_instructions": "see output",
+  "stage1_note": "instructions not applied due to property absence - corrected in stage4",
+  "stage3_skills_plugin": "ok",
+  "stage0": "ok",
+  "stage2_agents": "ok"
+}

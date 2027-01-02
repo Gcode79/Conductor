@@ -1,0 +1,16 @@
+{
+  "model": "llama3.2:3b",
+  "agent": "builder",
+  "codemode": false,
+  "exitCode": 0,
+  "killed": null,
+  "toolCalls": 0,
+  "tools": [],
+  "nativeExecution": false,
+  "codeModeUsed": false,
+  "jsonAsText": false,
+  "tokens": 2238,
+  "textTail": " mentions the following relevant files and important context:\n\n* Stripe API versions\n* Cloudflare Workers best practices\n* Wrangler CLI commands\n\nIf you'd like to provide more information or context about what the user wants to achieve, I can try to provide more specific guidance or recommendations.",
+  "workspace": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\native\\run-1798023037929\\llama3.2_3b-builder\\workspace",
+  "rawTail": "rt\":1798023054110,\"end\":1798023056676}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798023056680,\"sessionID\":\"ses_d5d79b91affedgmpAqPmcizyNA\",\"part\":{\"id\":\"prt_2a2868d28001SR6kDbIPaMvZau\",\"sessionID\":\"ses_d5d79b91affedgmpAqPmcizyNA\",\"messageID\":\"msg_2a2867ebf001aSKVc503wIG6k1\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":2046,\"output\":192,\"reasoning\":0,\"cache\":{\"read\":4,\"write\":0}}}}\r\n"
+}

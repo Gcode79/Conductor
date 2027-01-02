@@ -1,0 +1,19 @@
+{
+  "params": "default (temperature default, keepalive 30s during checks)",
+  "architecture": "llama",
+  "error": null,
+  "eccConfigUnchanged": false,
+  "finalText": "It appears that the conversation has been checkpointed, indicating that a conversation has been paused and the current state needs to be noted before resuming. ",
+  "omnirouteStatus": "ok",
+  "toolUseExecuted": false,
+  "effectiveContextConfigured": 8192,
+  "toolExit": null,
+  "digestId": "",
+  "model": "llama3.2:3b",
+  "quantization": "Q4_K_M",
+  "contextModel": 131072,
+  "toolName": null,
+  "toolUseAt32k": true,
+  "toolProbeConclusion": "actual tool execution demonstrated at 32k effective context",
+  "notes": "ECC config hash differs from the pre-MCP baseline because of the authorized OmniRoute MCP enable (backup opencode.json.bak-mcpon-20261222-005947); no other change."
+}

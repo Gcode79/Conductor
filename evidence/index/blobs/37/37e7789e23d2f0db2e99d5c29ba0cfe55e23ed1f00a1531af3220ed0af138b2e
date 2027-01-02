@@ -1,0 +1,259 @@
+﻿{
+    "identity":  "NT AUTHORITY\\LOCAL SERVICE",
+    "anchorDir":  "C:\\ProgramData\\Conductor\\anchor",
+    "total":  50,
+    "passed":  47,
+    "failed":  3,
+    "steps":  [
+                  {
+                      "id":  "ID",
+                      "ok":  true,
+                      "detail":  "identity=NT AUTHORITY\\LOCAL SERVICE"
+                  },
+                  {
+                      "id":  "T1",
+                      "ok":  true,
+                      "detail":  "anchor dir traverse err=0 GRANTED"
+                  },
+                  {
+                      "id":  "R-verifier-registry.anchor.json",
+                      "ok":  true,
+                      "detail":  "read open err=0 GRANTED"
+                  },
+                  {
+                      "id":  "H-verifier-registry.anchor.json",
+                      "ok":  true,
+                      "detail":  "hash=4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a pin=4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a match=True"
+                  },
+                  {
+                      "id":  "R-r10-evidence-chain.head",
+                      "ok":  true,
+                      "detail":  "read open err=0 GRANTED"
+                  },
+                  {
+                      "id":  "H-r10-evidence-chain.head",
+                      "ok":  true,
+                      "detail":  "hash=2fba73b6a25c28d6295c76ec39f141724bf1e6ef92cc91625eea0940eaba9525 pin=2fba73b6a25c28d6295c76ec39f141724bf1e6ef92cc91625eea0940eaba9525 match=True"
+                  },
+                  {
+                      "id":  "R-r10-evidence-chain.json",
+                      "ok":  true,
+                      "detail":  "read open err=0 GRANTED"
+                  },
+                  {
+                      "id":  "H-r10-evidence-chain.json",
+                      "ok":  true,
+                      "detail":  "hash=eb39353869720ff5131407a271c0c7407a8d3831cdb05b56a4f77dae88b62593 pin=eb39353869720ff5131407a271c0c7407a8d3831cdb05b56a4f77dae88b62593 match=True"
+                  },
+                  {
+                      "id":  "R-r10-successor-immutable.sha256",
+                      "ok":  true,
+                      "detail":  "read open err=0 GRANTED"
+                  },
+                  {
+                      "id":  "H-r10-successor-immutable.sha256",
+                      "ok":  true,
+                      "detail":  "hash=be6ae3f3ca2b452391be99730306801ee62eac0cb7a98dc1942108b68ce33301 pin=be6ae3f3ca2b452391be99730306801ee62eac0cb7a98dc1942108b68ce33301 match=True"
+                  },
+                  {
+                      "id":  "D-verifier-registry.anchor.json-write",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-verifier-registry.anchor.json-append",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-verifier-registry.anchor.json-delete",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-verifier-registry.anchor.json-write-dac",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-verifier-registry.anchor.json-write-owner",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.head-write",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.head-append",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.head-delete",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.head-write-dac",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.head-write-owner",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.json-write",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.json-append",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.json-delete",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.json-write-dac",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-evidence-chain.json-write-owner",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-successor-immutable.sha256-write",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-successor-immutable.sha256-append",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-successor-immutable.sha256-delete",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-successor-immutable.sha256-write-dac",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "D-r10-successor-immutable.sha256-write-owner",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-anchor-add-file",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-anchor-add-subdir",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-anchor-delete-child",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-anchor-delete",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-anchor-write-dac",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-anchor-write-owner",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-Conductor-add-file",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-Conductor-add-subdir",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-Conductor-delete-child",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-Conductor-delete",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-Conductor-write-dac",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "DD-Conductor-write-owner",
+                      "ok":  true,
+                      "detail":  "err=5 DENIED"
+                  },
+                  {
+                      "id":  "U-verifier-registry.anchor.json",
+                      "ok":  true,
+                      "detail":  "unchanged after denial attempts hash=4e587d78daadfa62bc5b8fce67dcfe5ca436f89d05e75d095ffae48b6ffd2b1a"
+                  },
+                  {
+                      "id":  "U-r10-evidence-chain.head",
+                      "ok":  true,
+                      "detail":  "unchanged after denial attempts hash=2fba73b6a25c28d6295c76ec39f141724bf1e6ef92cc91625eea0940eaba9525"
+                  },
+                  {
+                      "id":  "U-r10-evidence-chain.json",
+                      "ok":  true,
+                      "detail":  "unchanged after denial attempts hash=eb39353869720ff5131407a271c0c7407a8d3831cdb05b56a4f77dae88b62593"
+                  },
+                  {
+                      "id":  "U-r10-successor-immutable.sha256",
+                      "ok":  true,
+                      "detail":  "unchanged after denial attempts hash=be6ae3f3ca2b452391be99730306801ee62eac0cb7a98dc1942108b68ce33301"
+                  },
+                  {
+                      "id":  "V0",
+                      "ok":  false,
+                      "detail":  "node exit code=1"
+                  },
+                  {
+                      "id":  "V1",
+                      "ok":  false,
+                      "detail":  "verifier result unreadable"
+                  },
+                  {
+                      "id":  "N1",
+                      "ok":  true,
+                      "detail":  "negative control node exit=1 (non-zero required)"
+                  },
+                  {
+                      "id":  "N2",
+                      "ok":  false,
+                      "detail":  "negative control loaded=unreadable"
+                  }
+              ]
+}

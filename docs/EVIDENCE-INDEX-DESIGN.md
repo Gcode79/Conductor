@@ -252,3 +252,18 @@ read-only measurement):**
   (e.g. the config-check canary output the checker itself wrote);
   nothing was published into `evidence/`. Publication (P2) remains
   gated on a separate operator decision.
+
+- **P2 publication (2027-01-02, Step 6 GO):** store published in-repo at
+  `evidence/index/` — decisions: (a) in-repo store, (b) scope `evidence/`
+  only, (c) store-root `CURRENT` pointer (pointer-last: blobs → index →
+  `CURRENT`). Generated read-only over the tracked tree (store excluded
+  from scan) bound to source commit `38f2c3d5…` / tree `3a62b990…`:
+  digest `493b4386612e2681e2b246f5abab8a6307b590da949c3886992c4e864295d509`,
+  378 entries / 352 blobs / 103,206 index bytes; verify (with tree
+  equivalence) `ok:true`, exit 0. Store is byte-pinned in git
+  (`evidence/index/** -text` in `.gitattributes` — no EOL normalization can
+  corrupt blob bytes). CI verify mode: regression workflow `syntax` job
+  runs `verify --root evidence --store evidence/index` on clean checkouts,
+  so evidence changes without republication fail CI tree equivalence.
+  Republication = re-run `generate` (additive: new index file, pointer
+  flip; old indexes/blobs retained). P3 remains gated separately.

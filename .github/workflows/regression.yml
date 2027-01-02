@@ -123,6 +123,12 @@ jobs:
         with:
           node-version: "26"
 
+      - name: Verify evidence index store (C-082 P2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/iso/evidence-index.js verify --allow-real-root --root evidence --store evidence/index
+
       - name: node --check every source file
         shell: bash
         run: |

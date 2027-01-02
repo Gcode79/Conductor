@@ -1,0 +1,38 @@
+{
+  "kilo": "7.11.2",
+  "profile": "config\\kilo\\conductor.kilo.jsonc",
+  "configCheck": {
+    "exitCode": 0,
+    "accepted": true,
+    "output": "No config warnings."
+  },
+  "resolvedSkillsPaths": [
+    "C:\\Users\\josho\\Conductor\\Beta-0.2A\\config\\kilo-skills"
+  ],
+  "discoveredSkillCount": 7,
+  "discoveredNames": [
+    "agent-eval",
+    "agent-harness-construction",
+    "agent-introspection-debugging",
+    "e2e-testing",
+    "kilo-config",
+    "security-review",
+    "tdd-workflow"
+  ],
+  "expectedNames": [
+    "agent-eval",
+    "agent-harness-construction",
+    "agent-introspection-debugging",
+    "e2e-testing",
+    "security-review",
+    "tdd-workflow"
+  ],
+  "namesMatch": false,
+  "allFromSubset": false,
+  "catalogChars": 1873,
+  "productionSha256Before": "867b97ceb88df9736fedd1b4b36ebdc7ca84d8c80d94747c348d257d3c33ed17",
+  "productionSha256After": "867b97ceb88df9736fedd1b4b36ebdc7ca84d8c80d94747c348d257d3c33ed17",
+  "productionUntouched": true,
+  "isolatedHome": "session-state\\iso\\kilo-subset\\run-1798029180161",
+  "pass": false
+}

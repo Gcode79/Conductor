@@ -1,0 +1,69 @@
+C C-T4-implementation-trial1-1797957553891-7511: rejected calls=3
+Γû╢ benchmark entry point (offline subprocess fixture)
+  Γ£û C: Conductor-controlled dispatch through the real entry point (105.7742ms)
+A A-T4-implementation-trial2-1797957553998-f19e: exit=0 killed=no
+B B-T4-implementation-trial2-1797957554035-5d32: exit=0 killed=no
+  Γ£ö A and B: direct execution preserves raw evidence (68.6438ms)
+C C-T4-implementation-trial3-1797957554067-22ca: rejected calls=3
+  Γ£û delayed completion is awaited (166.5525ms)
+C C-T4-implementation-trial4-1797957554234-b724: failed calls=2
+  Γ£ö process failure is classified, not accepted (61.3945ms)
+C C-T4-implementation-trial5-1797957554296-14e3: failed calls=1
+  Γ£ö malformed accounting is refused (no step_finish cost) (49.0294ms)
+A A-T4-implementation-trial6-1797957554346-46a7: exit=null killed=absolute deadline exceeded (80ms)
+  Γ£ö trial-wide deadline kills a hanging process (120.6693ms)
+A A-T4-implementation-trial7-1797957554466-8864: exit=0 killed=budget exceeded mid-stream: tokens: 1800000 > 1000
+  Γ£ö mid-stream token budget kills the process (31.4769ms)
+A A-T4-implementation-trial8-1797957554498-3058: exit=0 killed=non-zero cost observed (0.01) - paid fallback refused
+  Γ£ö observed non-zero cost kills the process (31.8403ms)
+A A-T4-implementation-trial9-1797957554530-83cc: exit=null killed=spawn error: ENOENT opencode
+  Γ£ö spawn error is reported as a failed trial, not a crash (47.8953ms)
+C C-T4-implementation-trial10-1797957554578-6548: rejected calls=9
+  Γ£ö unsupported acceptance claim (silent reviewer) is not accepted (228.3319ms)
+live inference is gated: pass --live-approved only after isolation, adapter behavior and zero-cost safeguards are verified
+refusing: openrouter/unknown is not in the verified zero-cost allowlist
+  Γ£ö refuses without live approval and for unlisted models (2.4986ms)
+Γ£û benchmark entry point (offline subprocess fixture) (919.0031ms)
+Γä╣ tests 11
+Γä╣ suites 1
+Γä╣ pass 9
+Γä╣ fail 2
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 925.8386
+
+Γ£û failing tests:
+
+test at test\bench-entry.test.js:17:3
+Γ£û C: Conductor-controlled dispatch through the real entry point (105.7742ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\bench-entry.test.js:24:12)
+      at async Test.run (node:internal/test_runner/test:1453:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\bench-entry.test.js:46:3
+Γ£û delayed completion is awaited (166.5525ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\bench-entry.test.js:53:12)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

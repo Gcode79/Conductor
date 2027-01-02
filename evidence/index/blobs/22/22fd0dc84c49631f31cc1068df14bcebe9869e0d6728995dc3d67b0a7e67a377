@@ -1,0 +1,76 @@
+[
+  {
+    "type": "document",
+    "path": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\C\\.config\\opencode\\opencode.json",
+    "info": {
+      "$schema": "https://opencode.ai/config.json",
+      "model": {
+        "providerID": "omniroute",
+        "model": "openrouter/nvidia/nemotron-3.5-super-vl:free"
+      },
+      "permissions": [
+        {
+          "action": "tool.use",
+          "resource": "bash:rm -rf *",
+          "effect": "ask"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:git push *",
+          "effect": "ask"
+        }
+      ],
+      "policies": [
+        {
+          "action": "provider.use",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "provider.use",
+          "resource": "omniroute",
+          "effect": "allow"
+        }
+      ],
+      "instructions": [
+        "C:/Users/josho/Conductor/Beta-0.2A/README.md",
+        "C:/Users/josho/Conductor/Beta-0.2A/docs/architecture.md",
+        "C:/Users/josho/Conductor/Beta-0.2A/docs/CONTRACT-RECONCILIATION.md"
+      ],
+      "providers": {
+        "omniroute": {
+          "name": "OmniRoute",
+          "package": "@ai-sdk/openai-compatible",
+          "settings": {
+            "baseURL": "http://localhost:20128/v1",
+            "apiKey": "***"
+          },
+          "models": {
+            "openrouter/nvidia/nemotron-3.5-super-vl:free": {
+              "name": "NVIDIA: Nemotron 3.5 Super VL (free)"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "directory",
+    "path": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\C\\.config\\opencode"
+  },
+  {
+    "type": "document",
+    "path": "C:\\Users\\josho\\.opencode\\opencode.json",
+    "info": {
+      "$schema": "https://opencode.ai/config.json",
+      "plugins": [
+        "@dietrichgebert/ponytail"
+      ]
+    }
+  },
+  {
+    "type": "directory",
+    "path": "C:\\Users\\josho\\.opencode"
+  }
+]
+

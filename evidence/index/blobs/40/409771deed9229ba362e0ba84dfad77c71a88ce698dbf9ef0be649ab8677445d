@@ -1,0 +1,35 @@
+Γ£ö clamp stays within range (0.5672ms)
+Γ£û clamp exact max boundary (0.6822ms)
+Γ£ö clamp above max (0.0609ms)
+Γä╣ tests 3
+Γä╣ suites 0
+Γä╣ pass 2
+Γä╣ fail 1
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 96.2652
+
+Γ£û failing tests:
+
+test at test\clamp.test.js:6:1
+Γ£û clamp exact max boundary (0.6822ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 10
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\evidence\local-qualification\ws-llama3-2-3b\test\clamp.test.js:6:49)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1018:18)
+      at Test.postRun (node:internal/test_runner/test:1588:19)
+      at Test.run (node:internal/test_runner/test:1511:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 10,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+

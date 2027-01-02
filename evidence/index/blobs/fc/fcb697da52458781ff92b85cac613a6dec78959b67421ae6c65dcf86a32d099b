@@ -1,0 +1,16 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "agent": "builder",
+  "codemode": false,
+  "exitCode": 0,
+  "killed": null,
+  "toolCalls": 0,
+  "tools": [],
+  "nativeExecution": false,
+  "codeModeUsed": false,
+  "jsonAsText": true,
+  "tokens": 1444,
+  "textTail": "{\"name\": \"shell\", \"arguments\": {\"command\": \"echo Task executed successfully.\"}}",
+  "workspace": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\native\\run-1798022768563\\qwen2.5_coder_7b-builder\\workspace",
+  "rawTail": "art\":1798022772513,\"end\":1798022773182}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798022773187,\"sessionID\":\"ses_d5d7dd5f4ffexcr63b9TvkLD4i\",\"part\":{\"id\":\"prt_2a28239c3001OsN3ulR0rFWNVj\",\"sessionID\":\"ses_d5d7dd5f4ffexcr63b9TvkLD4i\",\"messageID\":\"msg_2a2822f5a0013L8Ludem7RK32C\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":1424,\"output\":20,\"reasoning\":0,\"cache\":{\"read\":4,\"write\":0}}}}\r\n"
+}

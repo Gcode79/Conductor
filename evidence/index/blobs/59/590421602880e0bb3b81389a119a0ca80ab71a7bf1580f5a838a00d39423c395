@@ -1,0 +1,83 @@
+{
+  "results": [
+    {
+      "agent": "code-reviewer",
+      "resolved": true,
+      "notFound": false,
+      "exitCode": 1,
+      "requests": 3,
+      "systemChars": 149264,
+      "systemHead": "You are a senior code reviewer ensuring high standards of code quality and security.\n\nWhen invoked:\n1. Run git diff to see recent changes\n2. Focus on modified files\n3. Begin review immediately\n\nReview checklist:\n- Code is simple and readabl",
+      "tools": [
+        "glob",
+        "grep",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "webfetch",
+        "websearch",
+        "execute"
+      ],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798021002399,\"sessionID\":\"ses_d5d98d2c1ffeYwMgwCf61jgQWJ\",\"error\":{\"type\":\"compaction.failed\",\"message\":\"Compaction summary did not match the required template\"}} "
+    },
+    {
+      "agent": "planner",
+      "resolved": true,
+      "notFound": false,
+      "exitCode": 1,
+      "requests": 3,
+      "systemChars": 149384,
+      "systemHead": "You are an expert planning specialist focused on creating comprehensive, actionable implementation plans.\n\n## Your Role\n\n- Analyze requirements and create detailed implementation plans\n- Break down complex features into manageable steps\n- I",
+      "tools": [
+        "glob",
+        "grep",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "webfetch",
+        "websearch",
+        "execute"
+      ],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798021005018,\"sessionID\":\"ses_d5d98c7ccffet6o9s5nMw539nF\",\"error\":{\"type\":\"compaction.failed\",\"message\":\"Compaction summary did not match the required template\"}} "
+    },
+    {
+      "agent": "build",
+      "resolved": true,
+      "notFound": false,
+      "exitCode": 1,
+      "requests": 3,
+      "systemChars": 148677,
+      "systemHead": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harnes",
+      "tools": [
+        "edit",
+        "glob",
+        "grep",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "webfetch",
+        "websearch",
+        "write",
+        "execute"
+      ],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798021007609,\"sessionID\":\"ses_d5d98bda0ffeNdJclHTf2LqIfI\",\"error\":{\"type\":\"compaction.failed\",\"message\":\"Compaction summary did not match the required template\"}} "
+    },
+    {
+      "agent": "conductor-nonexistent-agent",
+      "resolved": false,
+      "notFound": true,
+      "exitCode": 1,
+      "requests": 0,
+      "systemChars": 0,
+      "systemHead": "",
+      "tools": [],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798021010109,\"sessionID\":\"ses_d5d98b3c9ffea7I2chpL0yLtBl\",\"error\":{\"type\":\"unknown\",\"message\":\"Agent not found: \\\"conductor-nonexistent-agent\\\"\"}} "
+    }
+  ]
+}

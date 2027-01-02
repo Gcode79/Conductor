@@ -1,0 +1,6 @@
+{"seq":1,"ev":{"type":"run_created"},"prevHash":"GENESIS","eventHash":"9f6cecc66e57acd3790be7e628be6976af32943369c6e16a20ad37f589c8a49b"}
+{"seq":2,"ev":{"type":"step_started","stepId":"s1"},"prevHash":"9f6cecc66e57acd3790be7e628be6976af32943369c6e16a20ad37f589c8a49b","eventHash":"a8f8413bb70404dfe3bd10ea855e396316315f48eca76f2390eba7070e2fe46f"}
+{"seq":3,"ev":{"type":"step_interrupted","stepId":"s1"},"prevHash":"a8f8413bb70404dfe3bd10ea855e396316315f48eca76f2390eba7070e2fe46f","eventHash":"5d644988add4c9f76109e3588d5802c049cd68f97123d0cc31ac8360567d36ef"}
+{"seq":4,"ev":{"type":"step_started","stepId":"s1"},"prevHash":"5d644988add4c9f76109e3588d5802c049cd68f97123d0cc31ac8360567d36ef","eventHash":"9b879f85d3ecd5b2142ca5f82b49b18826f9a2879b283a92982e55e302548f1c"}
+{"seq":5,"ev":{"type":"step_succeeded","stepId":"s1"},"prevHash":"9b879f85d3ecd5b2142ca5f82b49b18826f9a2879b283a92982e55e302548f1c","eventHash":"e7cf0855a979e9aa5cfca6e40a0932999ad3e691426f84a3a0f0698c2290eec3"}
+{"seq":6,"ev":{"type":"run_finished","outcome":"accepted"},"prevHash":"e7cf0855a979e9aa5cfca6e40a0932999ad3e691426f84a3a0f0698c2290eec3","eventHash":"2560ff3e25aca5543a45697012a16da8cde8c77a5b8a6cd8f47836b1ebab5acd"}

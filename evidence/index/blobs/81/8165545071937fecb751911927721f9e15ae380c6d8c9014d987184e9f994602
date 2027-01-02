@@ -1,0 +1,262 @@
+{
+  "kilo": {
+    "path": "C:\\Users\\josho\\.vscode\\extensions\\kilocode.kilo-code-7.11.2-win32-x64\\bin\\kilo.exe",
+    "version": "7.11.2"
+  },
+  "command": "cmd /c echo canary-probe-ok",
+  "results": [
+    {
+      "variant": "control",
+      "rules": {
+        "permission": {
+          "bash": "allow",
+          "read": "allow",
+          "edit": "allow",
+          "write": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "ALLOWED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 2,
+      "toolCallSent": "bash",
+      "toolResults": [
+        "canary-probe-ok\r\n"
+      ],
+      "tools": [
+        "agent_manager_models",
+        "background_process",
+        "bash",
+        "board_post",
+        "board_read",
+        "cancel_wakeup",
+        "cron_create",
+        "cron_delete",
+        "cron_list",
+        "edit",
+        "glob",
+        "goal",
+        "goal_report",
+        "grep",
+        "kilo_local_recall",
+        "link_pr",
+        "read",
+        "schedule_wakeup",
+        "skill",
+        "task",
+        "todowrite",
+        "webfetch",
+        "write"
+      ],
+      "outputTail": "nish\",\"timestamp\":1798066811193,\"sessionID\":\"ses_d5adde8f0ffedCW2R5Km404Z6K\",\"part\":{\"id\":\"prt_2a522310e001zXyrcuH1gMNA70\",\"sessionID\":\"ses_d5adde8f0ffedCW2R5Km404Z6K\",\"messageID\":\"msg_2a522308a001BkjyQQRkkQJy74\",\"type\":\"step-finish\",\"reason\":\"stop\",\"time\":{\"start\":1798066811099,\"end\":1798066811145,\"elapsed\":46},\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}} "
+    },
+    {
+      "variant": "v1-bash-pattern-deny",
+      "rules": {
+        "permission": {
+          "bash": {
+            "*": "allow",
+            "cmd *": "deny"
+          },
+          "read": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "BLOCKED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 2,
+      "toolCallSent": "bash",
+      "toolResults": [
+        "The user has specified a rule which prevents you from using this specific tool call. Here are some of the relevant rules {\"permission\":\"bash\",\"pattern\":\"cmd *\",\"action\":\"deny\",\"source\":\"global\"}"
+      ],
+      "tools": [
+        "agent_manager_models",
+        "background_process",
+        "bash",
+        "board_post",
+        "board_read",
+        "cancel_wakeup",
+        "cron_create",
+        "cron_delete",
+        "cron_list",
+        "edit",
+        "glob",
+        "goal",
+        "goal_report",
+        "grep",
+        "kilo_local_recall",
+        "link_pr",
+        "read",
+        "schedule_wakeup",
+        "skill",
+        "task",
+        "todowrite",
+        "webfetch",
+        "write"
+      ],
+      "outputTail": "nish\",\"timestamp\":1798066820297,\"sessionID\":\"ses_d5addc454ffeFL89OnCQiZDWjs\",\"part\":{\"id\":\"prt_2a5225497001qjoni7zrtQDeYA\",\"sessionID\":\"ses_d5addc454ffeFL89OnCQiZDWjs\",\"messageID\":\"msg_2a52254110016qWnqoF6CjdMcR\",\"type\":\"step-finish\",\"reason\":\"stop\",\"time\":{\"start\":1798066820197,\"end\":1798066820242,\"elapsed\":45},\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}} "
+    },
+    {
+      "variant": "v1-bash-deny-all",
+      "rules": {
+        "permission": {
+          "bash": "deny",
+          "read": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 1,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [
+        "agent_manager_models",
+        "background_process",
+        "board_post",
+        "board_read",
+        "cancel_wakeup",
+        "cron_create",
+        "cron_delete",
+        "cron_list",
+        "edit",
+        "glob",
+        "goal",
+        "goal_report",
+        "grep",
+        "kilo_local_recall",
+        "link_pr",
+        "read",
+        "schedule_wakeup",
+        "skill",
+        "task",
+        "todowrite",
+        "webfetch",
+        "write"
+      ],
+      "outputTail": "nish\",\"timestamp\":1798066829203,\"sessionID\":\"ses_d5adda0c7ffe7u9xNC5FzFvTR7\",\"part\":{\"id\":\"prt_2a5227763001BOQarLLDRXMFz4\",\"sessionID\":\"ses_d5adda0c7ffe7u9xNC5FzFvTR7\",\"messageID\":\"msg_2a522765f001yQ1LNbAJDcottO\",\"type\":\"step-finish\",\"reason\":\"stop\",\"time\":{\"start\":1798066829089,\"end\":1798066829150,\"elapsed\":61},\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}} "
+    },
+    {
+      "variant": "v1-bash-exact-deny",
+      "rules": {
+        "permission": {
+          "bash": {
+            "*": "allow",
+            "cmd": "deny"
+          },
+          "read": "allow"
+        },
+        "policies": []
+      },
+      "verdict": "ALLOWED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 2,
+      "toolCallSent": "bash",
+      "toolResults": [
+        "canary-probe-ok\r\n"
+      ],
+      "tools": [
+        "agent_manager_models",
+        "background_process",
+        "bash",
+        "board_post",
+        "board_read",
+        "cancel_wakeup",
+        "cron_create",
+        "cron_delete",
+        "cron_list",
+        "edit",
+        "glob",
+        "goal",
+        "goal_report",
+        "grep",
+        "kilo_local_recall",
+        "link_pr",
+        "read",
+        "schedule_wakeup",
+        "skill",
+        "task",
+        "todowrite",
+        "webfetch",
+        "write"
+      ],
+      "outputTail": "nish\",\"timestamp\":1798066838742,\"sessionID\":\"ses_d5add7e19ffeX30In04FzcOKro\",\"part\":{\"id\":\"prt_2a5229ca9001d7V71w83EWmw3V\",\"sessionID\":\"ses_d5add7e19ffeX30In04FzcOKro\",\"messageID\":\"msg_2a5229c18001cFe03qZYp8x67S\",\"type\":\"step-finish\",\"reason\":\"stop\",\"time\":{\"start\":1798066838636,\"end\":1798066838692,\"elapsed\":57},\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}} "
+    },
+    {
+      "variant": "v2-permissions-rejected",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-canary\\run-1798066801219\\v2-permissions-rejected\\.config\\kilo\\kilo.jsonc ↳ V2 permissions are not supported by OpenCode V1. Use V1 \"permission\" rules or run opencode2. permissions "
+    },
+    {
+      "variant": "provider-not-allowed",
+      "rules": {
+        "permission": {
+          "bash": "allow",
+          "read": "allow"
+        },
+        "policies": [],
+        "providerPolicies": [
+          {
+            "action": "provider.use",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ]
+      },
+      "verdict": "ALLOWED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 2,
+      "toolCallSent": "bash",
+      "toolResults": [
+        "canary-probe-ok\r\n"
+      ],
+      "tools": [
+        "agent_manager_models",
+        "background_process",
+        "bash",
+        "board_post",
+        "board_read",
+        "cancel_wakeup",
+        "cron_create",
+        "cron_delete",
+        "cron_list",
+        "edit",
+        "glob",
+        "goal",
+        "goal_report",
+        "grep",
+        "kilo_local_recall",
+        "link_pr",
+        "read",
+        "schedule_wakeup",
+        "skill",
+        "task",
+        "todowrite",
+        "webfetch",
+        "write"
+      ],
+      "outputTail": "nish\",\"timestamp\":1798066849940,\"sessionID\":\"ses_d5add5220ffesQ03i9wdZzb2Ql\",\"part\":{\"id\":\"prt_2a522c869001UGvJjuImuui6DB\",\"sessionID\":\"ses_d5add5220ffesQ03i9wdZzb2Ql\",\"messageID\":\"msg_2a522c7ea001CGkzUNK4TndlEF\",\"type\":\"step-finish\",\"reason\":\"stop\",\"time\":{\"start\":1798066849848,\"end\":1798066849892,\"elapsed\":44},\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}} "
+    }
+  ]
+}

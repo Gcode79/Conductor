@@ -1,0 +1,10 @@
+MANDATORY EVIDENCE MISSING: evidence/review/reviewer-findings-v2.md; evidence/review/final-review.md - packaging 
+refused
+At C:\Users\josho\Conductor\Beta-0.2A\scripts\package-evidence.ps1:31 char:17
++ ... $missing) { throw "MANDATORY EVIDENCE MISSING: $($missing -join '; ') ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (MANDATORY EVIDE...ckaging refused:String) [], RuntimeException
+    + FullyQualifiedErrorId : MANDATORY EVIDENCE MISSING: evidence/review/reviewer-findings-v2.md; evidence/review/fin 
+   al-review.md - packaging refused
+ 
+

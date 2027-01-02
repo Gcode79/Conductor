@@ -1,0 +1,23 @@
+status=200
+access-control-allow-headers: Authorization, Content-Type, Accept, X-KiloCode-OrganizationId, *
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, retry-after-ms, WWW-Authenticate, x-should-retry, x-request-id, request-id, x-kilo-resolved-model
+access-control-max-age: 86400
+age: 7
+cache-control: public, max-age=0
+content-type: application/json
+date: Thu, 24 Dec 2026 12:30:39 GMT
+etag: "923a36f41fed7bb543ef6b12bf61530dd0bc20a47e29a02ca08c15f33bc3c686"
+referrer-policy: no-referrer
+server: Vercel
+strict-transport-security: max-age=31536000; includeSubDomains
+vary: Authorization, x-vercel-ip-country
+x-content-type-options: nosniff
+x-matched-path: /api/v1/models
+x-vercel-cache: HIT
+x-vercel-id: pdx1::sfo1::2ww6k-1798115446736-833d98255ad9
+transfer-encoding: chunked
+retrievedAt=2026-12-24T12:30:36.809Z
+bytes=644042
+sha256=923a36f41fed7bb543ef6b12bf61530dd0bc20a47e29a02ca08c15f33bc3c686

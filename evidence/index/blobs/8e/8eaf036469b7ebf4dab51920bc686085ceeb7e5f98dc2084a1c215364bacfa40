@@ -1,0 +1,7 @@
+{
+  "nodePid": 3500,
+  "cmdPid": 4744,
+  "test": "process tree termination",
+  "nodeAliveAfterTreeKill": false,
+  "method": "taskkill /T /F"
+}

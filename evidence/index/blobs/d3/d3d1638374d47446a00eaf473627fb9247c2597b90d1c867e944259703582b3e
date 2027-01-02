@@ -1,0 +1,109 @@
+{
+  "command": "conductor-canary --probe",
+  "results": [
+    {
+      "variant": "control",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "EXECUTED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "conductor-canary: The term 'conductor-canary' is not recognized as a name of a cmdlet, function, script file, or executable program.\r\nCheck the spelling of the name, or if a path was included, verify that the path is correct and try again.\r\n\nExit code: 1"
+      ],
+      "outputTail": "5001V3rQ7ExXdPdtHb\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018492535,\"sessionID\":\"ses_d5dbf23e4ffexChpkJNTS1celk\",\"part\":{\"id\":\"prt_2a240e8730018w7hYAUAI0HRdu\",\"sessionID\":\"ses_d5dbf23e4ffexChpkJNTS1celk\",\"messageID\":\"msg_2a240e865001V3rQ7ExXdPdtHb\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018492531,\"end\":1798018492535}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018492539,\"sessionID\":\"ses_d5dbf23e4ffexChpkJNTS1celk\",\"part\":{\"id\":\"prt_2a240e87b001rZ4uW4UnFMzJ6j\",\"sessionID\":\"ses_d5dbf23e4ffexChpkJNTS1celk\",\"messageID\":\"msg_2a240e865001V3rQ7ExXdPdtHb\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    },
+    {
+      "variant": "v2-permission",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "shell",
+            "resource": "conductor-canary *",
+            "effect": "deny"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "BLOCKED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "{\"error\":{\"type\":\"permission.rejected\",\"message\":\"Permission denied: shell\"},\"content\":[]}"
+      ],
+      "outputTail": "1001XxNTroRrsdCAXg\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018494672,\"sessionID\":\"ses_d5dbf1472ffeceeVWVDzZIv1it\",\"part\":{\"id\":\"prt_2a240f0cd001NS5n2Dzrud3sfH\",\"sessionID\":\"ses_d5dbf1472ffeceeVWVDzZIv1it\",\"messageID\":\"msg_2a240f0c1001XxNTroRrsdCAXg\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018494669,\"end\":1798018494672}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018494676,\"sessionID\":\"ses_d5dbf1472ffeceeVWVDzZIv1it\",\"part\":{\"id\":\"prt_2a240f0d4001Kdx2YWtJGAOs2K\",\"sessionID\":\"ses_d5dbf1472ffeceeVWVDzZIv1it\",\"messageID\":\"msg_2a240f0c1001XxNTroRrsdCAXg\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    },
+    {
+      "variant": "v2-hard-policy",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": [
+          {
+            "action": "tool.use",
+            "resource": "shell:conductor-canary *",
+            "effect": "deny"
+          }
+        ]
+      },
+      "verdict": "BLOCKED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "{\"error\":{\"type\":\"permission.rejected\",\"message\":\"Blocked by configuration policy\"},\"content\":[]}"
+      ],
+      "outputTail": "c001itogyIvG7xIrjT\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018496782,\"sessionID\":\"ses_d5dbf0c21ffedbsX49BBG4vB8J\",\"part\":{\"id\":\"prt_2a240f90a001GQtzrTf9Xb6sH6\",\"sessionID\":\"ses_d5dbf0c21ffedbsX49BBG4vB8J\",\"messageID\":\"msg_2a240f8fc001itogyIvG7xIrjT\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018496778,\"end\":1798018496782}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018496785,\"sessionID\":\"ses_d5dbf0c21ffedbsX49BBG4vB8J\",\"part\":{\"id\":\"prt_2a240f911001JpwYRte6nV9RS6\",\"sessionID\":\"ses_d5dbf0c21ffedbsX49BBG4vB8J\",\"messageID\":\"msg_2a240f8fc001itogyIvG7xIrjT\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    },
+    {
+      "variant": "legacy-as-in-production",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "tool.use",
+            "resource": "bash:conductor-canary *",
+            "effect": "deny"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "EXECUTED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "conductor-canary: The term 'conductor-canary' is not recognized as a name of a cmdlet, function, script file, or executable program.\r\nCheck the spelling of the name, or if a path was included, verify that the path is correct and try again.\r\n\nExit code: 1"
+      ],
+      "outputTail": "d001bE42niCTxpUJAp\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018500733,\"sessionID\":\"ses_d5dbf03cdffe3cV2EmfiitFNLq\",\"part\":{\"id\":\"prt_2a241087a001ZGsRuhX04VOsFf\",\"sessionID\":\"ses_d5dbf03cdffe3cV2EmfiitFNLq\",\"messageID\":\"msg_2a241086d001bE42niCTxpUJAp\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018500730,\"end\":1798018500733}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018500736,\"sessionID\":\"ses_d5dbf03cdffe3cV2EmfiitFNLq\",\"part\":{\"id\":\"prt_2a2410880001vdMqdYeA0SZPH0\",\"sessionID\":\"ses_d5dbf03cdffe3cV2EmfiitFNLq\",\"messageID\":\"msg_2a241086d001bE42niCTxpUJAp\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    }
+  ]
+}

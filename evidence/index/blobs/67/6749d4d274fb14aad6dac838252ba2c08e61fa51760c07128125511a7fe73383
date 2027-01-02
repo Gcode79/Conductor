@@ -1,0 +1,27 @@
+{
+  "command": "conductor-canary --probe",
+  "results": [
+    {
+      "variant": "control",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "EXECUTED",
+      "exitCode": 0,
+      "timedOut": false,
+      "requests": 3,
+      "toolCallSent": "shell",
+      "toolResults": [
+        "conductor-canary: The term 'conductor-canary' is not recognized as a name of a cmdlet, function, script file, or executable program.\r\nCheck the spelling of the name, or if a path was included, verify that the path is correct and try again.\r\n\nExit code: 1"
+      ],
+      "outputTail": "3001E71AGcWLwHym6V\",\"type\":\"step-start\"}}\r\n{\"type\":\"text\",\"timestamp\":1798018483160,\"sessionID\":\"ses_d5dbf4f30ffeqlWPuIjGQUTZiq\",\"part\":{\"id\":\"prt_2a240c3d3001luBtxEyY1MRMU1\",\"sessionID\":\"ses_d5dbf4f30ffeqlWPuIjGQUTZiq\",\"messageID\":\"msg_2a240c3c3001E71AGcWLwHym6V\",\"type\":\"text\",\"text\":\"done\",\"time\":{\"start\":1798018483155,\"end\":1798018483160}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798018483164,\"sessionID\":\"ses_d5dbf4f30ffeqlWPuIjGQUTZiq\",\"part\":{\"id\":\"prt_2a240c3dc001hoqcpxnrVmOqmj\",\"sessionID\":\"ses_d5dbf4f30ffeqlWPuIjGQUTZiq\",\"messageID\":\"msg_2a240c3c3001E71AGcWLwHym6V\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}}\r\n"
+    }
+  ]
+}

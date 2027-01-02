@@ -1,0 +1,14 @@
+fixture: C:\Users\josho\Conductor\Beta-0.2A\session-state\iso\acl-fixture2\anchor-protected\fixture-anchor.json
+original hash: 1494d759fa0fd9e669c831e37a41af4f033d1054fb3a74cd0495938bdbaba11c
+
+ACL applied via icacls
+
+NEG1 write: PASS (denied)
+NEG2 delete file: PASS (denied)
+NEG3 delete dir: PASS (denied)
+NEG4 replace: PASS (denied)
+hash unchanged: True
+
+rollback applied via icacls
+POS write after rollback: PASS (writable again)
+fixture removed: True

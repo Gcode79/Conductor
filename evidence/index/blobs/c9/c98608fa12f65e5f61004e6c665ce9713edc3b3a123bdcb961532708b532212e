@@ -1,0 +1,147 @@
+# in-process suite: capability.test.js, evidence.test.js, intent.test.js, ledger.test.js, mock-adapter.test.js, policy.test.js, roles.test.js, runtime.test.js, scheduler.test.js
+Γû╢ capability registry (ORC-001 routing)
+  Γ£ö discovers registered descriptors deterministically (10.554ms)
+  Γ£ö selects relevant capabilities for a design intent and omits irrelevant ones (0.2857ms)
+  Γ£ö selects security capability for a security intent only (0.1038ms)
+  Γ£ö reports omitted capabilities with reasons (0.0916ms)
+  Γ£ö every selected capability declares its required roles and evidence contract (0.0963ms)
+  Γ£ö is deterministic for identical input (0.0937ms)
+  Γ£ö fails closed on empty intent (0.0732ms)
+Γ£ö capability registry (ORC-001 routing) (12.5939ms)
+Γû╢ evidence validation engine
+  Γ£ö accepts a complete, fresh, candidate-bound evidence set (0.7304ms)
+  Γ£ö rejects a completion claim with no evidence (unsupported claim) (0.1381ms)
+  Γ£ö rejects evidence whose content hash does not match its content (invalid evidence) (0.1791ms)
+  Γ£ö rejects evidence bound to a different candidate (ORC-003) (0.1695ms)
+  Γ£ö a successful exit code alone never satisfies a claim (ORC-002) (0.11ms)
+  Γ£ö detects contradictory artifacts for the same claim key (ORC-007) (0.1216ms)
+  Γ£ö ignores irrelevant artifacts (wrong claim key) - they do not count as evidence (0.1036ms)
+  Γ£ö independent acceptance: producer cannot approve its own deliverable (ORC-005) (0.1336ms)
+Γ£ö evidence validation engine (1.9517ms)
+Γû╢ intent classification and risk assessment
+  Γ£ö classifies a simple question with a minimal team (no hard-coded full team) (0.2648ms)
+  Γ£ö classifies implementation and requires Builder + Verifier (0.059ms)
+  Γ£ö classifies design with Scout + Architect + Reviewer but not Security (0.056ms)
+  Γ£ö classifies security work and requires Security + Verifier + Reviewer (0.0566ms)
+  Γ£ö flags high risk on production/credential signals (0.0507ms)
+  Γ£ö rejects destructive intents outright (0.0574ms)
+  Γ£ö is deterministic and always includes Conductor exactly once (0.1009ms)
+  Γ£ö escalates complexity for large-scope language (0.0503ms)
+Γ£ö intent classification and risk assessment (0.855ms)
+Γû╢ persistent task ledger
+  Γ£ö appends events and reconstructs state (9.2009ms)
+  Γ£ö verifies the hash chain and detects tampering (7.7463ms)
+  Γ£ö rejects unauthorized state transitions (7.6559ms)
+  Γ£ö prevents duplicate execution via idempotency keys (2.8469ms)
+  Γ£ö survives interruption: persisted state is recoverable without prior conversation (8.4038ms)
+  Γ£ö detects inconsistent state (running step with missing dependency record) (6.5345ms)
+  Γ£ö atomic write leaves either old or new content, never a partial file (4.0684ms)
+Γ£ö persistent task ledger (46.8404ms)
+Γû╢ deterministic mock execution adapter
+  Γ£ö declares all twelve required scenarios (0.1151ms)
+  Γ£ö success returns a completed structured result with valid artifacts (0.2865ms)
+  Γ£ö permission_denial returns denied status and no artifacts (0.0921ms)
+  Γ£ö interrupted_execution is reported, not silently completed (0.0485ms)
+  Γ£ö recoverable vs unrecoverable failures are distinguishable (0.0652ms)
+  Γ£ö missing_evidence returns claims with no artifacts; invalid_evidence returns wrong hash (0.1101ms)
+  Γ£ö resource_exhaustion reports budget_exceeded (0.0692ms)
+  Γ£ö dependency_failure reports failed with dependency reason (0.0824ms)
+  Γ£ö is fully deterministic: identical requests yield identical results (0.1137ms)
+  Γ£ö records every invocation for evidence integrity (0.1776ms)
+  Γ£ö defaults unknown steps to success deterministically (0.1009ms)
+Γ£ö deterministic mock execution adapter (1.5554ms)
+Γû╢ policy engine (deny-by-default)
+  Γ£ö allows a legitimate authorized operation (0.205ms)
+  Γ£ö denies undefined action by default (0.1043ms)
+  Γ£ö denies role exceeding its authority (0.053ms)
+  Γ£ö denies prohibited operation even if action is in role authority (0.0425ms)
+  Γ£ö denies resource outside allowed scope (0.0605ms)
+  Γ£ö rejects attempts to modify authorization boundary or weaken acceptance criteria (0.096ms)
+  Γ£ö denies when policy version is missing or malformed (0.0568ms)
+Γ£ö policy engine (deny-by-default) (0.7697ms)
+Γû╢ role contracts
+  Γ£ö defines exactly the seven initial logical roles (0.6591ms)
+  Γ£ö every role defines all required contract fields (0.1918ms)
+  Γ£ö contracts are immutable (0.0523ms)
+  Γ£ö Reviewer holds rejection authority; Builder cannot accept (0.0552ms)
+  Γ£ö Security owns policy evaluation; Conductor owns authorization (0.0265ms)
+  Γ£ö no role permits platform-escape operations (0.06ms)
+  Γ£ö canPerform resolves authority from the contract (0.0481ms)
+Γ£ö role contracts (1.2413ms)
+Γû╢ orchestration runtime
+  Γ£ö direct execution: simple question runs a minimal workflow and records metrics (29.5079ms)
+  Γ£ö sequential dependency execution: verifier step depends on builder step (30.2137ms)
+  Γ£ö permission denial blocks the run (policy enforcement inside adapter path) (8.5431ms)
+  Γ£ö recoverable failure is retried and can succeed; attempts are recorded (31.6203ms)
+  Γ£ö unrecoverable failure terminates the run as failed (8.8385ms)
+  Γ£ö reviewer rejection triggers bounded corrective execution (56.7685ms)
+  Γ£û reviewer rejection with corrections exhausted ends rejected (56.2956ms)
+  Γ£ö invalid evidence prevents acceptance (27.9753ms)
+  Γ£ö missing evidence prevents acceptance (28.6329ms)
+  Γ£ö duplicate execution is prevented by idempotency keys (36.1038ms)
+  Γ£û destructive intent is rejected before any execution (27.4979ms)
+  Γ£ö interrupted execution is recovered from the ledger (13.1484ms)
+  Γ£ö resource exhaustion blocks without overrun (8.7237ms)
+  Γ£ö ledger persists the full run and is verifiable after completion (27.9233ms)
+Γ£û orchestration runtime (392.531ms)
+Γû╢ dependency scheduler
+  Γ£ö produces deterministic topological waves (0.1284ms)
+  Γ£ö groups independent steps into the same wave (0.0441ms)
+  Γ£ö rejects circular dependencies with the concrete cycle path (0.1769ms)
+  Γ£ö rejects unknown dependency ids (0.0539ms)
+  Γ£ö rejects duplicate step ids (0.0626ms)
+  Γ£ö self-dependency is a cycle (0.0627ms)
+  Γ£ö idempotency key is stable per identity and changes per attempt (0.0899ms)
+Γ£ö dependency scheduler (0.763ms)
+Γä╣ tests 76
+Γä╣ suites 9
+Γä╣ pass 74
+Γä╣ fail 2
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 479.5342
+
+Γ£û failing tests:
+
+test at test\runtime.test.js:95:3
+Γ£û reviewer rejection with corrections exhausted ends rejected (56.2956ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'accepted'
+  - 'rejected'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:97:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'accepted',
+    expected: 'rejected',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test\runtime.test.js:118:3
+Γ£û destructive intent is rejected before any execution (27.4979ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'accepted'
+  - 'blocked'
+  
+      at TestContext.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\test\runtime.test.js:120:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:896:14)
+      at Test.run (node:internal/test_runner/test:1446:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:1018:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'accepted',
+    expected: 'blocked',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -18,3 +18,8 @@
 
 # Round 11 remediated candidate: sha-pinned byte-exact (CRLF as dispatched)
 evidence/rapidfix-hero-remedy/index-round11-fixed.html -text
+
+# C-082 P2 evidence index store: blob bytes are hash-pinned; the store must
+# round-trip byte-exact through git (no EOL normalization), like the
+# Round 11 candidate above.
+evidence/index/** -text

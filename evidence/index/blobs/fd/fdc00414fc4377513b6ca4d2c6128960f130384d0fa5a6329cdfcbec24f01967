@@ -1,0 +1,61 @@
+{
+  "results": [
+    {
+      "agent": "code-reviewer",
+      "resolved": false,
+      "notFound": true,
+      "exitCode": 1,
+      "requests": 0,
+      "systemChars": 0,
+      "systemHead": "",
+      "tools": [],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798022588254,\"sessionID\":\"ses_d5d809f4dffewHXPBq1HUn7BzN\",\"error\":{\"type\":\"unknown\",\"message\":\"Agent not found: \\\"code-reviewer\\\"\"}} "
+    },
+    {
+      "agent": "planner",
+      "resolved": false,
+      "notFound": true,
+      "exitCode": 1,
+      "requests": 0,
+      "systemChars": 0,
+      "systemHead": "",
+      "tools": [],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798022590627,\"sessionID\":\"ses_d5d80957effeA1Czjoq9oHDoT0\",\"error\":{\"type\":\"unknown\",\"message\":\"Agent not found: \\\"planner\\\"\"}} "
+    },
+    {
+      "agent": "build",
+      "resolved": true,
+      "notFound": false,
+      "exitCode": 1,
+      "requests": 3,
+      "systemChars": 148677,
+      "systemHead": "You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.\n\n# Harness\n- Responses are rendered as GitHub-flavored Markdown.\n- `<system-update>` blocks are harnes",
+      "tools": [
+        "edit",
+        "glob",
+        "grep",
+        "question",
+        "read",
+        "shell",
+        "skill",
+        "subagent",
+        "webfetch",
+        "websearch",
+        "write",
+        "execute"
+      ],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798022593062,\"sessionID\":\"ses_d5d808c52ffehFPQXGVbXfDR7l\",\"error\":{\"type\":\"compaction.failed\",\"message\":\"Compaction summary did not match the required template\"}} "
+    },
+    {
+      "agent": "conductor-nonexistent-agent",
+      "resolved": false,
+      "notFound": true,
+      "exitCode": 1,
+      "requests": 0,
+      "systemChars": 0,
+      "systemHead": "",
+      "tools": [],
+      "outputTail": "{\"type\":\"error\",\"timestamp\":1798022595416,\"sessionID\":\"ses_d5d8082ccffeuBDgO9v9MqmdLp\",\"error\":{\"type\":\"unknown\",\"message\":\"Agent not found: \\\"conductor-nonexistent-agent\\\"\"}} "
+    }
+  ]
+}

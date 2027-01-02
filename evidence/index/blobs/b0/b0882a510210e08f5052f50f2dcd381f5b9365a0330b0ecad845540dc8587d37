@@ -1,0 +1,190 @@
+[
+  {
+    "path": "scripts/benchmark.js",
+    "sha256": "CC74B9AE3A11CC454770C226ED910E224F41406E165D386D7E35BDE5B6DEE8AE"
+  },
+  {
+    "path": "scripts/conductor-cli.js",
+    "sha256": "CEA5B61AE43C398E4A4B11A8597B2AAAE582B57B9C2E4BA5CFA9844607610870"
+  },
+  {
+    "path": "scripts/demo.js",
+    "sha256": "8187051F03D88532779D5E28056FE7A359B7B15DC613BA13409DF56ED3350DC0"
+  },
+  {
+    "path": "scripts/iso/conductor-benchmark.js",
+    "sha256": "A3F63F5022493575C94D5ECD51538439545E60CF81C92A5F3D41B94F634AF8AB"
+  },
+  {
+    "path": "scripts/iso/opencode-transport.js",
+    "sha256": "DA26E6DA8BD9A074F33660514A43AA3B343606A32182E350212F6A7B537B1090"
+  },
+  {
+    "path": "scripts/iso/package-preflight.ps1",
+    "sha256": "E928CBB86BC391928A47A9CDE170F9DF9AA39D0C8E3A553D624003CD2A4FFB6D"
+  },
+  {
+    "path": "scripts/iso/run-environment.ps1",
+    "sha256": "72926C8DDB7FF820D70EFAF8712CA77733B262389AEA555DF21C8369C77B2EAC"
+  },
+  {
+    "path": "scripts/package-evidence.ps1",
+    "sha256": "80A8DF5D36BB5F60CFE6A50E7FE8CE378C50EFCF5DEE5FC10901A992C1DE1017"
+  },
+  {
+    "path": "scripts/run-tests.js",
+    "sha256": "CD361CF3C9C3F71B95B8C6C46363C1EA3D314E1C02AE00F4AE18AAD78106D629"
+  },
+  {
+    "path": "scripts/verify-containment.js",
+    "sha256": "D7538484DC535AF28F95B6424EC7B8F82E30ECED501B603583F123B3EA5FA158"
+  },
+  {
+    "path": "src/adapters/fixture-transport.js",
+    "sha256": "5A4F953B114FB267D6BF1B8D5B382723054B7B7230A733028B1111706B2ABE72"
+  },
+  {
+    "path": "src/adapters/mock-adapter.js",
+    "sha256": "80B2C87508DDD4B613503ADA9902257466458F33B69D220C137DA6121687D826"
+  },
+  {
+    "path": "src/adapters/opencode-adapter.js",
+    "sha256": "0951C85B60D6C1CB50E1B90AD0B89367EF7769D77046F14CADC0C3BE7A4F4618"
+  },
+  {
+    "path": "src/core/canonical.js",
+    "sha256": "47385D160C0A749A2D08EAA3C02FEF46B67896EC685D0C06B21C71A0A3D8310D"
+  },
+  {
+    "path": "src/core/capability.js",
+    "sha256": "3E4A1DED6C8E454C595E2AC2522485BD267E73A6086A22C2046407C6950B8488"
+  },
+  {
+    "path": "src/core/evidence.js",
+    "sha256": "D27AE0E3EDB1CBC39FF85303A26E5C30304164178C1A17F368C3EAA100F0DCBD"
+  },
+  {
+    "path": "src/core/intent.js",
+    "sha256": "004EE9C519E0B75B0D5B28DF9E562660F9659918214DC5791E1A17D64B0E83BD"
+  },
+  {
+    "path": "src/core/ledger.js",
+    "sha256": "81F48F21258A1FC0D7C49938CB1DDB842AC81827BC29D170E6BB467DC9973084"
+  },
+  {
+    "path": "src/core/policy.js",
+    "sha256": "F001C4FEB40E7A7DBADDFC80E2B18D3597E97785A8E51DC3D5E3F425A12216C2"
+  },
+  {
+    "path": "src/core/roles.js",
+    "sha256": "83024DF6E96DB86F7F460B0FE5DECC53B2F6B2C7C0844E825E30891652CEED9D"
+  },
+  {
+    "path": "src/core/runtime.js",
+    "sha256": "B127DE5106E887A90A931BDBDBE1A63732C1CDFDE115C716D7E8D4A766B116AA"
+  },
+  {
+    "path": "src/core/scheduler.js",
+    "sha256": "86A14DCF5E87E7ADE7D63C6499A4D4D1D9534BD87D2B1EBE8559A868FD7406B0"
+  },
+  {
+    "path": "src/harness/benchmark.js",
+    "sha256": "1BAC9EBE323B16647B3861C37F6B21AEE86ABEA533DC04FD16E1ECE59A968AD1"
+  },
+  {
+    "path": "src/harness/budget-enforcement.js",
+    "sha256": "63C20886D10C6B3B594FE19DEBC54E99A3A43DD2900AAF7CCE78C02B2C0E62BD"
+  },
+  {
+    "path": "src/harness/external-metadata.js",
+    "sha256": "D5445B1028FA98A18A9E7B339EEB113BB8070501169926ED65291B94962C9627"
+  },
+  {
+    "path": "src/harness/orc-cases.js",
+    "sha256": "DD83C601A18F363A5F206D864A426258A5D8A07BC27710BCCC685C57648F6AAE"
+  },
+  {
+    "path": "test/acceptance-corrections.test.js",
+    "sha256": "65A8B1F3DAA7B939984D968AD150A98AEFBB0FE5AAD9E98A058B2319823899BF"
+  },
+  {
+    "path": "test/bench-entry.test.js",
+    "sha256": "4EE110D8266D7A42A14EE7D562BFF133B3881559CE81C20CB337FE9B5CC86E20"
+  },
+  {
+    "path": "test/benchmarks.test.js",
+    "sha256": "6298BFA887CEABD0700ADDEBF7883E15F4440FFE6CA5171BCE40D74006567379"
+  },
+  {
+    "path": "test/capability.test.js",
+    "sha256": "DED14D5491CF1C702E5CC12673ABE3131D382307D00B20A9BFE91D617EE7A6DC"
+  },
+  {
+    "path": "test/contracts-f-g.test.js",
+    "sha256": "01F6A22594019A3D0501359B09CAF58E57B6135157A51FB725FAF3E4FF2F0215"
+  },
+  {
+    "path": "test/contracts-h.test.js",
+    "sha256": "BB55473B949F9B54701E6684C45ACDB80B04ED6D99F7050C662C54083AE8FFBC"
+  },
+  {
+    "path": "test/contracts-resources.test.js",
+    "sha256": "06FF5287981E6147D0E5C43A1ED03D408DBDC4D993B5E7468A4C45F2B5C2CF88"
+  },
+  {
+    "path": "test/evidence.test.js",
+    "sha256": "BD59D72ACCFCD3FC1E1EA6B0C0B3992F4FB0E3DD09BED374AE6B0C940987C8BC"
+  },
+  {
+    "path": "test/helpers/fake-opencode.js",
+    "sha256": "75DDD21B87C7FB93875BE13AD548A586117E4ACEE24210F66555EEAD2DBEFF86"
+  },
+  {
+    "path": "test/intent.test.js",
+    "sha256": "AF051C6369C4D27A66F38D712109ECAB8816FE652B2910DD96BAD03F22C9F6FD"
+  },
+  {
+    "path": "test/ledger.test.js",
+    "sha256": "D3A352841F135B32ACCC04E6ABD305E1AF7386E7A8E88D47972CA9A67D471221"
+  },
+  {
+    "path": "test/mock-adapter.test.js",
+    "sha256": "C99F64404388D12C91D240ECD32BDD926F1A82AFEFA2E647379DB2B61EB3E2C2"
+  },
+  {
+    "path": "test/opencode-adapter.test.js",
+    "sha256": "4C42147E5D13D9391762F7DB30A12DD62D9761CA78F1CA3A4421DF17936BD320"
+  },
+  {
+    "path": "test/policy.test.js",
+    "sha256": "028BD877D79F0668B0B5995E96CEED087223F8C5E8130F8598DE464463E5E431"
+  },
+  {
+    "path": "test/prerequisites.test.js",
+    "sha256": "A765686CFC4D8871DB2B352B2DBFBE1F1DCF858D72CB9F8DFF453226CD94EC4A"
+  },
+  {
+    "path": "test/regressions.test.js",
+    "sha256": "80D89A27C4395E0B8306AEC1FB6A14E51D9C81B3C2A5AB3FDE0BF1F9D7D36813"
+  },
+  {
+    "path": "test/regressions2.test.js",
+    "sha256": "0868FE7342F2A2B2B4F355927DB4F183E2270303ABE51FA4818FE1A25160A35C"
+  },
+  {
+    "path": "test/roles.test.js",
+    "sha256": "5085302D4C9F813FB7731B41C1412A7318F1D6A54847A07C3CC550EDCED01C00"
+  },
+  {
+    "path": "test/runtime.test.js",
+    "sha256": "0ACF69BA7040936F2565EC02B1B7F3544551CE3FB7998451AF1EE81A6083FB8A"
+  },
+  {
+    "path": "test/scheduler.test.js",
+    "sha256": "CC39D60BF6B517A445AF6BBC7E4277C8318329C46EFC1D4E817D14A7F7ADABC6"
+  },
+  {
+    "path": "test/workflows.test.js",
+    "sha256": "A09AE05E8B0506B2E6B686A1389E583B5E8B91D54D5CC3C713C31BF6DE156261"
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "agent": "builder",
+  "codemode": false,
+  "exitCode": 0,
+  "killed": null,
+  "toolCalls": 0,
+  "tools": [],
+  "nativeExecution": false,
+  "codeModeUsed": false,
+  "jsonAsText": false,
+  "tokens": 2114,
+  "textTail": "{\"name\": \"opencode_session_create\", \"arguments\": {\"agent\": \"user\", \"directory\": \"stripe-apps\", \"model\": \"gpt-4\", \"prompt\": \"Identify the specific task or question related to Stripe Apps or extensions that the user wants to accomplish.\", \"title\": \"Stripe Task Identification\"}}",
+  "workspace": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\native\\run-1798022862348\\qwen2.5_coder_7b-builder\\workspace",
+  "rawTail": "art\":1798022884603,\"end\":1798022887041}}}\r\n{\"type\":\"step_finish\",\"timestamp\":1798022887046,\"sessionID\":\"ses_d5d7c67b0ffeyigqxOpZQB8u65\",\"part\":{\"id\":\"prt_2a283f6860013N3k1jfNhzOVD3\",\"sessionID\":\"ses_d5d7c67b0ffeyigqxOpZQB8u65\",\"messageID\":\"msg_2a283e458001hwDOGdyc4FzPS4\",\"type\":\"step-finish\",\"reason\":\"stop\",\"cost\":0,\"tokens\":{\"input\":2046,\"output\":68,\"reasoning\":0,\"cache\":{\"read\":4,\"write\":0}}}}\r\n"
+}

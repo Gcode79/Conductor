@@ -1,0 +1,43 @@
+C C-T4-implementation-trial1-1797958280868-4790: accepted calls=3
+Γû╢ benchmark entry point (offline subprocess fixture)
+  Γ£ö C: Conductor-controlled dispatch through the real entry point (172.9486ms)
+A A-T4-implementation-trial2-1797958281042-d05f: exit=0 killed=no
+B B-T4-implementation-trial2-1797958281078-bfd5: exit=0 killed=no
+  Γ£ö A and B: direct execution preserves raw evidence (66.3926ms)
+C C-T4-implementation-trial3-1797958281109-1ebf: accepted calls=3
+  Γ£ö delayed completion is awaited (227.7098ms)
+C C-T4-implementation-trial4-1797958281338-0fa1: failed calls=2
+  Γ£ö process failure is classified, not accepted (104.6508ms)
+C C-T4-implementation-trial5-1797958281444-33f2: failed calls=1
+  Γ£ö malformed accounting is refused (no step_finish cost) (72.0586ms)
+A A-T4-implementation-trial6-1797958281515-8584: exit=null killed=absolute deadline exceeded (trial-wide)
+  Γ£ö trial-wide deadline kills a hanging process (119.23ms)
+A A-T4-implementation-trial7-1797958281635-559d: exit=0 killed=budget exceeded mid-stream: tokens: 1800000 > 1000
+  Γ£ö mid-stream token budget kills the process (43.5289ms)
+A A-T4-implementation-trial8-1797958281682-f79c: exit=0 killed=non-zero cost observed (0.01) - paid fallback refused
+  Γ£ö observed non-zero cost kills the process (44.4684ms)
+A A-T4-implementation-trial9-1797958281727-6a19: exit=null killed=spawn error: ENOENT opencode
+  Γ£ö spawn error is reported as a failed trial, not a crash (46.9486ms)
+C C-T4-implementation-trial10-1797958281774-79f8: rejected calls=9
+  Γ£ö unsupported acceptance claim (silent reviewer) is not accepted (418.2027ms)
+A A-T4-implementation-trial13-1797958282193-ebe9: exit=null killed=absolute deadline exceeded (trial-wide)
+  Γ£ö trial-wide deadline discriminates from per-dispatch limits (121.1789ms)
+A A-T4-implementation-trial20-1797958282314-4209: exit=1 killed=no
+A A-T4-implementation-trial21-1797958282354-fb61: exit=null killed=no
+A A-T4-implementation-trial22-1797958282400-3b48: exit=0 killed=no
+B B-T4-implementation-trial20-1797958282449-52ce: exit=1 killed=no
+B B-T4-implementation-trial21-1797958282486-20f2: exit=null killed=no
+B B-T4-implementation-trial22-1797958282525-355b: exit=0 killed=no
+  Γ£ö A and B: failed transport exit is NOT misclassified as success (241.8569ms)
+  Γ£ö refuses without live approval and for unlisted models (1.5227ms)
+live inference is gated: pass --live-approved only after isolation, adapter behavior and zero-cost safeguards are verified
+refusing: openrouter/unknown is not in the verified zero-cost allowlist
+Γ£ö benchmark entry point (offline subprocess fixture) (1691.9525ms)
+Γä╣ tests 13
+Γä╣ suites 1
+Γä╣ pass 13
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 1702.8733

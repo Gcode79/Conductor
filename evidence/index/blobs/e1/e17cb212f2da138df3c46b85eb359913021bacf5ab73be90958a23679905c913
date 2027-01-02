@@ -1,0 +1,372 @@
+[
+  {
+    "type": "document",
+    "path": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage2-mcp\\.config\\opencode\\opencode.json",
+    "info": {
+      "$schema": "https://opencode.ai/config.json",
+      "model": {
+        "providerID": "omniroute",
+        "model": "openrouter/nvidia/nemotron-3.5-super-vl:free"
+      },
+      "permissions": [
+        {
+          "action": "tool.use",
+          "resource": "bash:git push *",
+          "effect": "ask"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:git reset --hard *",
+          "effect": "ask"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:rm -rf *",
+          "effect": "ask"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:graphify",
+          "effect": "deny"
+        },
+        {
+          "action": "tool.use",
+          "resource": "bash:graphify *",
+          "effect": "deny"
+        },
+        {
+          "action": "omniroute_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "omniroute_omniroute_get_health",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_list_combos",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_get_combo_metrics",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_check_quota",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_cost_report",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_list_models_catalog",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_get_provider_metrics",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_get_session_snapshot",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_cache_stats",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_explain_route",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_best_combo_for_task",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_pick_fastest_model",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_radar_catalog",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_skills_list",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_skills_executions",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_agent_skills_list",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_agent_skills_get",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_agent_skills_coverage",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "omniroute_omniroute_tool_search",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "browsermcp_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "GitKraken_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "cloudflare-docs_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "cloudflare-bindings_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "cloudflare-builds_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "cloudflare-observability_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "stripe_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "resend_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "zapier_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "calendly_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "openrouter_*",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "gooseworks_*",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ],
+      "mcp": {
+        "timeout": {
+          "startup": 15000,
+          "catalog": 15000,
+          "execution": 60000
+        },
+        "servers": {
+          "browse": {
+            "type": "local",
+            "command": [
+              "C:\\Users\\josho\\.local\\bin\\browse.exe",
+              "mcp"
+            ],
+            "cwd": "C:\\Users\\josho",
+            "environment": {
+              "OPENCODE_BROWSER_RUNTIME": "auto-update"
+            },
+            "pool": true
+          },
+          "browsermcp": {
+            "type": "local",
+            "command": [
+              "C:\\Program Files\\nodejs\\node.exe",
+              "C:\\Users\\josho\\AppData\\Roaming\\npm\\node_modules\\@browsermcp\\mcp\\dist\\index.js"
+            ],
+            "disabled": true,
+            "pool": true
+          },
+          "GitKraken": {
+            "type": "local",
+            "command": [
+              "c:\\Users\\josho\\AppData\\Roaming\\Code\\User\\globalStorage\\eamodio.gitlens\\gk.exe",
+              "mcp",
+              "--host=opencode",
+              "--source=gitlens",
+              "--scheme=vscode"
+            ],
+            "disabled": true
+          },
+          "supabase": {
+            "type": "remote",
+            "url": "https://mcp.supabase.com/mcp?project_ref=zhfpvkiqumzemknpfitp&features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching",
+            "disabled": true
+          },
+          "cloudflare": {
+            "type": "remote",
+            "url": "https://mcp.cloudflare.com/mcp",
+            "disabled": false
+          },
+          "cloudflare-docs": {
+            "type": "remote",
+            "url": "https://docs.mcp.cloudflare.com/mcp",
+            "disabled": true
+          },
+          "cloudflare-bindings": {
+            "type": "remote",
+            "url": "https://bindings.mcp.cloudflare.com/mcp",
+            "disabled": true
+          },
+          "cloudflare-builds": {
+            "type": "remote",
+            "url": "https://builds.mcp.cloudflare.com/mcp",
+            "disabled": true
+          },
+          "cloudflare-observability": {
+            "type": "remote",
+            "url": "https://observability.mcp.cloudflare.com/mcp",
+            "disabled": true
+          },
+          "stripe": {
+            "type": "remote",
+            "url": "https://mcp.stripe.com",
+            "disabled": true
+          },
+          "resend": {
+            "type": "remote",
+            "url": "https://mcp.resend.com/mcp",
+            "disabled": true
+          },
+          "zapier": {
+            "type": "remote",
+            "url": "https://mcp.zapier.com/api/v1/connect",
+            "disabled": true
+          },
+          "calendly": {
+            "type": "remote",
+            "url": "https://mcp.calendly.com",
+            "oauth": {
+              "redirect_uri": "http://localhost:19876/mcp/oauth/callback"
+            },
+            "disabled": true
+          },
+          "openrouter": {
+            "type": "remote",
+            "url": "https://mcp.openrouter.ai/mcp",
+            "headers": {
+              "Authorization": "***"
+            },
+            "disabled": true
+          },
+          "gooseworks": {
+            "type": "remote",
+            "url": "https://mcp.gooseworks.ai/mcp",
+            "headers": {
+              "Authorization": "***"
+            },
+            "disabled": true
+          },
+          "omniroute": {
+            "type": "remote",
+            "url": "http://127.0.0.1:20128/api/mcp/sse",
+            "headers": {
+              "Authorization": "***"
+            },
+            "oauth": false,
+            "disabled": false
+          }
+        }
+      },
+      "providers": {
+        "omniroute": {
+          "name": "OmniRoute",
+          "package": "@ai-sdk/openai-compatible",
+          "settings": {
+            "baseURL": "http://localhost:20128/v1",
+            "apiKey": "***"
+          },
+          "models": {
+            "openrouter/nvidia/nemotron-3.5-super-vl:free": {
+              "name": "NVIDIA: Nemotron 3.5 Super VL (free)"
+            }
+          }
+        },
+        "ollama-local": {
+          "name": "Ollama Local",
+          "package": "@ai-sdk/openai-compatible",
+          "settings": {
+            "baseURL": "http://127.0.0.1:11434/v1",
+            "apiKey": "***"
+          },
+          "models": {
+            "qwen3:4b": {
+              "name": "Qwen3 4B (local)",
+              "limit": {
+                "context": 16384,
+                "input": 12288,
+                "output": 4096
+              }
+            },
+            "llama3.2:3b": {
+              "name": "Llama 3.2 3B (local)",
+              "limit": {
+                "context": 32768,
+                "input": 24576,
+                "output": 4096
+              }
+            },
+            "qwen2.5-coder:7b": {
+              "name": "Qwen2.5 Coder 7B (local)",
+              "limit": {
+                "context": 32768,
+                "input": 24576,
+                "output": 4096
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "directory",
+    "path": "C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\B-stages\\stage2-mcp\\.config\\opencode"
+  }
+]

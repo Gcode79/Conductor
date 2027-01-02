@@ -1,0 +1,18 @@
+# in-process suite: acceptance-corrections.test.js, benchmarks.test.js, capability.test.js, contracts-f-g.test.js, contracts-h.test.js, contracts-resources.test.js, evidence.test.js, intent.test.js, ledger.test.js, mock-adapter.test.js, opencode-adapter.test.js, policy.test.js, prerequisites.test.js, regressions.test.js, regressions2.test.js, roles.test.js, runtime.test.js, scheduler.test.js, workflows.test.js
+C:\Users\josho\Conductor\Beta-0.2A\test\contracts-f-g.test.js:99
+      const r = await run({ text });
+                ^^^^^
+
+SyntaxError: await is only valid in async functions and the top level bodies of modules
+    at wrapSafe (node:internal/modules/cjs/loader:1900:18)
+    at Module._compile (node:internal/modules/cjs/loader:1942:20)
+    at Object..js (node:internal/modules/cjs/loader:2108:10)
+    at Module.load (node:internal/modules/cjs/loader:1690:32)
+    at Module._load (node:internal/modules/cjs/loader:1480:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1713:12)
+    at require (node:internal/modules/helpers:332:16)
+    at Object.<anonymous> (C:\Users\josho\Conductor\Beta-0.2A\scripts\run-tests.js:18:24)
+    at Module._compile (node:internal/modules/cjs/loader:1968:14)
+
+Node.js v26.15.1

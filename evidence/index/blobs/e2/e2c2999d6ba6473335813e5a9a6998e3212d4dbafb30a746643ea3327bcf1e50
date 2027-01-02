@@ -1,0 +1,137 @@
+{
+  "kilo": {
+    "path": "C:\\Users\\josho\\.vscode\\extensions\\kilocode.kilo-code-7.11.2-win32-x64\\bin\\kilo.exe",
+    "version": "7.11.2"
+  },
+  "command": "conductor-canary --probe",
+  "results": [
+    {
+      "variant": "control",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-canary\\run-1798028291849\\control\\.config\\kilo\\kilo.jsonc ↳ V2 permissions are not supported by OpenCode V1. Use V1 \"permission\" rules or run opencode2. permissions "
+    },
+    {
+      "variant": "v2-permission",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "shell",
+            "resource": "conductor-canary *",
+            "effect": "deny"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-canary\\run-1798028291849\\v2-permission\\.config\\kilo\\kilo.jsonc ↳ V2 permissions are not supported by OpenCode V1. Use V1 \"permission\" rules or run opencode2. permissions "
+    },
+    {
+      "variant": "v2-hard-policy",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": [
+          {
+            "action": "tool.use",
+            "resource": "shell:conductor-canary *",
+            "effect": "deny"
+          }
+        ]
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-canary\\run-1798028291849\\v2-hard-policy\\.config\\kilo\\kilo.jsonc ↳ V2 permissions are not supported by OpenCode V1. Use V1 \"permission\" rules or run opencode2. permissions "
+    },
+    {
+      "variant": "legacy-tool-use",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          },
+          {
+            "action": "tool.use",
+            "resource": "bash:conductor-canary *",
+            "effect": "deny"
+          }
+        ],
+        "policies": []
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-canary\\run-1798028291849\\legacy-tool-use\\.config\\kilo\\kilo.jsonc ↳ V2 permissions are not supported by OpenCode V1. Use V1 \"permission\" rules or run opencode2. permissions "
+    },
+    {
+      "variant": "provider-not-allowed",
+      "rules": {
+        "permissions": [
+          {
+            "action": "*",
+            "resource": "*",
+            "effect": "allow"
+          }
+        ],
+        "policies": [],
+        "providerPolicies": [
+          {
+            "action": "provider.use",
+            "resource": "*",
+            "effect": "deny"
+          }
+        ]
+      },
+      "verdict": "INCONCLUSIVE",
+      "exitCode": 1,
+      "timedOut": false,
+      "requests": 0,
+      "toolCallSent": null,
+      "toolResults": [],
+      "tools": [],
+      "outputTail": "\u001b[91m\u001b[1mError: \u001b[0mConfiguration is invalid at C:\\Users\\josho\\Conductor\\Beta-0.2A\\session-state\\iso\\kilo-canary\\run-1798028291849\\provider-not-allowed\\.config\\kilo\\kilo.jsonc ↳ V2 permissions are not supported by OpenCode V1. Use V1 \"permission\" rules or run opencode2. permissions "
+    }
+  ]
+}

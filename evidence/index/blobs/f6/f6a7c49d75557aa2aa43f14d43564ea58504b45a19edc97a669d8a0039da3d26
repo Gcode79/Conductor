@@ -1,0 +1,34 @@
+C C-T4-implementation-trial1-1797957585060-b561: accepted calls=3
+Γû╢ benchmark entry point (offline subprocess fixture)
+  Γ£ö C: Conductor-controlled dispatch through the real entry point (121.7345ms)
+A A-T4-implementation-trial2-1797957585183-3c19: exit=0 killed=no
+B B-T4-implementation-trial2-1797957585214-a9b5: exit=0 killed=no
+  Γ£ö A and B: direct execution preserves raw evidence (63.1067ms)
+C C-T4-implementation-trial3-1797957585246-afc9: accepted calls=3
+  Γ£ö delayed completion is awaited (168.8872ms)
+C C-T4-implementation-trial4-1797957585415-ac06: failed calls=2
+  Γ£ö process failure is classified, not accepted (58.9689ms)
+C C-T4-implementation-trial5-1797957585475-eea0: failed calls=1
+  Γ£ö malformed accounting is refused (no step_finish cost) (48.5077ms)
+A A-T4-implementation-trial6-1797957585523-8c1c: exit=null killed=absolute deadline exceeded (80ms)
+  Γ£ö trial-wide deadline kills a hanging process (122.8727ms)
+A A-T4-implementation-trial7-1797957585648-e4da: exit=0 killed=budget exceeded mid-stream: tokens: 1800000 > 1000
+  Γ£ö mid-stream token budget kills the process (29.389ms)
+A A-T4-implementation-trial8-1797957585676-e932: exit=0 killed=non-zero cost observed (0.01) - paid fallback refused
+  Γ£ö observed non-zero cost kills the process (32.615ms)
+A A-T4-implementation-trial9-1797957585710-e0ab: exit=null killed=spawn error: ENOENT opencode
+  Γ£ö spawn error is reported as a failed trial, not a crash (45.5437ms)
+C C-T4-implementation-trial10-1797957585755-b7f5: rejected calls=9
+  Γ£ö unsupported acceptance claim (silent reviewer) is not accepted (257.3509ms)
+live inference is gated: pass --live-approved only after isolation, adapter behavior and zero-cost safeguards are verified
+refusing: openrouter/unknown is not in the verified zero-cost allowlist
+  Γ£ö refuses without live approval and for unlisted models (2.2132ms)
+Γ£ö benchmark entry point (offline subprocess fixture) (955.9863ms)
+Γä╣ tests 11
+Γä╣ suites 1
+Γä╣ pass 11
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 961.4955

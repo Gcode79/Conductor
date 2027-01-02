@@ -1,0 +1,54 @@
+{
+  "evidence/conductor-route-registry.json": {
+    "before": "2d1ae7f499a6d81ef527ea2199837543f1d66f6741ef91d646a75dde971be79e",
+    "after": "57a90d3405d2aee74717065c4dff54a5c9d612c12b73806f7ebe947ba90223d3"
+  },
+  "evidence/zero-cost-models.json": {
+    "before": "f41edbbef1122413c44add0a7a43ff610a4444475f0ef31bb727dc08c441a5e7",
+    "after": "60ddf7268b7157d79748ce2190042da6e4c18a110de07c27d1da810728fa8169"
+  },
+  "src/harness/route-eligibility.js": {
+    "before": "8730d799099304120091a07fa92b3089b247132512280e5c6ba3b30042eb61e2",
+    "after": "0bcbc9ad6daa333d8c38d1f2e02b3ddb57d5ef5d5430b311c4e49867a9f5a24a"
+  },
+  "src/adapters/opencode-adapter.js": {
+    "before": "0951c85b60d6c1cb50e1b90ad0b89367ef7769d77046f14cadc0c3be7a4f4618",
+    "after": "7be7c62c13dc2f34769cbfa3a44ca869aff38ec1d0dfd61122d828792ee69787"
+  },
+  "scripts/accountability/completion-gate.ps1": {
+    "before": "8d3b4b6ef1c509edcb99a5b016da5e1336f31ee12b980e744c782c7d069c12d0",
+    "after": "bc8f30fc3a9339fa75f0d86ce25e5ccac42e0df3e5cb5fd207d2a2d977e7ab5f"
+  },
+  "test/bench-entry.test.js": {
+    "before": "d67327d5f410721652c20ad4dc36bf5b27c1bd468ab60d35119f0d6a2641c20f",
+    "after": "a849360f78fbbd5ef43a43ccd7abb5eef9b1f2fa8f47477ef4a8a97c243f4ae1"
+  },
+  "test/adversarial-accountability.test.js": {
+    "before": "2691ac2f2388db9e6ea09c5f3257735a6cb1f1ad512b0b632740f0c220ce2e8e",
+    "after": "94845d7a6786d4f32c0ad6d970641ce7129a9be2a1f3cf71d7a4d84ef7923998"
+  },
+  "test/powershell-accountability.integration.test.js": {
+    "before": "c4ffc9af36bbf2cb80de3a110f26e8b37b2f38a506a38b44567d392fa6fbbf25",
+    "after": "98c669ff8ddba74a775c0f215bbd4b764c747435c613ce8bce49360a7ef31ecf"
+  },
+  "scripts/accountability/verify-integrity.ps1": {
+    "before": "a8106c7cb1cce53d359261d5a17a53ade335b94ac7bf418ca3e2957ad9536365",
+    "after": "d8c5c6b44b0fa41100701724fd3f6725f17b1af0642c83f40444c45cdfb16667"
+  },
+  "scripts/iso/conductor-benchmark.js": {
+    "before": null,
+    "after": "3254ceedc4ac2de9546cc9d58442b1e06fc22d0b5a6f0064f74693009d7c4b94"
+  },
+  "test/opencode-adapter.test.js": {
+    "before": null,
+    "after": "34e161ed6ddbe6137592dd4f705acc51ab4558ff884cbe3271d1d67f325a43cf"
+  },
+  "test/adversarial-recovery.test.js": {
+    "before": null,
+    "after": "69ba943c8bd6c8f34f75df702118cb8df6e462fe6659de30ec0f5248f935b245"
+  },
+  "package.json": {
+    "before": null,
+    "after": "d83078432e3a16731c3b57c193a5e0b123a735492a2e7e4436dd3bf777494ed9"
+  }
+}

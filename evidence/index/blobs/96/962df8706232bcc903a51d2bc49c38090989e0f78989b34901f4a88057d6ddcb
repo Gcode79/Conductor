@@ -1,0 +1,32 @@
+[
+  {
+    "env": "A",
+    "jsonParsed": true,
+    "eccInstructions": false,
+    "eccPlugin": false,
+    "eccSkillsPath": false,
+    "ponytailShared": true,
+    "conductorDocs": false,
+    "providers": "omniroute,ollama-local"
+  },
+  {
+    "env": "B",
+    "jsonParsed": true,
+    "eccInstructions": true,
+    "eccPlugin": true,
+    "eccSkillsPath": true,
+    "ponytailShared": true,
+    "conductorDocs": false,
+    "providers": "omniroute,ollama-local,openrouter-free"
+  },
+  {
+    "env": "C",
+    "jsonParsed": true,
+    "eccInstructions": false,
+    "eccPlugin": false,
+    "eccSkillsPath": false,
+    "ponytailShared": true,
+    "conductorDocs": true,
+    "providers": "omniroute,ollama-local"
+  }
+]
