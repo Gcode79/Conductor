@@ -111,3 +111,6 @@ evidence/qa-gates-test/
 
 # Probe home dirs (live DB/WAL junk, never commit)
 evidence/permission-probe/
+
+# Operator working copies staged for local-agent runs (never tracked)
+work/
