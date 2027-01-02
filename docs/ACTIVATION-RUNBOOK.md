@@ -404,6 +404,136 @@ closure), then Step 3 (MCP re-auth) and Step 4.
   `.wsb` during that readiness window (two-terminal flow) — Step 4c
   below is corrected accordingly once the init failure is isolated.
 
+- Sixteenth return (Phase 0 recovery + Step 3/Step 5 state, 2027-01-01):
+  pull fast-forward `8783a145` → `9709a851` → `bd72d75d`; the
+  pre-existing uncommitted pricing refresh was **kept, not reverted**
+  (sha256 `cc34bc69...dfcb9` verified against the operator-supplied
+  value) and committed as `c47e6d0c` "Refresh anonymous pricing
+  evidence (2027-01-01)", pushed to
+  `arena/21b2adb7-conductor`. Wiring repaired with
+  `node scripts/wire-kilo.js --apply --force` (5 files per root,
+  backups under `backups/conductor-wiring-2027-01-02T02-54-19-*`);
+  `kilo-config-check.js` exit 0 with
+  `conductor wiring inventory: CURRENT` (both roots, staleSkills 0).
+  `npm test` exit 0: 1248 tests, 1245 pass, 0 fail, 3 skipped.
+  Cause A (r32 vintage coupling) and Cause B (`isInside()` home-dir
+  hole) both closed upstream in `bd72d75d`, not by local patching.
+- Phase 0 re-verified at `da9d0995` (seventeenth return): pull
+  fast-forward `c47e6d0c` → `da9d0995` (`.gitignore` gains `work/`,
+  plus evidence-index design and backlog notes); HEAD ==
+  `da9d09952ce349046be241f98d4593c935267301`. `kilo-config-check.js`
+  exit 0 with `conductor wiring inventory: CURRENT` (both roots,
+  checked 39, staleSkills 0) — no wiring repair needed. `npm test`
+  not re-run: HEAD did not move beyond `da9d0995`.
+- Tooling-scope correction (seventeenth return): the earlier
+  Step 3 probe used `kilo mcp list` / `kilo mcp auth` against the
+  extension-bundled `kilo.exe`. That is CLI usage and is not
+  authorized; MCP/auth work is extension-UI only. Inventory of the
+  machine: **no install occurred** — no kilo package in
+  `npm ls -g`, no kilo entry on `PATH`, no shell-profile reference.
+  Nothing to remove; no PATH or profile was modified.
+- Step 3 **SATISFIED — operator-attested** (twentieth return,
+  2027-01-02T05:12:20Z / 2027-01-01T19:12:20-10:00). The operator
+  completed the OAuth flow in the Kilo Code panel (MCP servers →
+  openrouter → Authenticate) and attests the server now shows
+  connected. This is recorded as **operator-attested**, not
+  tool-verified: no `kilo` CLI subcommand was run for MCP/auth work,
+  and no credential was handled by this repo or its scripts. The
+  server remains a remote MCP endpoint
+  (`https://mcp.openrouter.ai/mcp`, enabled). Preflight re-checked
+  after the attestation: `kilo-config-check.js` exit 0, operator
+  kilo config ACCEPTED, `conductor wiring inventory: CURRENT` (both
+  roots, checked 39, staleSkills 0) — unchanged by the re-auth.
+- Step 5 **COMPLETE** at `2a045e24` (nineteenth return). Staged folder
+  `work\rapidfix-round11-test` (gitignored) populated; candidate
+  identity verified byte-exact before editing: `index-9-fixed.html`
+  sha256
+  `749eae36a81b3858a01a37293301248d006d6182a00b37de1aae254018d58f6c`
+  (copied from `evidence/rapidfix-hero-remedy/index-round11-fixed.html`,
+  pinned `-text` in `2ae58cd7`); `index.html` sha256
+  `0937b95d1cd8728eb1832cddc35bb0569a7671c055e24d945b91a55142a7ea9f`;
+  `baseline.html` sha256
+  `935286010777291685a49743838f199b832bdbcfcd01976217b84c12232409d0`
+  (equals the manifest `startingSha256`). Both deterministic edits
+  confirmed present: zero `.ba-*` rules, no `/* before/after */`
+  comment, no `.ba-hint{` rule (the unremediated `index.html` still
+  carried 12 `.ba` rules), figcaption replaced.
+- Step 5 embed (nineteenth return): the pinned asset is dead (B13,
+  HTTP 404 on every variant), so the operator-approved replacement
+  was used — "Man repairing Android smartphone" by Clint Bustrillos,
+  Unsplash License, `unsplash.com/photos/K7OUs6y_cm8`. Download
+  verified `HTTP 200`, `image/jpeg`, JPEG magic `ff d8 ff e0`,
+  329736 bytes (>50KB), intrinsic 1200x2133; under the 400KB budget
+  so no re-encode was needed (no ImageMagick/sharp/.NET present
+  anyway). Embedded as a JPEG data-URI `src`; remote `srcset` and
+  `sizes` deleted; `width=1200 height=800`, `fetchpriority=high`,
+  `loading=eager`, `decoding=async` retained. Alt rewritten from the
+  sighted frame (the old alt described precision tools and screen
+  replacement, neither of which is in the frame) to: "Man repairing
+  a disassembled Android smartphone, holding its exposed circuit
+  board and battery over a cluttered workbench with tools and
+  cables". Figcaption: `Photo by Clint Bustrillos via Unsplash
+  (Unsplash License)`. Final candidate sha256
+  `0c8a29e96ed1f4ea3b49bcf87b7ef054604d95023233b8ad4c907b1a59b0857e`
+  (501942 bytes), copied over `index.html` (same sha).
+- Step 5 receipts (nineteenth return): lint exit **0** —
+  `{"ok":true,"failures":[],"warnings":[{"kind":"placeholder-contact"}]}`.
+  Checker bundle exit **0** — `ok: true`, `errors: []`, all seven
+  checks true (`identity`, `diffMap`, `captures`, `freshness`,
+  `cssContrast`, `premiumLint`, `verdictConsistent`), `verdict:
+  null`; 32 required captures plus the 1023/1024 hero pair, 16
+  probes with `observedAt` + nonce `f1dc86ede0e54b77`. Pinned
+  expectations all pass: `hero:photo-loaded` naturalWidth 1200
+  (>0), complete true; `hero:primary-cta` primaryGlowCount 1,
+  statsAboveCtasDesktop/Mobile true, reassureText exact;
+  `nav:instant-arrival` bookingTop 0 (<5), scrollBehavior `auto`.
+  Warnings only: five `visual-diff-zero` on non-hero sections at 768
+  (hunks are hero-scoped, correctly unmapped) and the specimen
+  `placeholder-contact`.
+- Step 5 visual grade (nineteenth return, rendered hero vs v4
+  baseline at 375/1023/1024/1440/1920): **genuine improvement, not a
+  plateau.** The CSS device mockup with its drag handle is gone at
+  every width and a real photograph of a technician working on a
+  disassembled phone occupies the hero visual. 1023 stacks the photo
+  full-width below the copy; 1024 switches to the two-column layout
+  with the photo right — the breakpoint pair is clean. Residual
+  observations, not gate failures: at 375 the sticky "Book a repair"
+  bar overlays the photo mid-frame, and the portrait source sits in
+  a 1200x800 attribute box (rendered at natural aspect, not
+  squashed).
+- Step 5 verdict sealed (twentieth return): the checker bundle had
+  returned `verdict: null`, so the verdict was sealed in the report
+  disposition and re-verified. `--build-report` was attempted first
+  and **refused**, recorded verbatim rather than forced:
+  - as dispatched (`--manifest work\rapidfix-round11-test\manifest.json
+    --probe-log work\probes.json --out work\rapidfix-round11-test\round11-report.md`)
+    it crashed uncaught, exit 1:
+    `Error: ENOENT: no such file or directory, open
+    '...\work\rapidfix-round11-test\work\rapidfix-round11-test\round11-report.md'`
+    — `--base` defaults to the manifest's directory and then
+    re-prefixes `--out`, so the path doubles.
+  - with base-relative paths and `--base work/rapidfix-round11-test`
+    it refused cleanly, exit 2:
+    `{"ok":false,"errors":["report-exists:
+    C:\\Users\\josho\\Conductor-new\\work\\rapidfix-round11-test\\round11-report.md
+    (pass --force to regenerate)"]}`
+  `--force` was **not** passed. The verdict was instead sealed by
+  setting `verdict: "accept"` in the existing report disposition and
+  re-running the checker, which enforces
+  `verdict-over-failed-bundle` — so the seal is machine-verified,
+  not asserted. Re-run exit **0**:
+  `{"ok":true,"errors":[],"checks":{"identity":true,"diffMap":true,
+  "captures":true,"freshness":true,"cssContrast":true,
+  "premiumLint":true,"verdictConsistent":true},"verdict":"accept"}`.
+- C-082 P2 scratch measurement (seventeenth return): index generated
+  outside the repo at `%TEMP%\evidence-index-p2` with
+  `--allow-real-root`, digest
+  `fca8bedaff3b44b1b1f266ea5fa13727e4b584f16ae59b70b09e445079ce791e`,
+  386 entries / 360 blobs / 105730 index bytes; `verify` against
+  `evidence` returned `ok: true`, no failures, no warnings. Nothing
+  published into `evidence/` — publication remains a separate
+  operator go/no-go.
+
 ## Step 3 — MCP re-authentication (manual, operator)
 
 Re-authenticate the Kilo MCP `openrouter` server in the Kilo UI
