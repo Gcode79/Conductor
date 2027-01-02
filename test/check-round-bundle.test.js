@@ -1302,3 +1302,54 @@ describe('checker scans: linear-time behaviour (audit pass 2027-01-01)', () => {
     assert.deepEqual(scanStylesheetContrast(evil), { failures: [], tokenPairs: [], pairsExamined: 0 });
   });
 });
+
+describe('checker --lint-file conduction receipt (Round 11 gate audit)', () => {
+  const SCRIPT = path.join(__dirname, '..', 'scripts', 'check-round-bundle.js');
+  const DEFECTIVE = '<!DOCTYPE html><html><head><title>t</title></head><body><section class="hero"><div class="device-mock">fake visual</div><h1>Hi</h1></section></body></html>';
+  const CLEAN = '<!DOCTYPE html><html><head><title>t</title></head><body><section class="hero"><h1>Hi</h1><figure><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Technician portrait" width="10" height="10" fetchpriority="high" loading="eager"><figcaption>Photo: Alex Rivera, Rivera Studio</figcaption></figure></section></body></html>';
+  const REMOTE = '<!DOCTYPE html><html><head><title>t</title></head><body><section class="hero"><h1>Hi</h1><figure><img src="https://images.example.com/photo-1?w=600" srcset="https://images.example.com/photo-1?w=1200 1200w" alt="Technician portrait" width="10" height="10" fetchpriority="high" loading="eager"><figcaption>Photo: Alex Rivera, Rivera Studio</figcaption></figure></section></body></html>';
+
+  function lintFile(content, extraArgs) {
+    const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-round-bundle-'));
+    const file = path.join(dir, 'candidate.html');
+    fs.writeFileSync(file, content, 'utf8');
+    try {
+      return spawnSync(process.execPath, [SCRIPT, '--lint-file', file].concat(extraArgs || []), { encoding: 'utf8' });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('exits 1 with the lint failure kinds on a defective hero document', () => {
+    const r = lintFile(DEFECTIVE);
+    assert.equal(r.status, 1, r.stdout);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.ok, false);
+    assert.ok(out.failures.some((f) => f.kind === 'hero-fake-visual'), JSON.stringify(out.failures));
+  });
+
+  it('exits 0 on a clean hero document', () => {
+    const r = lintFile(CLEAN);
+    assert.equal(r.status, 0, r.stdout);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.ok, true);
+    assert.deepEqual(out.failures, []);
+  });
+
+  it('honours --single-file: a remote hero image fails only under the pin', () => {
+    const unpinned = lintFile(REMOTE);
+    assert.equal(unpinned.status, 0, unpinned.stdout);
+    const pinned = lintFile(REMOTE, ['--single-file']);
+    assert.equal(pinned.status, 1, pinned.stdout);
+    const out = JSON.parse(pinned.stdout);
+    assert.ok(out.failures.some((f) => f.kind === 'hero-img-not-embedded'), JSON.stringify(out.failures));
+  });
+
+  it('exits 2 when the lint target cannot be read', () => {
+    const r = spawnSync(process.execPath, [SCRIPT, '--lint-file', path.join(__dirname, '..', 'no-such-candidate.html')], { encoding: 'utf8' });
+    assert.equal(r.status, 2, r.stdout);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.ok, false);
+    assert.match(out.errors[0], /lint-file-unreadable/);
+  });
+});

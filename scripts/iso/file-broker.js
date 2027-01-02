@@ -23,6 +23,7 @@ const routeEligibility = require('../../src/harness/route-eligibility.js');
 const qualificationAuthorization = require('../../src/harness/qualification-authorization.js');
 const qualificationException = require('../../src/harness/qualification-exception.js');
 const qualificationRouteRegistry = require('../../src/harness/qualification-route-registry.js');
+const { canonical } = require('../../src/core/canonical.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 // The broker directory must match the sandbox's writable mapping for the current
@@ -229,6 +230,9 @@ function loadPersistedState() {
 }
 const persistedState = loadPersistedState();
 const seen = new Map(Object.entries(persistedState.seen));
+// LIVE retry absorption cache: payload hash -> failed outcome template.
+// See absorbedRetry() below; in-memory only (one authorized run per broker).
+const retryCache = new Map();
 const primarySeen = new Map(Object.entries(persistedState.primarySeen));
 
 // Trusted monotonic clock. Date.now() is wall-clock and can move backwards, so
@@ -441,6 +445,69 @@ function checkQualificationException(model) {
   return null;
 }
 
+function retryKey(req) {
+  const payload = {};
+  for (const k of Object.keys(req)) {
+    if (k !== 'id') payload[k] = req[k];
+  }
+  // authorize() derives purpose when the caller omits it, between the
+  // absorption check (pre-authorize) and recordLive (post-authorize);
+  // derive identically here so both sides hash the dispatched payload.
+  if (typeof payload.purpose !== 'string' || payload.purpose.length === 0) {
+    payload.purpose = derivePurpose(payload);
+  }
+  return crypto.createHash('sha256').update(canonical(payload)).digest('hex');
+}
+
+// Retry absorption (LIVE only): the in-VM SDK retries an identical
+// failed dispatch automatically; each retry previously burned a fresh
+// budget slot (activation attempt 4: five slots in ~55s against a
+// provider 503). An identical payload (transport id excluded) whose
+// first dispatch already failed is answered from the recorded outcome
+// — no budget consumed, no provider contact. Successes are never
+// absorbed: a repeated success-seeking call is a new call. Mock mode
+// is exempt (its tool-call sequencing counts distinct primaries).
+function absorbedRetry(req, id) {
+  if (!req || typeof req !== 'object' || Array.isArray(req)) return null;
+  let prior;
+  try {
+    prior = retryCache.get(retryKey(req));
+  } catch {
+    return null;
+  }
+  if (!prior) return null;
+  // The template carries the first dispatch's outcome; for THIS id no
+  // provider contact occurred, so contact flags are rewritten, not copied.
+  const live = Object.assign({}, prior, {
+    id, absorbedRetry: true, callConsumed: false, providerContacted: false, providerConfirmed: false
+  });
+  fs.writeFileSync(path.join(OUT_DIR, `${id}.json`), JSON.stringify(live, null, 2), 'utf8');
+  audit({
+    id,
+    decision: 'FAIL',
+    code: live.code,
+    ...(live.gateCode ? { gateCode: live.gateCode } : {}),
+    runId: AUTHORIZED_RUN_ID,
+    model: req.model,
+    purpose: req.purpose,
+    authMode: AUTH_MODE,
+    requestKeys: Object.keys(req).sort(),
+    requestSha256: crypto.createHash('sha256').update(JSON.stringify(req)).digest('hex'),
+    providerContacted: false,
+    providerConfirmed: false,
+    transportBoundary: REHEARSAL_REQUEST_FN ? 'SIMULATED' : 'LIVE',
+    usageAvailable: false,
+    callConsumed: false,
+    absorbedRetry: true,
+    callsUsed: seen.get(typeof req.runId === 'string' ? req.runId : 'default') || 0,
+    callBudget: MAX_CALLS_PER_RUN,
+    elapsedMs: elapsedMs(),
+    deadlineMs: DEADLINE_MS,
+    at: new Date().toISOString()
+  });
+  return live;
+}
+
 function recordLive(id, req, out, authMode) {
   const live = {
     id,
@@ -490,6 +557,9 @@ function recordLive(id, req, out, authMode) {
     deadlineMs: DEADLINE_MS,
     at: new Date().toISOString()
   });
+  if (!live.ok) {
+    try { retryCache.set(retryKey(req), live); } catch { /* outcome already recorded; absorption is best-effort */ }
+  }
   return live;
 }
 
@@ -523,6 +593,10 @@ async function handleAsync(file) {
   // reservations, responses and audit entries, so refuse it outright.
   if (req && typeof req === 'object' && req.id !== undefined && req.id !== id) {
     return deny(id, 'MALFORMED_REQUEST', `request id does not match queue file ${id}`);
+  }
+  if (BROKER_MODE === 'LIVE') {
+    const absorbed = absorbedRetry(req, id);
+    if (absorbed) return absorbed;
   }
   const rejection = authorize(req);
   if (rejection) return deny(id, rejection.code, rejection.detail);

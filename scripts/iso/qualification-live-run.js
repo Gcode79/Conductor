@@ -75,6 +75,7 @@ async function orchestrate({
   consumeDir = auth.CONSUME_DIR,
   resultsDirForImpl = (runId) => supervisor.resultsDirFor(runId),
   preparedTimeoutMs = 120000,
+  logImpl = () => {},
 } = {}) {
   const loaded = loadImpl({ nowMs });
   if (!loaded.ok) return { ok: false, code: loaded.code, detail: loaded.detail || null };
@@ -97,6 +98,7 @@ async function orchestrate({
   const child = spawnImpl(process.execPath, [SUPERVISOR_SCRIPT], {
     cwd: ROOT, stdio: 'inherit', windowsHide: false,
   });
+  logImpl(`live-run: supervisor spawned (pid ${child.pid})`);
   let exited = false;
   let exitCode = null;
   const exitPromise = new Promise((resolve) => {
@@ -117,10 +119,13 @@ async function orchestrate({
     return { ok: false, code: 'SUPERVISOR_EXITED_BEFORE_PREPARE', detail: `supervisor exit ${exitCode}`, runId, exitCode };
   }
 
+  logImpl('live-run: run dir prepared; launching sandbox');
   const sandbox = spawnImpl(SANDBOX_EXE, [wsb.path], { detached: true, stdio: 'ignore', windowsHide: false });
   if (sandbox && typeof sandbox.unref === 'function') sandbox.unref();
+  logImpl('live-run: sandbox launched; awaiting supervisor verdict');
 
   await exitPromise;
+  logImpl(`live-run: supervisor exited code=${exitCode}`);
   return {
     ok: exitCode === 0,
     code: exitCode === 0 ? 'CORRELATED' : 'SUPERVISOR_FAILED',
@@ -133,7 +138,7 @@ async function main(argv) {
     process.stderr.write('REFUSED OPERATOR_AUTHORIZATION_REQUIRED :: pass --authorize-run to launch one supervised qualification run (mint first with qualification-authorize.js --authorize)\n');
     return 2;
   }
-  const result = await orchestrate();
+  const result = await orchestrate({ logImpl: (m) => process.stderr.write(m + '\n') });
   process.stdout.write(JSON.stringify(result) + '\n');
   return result.ok ? 0 : (Number.isInteger(result.exitCode) ? result.exitCode : 9);
 }

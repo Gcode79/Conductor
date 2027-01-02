@@ -1356,3 +1356,100 @@ describe('broker anonymous mode negative controls', () => {
     assert.ok(!String(anonOut.content).startsWith('mock:'));
   });
 });
+
+describe('LIVE retry absorption (activation attempt 4)', () => {
+  const ABSORB_ENV = { CONDUCTOR_BROKER_MODE: 'LIVE', CONDUCTOR_KILO_AUTH_MODE: 'anonymous' };
+
+  function readAudit(dir) {
+    const p = path.join(dir, 'broker-audit.jsonl');
+    if (!fs.existsSync(p)) return [];
+    return fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  }
+
+  it('an identical retry of a failed dispatch is absorbed: no budget, no provider contact', () => {
+    const dir = tmpdir();
+    const hookDir = tmpdir();
+    writeReq(dir, 'a', GOOD);
+    writeReq(dir, 'b', GOOD);
+    const recordPath = path.join(hookDir, 'record.json');
+    const hook = writeHook(hookDir, {
+      routes: [freshAnonymousRoute()],
+      pricing: freshPricing(),
+      recordPath,
+      sentinel: 'unused',
+      outcome: { outcome: transport.OUTCOME.FAILED, detail: 'fixture provider 503', providerContacted: true, providerConfirmed: false }
+    });
+    const r = runBrokerWithHook(dir, ABSORB_ENV, hook);
+    assert.equal(r.status, 0, r.stderr);
+    const a = readOut(dir, 'a');
+    const b = readOut(dir, 'b');
+    assert.equal(a.ok, false);
+    assert.equal(a.code, 'PROVIDER_FAILED');
+    assert.equal(a.callConsumed, true);
+    assert.equal(a.providerContacted, true);
+    assert.equal(b.absorbedRetry, true);
+    assert.equal(b.callConsumed, false, 'absorbed retry must not burn budget');
+    assert.equal(b.providerContacted, false, 'absorbed retry must not contact the provider');
+    assert.equal(b.code, 'PROVIDER_FAILED');
+    assert.equal(b.ok, false);
+    const audit = readAudit(dir);
+    assert.equal(audit.filter((e) => e.providerContacted === true).length, 1, 'provider contacted exactly once');
+    const absorbed = audit.find((e) => e.absorbedRetry === true);
+    assert.ok(absorbed);
+    assert.equal(absorbed.callsUsed, 1, 'budget counter unchanged by the absorbed retry');
+  });
+
+  it('a repeated success-seeking call is a new call, never absorbed', () => {
+    const dir = tmpdir();
+    const hookDir = tmpdir();
+    writeReq(dir, 'a', GOOD);
+    writeReq(dir, 'b', GOOD);
+    const recordPath = path.join(hookDir, 'record.json');
+    const hook = writeHook(hookDir, {
+      routes: [freshAnonymousRoute()],
+      pricing: freshPricing(),
+      recordPath,
+      sentinel: 'unused',
+      outcome: {
+        outcome: transport.OUTCOME.CONFIRMED,
+        detail: 'fixture provider response confirmed with usage',
+        providerContacted: true,
+        providerConfirmed: true,
+        usage: { promptTokens: 5, completionTokens: 2, totalTokens: 7 },
+        content: 'fixture-content',
+        toolCalls: null
+      }
+    });
+    const r = runBrokerWithHook(dir, ABSORB_ENV, hook);
+    assert.equal(r.status, 0, r.stderr);
+    const a = readOut(dir, 'a');
+    const b = readOut(dir, 'b');
+    assert.equal(a.ok, true);
+    assert.equal(b.ok, true);
+    assert.equal(b.absorbedRetry, undefined);
+    assert.equal(b.callConsumed, true);
+    assert.equal(readAudit(dir).filter((e) => e.providerContacted === true).length, 2, 'both calls dispatched');
+  });
+
+  it('a different payload after a failure dispatches normally', () => {
+    const dir = tmpdir();
+    const hookDir = tmpdir();
+    writeReq(dir, 'a', GOOD);
+    writeReq(dir, 'b', Object.assign({}, GOOD, { messages: [{ role: 'user', content: 'a different prompt' }] }));
+    const recordPath = path.join(hookDir, 'record.json');
+    const hook = writeHook(hookDir, {
+      routes: [freshAnonymousRoute()],
+      pricing: freshPricing(),
+      recordPath,
+      sentinel: 'unused',
+      outcome: { outcome: transport.OUTCOME.FAILED, detail: 'fixture provider 503', providerContacted: true, providerConfirmed: false }
+    });
+    const r = runBrokerWithHook(dir, ABSORB_ENV, hook);
+    assert.equal(r.status, 0, r.stderr);
+    const b = readOut(dir, 'b');
+    assert.equal(b.absorbedRetry, undefined);
+    assert.equal(b.callConsumed, true);
+    assert.equal(b.providerContacted, true);
+    assert.equal(readAudit(dir).filter((e) => e.providerContacted === true).length, 2, 'distinct payload dispatched again');
+  });
+});

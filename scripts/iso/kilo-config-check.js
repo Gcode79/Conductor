@@ -41,6 +41,21 @@ function main() {
   }
   console.log(`kilo ${actual} (compatible: ${versionCompatible(version).ok})`);
 
+  // Real-config phase: the operator's own kilo.jsonc must also validate
+  // (limit-without-output agent entries once crashed every dispatch with
+  // ConfigInvalidError; patch-kilo-omniroute-limits repaired the file,
+  // and this phase keeps a recurrence from reaching dispatch).
+  const real = spawnSync(found.path, ['config', 'check'], {
+    cwd: BASE, env: process.env, encoding: 'utf8', timeout: 60000,
+  });
+  const realOut = `${real.stdout || ''}${real.stderr || ''}`.replace(/\s+/g, ' ').trim();
+  if (real.status !== 0 || /not supported|invalid|error/i.test(realOut)) {
+    console.log(`refusing: operator kilo config fails config check (exit=${real.status}): ${realOut.slice(0, 300)}`);
+    process.exitCode = 3;
+    return;
+  }
+  console.log('operator kilo config: ACCEPTED');
+
   const results = [];
   for (const [name, shape] of Object.entries(SHAPES)) {
     const home = path.join(ISO, name);

@@ -22,6 +22,10 @@ const { sha256 } = require('../core/canonical');
 const { evaluateBudget, canDispatch } = require('../harness/budget-enforcement');
 const { resolveTierRoute, effectiveRouteLimits, summarizeRoute } = require('../harness/model-tier-registry');
 const { adapterTaskText } = require('../core/roles');
+// Conduction-time premium gate: the standalone checker's lint is the
+// single authority; the adapter applies it at mint time so defect
+// classes it enforces cannot complete through conductor conduction.
+const { scanPremiumLint } = require('../../scripts/check-round-bundle-media');
 
 const BACKENDS = Object.freeze(['kilo', 'opencode', 'mock']);
 
@@ -99,7 +103,7 @@ function parseDeclaredClaims(finalText) {
 
 function createKiloAdapter({
   transport, backend, model, provider, agent, agentByRole, zeroCostModels = [], zeroCostProvenance,
-  limits = {}, deadlineAt, env = process.env, allowSynthetic = false, tierRoutes
+  limits = {}, deadlineAt, env = process.env, allowSynthetic = false, tierRoutes, premiumLintPins = null
 } = {}) {
   if (!transport || typeof transport.run !== 'function') throw new Error('kilo adapter requires a transport');
   const invocations = [];
@@ -244,6 +248,21 @@ function createKiloAdapter({
     const post = evaluateBudget({ limits: effLimits, consumed: { calls: invocations.length, tokens: spend.tokens, durationMs: spend.durationMs, cost: spend.cost } });
     if (!post.ok) return { ...base, status: 'budget_exceeded', error: `budget exceeded during execution: ${post.violations.join('; ')}` };
 
+    const declaredClaims = parseDeclaredClaims(finalText);
+    // Conduction-time premium gate (Round 11 gate audit): a full HTML
+    // document carrying a hero is linted before any artifact mints, so
+    // the defect classes the standalone checker enforces cannot
+    // complete through conductor conduction either. Ship-grade
+    // defaults unless the dispatch pins say otherwise.
+    for (const content of [finalText, ...declaredClaims.map((d) => d.content)]) {
+      if (!/<!doctype\s+html|<html[\s>]/i.test(content)) continue;
+      if (!/<section[^>]*class="[^"]*hero|<img[\s>]/i.test(content)) continue;
+      const lint = scanPremiumLint(content, premiumLintPins || {});
+      if (lint.failures.length > 0) {
+        return { ...base, status: 'failed', error: `premium lint failed before minting: ${lint.failures.map((f) => f.kind).join(', ')}` };
+      }
+    }
+
     const artifacts = [];
     const claims = [];
     if (finalText.trim().length > 0) {
@@ -257,7 +276,7 @@ function createKiloAdapter({
       artifacts.push(a);
       claims.push({ id: `claim-${req.identity.stepId}-tool${i}`, claimType: a.claimType, claimKey: a.claimKey, evidenceIds: [a.id] });
     }
-    for (const [i, d] of parseDeclaredClaims(finalText).entries()) {
+    for (const [i, d] of declaredClaims.entries()) {
       const a = { id: `art-${req.identity.stepId}-claim${i}`, claimType: d.claimType, claimKey: d.claimKey, kind: 'content', content: d.content, contentHash: sha256(d.content), producedByIdentityHash: identityHash(req), candidateHash: req.inputs?.candidateHash };
       artifacts.push(a);
       claims.push({ id: `claim-${req.identity.stepId}-${d.claimType}`, claimType: d.claimType, claimKey: d.claimKey, evidenceIds: [a.id] });

@@ -141,3 +141,38 @@ test('waitForPreparedDir: true on marker, false when the owner dies first', asyn
   });
   assert.strictEqual(died, false);
 });
+
+test('live-run: stage logs trace spawn, launch, verdict wait and exit (trace A11)', async () => {
+  const dir = tmpdir();
+  const resultsDir = path.join(dir, `run-${RUN_ID}`);
+  fs.mkdirSync(resultsDir, { recursive: true });
+  const logs = [];
+  const spawnImpl = (cmd, args) => {
+    const child = fakeChild();
+    if (String(args[0]).includes('qualification-run-r23')) {
+      setTimeout(() => fs.writeFileSync(path.join(resultsDir, 'run-id.txt'), RUN_ID), 20);
+      setTimeout(() => { child.exitCode = 0; child.emit('exit', 0); }, 80);
+    }
+    return child;
+  };
+  const r = await orchestrate({
+    loadImpl: () => ({ ok: true, code: 'AUTHORIZED', runId: RUN_ID }),
+    consumeDir: path.join(dir, 'consumption'),
+    sandboxBusyImpl: () => false,
+    spawnImpl,
+    writeWsbImpl: (runId) => ({ ok: true, path: `/fake/${runId}.wsb` }),
+    resultsDirForImpl: () => resultsDir,
+    preparedTimeoutMs: 5000,
+    logImpl: (m) => logs.push(m),
+  });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.ok(logs.some((m) => /supervisor spawned/.test(m)), logs.join(' | '));
+  assert.ok(logs.some((m) => /launching sandbox/.test(m)), logs.join(' | '));
+  assert.ok(logs.some((m) => /awaiting supervisor verdict/.test(m)), logs.join(' | '));
+  assert.ok(logs.some((m) => /supervisor exited code=0/.test(m)), logs.join(' | '));
+  // Stages are emitted in conduction order.
+  const order = ['supervisor spawned', 'launching sandbox', 'awaiting supervisor verdict', 'supervisor exited']
+    .map((needle) => logs.findIndex((m) => m.includes(needle)));
+  assert.ok(order.every((i) => i >= 0));
+  assert.deepEqual(order, [...order].sort((x, y) => x - y));
+});

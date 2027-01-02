@@ -990,6 +990,28 @@ function parseArgs(argv) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
+  // Browser-free conduction receipt: premium lint on one file, no
+  // captures or probes needed. Dispatch environments without browser
+  // tooling can still produce a mechanical gate receipt pre-handoff
+  // (Round 11 gate audit, trace B11).
+  if (args['lint-file']) {
+    let data;
+    try {
+      data = readCapped(String(args['lint-file']), MAX_TEXT_BYTES);
+    } catch (e) {
+      console.log(JSON.stringify({ ok: false, errors: [`lint-file-unreadable: ${e.message}`] }));
+      process.exit(2);
+    }
+    const lint = scanPremiumLint(data.toString('utf8'), {
+      heroArchetype: typeof args['hero-archetype'] === 'string' ? args['hero-archetype'] : undefined,
+      intent: typeof args.intent === 'string' ? args.intent : undefined,
+      singleFile: !!args['single-file'],
+      specimen: !!args.specimen,
+    });
+    const okLint = lint.failures.length === 0;
+    console.log(JSON.stringify({ ok: okLint, file: String(args['lint-file']), failures: lint.failures, ...(lint.warnings ? { warnings: lint.warnings } : {}) }));
+    process.exit(okLint ? 0 : 1);
+  }
   if (args.init) {
     let startingFile = args['starting-file'];
     let out = args.out;

@@ -27,9 +27,9 @@ artifact.** Treatments are classified:
 | A8 | Authorization↔pricing hash ordering trap (mint binds sha; refresh after mint obsoletes it, PF5) | Minter binds current pricing sha256; PF5 refuses mismatch pre-consume; runbook orders refresh→mint | `qualification-authorize.js`; PF5 | Mechanical |
 | A9 | Financial-control evidence expiry discovered at dispatch, post-consume (attempt 3) | Refreshed evidence doc (24h clock aligned to pricing retrieval) + PF10 freshness refusal pre-consume + two-clocks runbook precondition | `evidence/kilo-anonymous-financial-control-20270101.json`; PF10 | Mechanical |
 | A10 | `stopProcess` false `BROKER_SURVIVED` (spin-wait blocks `exitCode` delivery) | Pid-liveness probe `processAlive` (+ `/proc` zombie state on POSIX) | `qualification-run.js` + regression test | Mechanical |
-| A11 | Silent waits (supervisor readiness, watcher loops) misread as hangs | Progress is file-observable (`run-id.txt`, `sandbox-ready.txt`, `broker-ready.txt`); snapshot diagnostics in runbook | Marker protocol; runbook | Procedural |
+| A11 | Silent waits (supervisor readiness, watcher loops) misread as hangs | Progress is file-observable (`run-id.txt`, `sandbox-ready.txt`, `broker-ready.txt`); snapshot diagnostics in runbook; orchestrator now logs every conduction stage to stderr (supervisor spawned → sandbox launching → awaiting verdict → supervisor exited code) so a wait is never silent under the orchestrated launch | `qualification-live-run.js` stage logs; marker protocol; runbook | Mechanical |
 | A12 | Provider `503 temporarily_unavailable` ×5 (attempt 4) | None indicated — Conductor path verified correct to the provider door; retry inside freshness windows | Runbook attempt record | External |
-| A13 | Kilo SDK retry storm burns the 5-call budget inside one run (attempt 4) | Accepted residual: budget covers initial + continuation with ≤3 retries; broker consumes reservations regardless of outcome by design. Revisit only via explicit design decision | This row (rationale) | Residual |
+| A13 | Kilo SDK retry storm burns the 5-call budget inside one run (attempt 4: five slots in ~55s against a provider 503) | Broker absorbs identical LIVE retries: a payload (transport id excluded, purpose normalized to the broker-derived value) whose first dispatch failed is answered from the recorded outcome — no budget consumed, no provider contact, audit-flagged `absorbedRetry`. Successes and distinct payloads are never absorbed; mock mode exempt | `file-broker.js` `absorbedRetry`/`retryKey`; `test/kilo-transport.test.js` LIVE retry absorption | Mechanical |
 
 ## B. Hero/visual rounds (Rounds 9–11, premium gates)
 
@@ -45,7 +45,7 @@ artifact.** Treatments are classified:
 | B8 | Remote srcset on a single-file surface (Round 11) vs embedded data-URI protocol | `hero-img-not-embedded` under manifest `--single-file` pin | Premium lint + init pin | Mechanical |
 | B9 | Imprecise provenance: unnamed "Unsplash contributor", CC0 mislabel | `hero-img-provenance-imprecise`: generic library contributor + host license mislabels fail | Premium lint (gate audit) | Mechanical |
 | B10 | Alt text describes an action not in the frame (Round 11, likely) | No mechanical semantic gate exists; rendered-visual grading (S4) is the compensating control | Accepted residual (gate audit) | Residual |
-| B11 | Checker tooling unavailable in dispatch environment → edit-only handoff accepted as done | Handoff rule: checker JSON is the receipt; tooling gap records as incomplete, never pass | Runbook Step 5 rule | Procedural |
+| B11 | Checker tooling unavailable in dispatch environment → edit-only handoff accepted as done | Browser-free mechanical receipt: `check-round-bundle.js --lint-file` runs the full premium lint on one file (exit 0/1/2, JSON kinds) with no captures or probes needed, so an environment without Playwright can still produce a gate receipt pre-handoff; the Kilo adapter additionally applies the same lint at artifact-mint time during conduction, so lint-failing HTML cannot complete through Conductor at all. Handoff rule stands as backstop | `check-round-bundle.js --lint-file`; `kilo-adapter.js` mint gate; runbook Step 5 rule | Mechanical |
 | B12 | `placeholder-contact` hard-failed the safe fictional 555 range on a declared specimen | Manifest `--specimen` pin downgrades to warning for declared test surfaces; ship-grade stays hard fail | Premium lint specimen scope | Mechanical |
 
 ## C. Kilo integration
@@ -53,7 +53,7 @@ artifact.** Treatments are classified:
 | # | Defect | Treatment | Prevention artifact | Status |
 |---|--------|-----------|---------------------|--------|
 | C1 | Exact Kilo version pin (7.11.2) refusing live 7.11.3 | `versionCompatible` range gate (≥7.11.0 <8) + regression-guard test | `kilo-transport.js`; `3036727c` | Mechanical |
-| C2 | `v1-plus-policy` config shape rejected by Kilo 7.11.3 `config check` | Supported/rejected shapes recorded as evidence via config-check probe | `kilo-config-check.js`; Step 2 record | Mechanical |
+| C2 | `v1-plus-policy` config shape rejected by Kilo 7.11.3 `config check` | Supported/rejected shapes recorded as evidence via config-check probe; probe now also validates the operator's own `kilo.jsonc` (`config check` phase, exit 3 on rejection) so a limit-without-output recurrence fails preflight instead of crashing dispatch | `kilo-config-check.js`; Step 2 record | Mechanical |
 | C3 | Omniroute `limit`-without-`output` → `ConfigInvalidError` (10 entries) | One-time repair script deletes incomplete limits, backs up original | `scripts/patch-kilo-omniroute-limits.js` | Mechanical |
 | C4 | MCP `openrouter` still `needs_auth` after C3 repair | Operator re-auth in a fresh Kilo session (Step 3) — outstanding | Runbook Step 3 | External (operator) |
 | C5 | Checker run from wrong cwd (`C:\Users\josho`) silently targets nothing | Commands pin `cd` to repo root; known-trap record | Runbook command blocks | Procedural |
@@ -70,9 +70,7 @@ artifact.** Treatments are classified:
 
 ## Open residuals summary
 
-- **A13** retry-storm budget math — accepted, documented above.
 - **B10** alt semantics — rendered grading compensates; no mechanical gate possible today.
-- **B11** receipt rule is procedural until/unless dispatch tooling enforces it.
 - **C4** MCP re-auth — operator action outstanding (Step 3).
 - **Step 5 completion** — candidate fixes (embed, dead-CSS removal,
   provenance, alt), screenshots, and the checker bundle remain the

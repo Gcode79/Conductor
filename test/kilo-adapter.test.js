@@ -557,3 +557,33 @@ describe('runtime integration over the kilo adapter', () => {
     assert.ok(r.reasons.some((x) => /zero-cost allowlist/.test(x)));
   });
 });
+
+describe('conduction-time premium gate at minting (Round 11 gate audit)', () => {
+  const eventsWithText = (text) => [
+    { type: 'step_start', timestamp: 1000, sessionID: 'ses_gate', part: { type: 'step-start' } },
+    { type: 'text', timestamp: 2000, sessionID: 'ses_gate', part: { type: 'text', text } },
+    { type: 'step_finish', timestamp: 2100, sessionID: 'ses_gate', part: { cost: 0, tokens: { input: 10, output: 10 } } },
+  ];
+  const DEFECTIVE = '<!DOCTYPE html><html><head><title>t</title></head><body><section class="hero"><div class="device-mock">fake visual</div><h1>Hi</h1></section></body></html>';
+  const CLEAN = '<!DOCTYPE html><html><head><title>t</title></head><body><section class="hero"><h1>Hi</h1><figure><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Technician portrait" width="10" height="10" fetchpriority="high" loading="eager"><figcaption>Photo: Alex Rivera, Rivera Studio</figcaption></figure></section></body></html>';
+
+  it('fails before minting anything when final HTML trips premium lint', async () => {
+    const r = await adapterFor('success', { transport: fakeTransport(eventsWithText(DEFECTIVE)) }).execute(REQ());
+    assert.equal(r.status, 'failed');
+    assert.match(r.error, /premium lint failed before minting/);
+    assert.match(r.error, /hero-fake-visual/);
+    assert.ok(!r.artifacts || r.artifacts.length === 0, 'no artifact may mint past the gate');
+    assert.ok(!r.claims || r.claims.length === 0, 'no claim may mint past the gate');
+  });
+
+  it('mints normally when final HTML passes premium lint', async () => {
+    const r = await adapterFor('success', { transport: fakeTransport(eventsWithText(CLEAN)) }).execute(REQ());
+    assert.equal(r.status, 'completed');
+    assert.ok(r.artifacts.length > 0);
+  });
+
+  it('does not lint plain-text output', async () => {
+    const r = await adapterFor('success', { transport: fakeTransport(eventsWithText('Version v26 reported.')) }).execute(REQ());
+    assert.equal(r.status, 'completed');
+  });
+});
