@@ -98,6 +98,14 @@ financial controls, authorization, trust anchors).
   deadline-from-first-request broker clock + startup cap, guest kilo
   window 150 s, shim reply wait 130 s, atomic shim publish. Battery
   1225/1216/0/9. C-010 OPEN pending attempt 3 (freshness gate first).
+- Status note 2027-01-02 (latest): attempt 3 dispatched both arms;
+  Arm A guest reached the broker and was DENIED_BEFORE_DISPATCH by the
+  transport qualification gate (r46 exact-payload contract cannot be
+  bypassed with `qualification:false` on non-fixture dispatch — the
+  benchmark broker's design premise is false against current
+  transport). Owner decision required: transport benchmark admission
+  (exception-evaluator reuse or dedicated payload gate) vs
+  fixture-mode C-010 reinterpretation. See C-010 doc.
 - Execution note 2027-01-02 (both arms dispatched, neither executed): at
   `b87cb715`, freshness gate passed (pricing `cc34bc69...dfcb9` fresh until
   `2027-01-02T10:55:05.640Z`; financial `8657ee50...4ff2c` matched). Arm A

@@ -466,3 +466,42 @@ deadline/startup starvation is fixed (transport is now `LIVE` and Arm A's
 request reached the broker), and the failure is now `DENIED_BEFORE_DISPATCH`
 with `callsUsed:1` on Arm A and zero requests on Arm B. No retry was attempted
 and the frozen acceptance path was not patched.
+
+## Attempt-3 transport gate contradiction (2027-01-02, proven)
+
+Arm A attempt 3 (runId `3cdf2290…`, dispatched after the 21:58 HST
+mint unblock on `2680e3be`): guest Kilo started, reached the shim,
+shim forwarded (one `shim-decisions.jsonl` line, `FORWARDED`), and the
+broker refused 429 ms later — audit `decision:FAIL,
+code:DENIED_BEFORE_DISPATCH, transportBoundary:LIVE, callsUsed:1`,
+Kilo exit 1 with the broker's `conductor` denial block. Guest hang
+ruled out for Arm A. Arm B attempt 3 produced no shim-decisions at all
+(guest silent pre-request; host teardown raced the guest kilo window)
+— secondary, moot until the gate below is resolved.
+
+Root cause: `benchmark-broker.js` calls
+`transport.dispatchAnonymous({ qualification: false, … })` assuming
+the r46 exact-payload gate is thereby replaced by the benchmark
+contract. In `kilo-provider-transport.js` the gate is mandatory for
+every non-fixture dispatch (`gateRequired = no requestFn ||
+qualification === true` — the flag can only add the gate, never
+remove it). Live (no fixture) therefore always runs
+`anonymous-qualification.preflight`, whose `isAuthorizedPayload`
+admits only the exact r46 proof.txt payload → benchmark payload
+DENIED before dispatch. Offline fixture mode works precisely because
+a fixture requestFn makes the gate inapplicable. The broker's stated
+design premise is false against current transport: **no live
+benchmark dispatch can ever be allowed** until the transport gains a
+benchmark admission path or C-010 is reinterpreted to fixture mode.
+Financial protections in the gate (endpoint/model binding, $0
+financial control + freshness, envelope/runId) are not in question —
+only the exact-payload task check is r46-specific.
+
+Candidate paths (owner decision): (1) transport benchmark mode
+reusing the audited exception evaluator (`qualification-exception.js`:
+route/pricing/authorization binding, no payload check — as
+`file-broker.js` precedentinline); (2) dedicated benchmark payload
+gate inside transport (financial checks + assignment-task hash
+binding); (3) fixture-mode C-010 (real Kilo, simulated provider —
+r49c-verified geometry, no transport change, simulated
+tokens/charges). C-010 remains OPEN.
