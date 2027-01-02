@@ -203,4 +203,29 @@ module.exports = { requestFn };
       try { proc.kill('SIGKILL'); } catch { /* already gone */ }
     }
   });
+
+  it('host done-waits outlast the guest window; entries drain kilo streams async (C-010 A20)', () => {
+    // C-010 attempts 2-4: Arm B's guest entry was torn down mid-kilo-run —
+    // result log ends at the kilo-run header, no B6 line, no kilo stream
+    // files. Root cause: benchmark-sandbox-run waited only 180s for
+    // benchmark-done.txt while the guest needs kilo models + the 150s
+    // kilo window + entry tail after sandbox-ready (Arm A observed
+    // ready-to-first-request alone at ~269s). Session A's done wait was
+    // 400x500ms nominal — also shorter than the guest worst case.
+    const benchRun = fs.readFileSync(path.join(ROOT, 'scripts/iso/benchmark-sandbox-run.js'), 'utf8');
+    assert.ok(benchRun.includes('Date.now() + 840000'), 'benchmark runner done wait must be 840s');
+    assert.ok(!benchRun.includes('doneDeadline = Date.now() + 180000'), 'benchmark runner must not regress to the 180s done wait');
+    assert.ok(benchRun.includes('CONDUCTOR_BROKER_STARTUP_CAP_MS'), 'benchmark runner must raise the broker startup cap for live runs');
+    const sessRun = fs.readFileSync(path.join(ROOT, 'scripts/iso/session-a-run.js'), 'utf8');
+    assert.ok(sessRun.includes('waitFor(donePath, 1680)'), 'session-a runner done wait must be 1680x500ms nominal');
+    assert.ok(sessRun.includes('CONDUCTOR_BROKER_STARTUP_CAP_MS'), 'session-a runner must raise the broker startup cap for live runs');
+    // Guest entries: streams drained async from launch with a bounded
+    // wait after exit/kill, so B6/A6 and the stream files are always
+    // written even when kilo hangs and is killed.
+    for (const f of ['sandbox/fixtures/benchmark-entry.ps1', 'sandbox/session-a/fixtures/session-a-entry.ps1']) {
+      const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+      assert.ok(src.includes('ReadToEndAsync()'), `${f} must drain kilo streams async`);
+      assert.ok(!src.includes('$kp.StandardOutput.ReadToEnd()'), `${f} must not block on ReadToEnd after WaitForExit`);
+    }
+  });
 });

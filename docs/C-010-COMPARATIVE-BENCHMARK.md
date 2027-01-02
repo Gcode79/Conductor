@@ -679,6 +679,47 @@ payload mutation. Consumed attempt-4 authorizations `c0f39ce8…` and
 requires the runbook Step-4 refresh + re-stamp before minting. C-010 remains
 OPEN, both arms 8/100 at $0.00.
 
+## Attempt-4 harvest + attempt-5 readiness (A20)
+
+The read-only PC harvest (2027-01-02, over `efa8676`) resolved both open
+questions:
+
+- **Arm A:** broker out-body `detail` verbatim: `provider status 503:
+  {"error":"Service Unavailable","error_type":"temporarily_unavailable",...}`
+  — a provider-side transient outage, the same signature as trace A12
+  (Step 4 attempt 4). No Conductor gate refused the request; it was
+  admitted, forwarded, and the upstream was down. Supported path: one
+  fresh attempt 5.
+- **Arm B:** guest `benchmark-result.txt` ends at the `--- kilo run ---`
+  header — no B6 line, and `kilo-run-stdout.txt` / `kilo-run-stderr.txt`
+  were never written; shim listened, broker ready, zero requests.
+  Root cause (trace **A20**): the host runner's completion wait was a
+  hard 180 s while the guest needs kilo `models` + the 150 s kilo window
+  + entry tail after `sandbox-ready` (Arm A observed
+  ready-to-first-request ≈269 s). The runner tore the sandbox down
+  mid-`kilo run` on every Arm B attempt. Session A's wait
+  (400×500 ms nominal) was also shorter than guest worst case and
+  survived only because Arm A's kilo exited immediately on the
+  provider 503.
+
+Fix: both runners' done waits raised to 840 s nominal; broker startup
+cap raised to 900 s via `CONDUCTOR_BROKER_STARTUP_CAP_MS` (the Arm A
+broker spawns before guest readiness, so the cap must cover boot +
+models + kilo startup); both guest entries drain kilo stdout/stderr
+async from launch with a bounded 10 s wait after exit/kill, so B6/A6
+and the stream files are always written. Source-pin test in
+`test/benchmark-broker.test.js`. Offline/fixture behavior is unchanged
+(done waits return on file appearance; prompt completions unaffected).
+
+Attempt 5 is authorized on the standing terms: freshness gate first
+(pricing expires 12:55 AM HST Jan 2 — refresh + re-stamp per runbook
+Step 4 if expired, record new shas, never mint on expired evidence);
+fresh single-use mints per arm (`c0f39ce8…` / `17f55c68…` consumed,
+never reused); exactly one dispatch per arm back-to-back, $0.00
+ceiling, no retries (a repeated `PROVIDER_FAILED` is a measured
+outcome — record verbatim including audit `detail`, stop, report);
+window guard ≥20 min before Arm B. C-010 OPEN pending attempt 5.
+
 Candidate paths (owner decision): (1) transport benchmark mode
 reusing the audited exception evaluator (`qualification-exception.js`:
 route/pricing/authorization binding, no payload check — as

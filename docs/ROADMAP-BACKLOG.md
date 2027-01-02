@@ -195,6 +195,14 @@ financial controls, authorization, trust anchors).
   broker out-body detail and the Arm B guest logs; pricing expires
   `2027-01-02T10:55:05.640Z` (12:55 AM HST Jan 2), so any later attempt needs
   Step-4 refresh + re-stamp before minting. C-010 stays OPEN.
+- Attempt 5 readiness 2027-01-02 (harvest + trace A20): Arm A out-body
+  detail = provider 503 `temporarily_unavailable` (A12 signature,
+  transient); Arm B root cause = host done-wait 180 s tearing the guest
+  down mid-`kilo run` (no B6/stream files in any Arm B attempt). Fix:
+  done waits 840 s both runners, broker startup cap 900 s, guest entries
+  async-drain kilo streams. Attempt 5 authorized: Step-4 freshness
+  (refresh if past 12:55 AM HST Jan 2) → fresh mints → one dispatch per
+  arm, $0.00 ceiling, no retries. C-010 OPEN.
 
 ### C-011 Reconcile the reconstructed assignment with the original prompt
 - Risk: M

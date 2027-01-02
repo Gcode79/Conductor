@@ -173,6 +173,8 @@ try {
   $kp = New-Object System.Diagnostics.Process
   $kp.StartInfo = $psi
   $null = $kp.Start()
+  $outTask = $kp.StandardOutput.ReadToEndAsync()
+  $errTask = $kp.StandardError.ReadToEndAsync()
 } catch {
   Add-Line ("A6 kilo launch failed: " + $_.Exception.Message)
 }
@@ -183,8 +185,10 @@ if ($kp) {
   $exited = $kp.WaitForExit(150000)
   if (-not $exited) { try { $kp.Kill() } catch { } }
   Add-Line ("A6 kilo exit = " + $(if ($exited) { $kp.ExitCode } else { 'TIMEOUT' }))
-  $stdout = $kp.StandardOutput.ReadToEnd()
-  $stderr = $kp.StandardError.ReadToEnd()
+  # Async drains started at launch; bounded wait after exit/kill so a
+  # hung kilo can never stall B6/A6 + stream-file evidence (C-010 A20).
+  $stdout = if ($outTask -and $outTask.Wait(10000)) { $outTask.Result } else { '' }
+  $stderr = if ($errTask -and $errTask.Wait(10000)) { $errTask.Result } else { '' }
   Set-Content -Path $kiloOut -Value $stdout -Encoding UTF8 -NoNewline
   Set-Content -Path $kiloErr -Value $stderr -Encoding UTF8 -NoNewline
   if ($stderr) { Add-Line ("A6 stderr: " + ($stderr.Substring(0, [Math]::Min(600, $stderr.Length)) -replace "`r?`n", ' | ')) }

@@ -244,7 +244,8 @@ function main() {
     CONDUCTOR_MAX_CALLS_PER_RUN: String(auth.MAX_CALLS),
     CONDUCTOR_DEADLINE_MS: String(auth.DEADLINE_MS),
     CONDUCTOR_BENCHMARK_ASSIGNMENT: ASSIGNMENT_A,
-    CONDUCTOR_BROKER_READY: path.join(resultsDir, 'broker-ready.txt')
+    CONDUCTOR_BROKER_READY: path.join(resultsDir, 'broker-ready.txt'),
+    CONDUCTOR_BROKER_STARTUP_CAP_MS: '900000'
   };
   if (!LIVE && NEGATIVE !== 'broker-failure') brokerEnv.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
   const broker = spawn(process.execPath, [BROKER_SCRIPT], { env: brokerEnv, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -272,7 +273,7 @@ function main() {
     NEGATIVE === 'broker-failure' ? 'broker killed before readiness (negative control)' : `broker-ready=${brokerReady}`);
 
   const donePath = path.join(resultsDir, 'session-a-done.txt');
-  const done = waitFor(donePath, 400);
+  const done = waitFor(donePath, 1680); // 1680 x 500ms = 840s nominal: guest models + 150s kilo window + tail (C-010 A20; was 400)
   const doneState = done ? fs.readFileSync(donePath, 'utf8').trim() : null;
   record('S4.1', done && doneState === 'done', `session-a-done=${doneState}`);
 

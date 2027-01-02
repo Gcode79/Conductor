@@ -258,7 +258,8 @@ if (sandboxReady) {
     CONDUCTOR_BROKER_DIR: path.join(resultsDir, 'broker'),
     CONDUCTOR_RUN_ID: runId,
     CONDUCTOR_MAX_CALLS_PER_RUN: String(payload.maxCalls),
-    CONDUCTOR_DEADLINE_MS: String(payload.deadlineMs)
+    CONDUCTOR_DEADLINE_MS: String(payload.deadlineMs),
+    CONDUCTOR_BROKER_STARTUP_CAP_MS: '900000'
   };
   if (NEGATIVE !== 'broker-failure' && !LIVE) brokerEnv.CONDUCTOR_TRANSPORT_FIXTURE = OFFLINE_FIXTURE;
   brokerEnv.CONDUCTOR_BENCHMARK_ASSIGNMENT = path.join(ROOT, 'sandbox/fixtures/benchmark-assignment.json');
@@ -286,7 +287,11 @@ if (sandboxReady) {
 // E4 — wait for the benchmark completion marker.
 const donePath = path.join(resultsDir, 'benchmark-done.txt');
 let done = null;
-const doneDeadline = Date.now() + 180000;
+// 840s: guest worst case after sandbox-ready is kilo models + the 150s
+// kilo window + entry tail (Arm A ready-to-first-request alone was ~269s).
+// The previous 180s wait tore Arm B down mid-kilo-run, losing the B6
+// line and kilo stream files entirely (C-010 A20).
+const doneDeadline = Date.now() + 840000;
 while (Date.now() < doneDeadline) {
   if (fs.existsSync(donePath)) { done = fs.readFileSync(donePath, 'utf8').trim(); break; }
   if (brokerExit !== null) break;
