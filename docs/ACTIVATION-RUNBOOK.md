@@ -663,6 +663,28 @@ Operator authorization: "Authorized, to continue autonomously"
   are scored by the frozen acceptance suite + 100-point rubric and the
   consolidated report is recorded. Pricing/financial evidence expiry
   `2027-01-02T10:55:05.640Z` — refresh/re-stamp before any mint.
+- C-010 execution return (2027-01-02, `b87cb715`): both arms dispatched,
+  **neither executed**. Freshness gate passed first (pricing
+  `cc34bc69...dfcb9` fresh until `2027-01-02T10:55:05.640Z`; financial
+  `8657ee50...4ff2c` matched), so no refresh was needed. Arm A
+  (`session-a-run.js --live`) refused `SESSION_A_AUTHORIZATION_REFUSED` /
+  `S0.6 AUTHORIZATION_NOT_SINGLE_USE`, exit 2; Arm B
+  (`benchmark-sandbox-run.js --live`) refused `BENCHMARK_LIVE_REFUSED` /
+  `E0.6 RUN_ID_MISMATCH`, exit 1. Root cause is a harness defect, not a
+  measured implementation outcome: both runners mint their own
+  `crypto.randomUUID()` run id (`session-a-run.js:120`,
+  `benchmark-sandbox-run.js:111`) and then require the authorization to
+  carry it (`:63`, `:64`), so an operator-minted authorization can never
+  bind; Arm A additionally requires `singleUse === true` and
+  `maxCostUsd === 0`, which `qualification-authorize.js` does not emit.
+  No authorization consumed (both `consumption/` dirs empty), no sandbox
+  launched, 0 calls, 0 tokens, $0.00, 0 tool invocations; durations
+  19.6 ms (A) and 72.5 ms (B) with startup 0 ms. Both arms score 8/100 —
+  the rubric floor for an empty artifacts directory, carrying no
+  comparative information. Recorded INCOMPLETE in
+  `docs/C-010-COMPARATIVE-BENCHMARK.md`; the frozen acceptance path was
+  not patched to force a pass. C-010 stays OPEN; no savings or
+  superiority claim.
 - C-101 licensing: HELD — all-rights-reserved posture retained per the
   standing operator working direction until C-010 evidence supports a
   product/license decision. The generic Step 6 authorization names no
