@@ -242,3 +242,13 @@ read-only measurement):**
   scan+hash ~38 ms. Index overhead is thus ~1.6% of the 6.36 MB indexed
   corpus, one file, published atomically. (No store was published over
   real evidence for this measurement; P2 remains gated.)
+- **P2 scratch (operator PC, 2027-01-02):** generate + verify run
+  read-only against `evidence/` at `c47e6d0c` with the store in
+  `%TEMP%\evidence-index-p2` (outside the repo): digest
+  `fca8bedaff3b44b1b1f266ea5fa13727e4b584f16ae59b70b09e445079ce791e`,
+  386 entries / 360 blobs / 105,730 index bytes, verify `ok:true`
+  with no failures or warnings. Entry count exceeds the §2 tracked
+  inventory because the walk includes untracked working-tree files
+  (e.g. the config-check canary output the checker itself wrote);
+  nothing was published into `evidence/`. Publication (P2) remains
+  gated on a separate operator decision.

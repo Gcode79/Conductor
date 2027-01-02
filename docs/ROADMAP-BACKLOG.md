@@ -253,6 +253,9 @@ financial controls, authorization, trust anchors).
   (`scripts/iso/evidence-index.js`; TN-1..TN-6 + round-trip green; CLI refuses real roots by
   default). Read-only overhead measured: evidence/ index 102,552 canonical bytes. P2 (real
   publication) and P3 remain gated on separate operator decisions.
+- Status note 2027-01-02 (later still): P2 scratch generate+verify executed on the operator PC
+  at `c47e6d0c` (store in %TEMP%, digest `fca8beda…`, verify ok, nothing published into
+  `evidence/`). Publication remains the operator's separate go/no-go.
 - Provenance: operator-filed GitHub issue #21 (additional tracking item, not an original C-ID in
   the 19-item backlog) transcribed 2027-01-01 to keep backlog and tracker in sync. Implementation
   is explicitly gated by separate operator authorization; no implementation, live inference, paid
