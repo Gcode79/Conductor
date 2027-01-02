@@ -15,3 +15,6 @@
 *.jpeg binary
 *.gif binary
 *.pdf binary
+
+# Round 11 remediated candidate: sha-pinned byte-exact (CRLF as dispatched)
+evidence/rapidfix-hero-remedy/index-round11-fixed.html -text
