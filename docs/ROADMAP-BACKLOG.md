@@ -151,6 +151,26 @@ financial controls, authorization, trust anchors).
   (A, no startup split — sandbox never ready) / 92753 ms (B, startup 31435 ms,
   post-ready 61318 ms). Provider health unchanged: third consecutive 503. C-010
   stays OPEN; no savings or superiority claim.
+- Attempt 7 note 2027-01-02 (`4d2211b0`, A22): targeted suites 136 tests / 136
+  pass / 0 fail (A22 pin included). Time gate honored — waiter `b96b8558` exited
+  `GATE_OPEN 2027-01-02T18:52:59.000Z` after 5h50m, mint at `18:53:21.144Z`
+  (22 s past, `gateOpen=true`). Sandbox-idle preflight verbatim
+  `NO_SANDBOX_PROCESS` / `NO_WSB_INSTANCE`. Pricing fresh at mint
+  (`80daf5ea...05e240` to `2027-01-03T11:08:27.856Z`, 974 min remaining),
+  financial `faaa942a...9cd83` unchanged; no refresh. Mints
+  `3ac77969-3b8e-4338-b775-bed7e294c46b` (expires `19:55:07.310Z`) and
+  `7da73d91-acdc-4e89-96a8-d35bb7972b67` (expires `19:55:12.267Z`); attempt-6
+  artifacts not reused. Two-part guard passed (authorization 58 min ≥20, pricing
+  971 min ≥25). Both arms completed: Arm A `SESSION_A_CONTAINMENT_FAIL` 25/26
+  (`S5.2 allows=0 of 1`), broker `PROVIDER_FAILED` 503, `providerContacted:true`,
+  `callsUsed:1`, `elapsedMs:40653`, A6 line written, exit 1; Arm B
+  `BENCHMARK_SANDBOX_FAIL` 24/30 (`E5.2 allows=0 of 1`, `E6.1-E6.4`, `E7.4`),
+  broker `PROVIDER_FAILED` same 503, `callsUsed:1`, `elapsedMs:26146`, B6 and
+  streams present, exit 1. Both scored 8/100. 0 tokens, $0.00, 0 tool
+  invocations; durations 70352 ms (A, startup 22684, post-ready 47669) / 72746
+  ms (B, startup 21844, post-ready 50901). A22 fail-fast confirmed: ~70 s per arm
+  instead of a stalled ready-wait. Provider health unchanged: fourth consecutive
+  503. C-010 stays OPEN; no savings or superiority claim.
 - Attempt 6 disposition 2027-01-02 (A22): Arm A sandbox never launched (no
   guest files; runner polled the done file ~35 min — fail-fast skip added to
   both runners); Arm B 503 for the third consecutive attempt (outage observed
