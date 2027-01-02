@@ -337,3 +337,21 @@ the `…ee157` bytes; searches returned different frames and no
 substitution was made), sight the actual frame to verify the alt
 (B10), then captures (375/1023/1024/1440/1920 + baseline 1440),
 `photo-loaded` probe values, and the checker bundle JSON receipt.
+
+### Round 11 asset-death finding (2027-01-02, operator PC)
+
+The pinned hero asset itself is gone: `images.unsplash.com/photo-1581091226825-a6a2a5aee157`
+returns HTTP 404 on every variant (base, `?w=1200`, `?q=75` — operator-PC
+curl verbatim). The frame is unrecoverable (searches surface only the
+sibling `…ee158` in old posts, other/premium frames) — there is nothing
+to embed and no frame to sight for alt verification. The dispatched
+candidate therefore cannot render its hero as-is; Step 5 remains
+INCOMPLETE until the operator approves a replacement genuine photo
+(verified-live, free license, named photographer), which the dispatch
+environment then embeds optimized, sights for the alt, and credits by
+name. One verified-free option identified sandbox-side: “Man repairing
+Android smartphone” by Clint Bustrillos (Unsplash License,
+unsplash.com/photos/K7OUs6y_cm8). Unsplash+ premium repair frames were
+rejected on license. Captures additionally require browser tooling
+absent from the Kilo env (no Playwright/Puppeteer) — operator-side
+install or manual capture is an operator decision.
