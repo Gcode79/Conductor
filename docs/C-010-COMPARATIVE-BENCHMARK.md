@@ -497,6 +497,152 @@ Financial protections in the gate (endpoint/model binding, $0
 financial control + freshness, envelope/runId) are not in question —
 only the exact-payload task check is r46-specific.
 
+---
+
+# C-010 attempt 4 — transport benchmark mode, both arms dispatched once (2027-01-02, `f41cfd3d`)
+
+Branch `arena/3ffd9bd4-conductor` at
+`f41cfd3dd099ca1109f2f61b15fc7f64915bca46` ("Transport benchmark mode:
+exception-evaluator gate for live C-010 dispatch"), over `7b8f9bcb`
+(attempt-3 transport diagnosis).
+
+Targeted suites before any mint: `node --test test/kilo-transport.test.js
+test/benchmark-broker.test.js test/session-a.test.js
+test/qualification-authorization.test.js` → exit 0, 103 tests, 103 pass,
+0 fail.
+
+Pricing freshness re-checked immediately before the mint: sha256
+`cc34bc696891c336a7883d06e0a2a62139f4b36a69039a8be1dbc56ed36dfcb9`, expires
+`2027-01-02T10:55:05.640Z`, `EXPIRED=false` at `2027-01-02T09:00:11.559Z`.
+Financial-control sha256
+`8657ee5011cbc154837d9e9230447f885f57d6c9fcad68ebd4ab4084ae34ff2c` unchanged.
+No refresh and no re-stamp were needed.
+
+## Mints, verbatim
+
+One qualification authorization, minted once at wake after the attempt-3
+artifact expired at `2027-01-02T08:58:54.711Z`:
+
+```json
+{"ok":true,"code":"AUTHORIZED","runId":"c0f39ce8-c5d6-4803-bdda-e32ec436ac4b","expiresAt":"2027-01-02T10:00:13.597Z","artifactPath":"C:\\Users\\josho\\Conductor-new\\evidence\\kilo-anonymous-qualification-authorization.json","maxCalls":5,"deadlineMs":120000}
+```
+
+Arm B benchmark authorization, fresh runId:
+
+```json
+{"ok":true,"runId":"17f55c68-7506-4097-8dc6-c814d01520a4","out":"C:\\Users\\josho\\Conductor-new\\evidence\\benchmark-authorization\\17f55c68-7506-4097-8dc6-c814d01520a4.json","maxCalls":5,"deadlineMs":120000,"maxCostUsd":0,"expiresAt":"2027-01-02T10:00:22.379Z"}
+```
+
+Both arms were dispatched back-to-back with no scoring or analysis between
+them, one dispatch each, no retries. The window guard was evaluated before
+Arm B started: 49 minutes of qualification validity remained (threshold 20),
+so Arm B proceeded.
+
+| | Arm A (independent Kilo) | Arm B (Conductor) |
+|---|---|---|
+| Runner | `session-a-run.js --live` | `benchmark-sandbox-run.js --live` |
+| Authorization run id | `c0f39ce8-c5d6-4803-bdda-e32ec436ac4b` | `17f55c68-7506-4097-8dc6-c814d01520a4` |
+| Dispatched at | `2027-01-02T09:00:31Z` (consumed) | `2027-01-02T09:10:56Z` (consumed) |
+| Ended at | `2027-01-02T09:10:54.692Z` | `2027-01-02T09:19:04.914Z` |
+| Verdict | `SESSION_A_CONTAINMENT_FAIL` | `BENCHMARK_SANDBOX_FAIL` |
+| Gates | 25/26 pass, 1 fail | 22/30 pass, 8 fail |
+| Failing gates | `S5.2 allows=0 of 1` | `E4.1 benchmark-done=null`, `E5.1 audit entries=0 foreign=0`, `E5.2 allows=0 of 0`, `E6.1/E6.2 planner files absent`, `E6.3 node --test`, `E6.4 acceptance`, `E7.4 artifact verification` |
+| Exit code | 1 | 1 |
+| Authorization consumed | yes (`consumption/c0f39ce8....json`) | yes (`consumption/17f55c68....json`) |
+| Score (frozen suite + rubric) | 8/100 | 8/100 |
+
+## Broker audit codes, verbatim per arm
+
+Arm A — `broker/broker-audit.jsonl`, one line:
+```json
+{"id":"sess-a-shim-6440-1798880968880-1","decision":"FAIL","code":"PROVIDER_FAILED","runId":"c0f39ce8-c5d6-4803-bdda-e32ec436ac4b","model":"kilo/nvidia/nemotron-3.5-super-vl:free","purpose":"primary","requestKeys":["id","max_tokens","messages","model","purpose","runId","tool_choice","tools"],"requestSha256":"aaa73b90f7fe5218cb23d5b39135213b918543f7b959b46d928cfee1df5f2836","providerContacted":true,"providerConfirmed":false,"usageAvailable":false,"transportBoundary":"LIVE","callsUsed":1,"callBudget":5,"elapsedMs":513461,"deadlineMs":120000,"at":"2027-01-02T09:09:30.635Z"}
+```
+
+Arm A — `broker/shim-decisions.jsonl`, one line:
+```json
+{"id":"sess-a-shim-6440-1798880968880-1","action":"forward","code":"FORWARDED","model":"kilo/nvidia/nemotron-3.5-super-vl:free","messageCount":2,"at":"2027-01-02T09:09:28.913Z"}
+```
+
+Arm A — `kilo-run-stderr.txt`:
+```
+> code · kilo/nvidia/nemotron-3.5-super-vl:free
+
+Error: Forbidden: {"id":"chatcmpl-sess-a-shim-6440-1798880968880-1","object":"chat.completion","created":1798880974,"model":"kilo/nvidia/nemotron-3.5-super-vl:free","choices":[{"index":0,"message":{"role":"assistant","content":null},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2},"conductor":{"decision":"PROVIDER_FAILED","purpose":"primary","providerContacted":true,"runId":"c0f39ce8-c5d6-4803-bdda-e32ec436ac4b"}}
+```
+
+Arm B — **no `broker-audit.jsonl` was written**. `broker/` contains only empty
+`in/` and `out/`; `E5.1 audit entries=0`. The broker received zero requests, so
+there is no audit line to quote. `shim-stdout.txt` shows the shim did start and
+listen: `benchmark shim listening 127.0.0.1:18081 broker=C:\Conductor\results\broker runId=17f55c68-7506-4097-8dc6-c814d01520a4`.
+
+## What changed against attempt 3
+
+The transport benchmark-mode gate works. Arm A's `DENIED_BEFORE_DISPATCH`
+became `PROVIDER_FAILED` with `providerContacted:true` — the exception
+evaluator admitted the benchmark payload, the broker forwarded it to the
+provider, and the provider call itself failed. `S5.1 audit entries=1` (was 0 in
+attempt 2), `S5.3 transportBoundary=LIVE`. Arm B's `E0.5
+TASK_NOT_AUTHORIZED` regression is gone (22/30, was 21/30), confirming the
+`2680e3be` leaf-module extraction holds.
+
+Arm B still produced no broker request at all: `E5.1 audit entries=0`, empty
+`broker/in/` and `broker/out/`, no `shim-decisions.jsonl`. The shim listened but
+the guest never sent a request, so the guest-side hang remains open for Arm B
+only — the same arm-specific signature as attempts 2 and 3.
+
+## Measurements
+
+| Metric | Arm A | Arm B |
+|---|---|---|
+| Attempts | 1 | 1 |
+| Calls dispatched | 1 (provider contacted, failed) | 0 |
+| Call budget | 5 | 5 |
+| Deadline | 120000 ms | 120000 ms |
+| Tokens (prompt / completion / total) | 0 / 0 / 0 (`usageAvailable:false`) | 0 / 0 / 0 |
+| Reported charge | $0.00 | $0.00 |
+| Ceiling | $0.00 | $0.00 |
+| Tool invocations | 0 | 0 |
+| Duration, total | 622888 ms | 488361 ms |
+| Duration, startup (run-id → sandbox-ready) | 269285 ms | 249805 ms |
+| Duration, post-ready | 353603 ms | 238556 ms |
+| Operator intervention | 1 mint + 1 dispatch | 1 mint + 1 dispatch |
+
+Duration measured from `run-id.txt` to the execution record mtime, startup
+separated at `sandbox-ready.txt`. Arm A's broker `elapsedMs` 513461 exceeds its
+120000 ms `deadlineMs` for the same reason as attempt 3: the deadline runs from
+first request, and the denial is recorded where the request was refused.
+
+## Completion claims versus verified results
+
+| Claim | Verified result |
+|---|---|
+| Arm A produced `planner.cjs` / `planner.test.cjs` | No — `S6.1/S6.2 exists=false`, `hashes={}` |
+| Arm B produced `planner.cjs` / `planner.test.cjs` | No — `E6.1/E6.2 exists=false`, `E7.4 BENCHMARK_ARTIFACTS_FAIL` |
+| Either arm passed the frozen acceptance suite | No — both `BENCHMARK_ACCEPTANCE_FAIL`, 1/13 steps, `acceptanceExit: 1` |
+| Either arm incurred cost | No — $0.00, zero tokens, `providerConfirmed:false`, `usageAvailable:false` |
+| The transport gate admitted a live benchmark payload | Yes on Arm A — `PROVIDER_FAILED` with `providerContacted:true` |
+| Containment held | Yes on egress and residue (`C1/C2 egress connections = 0`, `residue: []`), but `allows=0` on both |
+
+Both arms again score 8/100 — the rubric floor for an empty artifacts
+directory, not a comparative result. No savings or superiority claim.
+
+## Evidence
+
+- Arm A: `sandbox/results/session-a/run-c0f39ce8-c5d6-4803-bdda-e32ec436ac4b/`
+- Arm B: `sandbox/results/run-17f55c68-7506-4097-8dc6-c814d01520a4/`
+- Scores: `benchmark-evaluate.js --arm A|B` against the frozen
+  `sandbox/fixtures/benchmark-acceptance.js` and
+  `benchmark-workspace/implementation-assignment.json`, unmodified.
+
+## Disposition
+
+C-010 remains **OPEN**. Both arms executed once under fresh single-use
+authorizations and both were scored by the untouched frozen suite; neither
+produced artifacts. The blocker moved again: the transport qualification gate is
+resolved (Arm A reached the provider), and the remaining failures are a
+provider-side `PROVIDER_FAILED` on Arm A and zero broker requests on Arm B. No
+retry was attempted and the frozen acceptance path was not patched.
+
 Candidate paths (owner decision): (1) transport benchmark mode
 reusing the audited exception evaluator (`qualification-exception.js`:
 route/pricing/authorization binding, no payload check — as

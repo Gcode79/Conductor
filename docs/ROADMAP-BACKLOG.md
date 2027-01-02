@@ -163,6 +163,27 @@ financial controls, authorization, trust anchors).
   separated at `sandbox-ready`. Timing starvation is fixed (transport now
   `LIVE`); remaining blocker is `DENIED_BEFORE_DISPATCH`. C-010 stays OPEN; no
   savings or superiority claim.
+- Attempt 4 note 2027-01-02 (`f41cfd3d`, transport benchmark mode): targeted
+  suites 103 tests / 103 pass / 0 fail. Pricing fresh before the mint
+  (`cc34bc69...dfcb9` to `2027-01-02T10:55:05.640Z`, `EXPIRED=false` at
+  `09:00:11.559Z`), financial `8657ee50...4ff2c` unchanged; no refresh needed.
+  One qualification authorization minted once at wake
+  (`c0f39ce8-c5d6-4803-bdda-e32ec436ac4b`, expires `10:00:13.597Z`) plus Arm B's
+  benchmark authorization (`17f55c68-7506-4097-8dc6-c814d01520a4`, expires
+  `10:00:22.379Z`). Both arms dispatched back-to-back, one dispatch each, no
+  retries; window guard checked before Arm B (49 min remaining, threshold 20).
+  The transport gate now admits a live benchmark payload: Arm A
+  `SESSION_A_CONTAINMENT_FAIL` (25/26, `S5.2 allows=0 of 1`, broker
+  `PROVIDER_FAILED`, `providerContacted:true`, `callsUsed:1`,
+  `elapsedMs:513461`, `transportBoundary:LIVE`, `S5.1 audit entries=1`, exit 1);
+  Arm B `BENCHMARK_SANDBOX_FAIL` (22/30, `E0.5` now passes, `E4.1
+  benchmark-done=null`, `E5.1 audit entries=0`, `E5.2 allows=0 of 0`,
+  `E6.1-E6.4`, `E7.4`, exit 1, no `broker-audit.jsonl` written). Both scored
+  8/100. 0 tokens, $0.00, 0 tool invocations; durations 622888 ms (A) / 488361 ms
+  (B) with startup 269285 ms / 249805 ms separated at `sandbox-ready`. Measured
+  outcomes, not retry triggers. C-010 stays OPEN; remaining blockers are
+  `PROVIDER_FAILED` on Arm A and zero broker requests on Arm B (guest-side hang,
+  arm-specific). No savings or superiority claim.
 
 ### C-011 Reconcile the reconstructed assignment with the original prompt
 - Risk: M
