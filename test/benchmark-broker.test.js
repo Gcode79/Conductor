@@ -114,4 +114,93 @@ describe('benchmark broker deadline clock', () => {
       try { proc.kill('SIGKILL'); } catch { /* already gone */ }
     }
   });
+
+  it('spawned broker audit records the transport detail on provider failure', async () => {
+    // C-010 attempt 4: Arm A's audit line carried code PROVIDER_FAILED with
+    // no detail, so the provider rejection reason was not diagnosable from
+    // the quoted record (the detail existed only in the broker out-body).
+    // The audit line must carry the already-redacted, sliced detail.
+    const brokerDir = path.join(TMP, 'broker');
+    fs.mkdirSync(path.join(brokerDir, 'in'), { recursive: true });
+    const runId = '11111111-2222-4333-8444-555555555555';
+    const readyFile = path.join(TMP, 'broker-ready.txt');
+    const fixturePath = path.join(TMP, 'provider-400-fixture.js');
+    fs.writeFileSync(fixturePath, `'use strict';
+function requestFn(options, onResponse) {
+  const req = {
+    on() { return req; },
+    setTimeout() { return req; },
+    destroy() {},
+    write() { return true; },
+    end() {
+      const payload = JSON.stringify({ error: { message: 'tool_choice unsupported (fixture)' } });
+      const res = {
+        statusCode: 400,
+        on(event, cb) {
+          if (event === 'data') cb(Buffer.from(payload));
+          if (event === 'end') cb();
+          return res;
+        }
+      };
+      setTimeout(() => onResponse(res), 0);
+      return req;
+    }
+  };
+  return req;
+}
+module.exports = { requestFn };
+`, 'utf8');
+    const assignmentPath = path.join(ROOT, 'sandbox/fixtures/benchmark-assignment.json');
+    const task = JSON.parse(fs.readFileSync(assignmentPath, 'utf8')).task;
+    const proc = spawn(process.execPath, [BROKER_SCRIPT], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        CONDUCTOR_BROKER_DIR: brokerDir,
+        CONDUCTOR_RUN_ID: runId,
+        CONDUCTOR_DEADLINE_MS: '8000',
+        CONDUCTOR_BROKER_STARTUP_CAP_MS: '8000',
+        CONDUCTOR_MAX_CALLS_PER_RUN: '5',
+        CONDUCTOR_BROKER_READY: readyFile,
+        CONDUCTOR_TRANSPORT_FIXTURE: fixturePath,
+        CONDUCTOR_BENCHMARK_ASSIGNMENT: assignmentPath
+      },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    proc.stdout.on('data', () => {});
+    let brokerStderr = '';
+    proc.stderr.on('data', (d) => { brokerStderr += d; });
+    try {
+      assert.equal(await waitForFile(readyFile), true, 'broker ready file');
+      const reqPath = path.join(brokerDir, 'in', 'req1.json');
+      const reqTmp = path.join(brokerDir, 'in', '.req1.tmp');
+      fs.writeFileSync(reqTmp, JSON.stringify({
+        runId,
+        model: 'kilo/nvidia/nemotron-3.5-super-vl:free',
+        purpose: 'primary',
+        messages: [{ role: 'user', content: task }]
+      }), 'utf8');
+      fs.renameSync(reqTmp, reqPath); // atomic publish: broker never drains a partial file
+      const outPath = path.join(brokerDir, 'out', 'req1.json');
+      assert.equal(await waitForFile(outPath), true, `broker reply written (stderr: ${brokerStderr.slice(0, 300)})`);
+      const reply = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+      assert.equal(reply.code, 'PROVIDER_FAILED', `broker detail=${reply.detail}`);
+      const auditPath = path.join(brokerDir, 'broker-audit.jsonl');
+      const deadline = Date.now() + 5000;
+      let entry = null;
+      while (Date.now() < deadline && !entry) {
+        if (fs.existsSync(auditPath)) {
+          entry = fs.readFileSync(auditPath, 'utf8').split('\n').filter(Boolean)
+            .map((l) => JSON.parse(l)).find((e) => e.id === 'req1') || null;
+        }
+        if (!entry) await sleep(50);
+      }
+      assert.ok(entry, 'audit line for req1 written');
+      assert.equal(entry.decision, 'FAIL');
+      assert.equal(entry.code, 'PROVIDER_FAILED');
+      assert.match(String(entry.detail), /provider status 400/);
+    } finally {
+      try { proc.kill('SIGKILL'); } catch { /* already gone */ }
+    }
+  });
 });

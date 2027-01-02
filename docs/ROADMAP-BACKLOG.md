@@ -184,6 +184,17 @@ financial controls, authorization, trust anchors).
   outcomes, not retry triggers. C-010 stays OPEN; remaining blockers are
   `PROVIDER_FAILED` on Arm A and zero broker requests on Arm B (guest-side hang,
   arm-specific). No savings or superiority claim.
+- Attempt 4 addendum 2027-01-02 (diagnosis over `2aeb20ee`): trace A19 —
+  benchmark-broker audit lines dropped transport `detail`, so Arm A's
+  `PROVIDER_FAILED` reason is not in the quoted record (fast ~1.7 s rejection,
+  not a timeout); dispatch/refuse audit lines now carry `detail`, pinned by a
+  spawned-broker 400-fixture test; frozen r46 broker untouched. Arm B's
+  divergence is not in entry/config/assignment (identical between arms) —
+  host provisioning or guest startup state, visible only in PC-local guest
+  logs. Attempt 5 not authorized pending a read-only PC harvest of the Arm A
+  broker out-body detail and the Arm B guest logs; pricing expires
+  `2027-01-02T10:55:05.640Z` (12:55 AM HST Jan 2), so any later attempt needs
+  Step-4 refresh + re-stamp before minting. C-010 stays OPEN.
 
 ### C-011 Reconcile the reconstructed assignment with the original prompt
 - Risk: M

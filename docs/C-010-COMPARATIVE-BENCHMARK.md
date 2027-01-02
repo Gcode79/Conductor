@@ -643,6 +643,42 @@ resolved (Arm A reached the provider), and the remaining failures are a
 provider-side `PROVIDER_FAILED` on Arm A and zero broker requests on Arm B. No
 retry was attempted and the frozen acceptance path was not patched.
 
+## Attempt-4 diagnosis addendum — evidence harvest before any attempt 5
+
+Two findings from the attempt-4 record itself:
+
+1. **Audit detail dropped (trace A19, fixed).** Arm A's broker audit line
+   records `code:PROVIDER_FAILED` but no `detail`: the transport's redacted
+   provider status/body slice was written only to the broker out-body
+   (`broker/out/<id>.json`), which the quoted record does not include. The
+   failure returned ~1.7 s after the shim `FORWARDED` line
+   (`09:09:28.913Z` → `09:09:30.635Z`), so it was a fast provider rejection
+   (non-2xx status, error object, or the usage/cost/model checks in
+   `evaluateAnonymousResponse`), not a timeout — but which branch cannot be
+   determined from the audit line alone. `benchmark-broker.js` dispatch and
+   refuse audit lines now carry `detail`; a spawned-broker fixture test
+   (provider HTTP 400) pins it. The frozen r46 `file-broker.js` is untouched.
+2. **Arm B divergence is not in the guest launch path.** Entry script, kilo
+   config, and assignment task are identical between arms (verified locally),
+   as are the runner broker-wiring patterns. Arm B's zero-request hang
+   therefore sits in host-side provisioning/mapping or in guest startup state
+   visible only in PC-local logs (`benchmark-result.txt` B-lines,
+   `kilo-run-stdout.txt`, `kilo-run-stderr.txt`, `shim-stderr.txt`), none of
+   which the attempt-4 record quotes for Arm B.
+
+Disposition: **attempt 5 is not authorized until a read-only PC harvest
+quotes (a) the Arm A broker out-body `detail` verbatim (or confirms the
+out-body was consumed/absent) and (b) the Arm B guest logs above.** Depending
+on (a): a transient provider status (e.g. 503, cf. trace A12) supports one
+fresh attempt 5; a payload-shape rejection of the tools/tool_choice-bearing
+guest request by this model/route would require an operator decision on
+route/model or payload handling before any further dispatch — no silent
+payload mutation. Consumed attempt-4 authorizations `c0f39ce8…` and
+`17f55c68…` are never reused. Pricing evidence expires
+`2027-01-02T10:55:05.640Z` (12:55 AM HST Jan 2); any attempt 5 after that
+requires the runbook Step-4 refresh + re-stamp before minting. C-010 remains
+OPEN, both arms 8/100 at $0.00.
+
 Candidate paths (owner decision): (1) transport benchmark mode
 reusing the audited exception evaluator (`qualification-exception.js`:
 route/pricing/authorization binding, no payload check — as
