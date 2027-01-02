@@ -171,6 +171,15 @@ financial controls, authorization, trust anchors).
   ms (B, startup 21844, post-ready 50901). A22 fail-fast confirmed: ~70 s per arm
   instead of a stalled ready-wait. Provider health unchanged: fourth consecutive
   503. C-010 stays OPEN; no savings or superiority claim.
+- Attempt 7 disposition 2027-01-02: fourth consecutive upstream 503
+  (outage observed ~9 h 48 m across attempts 4–7); both arms otherwise
+  clean (A22 skip-path untriggered — short durations were fast boots).
+  Attempt 8 conditions: ≥12 h spacing (not before 8:57 PM HST Jan 2)
+  unless the owner directs sooner, sandbox-idle preflight, freshness
+  gate (pricing to 1:08 AM HST Jan 3), standing terms. If attempt 8
+  503s again, coordinator presents the route-switch contingency (nine
+  other catalog `:free` models; requires operator-attested evidence +
+  rebinding). C-010 stays OPEN.
 - Attempt 6 disposition 2027-01-02 (A22): Arm A sandbox never launched (no
   guest files; runner polled the done file ~35 min — fail-fast skip added to
   both runners); Arm B 503 for the third consecutive attempt (outage observed

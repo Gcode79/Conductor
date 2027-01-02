@@ -1390,3 +1390,35 @@ recovered its full 25/26 gate profile with an A6 line. The remaining blocker is
 upstream provider availability, not Conductor. Per the standing order the 503
 is a measured outcome: recorded, no retry, no second attempt. The frozen
 acceptance path was not patched.
+
+## Attempt-7 disposition — fourth consecutive 503; attempt-8 conditions
+
+Both arms became ready (sandbox-idle preflight clean; Arm A recovered
+its full 25/26 profile), dispatched once, and received the identical
+HTTP 503 `temporarily_unavailable` (Arm A 8:56 AM HST, Arm B 8:57 AM
+HST Jan 2). The outage is now observed across ~9 h 48 m and four
+consecutive attempts — every dispatch that reached the provider since
+11:09 PM HST Jan 1. Precision note on durations: both arms completed
+in ~70 s because both sandboxes booted fast (~22 s startup); A22's
+skip-path was not triggered (`sandboxReady=true` on both arms) — the
+short durations are boot variance, not fail-fast evidence. Consumed
+`3ac77969…` / `7da73d91…` never reused. Both 8/100 at $0.00; C-010
+OPEN.
+
+Attempt 8 conditions: ≥12 h spacing from attempt-7 Arm B dispatch
+(not before 8:57 PM HST Jan 2 / `2027-01-03T06:57:18Z`) unless the
+owner directs sooner; recorded sandbox-idle preflight; freshness gate
+at mint (pricing `80daf5ea…` expires 1:08 AM HST Jan 3 — ≥45 min
+validity else Step-4 refresh); fresh mints; one dispatch per arm;
+two-part guard; $0.00 ceiling; no retries. Contingency if attempt 8
+also returns 503 (outage >~22 h): the coordinator presents a
+route-switch decision — the refreshed 2027-01-02 catalog lists nine
+other `:free` models at $0 prompt/completion pricing (e.g.
+`nvidia/nemotron-3-ultra-550b-a55b:free`,
+`nvidia/nemotron-3.5-lightning:free`,
+`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`). Any switch
+requires route-specific pricing + financial-control evidence
+(operator attestation), registry/code rebinding, and test re-pinning —
+an owner decision, never a silent substitution. The model is held
+constant across arms by design, so comparability is preserved under a
+switch.
