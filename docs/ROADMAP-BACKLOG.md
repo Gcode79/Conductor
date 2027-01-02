@@ -106,6 +106,11 @@ financial controls, authorization, trust anchors).
   transport). Owner decision required: transport benchmark admission
   (exception-evaluator reuse or dedicated payload gate) vs
   fixture-mode C-010 reinterpretation. See C-010 doc.
+- Status note 2027-01-02 (latest): owner delegated the gate decision;
+  implemented transport benchmark mode reusing the exception evaluator
+  (financial bindings retained, broker passes `qualification:
+  'benchmark'`). Battery 1231/1222/0/9. C-010 OPEN pending attempt 4
+  on the PC (freshness gate first).
 - Execution note 2027-01-02 (both arms dispatched, neither executed): at
   `b87cb715`, freshness gate passed (pricing `cc34bc69...dfcb9` fresh until
   `2027-01-02T10:55:05.640Z`; financial `8657ee50...4ff2c` matched). Arm A

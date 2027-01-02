@@ -1453,3 +1453,75 @@ describe('LIVE retry absorption (activation attempt 4)', () => {
     assert.equal(readAudit(dir).filter((e) => e.providerContacted === true).length, 2, 'distinct payload dispatched again');
   });
 });
+
+describe('benchmark qualification mode (transport)', () => {
+  const GATE_RUN = '11111111-2222-4333-8444-555555555555';
+  const GATE_SHA = 'a'.repeat(64);
+
+  function gateInputs(over = {}) {
+    return Object.assign({
+      req: { model: transport.ANONYMOUS_ROUTE_ID, runId: GATE_RUN },
+      expectedRunId: GATE_RUN,
+      registryRoutes: [freshAnonymousRoute()],
+      authorization: { ok: true, runId: GATE_RUN, auth: { runId: GATE_RUN, pricingArtifactSha256: GATE_SHA } },
+      pricing: freshPricing(),
+      pricingArtifactSha256: GATE_SHA
+    }, over);
+  }
+
+  it('benchmark gate grants a correctly bound exception (route/pricing/authorization)', () => {
+    const r = transport.evaluateBenchmarkGate(gateInputs());
+    assert.equal(r.ok, true);
+    assert.equal(r.code, 'EXEMPTION_GRANTED');
+    assert.equal(r.providerContacted, false);
+  });
+
+  it('benchmark gate denies run-id mismatch and malformed expected run id', () => {
+    const wrong = transport.evaluateBenchmarkGate(gateInputs({
+      req: { model: transport.ANONYMOUS_ROUTE_ID, runId: '99999999-2222-4333-8444-555555555555' }
+    }));
+    assert.equal(wrong.ok, false);
+    assert.equal(wrong.code, 'RUN_ID_MISMATCH');
+    const malformed = transport.evaluateBenchmarkGate(gateInputs({ expectedRunId: 'not-a-uuid' }));
+    assert.equal(malformed.code, 'RUN_ID_MISMATCH');
+  });
+
+  it('benchmark gate denies failed authorization, pricing binding break, wrong route, escalation', () => {
+    assert.equal(
+      transport.evaluateBenchmarkGate(gateInputs({ authorization: { ok: false, code: 'AUTHORIZATION_EXPIRED' } })).code,
+      'AUTHORIZATION_EXPIRED');
+    assert.equal(
+      transport.evaluateBenchmarkGate(gateInputs({ pricingArtifactSha256: 'b'.repeat(64) })).code,
+      'AUTHORIZATION_PRICING_BINDING');
+    assert.equal(
+      transport.evaluateBenchmarkGate(gateInputs({ req: { model: 'kilo/nvidia/other:free', runId: GATE_RUN } })).code,
+      'ROUTE_NOT_EXEMPT');
+    assert.equal(
+      transport.evaluateBenchmarkGate(gateInputs({ requestedCalls: 6 })).code,
+      'LIMIT_ESCALATION');
+  });
+
+  it('fixture dispatch still bypasses every gate in benchmark mode (component fixture)', async () => {
+    const baseline = await anonCall('ok');
+    const benchmark = await anonCall('ok', { qualification: 'benchmark' });
+    assert.equal(benchmark.outcome, baseline.outcome);
+    assert.notEqual(benchmark.outcome, transport.OUTCOME.DENIED);
+    assert.equal(benchmark.providerContacted, baseline.providerContacted);
+  });
+
+  it('r46 exact-payload gate still applies in default mode (no bypass via benchmark flag absence)', async () => {
+    // A benchmark-shaped payload (planner task, no r46 tools) with no
+    // fixture and no benchmark mode must still be denied by the r46 gate
+    // before any network contact. dispatchAnonymous coerces unknown
+    // qualification values to the default path.
+    const out = await transport.dispatchAnonymous({
+      req: { model: transport.ANONYMOUS_ROUTE_ID, runId: GATE_RUN, messages: [{ role: 'user', content: 'hi' }] },
+      endpoint: transport.PINNED_ENDPOINT,
+      runId: GATE_RUN,
+      qualification: 'not-a-mode',
+      timeoutMs: 100
+    });
+    assert.equal(out.outcome, transport.OUTCOME.DENIED);
+    assert.equal(out.providerContacted, false);
+  });
+});

@@ -505,3 +505,48 @@ gate inside transport (financial checks + assignment-task hash
 binding); (3) fixture-mode C-010 (real Kilo, simulated provider —
 r49c-verified geometry, no transport change, simulated
 tokens/charges). C-010 remains OPEN.
+
+## Decision + implementation: transport benchmark mode (2027-01-02)
+
+Owner delegated the gate-path decision ("take the reins with my best
+interest in mind"). Decision: **transport benchmark mode via the
+existing exception evaluator**. Rationale: preserves C-010's intent
+(real provider calls, real tokens/charges measured against the $0
+ceiling — the evidence pricing/licensing decisions depend on);
+reuses the audited `qualification-exception` evaluation and the
+file-broker precedent instead of writing a second payload contract
+on the financial-protection surface; fixture-mode was rejected
+because simulated tokens/charges would hollow out the comparative
+evidence; a dedicated payload gate duplicates a brittle wire-shape
+contract inside transport.
+
+Implementation (`arena/3ffd9bd4-conductor`):
+
+- `dispatchAnonymous` qualification is now tri-state: `true` → r46
+  exact-payload preflight (unchanged); `'benchmark'` → benchmark gate;
+  absent/false → unchanged legacy semantics (fixture component mode
+  only). Unknown values coerce to the default path (still gated).
+- Benchmark gate (`evaluateBenchmarkGate` in
+  `kilo-provider-transport.js`) recomputes from fixed-path inputs —
+  registry, qualification authorization, pricing evidence + SHA — and
+  delegates to `evaluateQualificationException`: exact route/model/
+  endpoint binding, bounded-anonymous registry control, authorization
+  valid + runId-bound, pricing fresh + SHA-bound to the authorization,
+  call/deadline caps. Envelope runId is checked before evaluation.
+  No caller-asserted verdict is trusted; inputs are injectable only
+  for tests.
+- `benchmark-broker.js` now passes `qualification: 'benchmark'`
+  (header premise corrected). Fixture mode remains gate-free by
+  design (component fixture, cannot reach a provider).
+- Shared-artifact note: the gate loads the fixed qualification
+  authorization for BOTH arms (Arm B's run identity still comes from
+  its benchmark authorization; per-arm runner consumption markers are
+  unchanged). The qualification artifact's 1 h validity + mint guard
+  serialize its use; broker per-run budgets (5 calls / 120 s burst)
+  and the ≤10-call acceptance ceiling are enforced per arm.
+- Tests: gate grant/deny matrix (run-id, authorization, pricing
+  binding, route, escalation), fixture parity, r46 default intact.
+  Battery 1231 tests / 1222 pass / 0 fail / 9 skipped.
+
+C-010 remains OPEN pending PC attempt 4 (freshness gate first —
+pricing evidence expires 2027-01-02T10:55:05.640Z = 00:55 HST).

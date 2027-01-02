@@ -11,9 +11,11 @@
 // It is not a relaxation. The guest has no network at all (Windows Sandbox
 // Networking=Disable, verified by egress probes), so this process is the only
 // possible egress point, and it refuses anything the benchmark contract does not
-// authorize. The transport is called with qualification:false because the gate it
-// would apply is the r46 contract, which this broker has already replaced with
-// the benchmark contract above it.
+// authorize. The transport is called with qualification:'benchmark': inside
+// transport that substitutes the audited route-level exception evaluation
+// (financial bindings retained) for the r46 exact-payload gate, keeping this
+// broker/shim as the task-contract authority. (A bare qualification:false
+// does NOT skip the r46 gate on a real dispatch — C-010 attempt-3 proof.)
 //
 // Deadline semantics: the authorization deadline bounds the inference
 // burst from the FIRST request arrival (see createBrokerClock); guest
@@ -140,7 +142,7 @@ async function handle(file) {
       timeoutMs: DEADLINE_MS,
       remainingMs: clock.remainingMs(Date.now()),
       runId: RUN_ID,
-      qualification: false,
+      qualification: 'benchmark',
       requestFn
     });
   } catch (e) {

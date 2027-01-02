@@ -19,7 +19,12 @@
 //
 // No network call happens unless dispatch() is called with mode LIVE.
 
+const fs = require('node:fs');
+const path = require('node:path');
 const https = require('node:https');
+const { sha256Bytes } = require('../core/canonical');
+
+const ROOT = path.resolve(__dirname, '../..');
 const {
   PINNED_ENDPOINT,
   MAX_RESPONSE_BYTES,
@@ -104,6 +109,77 @@ function findAnonymousOverride(req) {
     if (Object.prototype.hasOwnProperty.call(req, field)) return field;
   }
   return null;
+}
+
+// Benchmark qualification gate (C-010): route-level exception evaluation
+// instead of the r46 exact-payload contract. Inputs are loaded from the
+// FIXED evidence paths inside this module when not injected (tests inject
+// fixtures); no caller-asserted verdict is ever trusted. The evaluator
+// (qualification-exception.js) re-checks registry binding, authorization
+// validity + pricing-SHA binding, pricing freshness and limit caps.
+function loadBenchmarkGateInputs(nowMs = Date.now()) {
+  try {
+    const registry = require('./qualification-route-registry').loadQualificationRegistry();
+    if (!registry.ok) return { error: registry.code };
+    const authorization = require('./qualification-authorization').loadAuthorization({ nowMs });
+    let pricingBytes;
+    try {
+      pricingBytes = fs.readFileSync(path.join(ROOT, 'evidence', 'kilo-anonymous-pricing.json'));
+    } catch {
+      return { error: 'PRICING_EVIDENCE_UNAVAILABLE' };
+    }
+    let pricing;
+    try {
+      pricing = JSON.parse(pricingBytes.toString('utf8'));
+    } catch {
+      return { error: 'PRICING_EVIDENCE_UNAVAILABLE' };
+    }
+    return {
+      registryRoutes: registry.routes,
+      authorization,
+      pricing,
+      pricingArtifactSha256: sha256Bytes(pricingBytes)
+    };
+  } catch {
+    return { error: 'UNVERIFIED' };
+  }
+}
+
+function evaluateBenchmarkGate({ req, expectedRunId, nowMs = Date.now(), registryRoutes, authorization, pricing, pricingArtifactSha256, requestedCalls, requestedDeadlineMs } = {}) {
+  const deny = (code, detail) => ({ ok: false, code, detail: detail || null, providerContacted: false });
+  try {
+    if (expectedRunId !== undefined) {
+      const auth = require('./qualification-authorization');
+      if (typeof expectedRunId !== 'string' || !auth.UUID_V4.test(expectedRunId)) return deny('RUN_ID_MISMATCH');
+      if (req && req.runId !== undefined && req.runId !== expectedRunId) return deny('RUN_ID_MISMATCH');
+    }
+    let routes = registryRoutes;
+    let authz = authorization;
+    let pricingDoc = pricing;
+    let pricingSha = pricingArtifactSha256;
+    if (routes === undefined || authz === undefined || pricingDoc === undefined || pricingSha === undefined) {
+      const loaded = loadBenchmarkGateInputs(nowMs);
+      if (loaded.error) return deny(loaded.error);
+      if (routes === undefined) routes = loaded.registryRoutes;
+      if (authz === undefined) authz = loaded.authorization;
+      if (pricingDoc === undefined) pricingDoc = loaded.pricing;
+      if (pricingSha === undefined) pricingSha = loaded.pricingArtifactSha256;
+    }
+    const verdict = require('./qualification-exception').evaluateQualificationException({
+      model: req && req.model,
+      registry: routes,
+      authorization: authz,
+      pricing: pricingDoc,
+      pricingArtifactSha256: pricingSha,
+      nowMs,
+      requestedCalls,
+      requestedDeadlineMs
+    });
+    if (!verdict.ok) return deny(verdict.code, verdict.detail);
+    return { ok: true, code: verdict.code, providerContacted: false };
+  } catch {
+    return deny('UNVERIFIED');
+  }
 }
 
 // One attempt. Resolves with a closed-set outcome; never throws.
@@ -238,11 +314,23 @@ function performDispatch({ req, token, anonymous, endpoint, timeoutMs, remaining
     // the rehearsal seam. The flag can only add the gate, never remove it: an
     // injected fixture request function with no qualification flag is a
     // component fixture that cannot reach the provider.
-    const gateRequired = typeof requestFn !== 'function' || qualification === true;
+    //
+    // qualification:'benchmark' (C-010 path) substitutes the audited
+    // route-level exception evaluation for the r46 exact-payload check:
+    // financial bindings (registry route, fresh pricing bound by SHA to the
+    // operator authorization, call/deadline caps) are retained; the task
+    // contract is enforced by the benchmark broker/shim above this layer.
+    // A fixture requestFn still bypasses every gate (component fixture).
+    const benchmarkMode = qualification === 'benchmark';
+    const gateRequired = benchmarkMode
+      ? typeof requestFn !== 'function'
+      : (typeof requestFn !== 'function' || qualification === true);
     if (anonymous && gateRequired) {
-      const gate = require('./anonymous-qualification').preflight(req, { expectedRunId: expectedRunId });
+      const gate = benchmarkMode
+        ? evaluateBenchmarkGate({ req, expectedRunId: expectedRunId })
+        : require('./anonymous-qualification').preflight(req, { expectedRunId: expectedRunId });
       if (!gate.ok) {
-        return finish({ outcome: OUTCOME.DENIED, code: gate.code, detail: 'anonymous qualification withheld', providerContacted: false });
+        return finish({ outcome: OUTCOME.DENIED, code: gate.code, detail: benchmarkMode ? 'benchmark qualification withheld' : 'anonymous qualification withheld', providerContacted: false });
       }
     }
     const makeRequest = typeof requestFn === 'function'
@@ -375,7 +463,7 @@ function dispatchAnonymous(args = {}) {
     timeoutMs: args.timeoutMs,
     remainingMs: args.remainingMs,
     expectedRunId: args.runId,
-    qualification: args.qualification === true,
+    qualification: args.qualification === 'benchmark' ? 'benchmark' : (args.qualification === true),
     requestFn: args.requestFn
   });
 }
@@ -397,5 +485,5 @@ module.exports = {
   loadCredential,
   redact,
   dispatch,
-  dispatchAnonymous
+  dispatchAnonymous, evaluateBenchmarkGate
 };
