@@ -23,6 +23,7 @@ Slice-4 domain benchmarks: 12 tasks across 12 domains
 | [LEADERSHIP-INHERITANCE-SPEC.md](LEADERSHIP-INHERITANCE-SPEC.md) | Domain leadership spec; implementation status header (slices 1–5) |
 | [WINDOWS-KILO-TESTING.md](WINDOWS-KILO-TESTING.md) | Living Kilo/Windows test record, comparison cohorts, quota verdicts |
 | [DEFECT-TRACE.md](DEFECT-TRACE.md) | Every recorded defect traced to its treatment/prevention (mechanical gate, procedural rule, residual, or external) |
+| [EVIDENCE-INDEX-DESIGN.md](EVIDENCE-INDEX-DESIGN.md) | C-082 design (design-only): content-addressed evidence index — schema, atomic publication, verification, negative controls, measured inventory; prototype gated on separate operator approval |
 | [SURFACE-MAP.md](SURFACE-MAP.md) | Generated role × capability × domain × context map — **do not hand-edit** (regenerate via `scripts/validate-definitions.js`) |
 | [ARTIFACT-STORE.md](ARTIFACT-STORE.md) | F-03 artifact store: benchmark trial outputs out of git, manifest + verify procedure, operator migration |
 | [EXECUTION-LEDGER.md](EXECUTION-LEDGER.md) | Execution ledger / session provenance |

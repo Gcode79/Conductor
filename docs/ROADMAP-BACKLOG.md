@@ -244,6 +244,11 @@ financial controls, authorization, trust anchors).
   PR #1 closed as superseded — its Dec-25 tree snapshot predates consolidation and the audit
   passes; see the closing comment on the PR.)
 - Evidence: schema/design decision, read-only inventory, equivalence and negative-control reports.
+- Status note 2027-01-02: P0 design drafted (`docs/EVIDENCE-INDEX-DESIGN.md`) with measured
+  read-only inventory at `93c35333` (408 tracked files, 368 unique blobs, 515,035 repeated
+  bytes); equivalence argument and TN-1..TN-6 negative controls are design-level until the
+  gated P1 prototype on isolated fixtures. Implementation remains gated on separate operator
+  approval; no evidence moved/deleted/rewritten.
 - Provenance: operator-filed GitHub issue #21 (additional tracking item, not an original C-ID in
   the 19-item backlog) transcribed 2027-01-01 to keep backlog and tracker in sync. Implementation
   is explicitly gated by separate operator authorization; no implementation, live inference, paid

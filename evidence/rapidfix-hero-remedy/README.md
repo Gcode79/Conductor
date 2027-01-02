@@ -314,3 +314,23 @@ the edit alone — the checker JSON is the receipt, and an
 environment tooling gap records as incomplete, never as pass.
 Alt-vs-image accuracy remains rendered-visual grading (no
 mechanical gate can verify it).
+
+### Round 11 sandbox remediation (2027-01-02, Arena sandbox)
+
+A working copy of the candidate was remediated sandbox-side:
+`index-9-fixed.html`, sha256 `749eae36a81b3858a01a37293301248d006d6182a00b37de1aae254018d58f6c`
+(62,617 B; original `0937b95d…` unchanged). Fixed: all 18 dead `.ba`
+CSS rules removed (JS verified byte-identical; the before/after
+slider init is null-guarded on absent elements), and the figcaption
+corrected to the exact asset ID + Unsplash License (false CC0 claim
+and generic "Unsplash contributor" removed; photographer unnamed —
+not verifiable from the sandbox, upgrade in the dispatch
+environment). Lint receipt (`--lint-file --single-file --specimen
+--hero-archetype local-service --intent booking`): the sole
+remaining failure is `hero-img-not-embedded` (placeholder-contact is
+a specimen warning). Remaining in the dispatch environment: embed
+the optimized data-URI (sandbox network allowlist blocks fetching
+the `…ee157` bytes; searches returned different frames and no
+substitution was made), sight the actual frame to verify the alt
+(B10), then captures (375/1023/1024/1440/1920 + baseline 1440),
+`photo-loaded` probe values, and the checker bundle JSON receipt.
